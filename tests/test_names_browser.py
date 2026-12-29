@@ -68,3 +68,37 @@ def test_people_stand_in_the_same_places_in_both_languages(monkeypatch):
             snap = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 900, "snap": "all"}])["snaps"]["all"]
         places.append(([(f["id"], f["x"], f["z"], f["look"]) for f in sorted(snap["figures"], key=lambda f: f["id"])], [row["id"] for row in snap["panel"]["rows"]]))
     assert places[0] == places[1]
+
+
+def test_owners_without_an_agent_file_keep_their_names_after_a_refresh(opened):
+    from tests.conftest import agent_file, task_file
+    from tests.test_browser import iso
+    board = {"agents": [agent_file(name="sales", role="מכירות", dept="עסקים", state="idle", updated=iso(-60))],
+             "tasks": [task_file(name="T-501 משימה", owner="tester", reviewer="translator", deadline=iso(3600), updated=iso(-60))]}
+    people = "[...document.querySelectorAll('.fact--owner bdi, .fact--reviewer bdi')].map((e) => e.textContent)"
+    with Office(**board) as office:
+        result = office.run([{"goto": "/office"}, {"probe": f"(() => {{ window.location.href = '/?lang={opened}'; }})()", "wait": 1500}, {"probe": people},
+                             {"probe": "document.querySelector('.fact--owner bdi').textContent = '?'"}, {"waitPoll": True}, {"probe": people}])
+    assert result["probes"][1] == result["probes"][3] == {"en": ["Tester", "Translator"], "he": ["בודק", "תרגום"]}[opened]
+
+
+@pytest.mark.parametrize("where", ["list", "card"])
+def test_the_dots_between_the_parts_keep_the_pages_direction(opened, where):
+    """The translator's review of cb87af0: a department in the other language carried its dot to the wrong side."""
+    from tests.conftest import agent_file
+    from tests.test_browser import iso
+    yard = {"en": "חצר", "he": "Yard"}[opened]
+    # every dot is drawn by an element whose direction is the page's; and the parts stand on the line in their order
+    probe = """((root) => {
+      const line = document.querySelector(root), dots = [], parts = [...line.children].filter((e) => !e.hidden && e.textContent);
+      line.querySelectorAll('*').forEach((e) => ['::before', '::after'].forEach((side) => { const c = getComputedStyle(e, side).content; if (/\u00b7/.test(c)) { dots.push(e.getAttribute('dir') || e.tagName); } }));
+      const at = parts.map((e) => { const range = document.createRange(); range.selectNodeContents(e); const r = range.getClientRects()[0]; return [Math.round(r.top / 8), r.left]; });
+      return { dots, at, rtl: getComputedStyle(line).direction === 'rtl' };
+    })(%r)""" % (".agent .card__meta" if where == "list" else "#card .card__meta")
+    with Office(agents=[agent_file(name="gardener", role="x", dept=yard, state="working", task=None, doing="", updated=iso(-60))], tasks=[]) as office:
+        steps = [{"goto": "/office"}]
+        steps += [{"probe": f"(() => {{ window.location.href = '/?lang={opened}'; }})()", "wait": 1500}] if where == "list" else [{"probe": "(() => { window.location.hash = '#a-gardener'; })()", "wait": 900}]
+        line = office.run([*steps, {"probe": probe}], viewport="1280x800")["probes"][-1]
+    assert line["dots"] and set(line["dots"]) == {"SPAN"} and len(line["at"]) >= 3
+    first = [spot[1] for spot in line["at"] if spot[0] == line["at"][0][0]]
+    assert first == sorted(first, reverse=line["rtl"])

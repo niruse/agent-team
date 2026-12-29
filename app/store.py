@@ -90,7 +90,7 @@ class BoardStore:
         else:
             stale = failed
             agents = [team.spoken(agent, lang) for agent in good["agents"]] if s.feature_agents else []
-            tasks = board.with_clock(good["tasks"], now) if s.feature_tasks else []
+            tasks = [team.with_names(task, agents, lang) for task in board.with_clock(good["tasks"], now)] if s.feature_tasks else []
             shown = {"agent": s.feature_agents, "task": s.feature_tasks}
             problems = [p for p in good["problems"] if shown.get(p["kind"], True)]
             if failed:

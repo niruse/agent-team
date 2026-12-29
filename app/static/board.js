@@ -230,7 +230,7 @@
       el("p", "card__doing", { dir: "auto" }),
       el("p", "card__meta", {},
         el("span", "meta__state"),
-        el("span", "meta__dept", { dir: "auto" }),
+        el("span", "meta__dept", {}, el("bdi")),
         el("span", "meta__task", {}, el("span", "pre"), el("bdi", "", { dir: "ltr" }), el("span", "post")),
         el("time", "meta__time"),
         el("span", "meta__quiet")),
@@ -250,7 +250,7 @@
     setSaid($(".card__doing", card), doing); show($(".card__doing", card), doing);
     show($(".card__meta", card), !invalid);
     setText($(".meta__state", card), plain ? t("state_" + state) : ""); show($(".meta__state", card), plain);
-    setSaid($(".meta__dept", card), a.dept || ""); show($(".meta__dept", card), a.dept);
+    setSaid($(".meta__dept bdi", card), a.dept || ""); show($(".meta__dept", card), a.dept);
     var task = around(t("agent_task"), "id");
     setText($(".meta__task .pre", card), task[0]); setText($(".meta__task bdi", card), a.task || "");
     setText($(".meta__task .post", card), task[1]); show($(".meta__task", card), a.task);
@@ -280,7 +280,7 @@
   function lateText(minutes) {
     return minutes >= 1 ? fill(t("task_late"), "dur", dur(minutes)) : t("task_late_soon");
   }
-  function patchTask(card, task, roles, nowMs, capped) {
+  function patchTask(card, task, nowMs, capped) {
     var invalid = Boolean(task.invalid), status = invalid ? "" : (task.status || "");
     var overdue = Boolean(task.overdue) && !invalid, done = status === "done";
     var plain = status === "todo" || status === "doing" || status === "review" || status === "done";
@@ -305,9 +305,9 @@
     setAttr(time, "datetime", task.deadline || ""); setAttr(time, "title", absolute(deadline));
     setText(time, clock(deadline, nowMs) || t("value_missing"));
     setText($(".fact--owner dt", card), t("label_owner"));
-    setSaid($(".fact--owner bdi", card), roles[task.owner] || task.owner || t("value_missing"));
+    setSaid($(".fact--owner bdi", card), task.owner_name || t("value_missing"));
     setText($(".fact--reviewer dt", card), t("label_reviewer"));
-    setSaid($(".fact--reviewer bdi", card), roles[task.reviewer] || task.reviewer || t("value_missing"));
+    setSaid($(".fact--reviewer bdi", card), task.reviewer_name || t("value_missing"));
     setText($(".fact--estimate dt", card), t("label_estimate"));
     setText($(".fact--estimate dd", card), dur(task.estimate_min));
     setText($(".fact--actual dt", card), t("label_actual"));
@@ -381,8 +381,6 @@
     var tasks = features.tasks ? stableSort(keyed(board.tasks || []).map(function (pair) {
       return [pair[0], withTiming(pair[1], nowMs)];
     }), compareTasks) : [];
-    var roles = {};
-    (board.agents || []).forEach(function (a) { if (a.role && !a.invalid) { roles[a.id] = a.role; } });
     var snapshot = parse(board.snapshot_at);
     var stale = Boolean(board.stale);
 
@@ -462,7 +460,7 @@
       }
     });
     patchList($("#tasks-list"), tasks, newTask, function (card, task) {
-      patchTask(card, task, roles, nowMs, capped[card.getAttribute("data-id")]);
+      patchTask(card, task, nowMs, capped[card.getAttribute("data-id")]);
     });
     var more = $("#done-more");
     setText(more, hiddenDone ? countText("tasks_more_done", hiddenDone) : ""); show(more, hiddenDone > 0);

@@ -51,7 +51,7 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
   "agents": [{"id": "developer", "role": "...", "dept": "...", "state": "working", "task": "T-002",
               "doing": "...", "updated": "2026-12-29T06:40:00+02:00", "rank": "worker", "tokens": 200507,
               "actions": 18, "returns": 2, "lessons": ["..."], "invalid": false, "faults": [], "dept_key": "02 build"}],
-  "tasks": [{"id": "T-002", "title": "...", "status": "doing", "owner": "developer", "reviewer": "tester",
+  "tasks": [{"id": "T-002", "title": "...", "status": "doing", "owner": "developer", "owner_name": "...", "reviewer": "tester", "reviewer_name": "...",
              "estimate_min": 30, "deadline": "...", "started": "...", "finished": null, "actual_min": null,
              "doing": "...", "updated": "...", "overdue": false, "late_min": 0, "invalid": false, "faults": []}],
   "problems": [{"kind": "agent", "id": "tester", "code": "not_json", "field": "description", "message": "..."}]
@@ -63,6 +63,8 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
 - `mode`: `live` or `demo`. `stale: true`: the source could not be read and the last good snapshot is shown.
 - Agent `role` and `dept` are in the language asked for (see "Languages"). `dept_key`: the department's key, the
   same in every language; sorting by it gives the order in which the departments stand in the office.
+- Task `owner_name` and `reviewer_name`: the person's name in the language asked for, as the agent on the board is
+  called, then as the table of the team calls that id, then the id itself.
 - Agent `state`: `idle`, `working`, `blocked`, `meeting`, `off`. Task `status`: `todo`, `doing`, `review`, `done`, `blocked`.
 - `overdue`: the deadline has passed and the status is not `done`. `late_min`: whole minutes past the
   deadline (for a `done` task: how late it finished, 0 if on time).

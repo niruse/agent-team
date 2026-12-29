@@ -111,3 +111,13 @@ def spoken(agent: dict, lang: str) -> dict:
         first = dept or next((text for code in LANGS if (text := (agent.get("names") or {}).get(f"dept_{code}"))), "")
         out["dept_key"] = f"99 {first}" if first else ""
     return out
+
+
+def with_names(task: dict, agents: list[dict], lang: str) -> dict:
+    """A task with the names of its owner and reviewer: as the agent on the board is called, then as the table calls
+    that id, then the id itself. `agents` are the ones the page shows, already in `lang`."""
+    called = {agent["id"]: agent["role"] for agent in agents if agent.get("role") and not agent.get("invalid")}
+
+    def name(who: str | None) -> str | None:
+        return called.get(who) or (KNOWN[who][1][LANGS.index(lang)] if who in KNOWN else who)
+    return {**task, "owner_name": name(task.get("owner")), "reviewer_name": name(task.get("reviewer"))}

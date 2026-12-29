@@ -269,7 +269,7 @@ def test_the_demo_is_all_in_one_language(lang, path):
 
 def test_the_sample_board_is_the_same_board_in_both_languages():
     boards = [client().get(f"/api/board?lang={lang}").json() for lang in LANGS]
-    words = {"role", "dept", "doing", "title", "lessons"}
+    words = {"role", "dept", "doing", "title", "lessons", "owner_name", "reviewer_name"}
     for kind in ("agents", "tasks"):
         plain = [[{k: v for k, v in item.items() if k not in words | {"updated", "deadline", "started", "finished"}} for item in b[kind]] for b in boards]
         assert plain[0] == plain[1] and len(plain[0]) == (DEMO_AGENTS if kind == "agents" else DEMO_TASKS)

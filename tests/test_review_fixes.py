@@ -150,10 +150,10 @@ def test_d2_a_parser_bug_on_one_record_is_contained(monkeypatch, caplog):
 def test_d2_a_view_bug_on_one_card_is_contained(monkeypatch, caplog):
     real = view._task
 
-    def explode(s, key, t, roles, now):
+    def explode(s, key, t, now):
         if t["id"] == "T-002" and not t.get("invalid"):
             raise RuntimeError("a bug in the view")
-        return real(s, key, t, roles, now)
+        return real(s, key, t, now)
 
     monkeypatch.setattr(view, "_task", explode)
     client = make_client(live_settings(), FakeDrive(tasks=[task_file(), task_file(name="T-003 אחרת")]))

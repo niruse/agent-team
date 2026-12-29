@@ -122,6 +122,8 @@ h2, .card { scroll-margin-block-start: var(--s6); }
 }
 .card__meta { margin-block-start: var(--s1); font-size: var(--fs-sm); color: var(--muted); overflow-wrap: anywhere; }
 .meta__state { color: var(--text); font-weight: 600; }
+/* The dots between the parts follow the page's direction: a text in another language stands in a <bdi> of its own
+   inside the part, never on the element that draws the dot. */
 .meta__state::after, .meta__dept::after, .meta__task::after { content: " · "; font-weight: 400; }
 .card[data-state="off"] .meta__state { color: inherit; }
 .meta__quiet::before { content: " · "; }

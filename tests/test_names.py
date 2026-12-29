@@ -100,3 +100,16 @@ def test_a_bad_extra_name_is_named_and_harms_nothing():
 def test_the_language_of_a_text_is_told_by_its_first_letter():
     assert strings.other_language("שלום world", "en") == "he" and strings.other_language("Hello עולם", "he") == "en"
     assert strings.other_language("שלום", "he") == "" and strings.other_language("12:30", "en") == "" and strings.other_language(None, "en") == ""
+
+
+@pytest.mark.parametrize("lang, owner, reviewer", [("en", "Tester", "Documentation writer"), ("he", "בודק", "כתיבת תיעוד")])
+def test_a_tasks_people_have_names_also_without_an_agent_file(lang, owner, reviewer):
+    """The translator's review of cb87af0: the raw id was shown when the owner had no agent file."""
+    tasks = [task_file(name="T-501 משימה", owner="tester", reviewer="documentation-writer"), task_file(name="T-502 משימה", owner="developer", reviewer="somebody-else")]
+    board = {"agents": [agent_file(name="developer", role={"en": "Our Dana", "he": "דנה שלנו"}[lang])], "tasks": tasks}
+    api, page = seen(board, lang)
+    assert [(t["owner_name"], t["reviewer_name"]) for t in api["tasks"]] == [(owner, reviewer), ({"en": "Our Dana", "he": "דנה שלנו"}[lang], "somebody-else")]
+    assert [t["owner"] for t in api["tasks"]] == ["tester", "developer"]                  # the ids stay what they are
+    shown = {(e["text"]) for cls in ("fact--owner", "fact--reviewer") for e in page.find("div", cls=cls)}
+    assert not any("tester" in text or "documentation-writer" in text for text in shown)
+    assert any(owner in text for text in shown) and any(reviewer in text for text in shown)

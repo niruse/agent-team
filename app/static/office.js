@@ -406,7 +406,7 @@ function drawCard(nowMs) {
     (p.state === "working" && !isNaN(updated) && nowMs - updated > QUIET_MS) ? t("agent_quiet") : ""].filter(Boolean);
   if (meta.getAttribute("data-text") !== bits.join("|")) {
     meta.setAttribute("data-text", bits.join("|"));
-    meta.replaceChildren(...bits.map((bit) => said("span", bit)));
+    meta.replaceChildren(...bits.map((bit) => el("span", "", {}, said("bdi", bit))));
   }
   show(meta, bits.length);
   // tasks: the current one first, then the agent's other late ones, three at most
