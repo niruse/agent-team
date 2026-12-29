@@ -1,6 +1,6 @@
 // Drives the 3D office in headless Chromium for tests/test_office_browser.py.
 // usage: node office.js <base url> <steps as JSON>   -> prints {"snaps": {...}, "console": [...], "failed": [...]}
-// Environment: VIEWPORT=390x844, SCHEME=light|dark, REDUCED=1 (prefers-reduced-motion), NOWEBGL=1, TOUCH=1.
+// Environment: DPR=3 (a phone's pixels), VIEWPORT=390x844, SCHEME=light|dark, REDUCED=1 (prefers-reduced-motion), NOWEBGL=1, TOUCH=1.
 const path = process.env.PLAYWRIGHT_PATH || 'playwright';
 const engine = require(path)[process.env.ENGINE || 'chromium'];       // chromium, or webkit (the iPhone's engine) when it is installed
 
@@ -78,6 +78,7 @@ async function snapshot(page, requests) {
   const context = await browser.newContext({
     viewport: { width, height }, colorScheme: process.env.SCHEME || 'light', locale: 'he-IL',
     reducedMotion: process.env.REDUCED === '1' ? 'reduce' : 'no-preference', hasTouch: process.env.TOUCH === '1',
+    ...(process.env.DPR ? { deviceScaleFactor: Number(process.env.DPR), isMobile: true } : {}),       // DPR=3: a phone's pixel density
   });
   const page = await context.newPage();
   const out = { snaps: {}, console: [], failed: [] };

@@ -793,3 +793,83 @@ Answer: yes, with that one reservation.
 9. **Screen readers**; contrast of name tags and joystick marks.
 
 Also not checked, not touched by the user: the README line by line; real Google Drive; a real deployment.
+
+# Ninth review (T-026): the iPhone hold, the blocked floor, and the five lows
+
+- Date: 2026-12-29. Reviewer: `tester`. Commits `29abc3a`, `a1a756b`, `e378bab`, `90ad552`, against the live `c955fb5`.
+- Engines: Chromium build 1243 and WebKit build 2359 (Playwright 1.63.0), iPhone 13 profile. No real phone.
+
+## Verdict
+
+- **Chromium: PASS WITH LOWS, and two mediums (Z1, Z2).**
+- **WebKit: PASS WITH LOWS, and the same two mediums.** The opening picture (Z3) is not settled.
+
+Neither medium holds the release: Z2 is much worse in the live version, and Z1 was seen only with made events. Both should be the next fix. The rule 16 list at the end is for the operator to accept.
+
+## The suite
+
+On `90ad552`, both engines, every check required: **608 passed, 2 failed** in 32:14. My own browser scripts were loading the machine at the time. There has been no fully green full run on this commit. The two failures, run again alone:
+
+- the looking joystick (Chromium, -1.2 against a limit of -1.224): passed 4 of 4. A timing limit missed under load.
+- the page over time (Chromium): failed 1 of 4, then passed 2 of 2. In the full run the error was "socket hang up" on the test's own control request, not on the page; the error of the second failure was not kept. A flaky test (Z4).
+
+## A. The held joystick
+
+- By reading and by computed style: the scene, both sticks and their words, the buttons, the notices line and the question are not selectable in either engine. Names, signs and bubbles are drawn, not text. What a finger can still select on the scene: the text of an opened notice, in WebKit. Text in the card can still be selected, as it should.
+- The touch listeners are not passive, and the first touch is really prevented in both engines. A real Chromium touch starting on the word moved the visitor 2.2 m; after a real cancel it stood still.
+- The stick rests after a lift, a cancel, and a second finger with either lifting first. It does not rest when no end arrives: Z1.
+- The scene itself has no touch-start prevention, so the phone's magnifier may still appear there. This cannot be checked here.
+
+## B. The blocked floor
+
+- Reproduced on `c955fb5` (4 employees, Chromium): the stick reached 7 of 12 places and stopped on open floor, at the edge of an invisible box around each department.
+- Fixed, against my own map drawn from the spec. By the stick alone: Chromium 12/12, 22/22 and 21/21 places with 4, 12 and 28 employees; WebKit 12/12 with 4. In 45 random pushes on each board nothing stopped at open floor, and no sampled position was inside anything drawn. WebKit with 12 and 28 was not walked by me; the suite covers it.
+- Standing people can be walked through; the spec says so.
+
+## Defects
+
+**Medium**
+
+- **Z1. A stick can stay pushed.** `app/static/office.js`, `makeStick` and the `visibilitychange` listener. If the end of a touch never arrives (for example the page is hidden during a hold), the visitor walks on alone at about 3 m a second. A new press and lift does not free it, because the old finger is still remembered; a reload or a change of movement mode does. The live version recovered at the next press, so this is a step back. Both engines, made events; whether a real phone loses the end is unknown. Reproduce: send `touchstart`, `pointerdown` and a move to the stick, send no end, then press and lift again. Fix: rest both sticks when the page is hidden, on `pagehide` and on `blur`, and let a new first touch take over.
+- **Z2. Visiting an employee can leave the visitor stuck.** `visit()` lands 2.5 m in front without asking whether the spot is free. In a department of five or more, a second-row chair stands there, and none of eight directions moves. 28 employees, Chromium at a steady 60 frames: 3 of 4 employees tried. Free with 4 and 12. Live, with 4 employees: 3 of 3 stuck, which may be part of the operator's "I cannot walk". The CEO room button gets out. Slow frames hide it. Fix: land on the nearest free spot, with a test over every employee at steady frames.
+
+**Not settled**
+
+- **Z3. WebKit's opening view may be empty for some seconds.** Untouched, screenshots show only the buttons until about 8 seconds after opening; one more drawn frame fills it. The live version does exactly the same, so it is not new. It may be the screenshot tool. The operator can tell in one look: is the office there as soon as the page opens? Drawing a second frame after the first would be a cheap safeguard.
+
+**Low**
+
+- **Z4.** The page-over-time test is flaky (above). Possibly the control request reuses a connection the server closes after five idle seconds; not proven.
+- **Z5.** Section 16 of `docs/office-spec.md` does not say clearly that it is not built. It says "is built in three steps" and "this section holds". One line at its top is enough: planned, not built.
+- **Z6.** At the entrance the lower "הנהלה" sign hides the people standing in the meeting hall, and their names float above it.
+
+## The five lows of the eighth review
+
+All fixed, in both engines. Y1: the list says how many are below, and the tiles start under the buttons. Y2: the sheet is dimmed while it takes no press. Y3: the zoom is 4.0 times and returns to the opening size. Y4: second taps at 450, 600 and 800 ms stay at eye level. Y5: Chromium 1243 is recorded. The lower signs are readable and clear of the buttons (18 to 30 px).
+
+**Correction to the eighth review:** the "about thirty times" in Y3 was an error of my measure, which projected the plan's corners and exaggerates close up. The low itself was real, the number was not.
+
+## Regressions
+
+The ten journeys pass as before (4 again not exactly as written). Second taps at 450, 700 and 1000 ms and triple taps on the CEO room button end in the room with the list, both engines.
+
+## Rule 17
+
+The new office browser tests on the code of `c955fb5`: 35 failed, 35 passed. The hold on the stick, the operator's blocked spot (by stick and by tap) and Y1 to Y4 all fail there. "What stops the visitor is what is drawn" fails only because the old page lacks the test handle; acceptable, since the operator's spot fails by its own assertion. The passing cases are places that were already reachable, and guards. Z1 and Z2 have no test yet.
+
+## Documents and private data
+
+31 role files, matching the counts and lists. The expert advisor only advises and does not replace a reviewer; reverse engineering is limited to owned or permitted things; the architect's wider role and the models table contradict none of the 17 rules. 82 objects in the four commits: nothing private. The repository has nothing unreachable, no stash, and neutral names on every commit.
+
+## Not checked, and the user touches it (rule 16)
+
+1. **A real iPhone**: a long press on both sticks, selection, the magnifier on the scene, and Z3.
+2. **Whether a real phone loses the end of a touch** (Z1): a call, a notification or the home gesture during a hold.
+3. **Real finger drags and pinches in WebKit.**
+4. **The single press of the CEO room button on the operator's phone.**
+5. **The browser's bars, the home indicator and the notch.**
+6. **Both joysticks with two real thumbs.**
+7. **Journey 4 exactly as written.**
+8. **A phone on its side**, and screens narrower than 390 px.
+9. **Frame rate, heat and battery**, and coming back from the background.
+10. **Screen readers**, and contrast.

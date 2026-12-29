@@ -431,6 +431,8 @@ Each is walked end to end by touch at 390x844 by one test (`test_journey_*` in `
 
 ## 16. Look
 
+**Planned, not built.** This section is a design for a later task; the office today looks and behaves as the other sections say.
+
 A redesign of how the office looks. Nothing here changes the data, the strings, the controls, the labels' behaviour or the user journeys of section 15. Where this section differs from sections 0, 2, 4 and 9 on colour, shape, light and shadow, this section holds. It is built in three steps (16.9), each shippable on its own.
 
 ### 16.1 Direction
@@ -654,3 +656,11 @@ The operator has already reported places he could not pass. The rule for everyth
 ### 16.11 Not in this look
 
 No ceiling, ceiling lamps or roof; no rugs, pictures, clocks, whiteboard writing or logos; no real shadows, reflections, bloom or fog; no day-and-night clock (the scheme follows the device's light or dark setting only); no animated doors, steam, screens with moving content or swaying plants; no faces beyond the eyes; no per-person looks beyond the picks above.
+
+## 17. Changes after the ninth review
+
+- **A stick never stays pushed** (Z1). Both go to rest when the page is hidden, left or loses the focus. A finger that is no longer on the screen is let go at the next touch anywhere, and a new first finger takes over a stick whose last touch never reported its end.
+- **A jump ends where one can stand and walk away** (Z2): the wanted spot when it is free and has a way to the entrance, otherwise the nearest one that is and does, at least 1.4 m from the person visited. This holds for visiting an employee and for going down from above.
+- **The first picture is drawn again** (Z3). WebKit did not show the picture that was drawn in the moment its canvas appeared, and the office stayed empty until the next refresh of the data. It is now drawn again in the next frame, after 0.25 and 1 second, and when the page and its fonts are ready.
+- **A sign does not hide a head** (Z6): at eye level it moves up from in front of the people, as it does from their labels.
+- **The scene stops the browser's own answer to a touch** (an iPhone's magnifier); taps and drags are pointer events and are not affected.
