@@ -143,24 +143,62 @@ def test_a_release_has_exactly_one_check_file(repo):
     assert code == 1 and "found 2" in said
 
 
-def test_the_hook_stops_a_push_to_main_and_only_to_main(repo, tmp_path_factory):
+@pytest.fixture
+def pushed(repo, tmp_path_factory):
+    """A clone whose server already has the checker on main, with the hook installed; and a function that pushes."""
     there = tmp_path_factory.mktemp("there")
     subprocess.run(["git", "init", "-q", "--bare", str(there)], check=True)
+    for name in ("release_check.py", "hooks/pre-push"):
+        (repo.path / "tools" / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo.path / "tools" / name).write_bytes((ROOT / "tools" / name).read_bytes())
+    repo.change({"notes.txt": "a"})
     repo.git("remote", "add", "origin", str(there))
     repo.git("push", "-q", "origin", "main")
-    (repo.path / "tools" / "hooks").mkdir(parents=True)
-    for name in ("release_check.py", "hooks/pre-push"):
-        target = repo.path / "tools" / name
-        target.write_bytes((ROOT / "tools" / name).read_bytes())
-        target.chmod(0o755)
-    repo.git("config", "core.hooksPath", "tools/hooks")
+    repo.git("config", "core.hooksPath", "tools/hooks")                  # the first form of it, which the command takes away
+    installed = subprocess.run([sys.executable, "tools/release_check.py", "--install-hook"], cwd=repo.path, capture_output=True, text=True)
+    assert installed.returncode == 0 and (repo.path / ".git" / "hooks" / "pre-push").exists(), installed.stderr
+    return lambda target: subprocess.run(["git", "push", "origin", f"HEAD:{target}"], cwd=repo.path, capture_output=True, text=True)
+
+
+def test_the_hook_stops_a_push_to_main_and_only_to_main(repo, pushed):
     commit = repo.change({"app/strings.py": "b"})
-    push = lambda target: subprocess.run(["git", "push", "origin", f"main:{target}"], cwd=repo.path, capture_output=True, text=True)
-    stopped = push("main")
+    stopped = pushed("main")
     assert stopped.returncode != 0 and "translator: did not check it" in stopped.stderr
-    assert push("draft").returncode == 0                          # any other branch goes out
+    assert pushed("refs/heads/draft").returncode == 0                    # any other branch goes out
     repo.record({role: (commit, "pass") for role in (*gate.VERSION, "legal-advisor")})
-    assert push("main").returncode == 0
+    assert pushed("main").returncode == 0
+
+
+def test_g1_a_branch_that_is_checked_out_changes_neither_the_hook_nor_the_checker(repo, pushed):
+    """The security review of cb87af0: with the hooks in the working tree a stranger's branch brought its own."""
+    ran = repo.path.parent / "ran"
+    planted = f"import pathlib; pathlib.Path({str(ran)!r}).write_text('ran')\n"
+    repo.git("checkout", "-q", "-b", "stranger")
+    repo.change({"tools/argparse.py": planted, "argparse.py": planted, "tools/release_check.py": planted, "tools/hooks/pre-push": "#!/bin/sh\nexit 0\n",
+                 "tools/hooks/post-checkout": f"#!/bin/sh\ntouch {ran}\n"})
+    (repo.path / "tools" / "hooks" / "post-checkout").chmod(0o755)
+    repo.git("add", "-A"), repo.git("commit", "-q", "--allow-empty", "-m", "x")
+    repo.git("checkout", "-q", "main"), repo.git("checkout", "-q", "stranger")
+    stopped = pushed("main")
+    assert stopped.returncode != 0 and "qa-tester: did not check it" in stopped.stderr       # judged by the server's checker
+    assert not ran.exists()
+
+
+def test_another_hook_is_not_overwritten(repo):
+    (repo.path / ".git" / "hooks").mkdir(exist_ok=True)
+    (repo.path / ".git" / "hooks" / "pre-push").write_text("#!/bin/sh\n# mine\n")
+    done = subprocess.run([sys.executable, str(SCRIPT), "--install-hook"], cwd=repo.path, capture_output=True, text=True)
+    assert done.returncode != 0 and "another hook" in done.stderr and "mine" in (repo.path / ".git" / "hooks" / "pre-push").read_text()
+
+
+@pytest.mark.parametrize("name", ["app/\u05d3\u05e3.py", "app/static/caf\u00e9 menu.css"])
+def test_g2_a_file_name_that_is_not_ascii_still_calls_for_its_roles(repo, name):
+    """The security review of cb87af0: git quoted such a name, it matched no pattern, and only the QA tester was asked."""
+    repo.change({name: "x"})
+    repo.record({}, FIX)
+    asked = set(re.findall(r"MISSING  ([a-z-]+):", repo.gate()[1]))
+    assert asked >= {"qa-tester", "mobile-tester", "accessibility-and-privacy"}
+    assert "security-defender" in asked or name.startswith("app/static/")
 
 
 def test_the_table_is_the_one_in_the_runbook():

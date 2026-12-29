@@ -4,7 +4,9 @@
     python3 tools/release_check.py                      # what is on origin/main against HEAD
     python3 tools/release_check.py --base A --commit B
 
-It runs before every push to main (tools/hooks/pre-push). It is a guard against forgetting, not a security
+    python3 tools/release_check.py --install-hook       # once in a clone
+
+It runs before every push to main (tools/hooks/pre-push, copied into .git/hooks). It is a guard against forgetting, not a security
 barrier: it believes what the check file says, and `git push --no-verify` goes round it.
 
 The check file: one per release, docs/checks/<name>.md, added in the release itself.
@@ -28,6 +30,7 @@ import re
 import subprocess
 import sys
 from fnmatch import fnmatch
+from pathlib import Path
 
 SCREENS = ("app/static/*", "app/templates/*")
 TEXTS = ("app/strings.py", "app/team.py", "app/sources.py", "app/templates/*")
@@ -68,8 +71,14 @@ def matching(files: list[str], patterns) -> list[str]:
     return [name for name in files if any(fnmatch(name, pattern) for pattern in patterns)]
 
 
+def names(*args: str) -> list[str]:
+    """File names exactly as they are. Without -z git puts names that are not plain ASCII in quotes and escapes, and
+    a file with such a name matched no line of the table."""
+    return [name for name in git("diff", "--name-only", "-z", *args).split("\0") if name]
+
+
 def changed(base: str, commit: str) -> list[str]:
-    files = git("diff", "--name-only", "--no-renames", base, commit).splitlines()
+    files = names("--no-renames", base, commit)
     return [name for name in files if not matching([name], RECORDS)]
 
 
@@ -96,11 +105,10 @@ def required(files: list[str], kind: str) -> list[str]:
 
 def read_record(base: str, commit: str) -> tuple[str, dict[str, tuple[str, str]], list[str]]:
     """(kind, {role: (commit, verdict)}, what is wrong with the file)."""
-    names = [name for name in git("diff", "--name-only", "--diff-filter=AM", base, commit, "--", "docs/checks").splitlines()
-             if name.endswith(".md") and not name.endswith("/README.md")]
-    if len(names) != 1:
-        return "version", {}, [f"one check file is needed in docs/checks/, found {len(names)}"]
-    text = git("show", f"{commit}:{names[0]}")
+    records = [name for name in names("--diff-filter=AM", base, commit, "--", "docs/checks") if name.endswith(".md") and not name.endswith("/README.md")]
+    if len(records) != 1:
+        return "version", {}, [f"one check file is needed in docs/checks/, found {len(records)}"]
+    text = git("show", f"{commit}:{records[0]}")
     field = lambda name: (re.search(rf"^- {name}:\s*(.*\S)", text, flags=re.MULTILINE) or [None, ""])[1]
     kind, wrong = field("Kind").lower() or "version", []
     if kind not in ("fix", "version"):
@@ -154,11 +162,29 @@ def check(base: str, commit: str) -> tuple[bool, list[str]]:
     return not faults, lines
 
 
+def install_hook() -> str:
+    """Copies the hook into the clone's own .git/hooks. A hook that git takes from the working tree would change with
+    every branch that is checked out, a stranger's branch included."""
+    source = (Path(__file__).resolve().parent / "hooks" / "pre-push").read_bytes()
+    subprocess.run(["git", "config", "--local", "--unset-all", "core.hooksPath"], capture_output=True)
+    target = Path(git("rev-parse", "--git-path", "hooks").strip()) / "pre-push"
+    if target.exists() and b"release check" not in target.read_bytes():
+        raise SystemExit(f"release check: {target} is another hook; nothing was changed")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(source)
+    target.chmod(0o755)
+    return f"release check: the hook is in {target}"
+
+
 def main() -> int:
     options = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     options.add_argument("--base", default="origin/main")
     options.add_argument("--commit", default="HEAD")
+    options.add_argument("--install-hook", action="store_true")
     given = options.parse_args()
+    if given.install_hook:
+        print(install_hook())
+        return 0
     good, lines = check(given.base, given.commit)
     print("release check: " + ("in order" if good else "STOPPED"), *lines, sep="\n  ")
     return 0 if good else 1

@@ -297,16 +297,20 @@ The free plan sleeps after a while without visits; the first load after that is 
 
 ## Release
 
-Before a push to `main` a hook looks at what changed and at who checked it. Switch it on once in a clone:
+Before a push to `main` a hook looks at what changed and at who checked it. Put it in place once in a clone, from
+`main` itself:
 
 ```bash
-git config core.hooksPath tools/hooks
+python3 tools/release_check.py --install-hook
 ```
 
 The release adds one file in `docs/checks/` that says which role checked which commit ([the form](docs/checks/README.md)).
 A version needs every checking role; a small fix, declared as one with its reason, needs the QA tester and the
 roles its files call for (`team/runbook.md`, step 7); documentation only needs none. To ask without pushing:
-`python3 tools/release_check.py`. **It is a guard against forgetting, not a security barrier:** it believes what the
+`python3 tools/release_check.py`. The hook is a copy in `.git/hooks` and runs the checker that is on the server's
+`main`, so a branch that is checked out cannot change either (a new table takes effect one release later). In a
+clone that still has the old setting `core.hooksPath tools/hooks`, do not check out a stranger's branch before running
+the command above: git would run that branch's files. **It is a guard against forgetting, not a security barrier:** it believes what the
 file says, and `git push --no-verify` goes round it.
 
 ## Roll back (one action)

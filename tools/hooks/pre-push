@@ -1,11 +1,20 @@
 #!/bin/sh
 # Before a push to main: was the release checked by every role that has to? (tools/release_check.py)
-# Switched on once in a clone:  git config core.hooksPath tools/hooks
+# Put in place once in a clone:  python3 tools/release_check.py --install-hook
+# It lives in .git/hooks, and it runs the checker that is on the server's main now, not the one of the
+# branch that happens to be checked out; -I keeps Python from loading anything out of the working tree.
 none=0000000000000000000000000000000000000000
 while read -r _ commit target before; do
   [ "$target" = refs/heads/main ] || continue
   if [ "$commit" = "$none" ]; then echo "release check: main is not to be deleted" >&2; exit 1; fi
-  if [ "$before" = "$none" ]; then before=4b825dc642cb6eb9a060e54bf8d69288fbee4904; fi       # an empty main: compare with nothing
-  python3 "$(git rev-parse --show-toplevel)/tools/release_check.py" --base "$before" --commit "$commit" >&2 || exit 1
+  if [ "$before" = "$none" ]; then echo "release check: the server has no main yet, so there is no checker to trust" >&2; exit 1; fi
+  place=$(mktemp -d) || exit 1
+  if ! git show "$before:tools/release_check.py" > "$place/release_check.py" 2>/dev/null; then
+    rm -rf "$place"; echo "release check: no checker found on the server's main; run git fetch and try again" >&2; exit 1
+  fi
+  python3 -I "$place/release_check.py" --base "$before" --commit "$commit" >&2
+  verdict=$?
+  rm -rf "$place"
+  [ "$verdict" = 0 ] || exit 1
 done
 exit 0
