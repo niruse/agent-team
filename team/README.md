@@ -23,7 +23,7 @@ Three things hold the rest together:
 
 - **Who builds never approves their own work.** Every card has a reviewer who did not write it and
   did not watch it being made.
-- **The rules are not negotiable.** `rules.md` lists nineteen rules, each with a yes/no check. Only
+- **The rules are not negotiable.** `rules.md` lists twenty rules, each with a yes/no check. Only
   the operator changes them.
 - **The team stops for the operator** before deploying to production, pushing to the public
   repository, deleting data, spending money or contacting a human being. Only a row the operator put
@@ -47,7 +47,7 @@ Three things hold the rest together:
 
 | File | What it holds |
 |---|---|
-| `rules.md` | The nineteen mandatory rules with their checks and checkers; when to stop for the operator; estimates and deadlines. |
+| `rules.md` | The twenty mandatory rules with their checks and checkers; when to stop for the operator; estimates and deadlines. |
 | `design-rules.md` | The design rules every screen passes before it ships. |
 | `board-format.md` | The board: folders, the JSON of an agent and of a task, who may write what and when. |
 | `decisions.md` | What counts as a decision, how the arena decides it, when to consult the expert advisor, and the decisions recorded so far. |

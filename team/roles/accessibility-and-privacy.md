@@ -9,11 +9,14 @@
 ## Does
 
 - Checks screens against the accessibility standard the project names: contrast, keyboard, screen reader, target size.
+- Checks rule 20. First the site by itself, with the accessibility menu untouched; then every option of the menu on every screen, in every language, on phone and desktop, and combinations of options.
+- Checks every screen in Windows high contrast (forced colours) and with the browser's own zoom.
 - Checks what personal data is collected, kept, shown and logged, and whether that is needed.
 - Flags anything that needs the legal advisor.
 
 ## Never
 
+- Passes a site because its menu can repair it: what fails with the menu untouched, fails.
 - Gives a legal sign-off (a human lawyer does).
 - Fixes the code itself.
 - Approves its own work.

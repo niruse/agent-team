@@ -30,6 +30,25 @@ behind. Aim: WCAG 2.2 AA, plus the local standard the project names (in Israel: 
 | A15 | Page language, direction and title are right on every page, error and sign-in pages included; an error says what to do next. | Open each error page in each language. | Report |
 | A16 | An automated scanner (such as axe-core) finds 0 WCAG A and AA violations. | Run it on every page and open sheet, if it is approved and installed. | Block on a violation; "not run" if missing |
 | A17 | A person has used the main journey with a real screen reader and a real phone. | Record who, which reader, which device, when. | "Not checked": rule 16 |
+| A18 | In Windows high contrast (forced colours) every text, control, focus mark, state and icon is still seen, and a canvas has its plain-page equal. | Emulate forced colours in an engine that supports it, with a dark and a light theme, on every page and open sheet; look at the screenshots. Record whether it was also seen on a real Windows machine. | Block; seen only by emulation is written so |
+| A19 | With the browser's own zoom at 200% and 400%, everything can be read and used, with no sideways scroll except where the content needs two dimensions. | Zoom the browser itself, on a desktop window 1280 px wide, on every page and open sheet. Larger text or a narrow window is not the same check. | Block; "not run" if only imitated |
+
+## The accessibility menu (rule 20)
+
+The menu is an addition. Do lines A1 to A19 first, **with the menu untouched**: a "no" there is not
+repaired by an option in the menu.
+
+| # | Check | How | If not |
+|---|---|---|---|
+| M1 | The site has the menu, on every page people use, error and sign-in pages included. | Open every page in every language. | Block. A site from before the rule gets it in its next version; until then the report says "no menu yet" |
+| M2 | It offers at least text size, contrast, spacing and stopping motion. | Read the list of options. | Block |
+| M3 | The menu itself passes A1 to A9: reached early by keyboard, named, with its state read out, and usable by touch at 320 px. | Run those lines on the open menu. | Block |
+| M4 | Every option does what its name says on every screen, on a canvas too or on its plain-page equal. | Each option alone, on every page and open sheet, in every language, on phone and desktop: compare before and after. | Block |
+| M5 | No option breaks a screen: nothing cut, covered or unreadable, and no control lost. | In the same runs, repeat A6, A8 and A9. | Block |
+| M6 | Options work together. | Every pair of options, and all of them at their strongest, on every page; at 320 px and 1280 px, in every language. Write down which combinations were run. | Block if information or a task is lost, otherwise report |
+| M7 | The menu respects the person's own settings: reduced motion, forced colours, text size and zoom keep working with it, and no option undoes them. | Turn on each system setting, then each option. | Block |
+| M8 | A choice stays on the next page and the next visit, and one action resets everything. | Choose, move, reload, reset. | Report; block if there is no way back |
+| M9 | The menu sends nothing out and tells nobody what was chosen. If the choice is kept, it is kept in the visitor's browser and the privacy page says so. | P1 and P2 with the menu in use. | Block |
 
 ## Privacy
 
