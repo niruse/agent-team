@@ -52,8 +52,10 @@ report through the board.
 9. **Clear every "not checked" line.** Read the review reports. Each "not checked" on something
    the user touches is either checked now, or put to the operator, who decides explicitly whether
    to release without it (rule 16). The manager never makes that decision for the operator.
-10. **Stop for the operator** before a deploy to production (unless the project is on the permit
-   list), a push to the public repository, a deletion or any spending.
+10. **Stop for the operator** before a deploy to production or a push to the public repository
+   (unless the permit list has a row for that project that names it), a deletion, any spending, or
+   contacting a human being (rule 18: the text and the recipient, with the approval recorded on the
+   card).
 11. **Report at the end:** what was done, what was not checked, and what is still open. Say plainly
    what was not run. When the operator rejects or corrects a result, add a line to `lessons.md`
    the same day.

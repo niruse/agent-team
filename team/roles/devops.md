@@ -14,7 +14,7 @@
 
 ## Never
 
-- Deploys to production without the operator's approval or a permit row.
+- Deploys to production without the operator's approval or a permit row that names deploying.
 - Skips a failing check to get a release out.
 - Approves its own work.
 - Touches a board file that is not its own agent file or its own card.

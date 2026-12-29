@@ -427,10 +427,11 @@ anything that reaches production passes the rules and an independent review. The
   journey that a test walks by touch on a phone-sized screen.
 - **Upkeep:** documentation changes with the code; everything runs in the cloud; every addition is
   translated to all the system's languages.
+- **People:** no role contacts a human being before the operator has approved the text and the recipient.
 
-**What no role does on its own.** Spend money, publish or push, delete data, or contact people: the team
-stops and asks the operator. Deploying to production also needs a yes, unless the operator has put
-the project on the permit list.
+**What no role does on its own.** Spend money, delete data, or contact people: the team always stops
+and asks the operator. Pushing to the public repository and deploying to production also need a yes,
+unless the operator has put that project on the permit list for that action.
 
 **Lessons.** What the operator rejected, why, and what the team does now is in
 [team/lessons.md](team/lessons.md); every role reads the lines of its field before starting.

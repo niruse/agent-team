@@ -9,6 +9,26 @@ Source: the series "How to unslop your UI" by gokhan. Rules 1 to 10 follow part 
 https://news.sulat.com/2026/12/26/unslop-your-ui/ (26 December 2026). Rules 11 to 18 come from a
 summary of parts 2 and 3 and are **not yet verified against the original**.
 
+## How a design starts
+
+Every visual design starts from a concept image made with an image model. Small fixes need no image.
+
+1. The **designer** writes the request for the image.
+2. The **manager** has the image made with the operator's image tool. An example is Gemini, through the
+   operator's own browser and subscription; any image model can take its place. If the tool is not
+   reachable, the manager tells the operator.
+3. The **operator** can ask for changes before anything is built.
+4. The **designer** turns the image into a spec.
+5. The **tester** compares the built result with the image and with the design rules below.
+
+Limits:
+
+- The image never overrides the rules on accessibility, legibility or performance, or the design rules
+  below.
+- No private data, no real board data and no screenshot of it goes into a request.
+- No brand or existing character is imitated.
+- The image itself stays out of the repository.
+
 ## From part 1
 
 1. **No coloured stripe** down the side of a card or row. A colour that carries meaning is also

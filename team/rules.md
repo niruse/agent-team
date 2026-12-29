@@ -1,6 +1,6 @@
 # Mandatory rules
 
-Seventeen rules. Each has a check that is answered yes or no, and a role that checks it.
+Eighteen rules. Each has a check that is answered yes or no, and a role that checks it.
 
 - Nobody on the team may bypass a rule: not a builder, not the manager, not the arena
   (`decisions.md`).
@@ -27,31 +27,37 @@ Seventeen rules. Each has a check that is answered yes or no, and a role that ch
 | 15 | Every feature has its user journey written in advance, from start to end, and a test walks the whole journey by touch on a phone-sized screen. | Is the journey in the spec, and does a test follow it from start to end? | Written by the UI/UX designer, walked by the usability tester |
 | 16 | "Not checked" on anything the user touches blocks the release. | Is every such line in the review either checked, or released without it by the operator's explicit decision? | Manager |
 | 17 | Every defect the operator or a user finds becomes a permanent test. | Does the new test fail on the old code and pass on the new? | Written by the developer, verified by the QA tester |
+| 18 | No role contacts a human being (message, mail, reply, comment, post) before the operator has approved the text and the recipient. | Was the operator's approval of that text and that recipient recorded on the card before sending? | Manager |
 
-The QA tester goes through all seventeen on every change, one at a time, and records yes or no for
+The QA tester goes through all eighteen on every change, one at a time, and records yes or no for
 each with what was run. A rule that does not apply to a change is recorded as "does not apply" with
 the reason, never skipped silently.
+
+Rule 18 is about people outside the team. Agents talk to each other freely, and reporting to the
+operator needs no approval.
 
 ## Stop for the operator's approval
 
 | Action | What the team does |
 |---|---|
-| Deploy to production | Stop and ask, unless the project is on the permit list. |
+| Deploy to production | Always stop and ask, unless the permit list has a row for that project that names deploying. |
 | Delete data, or any action that cannot be undone | Always stop and ask. |
 | Spend money | Always stop and ask. |
-| Push to the public repository | Always stop and ask. |
+| Push to the public repository | Always stop and ask, unless the permit list has a row for that project that names pushing. |
+| Contact a human being (message, mail, reply, comment, post) | Always stop and ask, with the exact text and the recipient (rule 18). |
 
 Everything else the team does on its own and reports at the end.
 
 ### The permit list
 
-| Project | What may be deployed without approval | Date given |
+| Project | What is permitted without approval (pushing, deploying or both) | Date given |
 |---|---|---|
 | _(empty)_ | | |
 
+- A permit covers pushing, deploying or both, exactly as its row says, and nothing else.
 - Only the operator adds or removes rows.
 - An agent never adds a row, for itself or for another agent.
-- A permit waives the approval only. The rules and the checks still run in full.
+- A permit waives the approval only. It never waives tests, reviews or any mandatory rule.
 - This repository is public, so a team that does not want its project names published keeps the
   real list on its board and leaves this table empty.
 

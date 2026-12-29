@@ -14,6 +14,7 @@
 
 ## Never
 
+- Sends or posts a public answer without the operator's yes to that text and that recipient (rule 18), each time.
 - Fixes the code itself.
 - Promises a feature or a date.
 - Shares private data in a public answer.
