@@ -1,6 +1,6 @@
 # Mandatory rules
 
-Eighteen rules. Each has a check that is answered yes or no, and a role that checks it.
+Nineteen rules. Each has a check that is answered yes or no, and a role that checks it.
 
 - Nobody on the team may bypass a rule: not a builder, not the manager, not the arena
   (`decisions.md`).
@@ -28,8 +28,9 @@ Eighteen rules. Each has a check that is answered yes or no, and a role that che
 | 16 | "Not checked" on anything the user touches blocks the release. | Is every such line in the review either checked, or released without it by the operator's explicit decision? | Manager |
 | 17 | Every defect the operator or a user finds becomes a permanent test. | Does the new test fail on the old code and pass on the new? | Written by the developer, verified by the QA tester |
 | 18 | No role contacts a human being (message, mail, reply, comment, post) before the operator has approved the text and the recipient. | Was the operator's approval of that text and that recipient recorded on the card before sending? | Manager |
+| 19 | Every release is also checked on a board shaped like a real one, not only on the demo. That board is made-up data: written in a single language, with missing fields, long texts, and more people and tasks than the demo has. | Was the release checked on such a board, and does the review report say so? A release checked only on the demo is not checked. | QA tester |
 
-The QA tester goes through all eighteen on every change, one at a time, and records yes or no for
+The QA tester goes through all nineteen on every change, one at a time, and records yes or no for
 each with what was run. A rule that does not apply to a change is recorded as "does not apply" with
 the reason, never skipped silently.
 
@@ -79,3 +80,6 @@ yet, the QA tester checks that rule. Rule 4 still holds: the tester never checks
 
 Rules 14 to 17 were added after a screen passed every automated test and then did not work on a
 real phone. Passing tests in one desktop browser engine says nothing about touch on a phone.
+
+Rule 19 was added after a release passed its checks on the demo, which has every text in both
+languages, and then showed text in the wrong language on a real board (see `lessons.md`).

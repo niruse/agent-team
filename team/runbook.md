@@ -51,9 +51,22 @@ report through the board.
    | Screens or personal data | Accessibility and privacy |
    | Input, sign-in or secrets | Security defender |
 
-   A change that touches several gets all of them. The report names each role that ran and what it
-   ran on. A role that was not run is written down as "not checked" (rule 16), never assumed; if the
-   QA tester did the check in its place, the report says so.
+   A change that touches several gets all of them. Every release is also checked on a made-up board
+   shaped like a real one, not only on the demo (rule 19).
+
+   **This is an obligation of the manager, not a list to choose from:**
+
+   - When the task is planned (step 4), the manager reads the table and **starts every role the change
+     needs**, without asking the operator and without waiting to be told.
+   - Roles that shape the work (for example the architect and the designer) start at the beginning.
+     Roles that check it start before the release.
+   - The task's card names all of them from the first minute.
+   - A small task gets the roles the table asks for, and no more.
+   - The report names each role that ran and what it ran on. A role that was not run is written down
+     as "not checked" (rule 16), never assumed. If the QA tester did the check in its place, the
+     report says so, and the role still counts as not run.
+   - **A release whose required role did not run does not ship**, unless the operator is told which
+     role is missing and says to release without it.
 8. **Run fix rounds until the reviewer passes it.** Returned work goes back to its owner with what
    failed. The reviewer checks again. The manager does not overrule the reviewer. A defect found by
    the operator or a user is fixed together with a test that fails on the old code and passes on

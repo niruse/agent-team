@@ -420,7 +420,8 @@ anything that reaches production passes the rules and an independent review. The
 - **Code:** every feature has an on/off switch; no code without passing tests; nothing that works is
   broken; no error is swallowed; every change can be rolled back in one action.
 - **Review:** the reviewer is never the author; "not checked" on anything the user touches blocks the
-  release; every defect a person finds becomes a permanent test.
+  release; every defect a person finds becomes a permanent test; every release is also checked on a
+  made-up board shaped like a real one, not only on the demo.
 - **Security and privacy:** no secrets in code; all outside input is validated; a package enters only
   after a security check, with its version pinned; nothing private enters this repository.
 - **Screens:** tested in two browser engines, one of them WebKit; every feature has a written user
@@ -459,3 +460,6 @@ replace either, with another vendor's model too ([the table](team/README.md#mode
   tests run in two engines, one of them WebKit; every user journey is written down and walked end
   to end by touch by a test; "not checked" on anything the user touches blocks the release; and
   every defect the operator reports becomes a permanent test that fails on the code as it was.
+- One more was added when a release checked only on the demo showed text in the wrong language on a real
+  board (2026-12-29): every release is also checked on a made-up board in a single language, with
+  missing fields, long texts, and more people and tasks than the demo.

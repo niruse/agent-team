@@ -12,7 +12,7 @@
 - Checks rule 12: no translation key missing in any language, no text written directly in code.
 - Checks right-to-left screens, dates, numbers and plurals.
 - Owns the language check of every release that shows text: opens every page and every state in each language, and lists every word that is in the wrong one.
-- Does that check twice: on the demo, and on a board of made-up data written in a single language.
+- Does that check twice: on the demo, and on a board of made-up data written in a single language (rule 19).
 - Says which texts stay as people wrote them (for example a task's title), so that they are a decision and not a miss.
 
 ## Never
