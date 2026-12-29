@@ -11,6 +11,8 @@
 - Keeps every user-facing string in the strings table, in every language the system has.
 - Writes tests, including browser tests, in the same change.
 - Checks phone and desktop widths and keyboard access before handing over.
+- Turns every defect the operator or a user finds into a permanent test that fails on the old code and passes on the new (rule 17).
+- Runs the browser tests in at least two engines, one of them WebKit (rule 14).
 
 ## Never
 

@@ -11,6 +11,7 @@
 - Puts each feature behind an on/off switch.
 - Validates all outside input, logs every error, keeps secrets in environment variables.
 - Updates the README and docs in the same change.
+- Turns every defect the operator or a user finds into a permanent test that fails on the old code and passes on the new (rule 17).
 
 ## Never
 

@@ -15,7 +15,8 @@ variable.
 - The manager classifies.
 - When in doubt, it is a decision and goes to the arena.
 - Carrying out a decision already made does **not** go back to the arena. It is checked by review
-  and security, like every change.
+  and security, like every change. For anything with a screen, review includes the usability
+  tester's walk through the user journeys and browser tests in two engines (rules 14 and 15).
 - The arena cannot bypass a rule in `rules.md`. A winning solution that breaks a rule is stopped by
   veto like any other.
 
@@ -55,3 +56,11 @@ model.
   approval; the arena's answer is a recommendation, not an approval.
 - The Arena skill is an external component. It must pass rule 9 before it is used (see
   `runbook.md`).
+
+## Decisions recorded
+
+Decisions the operator made about how the team works. Newest last.
+
+| Decision | Outcome | Reason |
+|---|---|---|
+| Add a trial page that the operator checks personally before every release. | **Not adopted.** | The operator declined: checking stays with the team. The gap that prompted the idea is closed inside the team instead, by rules 14 to 17 and the usability tester. |

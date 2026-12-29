@@ -11,14 +11,15 @@ can run the same team. The human who owns the team is called **the operator** th
    estimate and a deadline.
 3. **Builders** build: code, design, data, infrastructure, documentation.
 4. **Review** and **security** check the work against the rules. Both have a **veto**: nothing ships
-   that they did not pass.
+   that they did not pass. For anything with a screen, review includes a walk through the user
+   journey by touch on a phone-sized screen, and the browser tests run in two engines.
 5. The manager reports back to the operator: what was done, what was not checked, what is still open.
 
 Three things hold the rest together:
 
 - **Who builds never approves their own work.** Every card has a reviewer who did not write it and
   did not watch it being made.
-- **The rules are not negotiable.** `rules.md` lists thirteen rules, each with a yes/no check. Only
+- **The rules are not negotiable.** `rules.md` lists seventeen rules, each with a yes/no check. Only
   the operator changes them.
 - **The team stops for the operator** before deploying to production, pushing to the public
   repository, deleting data or spending money.
@@ -29,7 +30,8 @@ Three things hold the rest together:
   developer who covers `backend-developer` and `frontend-developer`, `qa-tester` and
   `documentation-writer`. On the board they use the short ids `manager`, `designer`, `developer`,
   `tester` and `writer`.
-- While a checker role is not staffed, the QA tester checks its rule (see `rules.md`).
+- While a checker role is not staffed, the QA tester checks its rule (see `rules.md`). That includes
+  the `usability-tester`, which is defined and not staffed yet.
 - The **arena** in `decisions.md` is planned and not built yet.
 - None of the external components listed in `runbook.md` is installed.
 - An agent is a session that wakes when it is given a task, works to the end and stops. Nobody is
@@ -39,16 +41,16 @@ Three things hold the rest together:
 
 | File | What it holds |
 |---|---|
-| `rules.md` | The thirteen mandatory rules with their checks and checkers; when to stop for the operator; estimates and deadlines. |
+| `rules.md` | The seventeen mandatory rules with their checks and checkers; when to stop for the operator; estimates and deadlines. |
 | `design-rules.md` | The design rules every screen passes before it ships. |
 | `board-format.md` | The board: folders, the JSON of an agent and of a task, who may write what and when. |
-| `decisions.md` | What counts as a decision and how the arena decides it. |
+| `decisions.md` | What counts as a decision, how the arena decides it, and the decisions recorded so far. |
 | `runbook.md` | How a manager session runs the team, step by step; lessons from the first project; external components being considered. |
 | `roles/<id>.md` | One file per role. |
 
 ## Roles
 
-Nine departments, 28 roles. Rank is `manager` for the management and product department and
+Nine departments, 29 roles. Rank is `manager` for the management and product department and
 `worker` for everyone else. Review and security have a veto.
 
 | Department | Roles |
@@ -56,7 +58,7 @@ Nine departments, 28 roles. Rank is `manager` for the management and product dep
 | Management and product | `manager`, `product-manager`, `architect` |
 | Build | `backend-developer`, `frontend-developer`, `ui-ux-designer`, `game-designer`, `database-specialist`, `mobile-developer`, `integrations-specialist` |
 | Infrastructure | `infrastructure-specialist`, `devops`, `sysadmin`, `cloud-specialist`, `network-specialist` |
-| Review (veto) | `qa-tester`, `code-reviewers`, `performance-tester`, `accessibility-and-privacy` |
+| Review (veto) | `qa-tester`, `code-reviewers`, `usability-tester`, `performance-tester`, `accessibility-and-privacy` |
 | Security (veto) | `security-defender`, `penetration-tester`, `vulnerability-researcher` |
 | Support | `documentation-writer`, `support`, `translator` |
 | Legal | `legal-advisor` |
@@ -66,5 +68,5 @@ Nine departments, 28 roles. Rank is `manager` for the management and product dep
 ## If you are a new agent
 
 Read, in this order: `rules.md`, your role file under `roles/`, `board-format.md`, then your card.
-A designer or tester also reads `design-rules.md`. A manager also reads `runbook.md` and
+A designer or tester (QA or usability) also reads `design-rules.md`. A manager also reads `runbook.md` and
 `decisions.md`.

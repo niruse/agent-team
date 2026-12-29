@@ -313,7 +313,11 @@ For page tests: the script exposes one read-only handle, `window.__office`, with
 | `rank_worker` | דרג עובד |
 | `move_setting` | תנועה |
 | `move_tap` | נגיעה במקום |
-| `move_stick` | ג'ויסטיק |
+| `move_stick` | ג'ויסטיקים |
+| `move_ask` | איך לזוז? |
+| `stick_walk` | ג'ויסטיק הליכה |
+| `stick_look` | ג'ויסטיק מבט |
+| `drag_invert` | להפוך את כיוון הגרירה |
 | `tag_late` | באיחור |
 | `notices_count` | {n} הודעות |
 | `office_view_over` | מבט מלמעלה |
@@ -375,3 +379,33 @@ Lessons about 3D walk-throughs with walking figures and phone controls, in gener
 - **The CEO wall on a phone** (U4): the tiles are 8 cm apart, and with a bottom sheet the visitor stands in front of the first two tiles of each row, as far back as keeps exactly those two whole inside the width of the screen (pitch 9 degrees down). The third tile of a row is not in view; the full list is in the sheet right below.
 - **The notices line** (U5): one notice is shown in its own words (cut with an ellipsis where it does not fit); several are shown as `notices_count` ("{n} הודעות") and the first notice's own words, without its opening label.
 - **The opening view frames the whole floor plan** (U6), not only where people are, so no part of the plan is cut. On an upright phone the plan fills the width; about a quarter of the screen above it and below it stays empty, because the plan (30 x 24 m) is wider than the screen is.
+
+## 15. Changes after the operator used it on a real phone (2026-12-29), and the user journeys
+
+What the operator reported from an iPhone, and what the page does now. Sections 5 and 6 are replaced where they differ.
+
+- **Dragging.** At eye level the view turns toward the drag: drag left and the visitor looks left, drag down and the visitor looks down (0.25 degrees per px sideways, 0.2 up and down). From above the plan is held like a map: it moves with the finger, two fingers (or the mouse wheel) zoom, and the plan never leaves the view. A finger and a mouse behave the same way. One setting, `drag_invert` ("להפוך את כיוון הגרירה"), in the movement sheet and remembered on the device, flips both.
+- **Two joysticks** when `move_stick` ("ג'ויסטיקים") is chosen: one walks (up is forward, sideways steps sideways, always relative to where the visitor looks) and one looks (right turns right at 90 degrees a second, up looks up at 40 degrees a second, within the pitch limits; from above it moves over the plan). The walking stick is in the bottom corner where the line starts, the looking stick in the other, both above the bottom buttons.
+- **The question.** On a touch screen, the first time the visitor stands at eye level and while no choice is remembered, one line above the bottom buttons asks `move_ask` ("איך לזוז?") with two buttons, `move_tap` and `move_stick`. The answer is remembered and the line does not come back. The movement button stays.
+- **Tap to walk finds its way.** The walk goes round walls, desks and dividers and through the doors (shortest path over 0.4 m squares, straightened where a straight walk is free); a spot that cannot be stood on is replaced by the nearest free one. While walking the view turns toward where the walk is going, at most 140 degrees a second. Going down from above keeps the direction the plan was seen from; the view button enters at the entrance, facing in.
+- **A tap on a sign** goes to what it names: into the room, or to the department's desks.
+- **A press acts once, and always.** A finger that goes down and up on the same control without moving is a press: if the browser's own click has not come 150 ms later it is sent by the page, and a late one for the same press is dropped. (Right after a quick drag a touch screen can swallow the next tap's click.) A click that began with a finger on the scene never presses anything else: a card opened by a tap on a figure is not closed by the same tap. The two toggles (the view, the CEO room) ignore a second click within 0.4 s.
+- **Labels and signs stay clear of the page's own buttons**, top and bottom: nothing is placed above the bottom edge of the top row or below the top edge of the bottom row. A sign is at most 30 px high.
+- **A bubble is as large as its text** (at most 2 x 0.75 m) and sits over its figure.
+- **The notices line:** one notice shows its short label whole ("מצב הדגמה"); when the row has no room for it, it takes a row of its own. The two notices that share the label "שים לב" show their own words.
+- **The screen wall** is drawn only within 7 m of it at eye level; from further away its tiles are unreadable specks.
+
+### User journeys
+
+Each is walked end to end by touch at 390x844 by one test (`test_journey_*` in `tests/test_office_browser.py`).
+
+1. **Arriving.** The page opens on the whole office from above, everyone in view with a name tag.
+2. **Looking around from above.** Drag: the plan moves with the finger. Two fingers: closer and further. A tap on a figure opens its card; the close button closes it.
+3. **Entering at eye level.** The view button goes down to the entrance, facing in. The question about how to move is answered once. Drag: the visitor looks left and right, up and down. The view button goes back up.
+4. **Walking to a desk.** A tap on the floor walks there, round whatever is in the way; the employee at the desk is in view with a label.
+5. **Opening a figure's card.** A tap on the figure opens its card with its numbers and stays open; the close button, or a tap outside, closes it.
+6. **Going to the CEO room.** The CEO room button takes the visitor there and opens the list; closing the list leaves the visitor in the room in front of the screen wall; the same button goes back to where the visitor stood. A tap on the room's sign, or on its floor, walks in through the door.
+7. **The list.** Everyone, the ones in trouble first, in a sheet that leaves the first tiles of the wall in view.
+8. **A card from the list.** A row opens that employee's card and takes the visitor to them; the CEO room button goes back to the room and the list.
+9. **Changing how to move.** The movement button opens its sheet: joysticks or tap, and the drag direction. With joysticks, one walks and one looks.
+10. **Back to the list page.** The list link leaves the office for the list page.

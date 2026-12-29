@@ -2,7 +2,7 @@
 // usage: node office.js <base url> <steps as JSON>   -> prints {"snaps": {...}, "console": [...], "failed": [...]}
 // Environment: VIEWPORT=390x844, SCHEME=light|dark, REDUCED=1 (prefers-reduced-motion), NOWEBGL=1, TOUCH=1.
 const path = process.env.PLAYWRIGHT_PATH || 'playwright';
-const { chromium } = require(path);
+const engine = require(path)[process.env.ENGINE || 'chromium'];       // chromium, or webkit (the iPhone's engine) when it is installed
 
 async function snapshot(page, requests) {
   return await page.evaluate((apiCalls) => {
@@ -26,10 +26,15 @@ async function snapshot(page, requests) {
       no3dLink: q('#no-3d a').getAttribute('href'),
       ceo: visible(q('#ceo-go')) ? q('#ceo-go').textContent : null,
       navList: q('#nav-list').getAttribute('href'),
-      stick: visible(q('#stick')),
-      signs: office ? office.signs() : null, planCorners: office ? office.planCorners() : null, wall: office ? office.wall() : null, tones: office ? office.floorTone() : null,
-      notices: { visible: visible(q('#notices')), open: q('#notices').open, summary: q('#notices summary').textContent, height: q('#notices').getBoundingClientRect().height,
+      stick: visible(q('#stick')), lookStick: visible(q('#look-stick')), ask: visible(q('#move-ask')),
+      hud: { top: q('.hud--top').getBoundingClientRect().bottom, bottom: q('.hud--bottom').getBoundingClientRect().top },
+      sticks: ['#stick', '#look-stick'].map((s) => (q(s) ? (({ left, right, top, bottom }) => ({ left, right, top, bottom }))(q(s).getBoundingClientRect()) : null)),
+      buttons: all('.hud .btn').filter(visible).map((b) => (({ left, right, top, bottom }) => ({ left, right, top, bottom }))(b.getBoundingClientRect())),
+      dir: document.documentElement.dir,
+      signs: office ? office.signs() : null, planCorners: office && office.planCorners ? office.planCorners() : null, wall: office ? office.wall() : null, tones: office ? office.floorTone() : null,
+      notices: { visible: visible(q('#notices')), open: q('#notices').open, summary: q('#notices summary').textContent, cut: q('#notices summary').scrollWidth > q('#notices summary').clientWidth + 1, height: q('#notices').getBoundingClientRect().height,
         full: q('#notices').open ? all('#banners .banner').filter(visible).map((b) => b.textContent) : [] },
+      dragInvert: q('#drag-invert') ? q('#drag-invert').checked : null,
       viewButton: text(q('#view-toggle')), moveButton: text(q('#move-open')), settings: q('#settings').open,
       panelBox: panel.open ? (({ left, right, top, bottom }) => ({ left, right, top, bottom }))(panel.getBoundingClientRect()) : null,
       screen: { width: innerWidth, height: innerHeight },
@@ -57,7 +62,7 @@ async function snapshot(page, requests) {
 (async () => {
   const base = process.argv[2];
   const steps = JSON.parse(process.argv[3]);
-  const browser = await chromium.launch();
+  const browser = await engine.launch();
   const [width, height] = (process.env.VIEWPORT || '390x844').split('x').map(Number);
   const context = await browser.newContext({
     viewport: { width, height }, colorScheme: process.env.SCHEME || 'light', locale: 'he-IL',
@@ -91,12 +96,35 @@ async function snapshot(page, requests) {
     if (step.touchFigure) { const at = await page.evaluate((id) => window.__office.screen(id), step.touchFigure); await page.touchscreen.tap(at.x, at.y); await page.waitForTimeout(500); }
     if (step.touch) { await page.touchscreen.tap(step.touch[0], step.touch[1]); await page.waitForTimeout(400); }
     if (step.touchEl) { const box = await page.locator(step.touchEl).boundingBox(); await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); await page.waitForTimeout(500); }
+    if (step.touchFloor) { const at = await page.evaluate(([x, z]) => window.__office.floor(x, z), step.touchFloor); out.taps = (out.taps || []).concat([[step.touchFloor, Math.round(at.x), Math.round(at.y), Boolean(at.behind)]]); await page.touchscreen.tap(at.x, at.y); await page.waitForTimeout(100); }
     if (step.tapFloor) { const at = await page.evaluate(([x, z]) => window.__office.floor(x, z), step.tapFloor); await page.mouse.click(at.x, at.y); await page.waitForTimeout(100); }
     if (step.dragEl) {       // press on the middle of an element, push by (dx, dy), hold, release
       const [selector, dx, dy, hold] = step.dragEl; const box = await page.locator(selector).boundingBox();
       const x = box.x + box.width / 2, y = box.y + box.height / 2;
       await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 5 }); await page.waitForTimeout(hold); await page.mouse.up(); await page.waitForTimeout(200);
     }
+    if (step.touchDrag || step.pinch) {       // real touch events, through the browser's own input pipeline
+      const cdp = await context.newCDPSession(page);
+      const send = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+      const frames = 8;
+      if (step.touchDrag) {
+        const [x, y, dx, dy] = step.touchDrag;
+        await send('touchStart', [[x, y]]);
+        for (let i = 1; i <= frames; i++) { await send('touchMove', [[x + dx * i / frames, y + dy * i / frames]]); await page.waitForTimeout(20); }
+        await send('touchEnd', []);
+      } else {
+        const [x, y, from, to] = step.pinch;       // two fingers on one line through (x, y), from `from` px apart to `to`
+        await send('touchStart', [[x - from / 2, y], [x + from / 2, y]]);
+        for (let i = 1; i <= frames; i++) { const half = (from + (to - from) * i / frames) / 2; await send('touchMove', [[x - half, y], [x + half, y]]); await page.waitForTimeout(20); }
+        await send('touchEnd', []);
+      }
+      await cdp.detach(); await page.waitForTimeout(200);
+    }
+    if (step.mouseDrag) { const [x, y, dx, dy] = step.mouseDrag; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(200); }
+    if (step.wheel) { await page.mouse.move(step.wheel[0], step.wheel[1]); await page.mouse.wheel(0, step.wheel[2]); await page.waitForTimeout(200); }
+    if (step.twice) { await page.evaluate((selector) => { const b = document.querySelector(selector); b.click(); b.click(); }, step.twice); await page.waitForTimeout(250); }
+    if (step.touchSign) { const at = await page.evaluate((text) => { const sign = window.__office.signs().find((s) => s.text === text && s.rect); const box = document.querySelector('#scene').getBoundingClientRect(); return sign ? { x: box.left + (sign.rect.x + 1) / 2 * box.width, y: box.top + (1 - sign.rect.y) / 2 * box.height } : null; }, step.touchSign); if (!at) { throw new Error('sign not shown: ' + step.touchSign); } await page.touchscreen.tap(at.x, at.y); await page.waitForTimeout(100); }
+    if (step.probe) { out.probes = (out.probes || []).concat([await page.evaluate(step.probe)]); }
     if (step.clickAt) { await page.mouse.click(step.clickAt[0], step.clickAt[1]); await page.waitForTimeout(250); }
     if (step.drag) { const [x0, y0, x1, y1] = step.drag; await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move((x0 + x1) / 2, (y0 + y1) / 2, { steps: 4 }); await page.mouse.move(x1, y1, { steps: 4 }); if (!step.keep) { await page.mouse.up(); } await page.waitForTimeout(step.wait || 150); if (step.keep) { await page.waitForTimeout(step.keep); await page.mouse.up(); } }
     if (step.loseContext !== undefined) {       // drop the 3D context as a phone does in the background; bring it back after that many ms (false: never)

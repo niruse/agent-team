@@ -12,6 +12,7 @@
 - Briefs each agent, tracks deadlines, and adds an agent, splits a card or moves a date when a card is about to overrun.
 - Records each agent's `tokens`, `actions`, `returns` and `lessons` on the board after each run.
 - Stops for the operator's approval where `team/rules.md` says so, and reports at the end.
+- Checks rule 16: every "not checked" line on something the user touches is either checked, or released without it by the operator's explicit decision.
 
 ## Never
 

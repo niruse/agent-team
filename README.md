@@ -134,16 +134,23 @@ the office does.
   a panel lists every employee, the ones in trouble first. A row, a tap on a figure, or Enter on the
   canvas opens that employee's card: what they are doing, rank and department, their tasks, tokens,
   actions, how often their work was returned, and what to improve.
-- **Moving.** Mouse: click to walk, drag to look. Keyboard: arrows or WASD, Enter for the card of
-  the figure in front. Touch: a button on the scene shows the movement setting, "תנועה", and opens its
-  two options: tap to walk (default) or an on-screen joystick. The choice is remembered in the browser's `localStorage`.
+- **Moving.** Mouse: click to walk, drag to look, wheel to zoom from above. Keyboard: arrows or
+  WASD, Enter for the card of the figure in front. Touch: tap to walk (the walk finds its way round
+  desks and through doors) and drag to look, or two on-screen joysticks, one that walks and one that
+  looks. The first time at eye level on a touch screen the page asks which; a button on the scene
+  shows the choice and opens the movement sheet, which also holds "invert drag". At eye level the
+  view turns toward the drag; from above the plan moves with the finger and two fingers zoom. A tap
+  on a room's sign walks into that room. The choices are remembered in the browser's `localStorage`.
+- **User journeys.** The ten things a visitor does in the office are written in
+  `docs/office-spec.md` section 15, and each is walked end to end by touch at phone size by its own test.
 - **When 3D is not available** (no WebGL, or the library fails to load) the page shows one plain
   line and a link to the list page.
 - **The library.** three.js 0.170.0, one file, served from this service
   (`app/static/vendor/three.module.min.js`); nothing is loaded from another host. Its source,
   checksum and licence are recorded in `docs/packages.md`, and a test checks the file's hash.
 - **Limits.** At most 40 figures and 9 departments are drawn; the rest are listed in the panel with
-  a note. It was checked in headless desktop Chromium at phone and desktop sizes, not on a real phone.
+  a note. It is tested in headless Chromium at phone and desktop sizes, with emulated touch. It is
+  **not** tested in WebKit, the iPhone's engine: see "Run the tests".
 
 ## Environment variables
 
@@ -189,7 +196,11 @@ Open http://127.0.0.1:8000/ for the page. To read a real board, set `GOOGLE_SERV
 The tests use no network: the source is a fake, and Drive's HTTP calls are a fake session.
 
 - **Browser tests** (`tests/test_browser.py` and `tests/test_office_browser.py`) load the pages in
-  headless Chromium and take a few minutes. They need `node` and the `playwright` package for Node, **version 1.63.0** (the version
+  a headless browser and take several minutes. The engine is Chromium; `ENGINE=webkit` runs the
+  same tests in WebKit, the iPhone's engine, where Playwright's WebKit is installed. The team's rule
+  is that both run before a release; where WebKit is not installed, say so in the report instead
+  of calling the release tested. (The steps that send raw touch drags and pinches use Chromium's
+  own protocol and have not been ported to WebKit.) They need `node` and the `playwright` package for Node, **version 1.63.0** (the version
   is pinned in `tests/test_browser.py` and checked before anything runs; install exactly that version of the
   `playwright` npm package, then `npx playwright install chromium`). Set `PLAYWRIGHT_PATH` to its
   folder if Node cannot find it. Without Node, without the package, or with another version, these
@@ -353,3 +364,7 @@ per role) is in `team/`; start at `team/README.md`.
   swallowed errors; every change can be rolled back in one action; no secrets in code; all outside
   input is validated; a new package needs a security check and a pinned version (`docs/packages.md`);
   every user-facing string lives in `app/strings.py`; the author of a change does not approve it.
+- Four rules were added after the operator tried the office on a real phone (2026-12-29): browser
+  tests run in two engines, one of them WebKit; every user journey is written down and walked end
+  to end by touch by a test; "not checked" on anything the user touches blocks the release; and
+  every defect the operator reports becomes a permanent test that fails on the code as it was.

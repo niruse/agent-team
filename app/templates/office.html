@@ -42,10 +42,12 @@
 <a class="btn btn--link" id="nav-list" href="/">{{ s.nav_list }}</a>
 </div>
 <div class="hud hud--bottom">
+<p class="ask" id="move-ask" hidden><span>{{ s.move_ask }}</span> <button class="btn" type="button" data-move="tap">{{ s.move_tap }}</button> <button class="btn" type="button" data-move="stick">{{ s.move_stick }}</button></p>
 <button class="btn" id="view-toggle" type="button">{{ s.office_view_walk }}</button>
 <button class="btn btn--primary" id="ceo-go" type="button">{{ s.office_ceo_go }}</button>
 </div>
-<canvas id="stick" width="132" height="132" role="img" aria-label="{{ s.move_stick }}" hidden></canvas>
+<canvas id="stick" width="132" height="132" role="img" aria-label="{{ s.stick_walk }}" hidden></canvas>
+<canvas id="look-stick" width="132" height="132" role="img" aria-label="{{ s.stick_look }}" hidden></canvas>
 
 <dialog id="panel" class="sheet" aria-labelledby="panel-h">
 <div class="sheet__head"><h2 id="panel-h" tabindex="-1">{{ s.office_everyone }}</h2><button class="btn" type="button" data-close>{{ s.card_close }}</button></div>
@@ -64,6 +66,7 @@
 <label><input type="radio" name="move" value="tap" checked> {{ s.move_tap }}</label>
 <label><input type="radio" name="move" value="stick"> {{ s.move_stick }}</label>
 </fieldset>
+<p class="setting"><label><input type="checkbox" id="drag-invert"> {{ s.drag_invert }}</label></p>
 </dialog>
 
 <dialog id="card" class="sheet" aria-labelledby="card-h">

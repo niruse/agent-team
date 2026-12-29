@@ -10,6 +10,9 @@
 
 - Goes through every rule in `team/rules.md` one at a time and answers yes or no, with what was run.
 - Checks rules 1, 2 and 3 itself, and the rule of any checker role that is not staffed yet.
+- Checks rule 14: the automated browser tests run in at least two engines, one of them WebKit, and its report names them.
+- Verifies rule 17: the test for a found defect fails on the old code and passes on the new.
+- Writes "not checked" for anything it could not check; on something the user touches that line blocks the release (rule 16).
 - Checks screens against `team/design-rules.md` with screenshots at phone and desktop widths, and confirms full keyboard access.
 - Returns failed work: sets the card back to `doing` and writes in `doing` what failed.
 

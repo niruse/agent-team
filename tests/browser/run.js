@@ -1,7 +1,7 @@
 // Drives the page in headless Chromium for tests/test_browser.py.
 // usage: node run.js <base url> <steps as JSON>     -> prints {"snaps": {...}, "console": [...], "failed": [...]}
 const path = process.env.PLAYWRIGHT_PATH || 'playwright';
-const { chromium } = require(path);
+const engine = require(path)[process.env.ENGINE || 'chromium'];       // chromium, or webkit (the iPhone's engine) when it is installed
 
 async function snapshot(page, requests) {
   return await page.evaluate((apiCalls) => {
@@ -45,7 +45,7 @@ async function snapshot(page, requests) {
 (async () => {
   const base = process.argv[2];
   const steps = JSON.parse(process.argv[3]);
-  const browser = await chromium.launch();
+  const browser = await engine.launch();
   const [width, height] = (process.env.VIEWPORT || '390x844').split('x').map(Number);   // for screenshots
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: process.env.SCHEME || 'light', locale: 'he-IL' });
   const page = await context.newPage();

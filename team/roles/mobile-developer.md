@@ -10,6 +10,8 @@
 - Builds mobile screens from the designer's spec.
 - Writes tests in the same change.
 - Keeps strings in the translation tables and features behind switches.
+- Turns every defect the operator or a user finds into a permanent test that fails on the old code and passes on the new (rule 17).
+- Runs the browser tests in at least two engines, one of them WebKit (rule 14).
 
 ## Never
 

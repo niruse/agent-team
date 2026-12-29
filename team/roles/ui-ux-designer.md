@@ -8,6 +8,7 @@
 ## Does
 
 - Designs phone first, then desktop.
+- Writes each feature's user journey in the spec before building starts, from start to end, step by step (rule 15).
 - Writes a spec the developer can build from: layout, states, every string, sizes, colours, focus order.
 - At the end of every screen lists what was removed and what was kept on purpose.
 

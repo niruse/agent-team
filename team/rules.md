@@ -1,6 +1,6 @@
 # Mandatory rules
 
-Thirteen rules. Each has a check that is answered yes or no, and a role that checks it.
+Seventeen rules. Each has a check that is answered yes or no, and a role that checks it.
 
 - Nobody on the team may bypass a rule: not a builder, not the manager, not the arena
   (`decisions.md`).
@@ -23,8 +23,12 @@ Thirteen rules. Each has a check that is answered yes or no, and a role that che
 | 11 | Everything runs in the cloud, with no dependency on a local computer. | Run it from the cloud only: does it work? | Cloud specialist |
 | 12 | In a system translated to more than one language, every addition is translated to all its languages. | Is no translation key missing in any language, and is no text written directly in code? | Translator |
 | 13 | The code repository is always treated as public: nothing private enters it, in files or in history. | Scan every change and the history for names, emails, phone numbers, file and folder ids, internal addresses and secrets: is it clean? | Security defender |
+| 14 | Anything with a screen is tested in at least two browser engines, one of them the iPhone's (WebKit). | Do the automated browser tests run in both engines, and does the review report name them? | QA tester |
+| 15 | Every feature has its user journey written in advance, from start to end, and a test walks the whole journey by touch on a phone-sized screen. | Is the journey in the spec, and does a test follow it from start to end? | Written by the UI/UX designer, walked by the usability tester |
+| 16 | "Not checked" on anything the user touches blocks the release. | Is every such line in the review either checked, or released without it by the operator's explicit decision? | Manager |
+| 17 | Every defect the operator or a user finds becomes a permanent test. | Does the new test fail on the old code and pass on the new? | Written by the developer, verified by the QA tester |
 
-The QA tester goes through all thirteen on every change, one at a time, and records yes or no for
+The QA tester goes through all seventeen on every change, one at a time, and records yes or no for
 each with what was run. A rule that does not apply to a change is recorded as "does not apply" with
 the reason, never skipped silently.
 
@@ -66,3 +70,6 @@ Everything else the team does on its own and reports at the end.
 
 The rules apply in full from the first day. When the checker of a rule is a role that is not staffed
 yet, the QA tester checks that rule. Rule 4 still holds: the tester never checks its own work.
+
+Rules 14 to 17 were added after a screen passed every automated test and then did not work on a
+real phone. Passing tests in one desktop browser engine says nothing about touch on a phone.

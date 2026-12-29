@@ -23,7 +23,10 @@ function summarise() {
   const say = (banner, part) => ((part && banner.querySelector(part)) || banner).textContent.replace(/\s+/g, " ").trim();
   let count = "{n}";
   try { count = t("notices_count"); } catch (error) { /* a fault before the strings were read */ }
-  const text = open.length > 1 ? count.replace("{n}", String(open.length)) + " · " + say(open[0], ".banner__rest") : (open.length ? say(open[0]) : "");
+  // One notice: its short label, whole. The two that share one general label say their own words instead.
+  const generic = (banner) => ["problems", "faults"].includes(banner.getAttribute("data-banner")) || !banner.querySelector(".banner__label");
+  const short = (banner) => (generic(banner) ? say(banner, ".banner__rest") : say(banner, ".banner__label").replace(/:$/, ""));
+  const text = open.length > 1 ? count.replace("{n}", String(open.length)) + " · " + say(open[0], ".banner__rest") : (open.length ? short(open[0]) : "");
   if (line.textContent !== text) { line.textContent = text; }
   show(box, open.length);
 }
@@ -233,9 +236,13 @@ let interval = baseInterval, paused = false, stopped = false, slowed = false, bu
 let faultSeen = false, goodAnswer = false, shownState = null, showOff = false;
 let world = null;                 // the 3D scene, once it is up
 let model = { tasks: [], people: [] }, plan = { zones: [], desks: [], places: {}, look: {}, notShown: 0 };
-const MOVE_KEY = "office-move";
-const stick = { x: 0, y: 0, on: false };      // the joystick's push, -1..1 each way; `on` when the visitor chose it
-try { stick.on = window.localStorage.getItem(MOVE_KEY) === "stick"; } catch (error) { stick.on = false; }
+const MOVE_KEY = "office-move", DRAG_KEY = "office-drag";
+const drag = { invert: false };       // the "invert drag" setting
+try { drag.invert = window.localStorage.getItem(DRAG_KEY) === "invert"; } catch (error) { drag.invert = false; }
+const stick = { x: 0, y: 0, on: false };      // the walking joystick's push, -1..1 each way; `on` when the visitor chose joysticks
+const look = { x: 0, y: 0 };                  // the looking joystick's push
+let asked = false;                            // whether the way of moving was ever chosen on this device
+try { const kept = window.localStorage.getItem(MOVE_KEY); stick.on = kept === "stick"; asked = kept === "stick" || kept === "tap"; } catch (error) { stick.on = false; }
 let openedFrom = null;            // what to give the focus back to when a sheet closes
 try { paused = window.localStorage.getItem(PAUSE_KEY) === "1"; } catch (error) { paused = false; }
 
@@ -531,54 +538,113 @@ document.addEventListener("visibilitychange", () => {
   if (world) { world.settle(); }
   if (features.auto_refresh && !paused && !stopped) { tick(); }
 });
-// How the visitor walks on a touch screen: tap to walk, or a joystick. Chosen in the panel, remembered on the device.
-const stickPad = $("#stick"), stickCtx = stickPad.getContext("2d");
-function drawStick() {
-  const style = getComputedStyle(document.documentElement), tone = (name) => style.getPropertyValue(name).trim();
-  stickCtx.clearRect(0, 0, 132, 132);
-  stickCtx.beginPath(); stickCtx.arc(66, 66, 60, 0, Math.PI * 2);
-  stickCtx.fillStyle = tone("--surface"); stickCtx.globalAlpha = 0.85; stickCtx.fill(); stickCtx.globalAlpha = 1;
-  stickCtx.lineWidth = 2; stickCtx.strokeStyle = tone("--line"); stickCtx.stroke();
-  stickCtx.beginPath(); stickCtx.arc(66 + stick.x * 36, 66 + stick.y * 36, 24, 0, Math.PI * 2);
-  stickCtx.fillStyle = tone("--accent"); stickCtx.fill();
+// How the visitor moves on a touch screen: tap to walk and drag to look, or two joysticks, one that
+// walks and one that turns the view (the operator's phone, 2026-12-29). Chosen in the settings sheet
+// or, the first time at eye level on a touch screen, in a one-line question; remembered on the device.
+const stickPad = $("#stick"), lookPad = $("#look-stick"), moveAsk = $("#move-ask");
+function makeStick(pad, push) {
+  const ctx = pad.getContext("2d");
+  let pointer = null;
+  const drawIt = () => {
+    const style = getComputedStyle(document.documentElement), tone = (name) => style.getPropertyValue(name).trim();
+    ctx.clearRect(0, 0, 132, 132);
+    ctx.beginPath(); ctx.arc(66, 66, 60, 0, Math.PI * 2);
+    ctx.fillStyle = tone("--surface"); ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.lineWidth = 2; ctx.strokeStyle = tone("--line"); ctx.stroke();
+    ctx.beginPath(); ctx.arc(66 + push.x * 36, 66 + push.y * 36, 24, 0, Math.PI * 2);
+    ctx.fillStyle = tone("--accent"); ctx.fill();
+  };
+  const set = (event) => {
+    const box = pad.getBoundingClientRect();
+    let x = (event.clientX - (box.left + box.width / 2)) / 36, y = (event.clientY - (box.top + box.height / 2)) / 36;
+    const length = Math.hypot(x, y);
+    if (length > 1) { x /= length; y /= length; }
+    push.x = x; push.y = y; drawIt();
+    if (world) { world.wake(); }
+  };
+  const release = (event) => { if (event.pointerId === pointer) { pointer = null; push.x = push.y = 0; drawIt(); } };
+  pad.addEventListener("pointerdown", (event) => { pointer = event.pointerId; try { pad.setPointerCapture(event.pointerId); } catch (error) { /* the push still follows while the finger is on the pad */ } set(event); });
+  pad.addEventListener("pointermove", (event) => { if (event.pointerId === pointer) { set(event); } });
+  pad.addEventListener("pointerup", release); pad.addEventListener("pointercancel", release);
+  return drawIt;
 }
+const drawStick = makeStick(stickPad, stick), drawLook = makeStick(lookPad, look);
 function setMove(mode, remember) {
-  stick.on = mode === "stick"; stick.x = stick.y = 0;
+  stick.on = mode === "stick"; stick.x = stick.y = look.x = look.y = 0;
   document.querySelectorAll('input[name="move"]').forEach((input) => { input.checked = input.value === (stick.on ? "stick" : "tap"); });
-  show(stickPad, stick.on && Boolean(world));
+  show(stickPad, stick.on && Boolean(world)); show(lookPad, stick.on && Boolean(world));
   setText($("#move-now"), stick.on ? t("move_stick") : t("move_tap"));
-  if (stick.on) { drawStick(); }
+  if (stick.on) { drawStick(); drawLook(); }
   if (world) { world.stop(); }
-  if (remember) { try { window.localStorage.setItem(MOVE_KEY, stick.on ? "stick" : "tap"); } catch (error) { /* not remembered */ } }
+  if (remember) {
+    asked = true; show(moveAsk, false);
+    try { window.localStorage.setItem(MOVE_KEY, stick.on ? "stick" : "tap"); } catch (error) { /* not remembered */ }
+  }
 }
+// The question is put once: on a touch screen, the first time the visitor stands at eye level, and
+// only while no choice is remembered. It is one line above the bottom buttons, not a sheet.
+const touchScreen = window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+function askHowToMove(atEyeLevel) { show(moveAsk, touchScreen && !asked && atEyeLevel && Boolean(world)); }
+moveAsk.addEventListener("click", (event) => { const choice = event.target.closest("[data-move]"); if (choice) { setMove(choice.getAttribute("data-move"), true); } });
 $("#move-setting").addEventListener("change", (event) => { if (event.target.name === "move") { setMove(event.target.value, true); } });
-let stickPointer = null;
-function pushStick(event) {
-  const box = stickPad.getBoundingClientRect();
-  let x = (event.clientX - (box.left + box.width / 2)) / 36, y = (event.clientY - (box.top + box.height / 2)) / 36;
-  const length = Math.hypot(x, y);
-  if (length > 1) { x /= length; y /= length; }
-  stick.x = x; stick.y = y; drawStick();
-  if (world) { world.wake(); }
-}
-stickPad.addEventListener("pointerdown", (event) => { stickPointer = event.pointerId; stickPad.setPointerCapture(event.pointerId); pushStick(event); });
-stickPad.addEventListener("pointermove", (event) => { if (event.pointerId === stickPointer) { pushStick(event); } });
-const releaseStick = (event) => { if (event.pointerId === stickPointer) { stickPointer = null; stick.x = stick.y = 0; drawStick(); } };
-stickPad.addEventListener("pointerup", releaseStick); stickPad.addEventListener("pointercancel", releaseStick);
+const dragBox = $("#drag-invert");
+dragBox.checked = drag.invert;
+dragBox.addEventListener("change", () => {
+  drag.invert = dragBox.checked;
+  try { if (drag.invert) { window.localStorage.setItem(DRAG_KEY, "invert"); } else { window.localStorage.removeItem(DRAG_KEY); } } catch (error) { /* not remembered */ }
+});
 
+const hudTop = $(".hud--top"), hudBottom = $(".hud--bottom");
+// A press on a control must act, once. Right after a quick drag on the scene a touch screen can
+// swallow the click of the next tap (the browser takes the tap as "stop the fling"): the finger goes
+// down and up on the button and nothing happens. So a finger that goes down and up on the same
+// control, without moving, is a press: if the browser's own click has not come 150 ms later, it is
+// sent here, and a late one for the same press is dropped.
+const CONTROL = "button, a[href], summary, input, label";
+let pressing = null, repaired = null, sceneDown = 0;
+document.addEventListener("pointerdown", (event) => {
+  const control = event.pointerType === "touch" && event.target.closest ? event.target.closest(CONTROL) : null;
+  pressing = control ? { id: event.pointerId, control, x: event.clientX, y: event.clientY } : null;
+  sceneDown = event.target === canvas ? performance.now() : 0;
+}, true);
+document.addEventListener("pointerup", (event) => {
+  const press = pressing; pressing = null;
+  if (!press || press.id !== event.pointerId || Math.hypot(event.clientX - press.x, event.clientY - press.y) > 12) { return; }
+  if (!event.target.closest || event.target.closest(CONTROL) !== press.control) { return; }
+  press.timer = window.setTimeout(() => {
+    repaired = { control: press.control, at: performance.now() };
+    press.control.click();
+  }, 150);
+  press.clicked = () => window.clearTimeout(press.timer);
+  pressing = null; lastTouchPress = press;
+}, true);
+let lastTouchPress = null;
+document.addEventListener("click", (event) => {
+  // A tap on the scene can open a sheet under the finger; the click the touch sends afterwards then
+  // lands on whatever part of that sheet is there (its close button, a row). A click belongs to
+  // the scene when the finger went down on the scene: it never presses anything else.
+  if (event.isTrusted && sceneDown && performance.now() - sceneDown < 1500 && event.target !== canvas) { sceneDown = 0; event.preventDefault(); event.stopPropagation(); return; }
+  const control = event.target.closest ? event.target.closest(CONTROL) : null;
+  if (event.isTrusted && lastTouchPress && control === lastTouchPress.control) { lastTouchPress.clicked(); lastTouchPress = null; }       // the browser's own click came: nothing to repair
+  if (event.isTrusted && repaired && control === repaired.control && performance.now() - repaired.at < 700) { event.preventDefault(); event.stopPropagation(); repaired = null; }
+}, true);
+// A press acts once. A second click that a touch screen may send for the same press (within 0.4 s)
+// would toggle straight back: out of the room again, or up again.
+let lastPress = 0;
+const once = (act) => (event) => { if (lastPress && event.timeStamp - lastPress < 400) { return; } lastPress = event.timeStamp; act(event); };
 moveButton.addEventListener("click", () => openSheet(settings, moveButton));
-viewButton.addEventListener("click", () => { if (world) { if (world.above()) { world.enter(); } else { closeSheets(); world.toOverview(false); } } });
-ceoButton.addEventListener("click", () => {
+viewButton.addEventListener("click", once(() => { if (world) { if (world.above()) { world.enter(); } else { closeSheets(); world.toOverview(false); } } }));
+ceoButton.addEventListener("click", once(() => {
   if (world && world.inCeoRoom()) { closeSheets(); world.leaveCeoRoom(); return; }
   if (world) { world.goToCeoRoom(); }
   openSheet(panel, ceoButton);
-});
+}));
 
 // ---- the scene ------------------------------------------------------------------------------------
 function no3d(why, error) {
   if (error) { console.error("office: " + why, error); }
   show($("#skeleton"), false); show(canvas, false); show($("#no-3d"), true); show(ceoButton, false);
-  show(viewButton, false); show(moveButton, false); show(stickPad, false);
+  show(viewButton, false); show(moveButton, false); show(stickPad, false); show(lookPad, false); show(moveAsk, false);
   world = null;
 }
 
@@ -658,7 +724,7 @@ function buildWorld(THREE) {
     ctx.direction = /^[A-Za-z]/.test(text) ? "ltr" : "rtl";
     ctx.fillText(text, 256, 68, 480);
     const mesh = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
-    mesh.center.set(0.5, 0); mesh.scale.set(2.6, 0.65, 1); mesh.position.set(x, 2.1, z); mesh.home = mesh.position.clone(); mesh.renderOrder = 5;
+    mesh.center.set(0.5, 0); mesh.scale.set(2.6, 0.65, 1); mesh.position.set(x, 2.1, z); mesh.home = mesh.position.clone(); mesh.renderOrder = 5; mesh.text = text;
     scene.add(mesh); labels.push(mesh);
   }
   function disposeMesh(mesh) {
@@ -966,12 +1032,24 @@ function buildWorld(THREE) {
     if (figure.text === key) { return; }
     figure.text = key;
     const ctx = figure.bubble.ctx, font = TEXT_FONT(), line = highlighted ? 8 : 2, top = text.strip ? 44 : 0;
+    // The bubble is as large as its text (the operator's phone, 2026-12-29: a wide, half-empty box):
+    // measured first, drawn against the canvas's right edge, and only that part is shown.
+    ctx.font = "28px " + font;
+    const lines = text.strip ? wrap(ctx, text.second, 468).slice(0, 2) : wrap(ctx, text.second, 468);
+    let widest = Math.max(0, ...lines.map((piece) => ctx.measureText(piece).width));
+    ctx.font = "600 36px " + font; widest = Math.max(widest, ctx.measureText(text.name).width);
+    if (text.strip) { ctx.font = "700 28px " + font; widest = Math.max(widest, ctx.measureText(text.strip).width); }
+    const w = Math.round(Math.min(512, Math.max(170, widest + 48)));
+    const h = Math.min(192, text.strip ? top + (lines.length ? 70 + (lines.length - 1) * 34 + 26 : 60) : (lines.length ? 88 + (lines.length - 1) * 40 + 30 : 68));
+    const x0 = 512 - w;
+    figure.bubble.w = w; figure.bubble.h = h;
+    figure.bubble.texture.repeat.set(w / 512, h / 192); figure.bubble.texture.offset.set(x0 / 512, 1 - h / 192);
     ctx.clearRect(0, 0, 512, 192);
-    ctx.beginPath(); ctx.roundRect(line / 2 + 1, line / 2 + 1, 510 - line, 190 - line, 16);
+    ctx.beginPath(); ctx.roundRect(x0 + line / 2 + 1, line / 2 + 1, w - 2 - line, h - 2 - line, 16);
     ctx.fillStyle = colors.surface.css; ctx.fill();
     ctx.save(); ctx.clip();
     if (text.strip) {
-      ctx.fillStyle = text.late ? colors.late.css : colors["block-bg"].css; ctx.fillRect(0, 0, 512, 46);
+      ctx.fillStyle = text.late ? colors.late.css : colors["block-bg"].css; ctx.fillRect(x0, 0, w, 46);
       ctx.fillStyle = text.late ? colors.surface.css : colors.block.css; ctx.font = "700 28px " + font; ctx.textBaseline = "middle";
       drawLine(ctx, text.strip, 490, 24);
     }
@@ -980,7 +1058,6 @@ function buildWorld(THREE) {
     ctx.fillStyle = colors.text.css; ctx.textBaseline = "middle";
     ctx.font = "600 36px " + font; drawLine(ctx, text.name, 490, top + (text.strip ? 30 : 38));
     ctx.font = "28px " + font;
-    const lines = text.strip ? wrap(ctx, text.second, 468).slice(0, 2) : wrap(ctx, text.second, 468);
     lines.forEach((piece, i) => drawLine(ctx, piece, 490, top + (text.strip ? 70 : 88) + i * (text.strip ? 34 : 40)));
     figure.bubble.texture.needsUpdate = true;
   }
@@ -1013,16 +1090,19 @@ function buildWorld(THREE) {
   }
   // Every figure in view gets a label: a full bubble for the six nearest within 9 m, a name tag for
   // the rest. A label is moved in from a screen edge it would cross, and up over one it would cover.
-  const FULL_NEAR = 9, FULL_MOST = 6, TAG_PX = 24, SIGN_MOST = 40;
+  const FULL_NEAR = 9, FULL_MOST = 6, TAG_PX = 24, SIGN_MOST = 30;
   function placeBubbles() {
     camera.updateMatrixWorld();
     const W = canvas.clientWidth || window.innerWidth, H = canvas.clientHeight || window.innerHeight;
     const viewHeight = 2 * Math.tan(camera.fov * Math.PI / 360);
+    // labels and signs stay clear of the page's own rows of buttons, top and bottom
+    const box = canvas.getBoundingClientRect(), bandTop = hudTop.getBoundingClientRect().bottom - box.top, bandBottom = box.bottom - hudBottom.getBoundingClientRect().top;
+    const topLimit = 1 - 2 * (Math.max(0, bandTop) + 6) / H, bottomLimit = -1 + 2 * (Math.max(0, bandBottom) + 6) / H;
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
     const all = [...figures.values()].map((figure) => ({ figure, distance: Math.hypot(figure.x - visitor.x, figure.z - visitor.z, visitor.y - EYE) }))
       .sort((a, b) => a.distance - b.distance);
     focusId = keyboardFocus ? facing() : null;
-    // signs keep a readable size: on the screen never smaller than 18 px high and never larger than 40
+    // signs keep a readable size: on the screen never smaller than 18 px high and never larger than 30
     labels.forEach((label) => {
       const depth = -label.home.clone().applyMatrix4(camera.matrixWorldInverse).z;
       const pixelsPerMetre = H / (Math.max(0.5, depth) * viewHeight), size = Math.max(18, Math.min(SIGN_MOST, 0.65 * pixelsPerMetre)) / (0.65 * pixelsPerMetre);
@@ -1041,31 +1121,35 @@ function buildWorld(THREE) {
       if (depth < 0.3) { return; }                                           // behind the visitor
       const at = base.clone().project(camera);
       if (Math.abs(at.x) > 1.15 || Math.abs(at.y) > 1.15) { return; }       // well outside the view
-      // close up, a bubble is drawn smaller so it fits a narrow screen
-      const fits = Math.min(1, Math.max(0.3, depth * viewWidth * 0.82 / 2));
-      let halfWidth = 2 * fits / (depth * viewWidth), halfHeight = 0.75 * fits / (depth * viewHeight), sprite;
+      // a full bubble only for a near figure, and only where it has room: a nearer figure's label is never covered by it
+      let full = item.distance <= FULL_NEAR && fullCount < FULL_MOST, halfWidth = 0, halfHeight = 0, sprite, wide = 0, tall = 0;
       const clampX = (half) => Math.max(-0.98 + half, Math.min(0.98 - half, at.x));
       const covers = (cx, cy) => placed.some((r) => Math.abs(r.x - cx) < r.halfWidth + halfWidth && Math.abs(r.y - cy) < r.halfHeight + halfHeight);
-      // a full bubble only where it has room: a nearer figure's label is never covered by it
-      const full = item.distance <= FULL_NEAR && fullCount < FULL_MOST && at.y + 2 * halfHeight <= 0.98 && !covers(clampX(halfWidth), at.y + halfHeight);
+      if (full) {
+        drawBubble(figure, p, figure.id === focusId);
+        // in metres: 2 x 0.75 for the widest text, less for less; close up it is drawn smaller so it fits a narrow screen
+        const natural = 2 * figure.bubble.w / 512, fits = Math.min(1, Math.max(0.3, depth * viewWidth * 0.8 / (2 * natural)));
+        wide = natural * fits; tall = 0.75 * figure.bubble.h / 192 * fits;
+        halfWidth = wide / (depth * viewWidth); halfHeight = tall / (depth * viewHeight);
+        full = at.y + 2 * halfHeight <= topLimit && !covers(clampX(halfWidth), at.y + halfHeight);
+      }
       if (full) {
         fullCount += 1;
-        drawBubble(figure, p, figure.id === focusId);
-        sprite = figure.bubble.sprite; sprite.scale.set(2 * fits, 0.75 * fits, 1);
+        sprite = figure.bubble.sprite; sprite.scale.set(wide, tall, 1);
       } else {
         drawTag(figure, p);
         const widthPx = TAG_PX * 384 / 72, shownPx = TAG_PX * figure.tag.width / 72;
         sprite = figure.tag.sprite; sprite.scale.set(widthPx / W * viewWidth, TAG_PX / H * viewHeight, 1);
         halfWidth = shownPx / W; halfHeight = TAG_PX / H;
       }
-      let x = clampX(halfWidth), y = Math.min(0.98 - halfHeight, at.y + halfHeight);
+      let x = clampX(halfWidth), y = Math.min(topLimit - halfHeight, at.y + halfHeight);
       for (let tries = 0; tries < 12; tries++) {
         const under = placed.find((r) => Math.abs(r.x - x) < r.halfWidth + halfWidth && Math.abs(r.y - y) < r.halfHeight + halfHeight);
         if (!under) { break; }
         y = under.y + under.halfHeight + halfHeight + 0.006;                 // stack it above the one it would cover
       }
-      if (y + halfHeight > 0.99) {                                           // no room above: go below the lowest one in the way
-        y = Math.min(0.98 - halfHeight, at.y + halfHeight);
+      if (y + halfHeight > topLimit + 0.001) {                                           // no room above: go below the lowest one in the way
+        y = Math.min(topLimit - halfHeight, at.y + halfHeight);
         for (let tries = 0; tries < 12; tries++) {
           const over = placed.find((r) => Math.abs(r.x - x) < r.halfWidth + halfWidth && Math.abs(r.y - y) < r.halfHeight + halfHeight);
           if (!over) { break; }
@@ -1089,13 +1173,13 @@ function buildWorld(THREE) {
         const halfWidth = label.scale.x / (depth * viewWidth), halfHeight = label.scale.y / (depth * viewHeight);
         if (Math.abs(at.x) > 1 || at.y > 1 || at.y < -1 || halfWidth > 0.9) { return; }
         const x = Math.max(-0.98 + halfWidth, Math.min(0.98 - halfWidth, at.x)), first = at.y + halfHeight;
-        const start = Math.min(first, 0.98 - halfHeight);
+        const start = Math.min(first, topLimit - halfHeight);
         const hit = (y) => placed.find((r) => Math.abs(r.x - x) < r.halfWidth + halfWidth + 0.004 && Math.abs(r.y - y) < r.halfHeight + halfHeight + 0.004);
         const seek = (step) => {       // step up (1) or down (-1) past whatever is in the way; null when the screen runs out
           let y = start;
           for (let tries = 0; tries < 8; tries++) {
             const over = hit(y);
-            if (!over) { return y + halfHeight <= 0.98 && y - halfHeight >= -0.98 ? y : null; }
+            if (!over) { return y + halfHeight <= topLimit + 0.001 && y - halfHeight >= bottomLimit ? y : null; }
             y = over.y + step * (over.halfHeight + halfHeight + 0.008);
           }
           return null;
@@ -1162,6 +1246,16 @@ function buildWorld(THREE) {
   function tap(clientX, clientY) {
     const found = figureAt(clientX, clientY);
     if (found.id) { openCard(found.id, canvas); return; }
+    // A tap on a sign goes to what it names: into the room (its sign hangs at its door), or to the department's desks.
+    const box = canvas.getBoundingClientRect(), nx = (clientX - box.left) / box.width * 2 - 1, ny = -((clientY - box.top) / box.height * 2 - 1);
+    const named = labels.find((label) => label.visible && label.rect && Math.abs(nx - label.rect.x) <= label.rect.halfWidth && Math.abs(ny - label.rect.y) <= label.rect.halfHeight);
+    if (named) {
+      const spot = { x: named.home.x, z: Math.abs(named.home.z - 6) < 0.01 ? 3.8 : named.home.z };
+      if (above()) { toFloor(spot.x, spot.z); return; }
+      const way = findWay(visitor, spot);
+      if (way.length) { walkTo = { ...way[0], rest: way.slice(1), stuck: 0 }; if (reducedMotion.matches) { for (let i = 0; i < 1200 && walkTo; i++) { walkStep(0.05); } walkTo = null; } invalidate(); }
+      return;
+    }
     if (above()) {                  // from above, a tap on the floor goes down to that spot
       const spot = found.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
       if (spot && spot.x > 0.3 && spot.x < 29.7 && spot.z > 0.3 && spot.z < 23.7 && !blocked(spot.x, spot.z)) { toFloor(spot.x, spot.z); }
@@ -1170,46 +1264,152 @@ function buildWorld(THREE) {
     if (stick.on) { return; }       // with the joystick chosen, a tap on the floor does not walk
     const point = found.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
     if (!point) { return; }
-    walkTo = { x: Math.min(29.7, Math.max(0.3, point.x)), z: Math.min(23.7, Math.max(0.3, point.z)), stuck: 0 };
+    // The walk goes round walls, desks and dividers and through the doors (the operator's phone,
+    // 2026-12-29: a straight line stopped at the first wall, so a room could not be walked into).
+    const way = findWay(visitor, { x: Math.min(29.7, Math.max(0.3, point.x)), z: Math.min(23.7, Math.max(0.3, point.z)) });
+    if (!way.length) { return; }
+    walkTo = { ...way[0], rest: way.slice(1), stuck: 0 };
     if (reducedMotion.matches) {      // an instant cut, to the nearest free point on the way
-      for (let i = 0; i < 400 && walkTo; i++) { walkStep(0.05); }
+      for (let i = 0; i < 1200 && walkTo; i++) { walkStep(0.05); }
       walkTo = null;
     }
     invalidate();
   }
+  // The way from one spot to another: the shortest path over a grid of 0.4 m squares that are free
+  // to stand on, then straightened wherever a straight walk is free. A spot that is not free (inside
+  // a desk, behind a wall's edge) is replaced by the nearest free square.
+  const CELL = 0.4, COLS = 75, ROWS = 60;
+  const middle = (cell) => ({ x: (cell % COLS + 0.5) * CELL, z: (Math.floor(cell / COLS) + 0.5) * CELL });
+  const cellOf = (x, z) => Math.min(ROWS - 1, Math.max(0, Math.floor(z / CELL))) * COLS + Math.min(COLS - 1, Math.max(0, Math.floor(x / CELL)));
+  const standable = (cell) => { const m = middle(cell); return m.x >= 0.3 && m.x <= 29.7 && m.z >= 0.3 && m.z <= 23.7 && !blocked(m.x, m.z); };
+  function clearLine(a, b) {
+    const length = Math.hypot(b.x - a.x, b.z - a.z), steps = Math.max(1, Math.ceil(length / 0.12));
+    for (let i = 1; i <= steps; i++) { if (blocked(a.x + (b.x - a.x) * i / steps, a.z + (b.z - a.z) * i / steps)) { return false; } }
+    return true;
+  }
+  function spread(first, wanted) {       // breadth first from one square: over free squares, or over any square to the nearest free one
+    const from = new Int32Array(COLS * ROWS).fill(-1), queue = [first];
+    from[first] = first;
+    for (let head = 0; head < queue.length; head++) {
+      const cell = queue[head], col = cell % COLS, row = Math.floor(cell / COLS);
+      if (wanted(cell)) { return { from, found: cell }; }
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const c = col + dc, r = row + dr, next = r * COLS + c;
+        if (c < 0 || c >= COLS || r < 0 || r >= ROWS || from[next] >= 0) { continue; }
+        if (wanted === standable) { from[next] = cell; queue.push(next); continue; }
+        if (!standable(next) || (dc && dr && (!standable(row * COLS + c) || !standable(r * COLS + col)))) { continue; }       // no cutting a corner
+        from[next] = cell; queue.push(next);
+      }
+    }
+    return { from, found: -1 };
+  }
+  function findWay(start, goal) {
+    if (clearLine(start, goal) && !blocked(goal.x, goal.z)) { return [goal]; }
+    const first = spread(cellOf(start.x, start.z), standable).found, last = spread(cellOf(goal.x, goal.z), standable).found;
+    if (first < 0 || last < 0) { return []; }
+    const search = spread(first, (cell) => cell === last);
+    if (search.found < 0) { return []; }
+    const cells = [];
+    for (let cell = last; cell !== first; cell = search.from[cell]) { cells.push(cell); }
+    const points = cells.reverse().map(middle);
+    if (!blocked(goal.x, goal.z) && points.length && clearLine(points[points.length - 1], goal)) { points.push(goal); }
+    const way = [];
+    let here = { x: start.x, z: start.z }, i = 0;
+    while (i < points.length) {       // walk straight to the furthest point that can be seen from here
+      let far = i;
+      for (let k = points.length - 1; k > i; k--) { if (clearLine(here, points[k])) { far = k; break; } }
+      way.push(points[far]); here = points[far]; i = far + 1;
+    }
+    return way;
+  }
   function walkStep(dt) {
     const dx = walkTo.x - visitor.x, dz = walkTo.z - visitor.z, distance = Math.hypot(dx, dz), step = Math.min(distance, 3 * dt);
-    if (distance < 0.05) { walkTo = null; return; }
+    if (distance < 0.05) { walkTo = walkTo.rest.length ? { ...walkTo.rest[0], rest: walkTo.rest.slice(1), stuck: 0 } : null; return; }
     const before = { x: visitor.x, z: visitor.z };
+    if (distance > 0.8) {       // look where the walk is going, at most 140 degrees a second
+      const turn = ((Math.atan2(-dx, -dz) - visitor.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI, most = 140 * Math.PI / 180 * dt;
+      visitor.yaw += Math.max(-most, Math.min(most, turn));
+    }
     moveVisitor(dx / distance * step, dz / distance * step);
     walkTo.stuck = Math.hypot(visitor.x - before.x, visitor.z - before.z) < step * 0.2 ? walkTo.stuck + dt : 0;
     if (walkTo.stuck > 1) { walkTo = null; }
   }
   let pointer = null;
+  // Dragging (the operator's report from a real phone, 2026-12-29). At eye level the view turns
+  // toward the drag: drag left and the visitor looks left. From above the plan is held like a map:
+  // it moves with the finger, and two fingers (or the wheel) zoom. One setting, "invert drag",
+  // remembered on the device, flips both. Mouse and finger behave the same way.
+  const touches = new Map();
+  let apartBefore = 0;
+  const fingersApart = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  const lookDown = () => Math.max(0.2, Math.sin(-visitor.pitch));
+  function groundCentre() {       // the spot on the floor in the middle of the view from above
+    const reach = visitor.y / Math.tan(Math.max(0.2, -visitor.pitch));
+    return { x: visitor.x - Math.sin(visitor.yaw) * reach, z: visitor.z - Math.cos(visitor.yaw) * reach, reach };
+  }
+  function panAbove(dx, dy) {     // move the plan by (dx, dy) pixels on the screen
+    const H = canvas.clientHeight || window.innerHeight;
+    const metres = (visitor.y / lookDown()) * 2 * Math.tan(camera.fov * Math.PI / 360) / H;
+    const sin = Math.sin(visitor.yaw), cos = Math.cos(visitor.yaw), centre = groundCentre();
+    const mx = -cos * dx * metres - sin * dy * metres / lookDown(), mz = sin * dx * metres - cos * dy * metres / lookDown();
+    const x = Math.min(30, Math.max(0, centre.x + mx)), z = Math.min(24, Math.max(0, centre.z + mz));       // the plan never leaves the view
+    visitor.x += x - centre.x; visitor.z += z - centre.z;
+    glide = null; invalidate();
+  }
+  function zoomAbove(factor) {    // factor above 1 moves away, below 1 moves closer, the middle of the view stays put
+    const centre = groundCentre(), far = overviewPose();
+    const distance = Math.min(far.y / Math.sin(-far.pitch) * 1.15, Math.max(4 / lookDown(), visitor.y / lookDown() * factor));
+    visitor.y = distance * lookDown();
+    const reach = visitor.y / Math.tan(Math.max(0.2, -visitor.pitch));
+    visitor.x = centre.x + Math.sin(visitor.yaw) * reach; visitor.z = centre.z + Math.cos(visitor.yaw) * reach;
+    glide = null; invalidate();
+  }
   canvas.addEventListener("pointerdown", (event) => {
     keyboardFocus = false;
-    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, dragged: false, touch: event.pointerType !== "mouse" };
+    if (event.isPrimary) { touches.clear(); }       // a first finger: whatever was not reported as lifted is gone
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (touches.size === 1) {
+      pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, dragged: false };
+    } else {
+      if (pointer) { pointer.dragged = true; }       // two fingers are never a tap
+      apartBefore = fingersApart();
+    }
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener("pointermove", (event) => {
+    if (!touches.has(event.pointerId)) { return; }
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (touches.size >= 2) {
+      const apart = fingersApart();
+      if (above() && apartBefore > 10 && apart > 10) { zoomAbove(apartBefore / apart); }
+      apartBefore = apart;
+      if (pointer && event.pointerId === pointer.id) { pointer.lastX = event.clientX; pointer.lastY = event.clientY; }
+      return;
+    }
     if (!pointer || event.pointerId !== pointer.id) { return; }
     if (!pointer.dragged && Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 8) { pointer.dragged = true; }
-    if (pointer.dragged && !above()) {
-      // a finger drags the scene with it; a mouse turns the view toward the drag
-      const way = pointer.touch ? 1 : -1;
-      visitor.yaw += way * (event.clientX - pointer.lastX) * 0.25 * Math.PI / 180;
-      visitor.pitch = Math.min(20 * Math.PI / 180, Math.max(-35 * Math.PI / 180, visitor.pitch + way * (event.clientY - pointer.lastY) * 0.2 * Math.PI / 180));
-      invalidate();
+    if (pointer.dragged) {
+      const way = drag.invert ? -1 : 1, dx = way * (event.clientX - pointer.lastX), dy = way * (event.clientY - pointer.lastY);
+      if (above()) {
+        panAbove(dx, dy);
+      } else {
+        visitor.yaw -= dx * 0.25 * Math.PI / 180;
+        visitor.pitch = Math.min(20 * Math.PI / 180, Math.max(-35 * Math.PI / 180, visitor.pitch - dy * 0.2 * Math.PI / 180));
+        walkTo = null; invalidate();
+      }
     }
     pointer.lastX = event.clientX; pointer.lastY = event.clientY;
   });
+  canvas.addEventListener("wheel", (event) => { if (above()) { event.preventDefault(); zoomAbove(event.deltaY > 0 ? 1.1 : 1 / 1.1); } }, { passive: false });
   const endPointer = (event) => {
+    touches.delete(event.pointerId);
     if (!pointer || event.pointerId !== pointer.id) { return; }
     const wasTap = !pointer.dragged && event.type === "pointerup";
     pointer = null;
     if (wasTap) { try { tap(event.clientX, event.clientY); } catch (error) { scriptFault("a tap failed", error); } }
   };
   canvas.addEventListener("pointerup", endPointer); canvas.addEventListener("pointercancel", endPointer);
+  canvas.addEventListener("lostpointercapture", (event) => { touches.delete(event.pointerId); if (pointer && pointer.id === event.pointerId) { pointer = null; } });
   const MOVE_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD"];
   canvas.addEventListener("keydown", (event) => {
     keyboardFocus = true;
@@ -1253,6 +1453,13 @@ function buildWorld(THREE) {
         moveVisitor((-sin * ahead + cos * side) * 3 * dt, (-cos * ahead - sin * side) * 3 * dt); moving = true;
       }
       if (walkTo) { walkStep(dt); moving = moving || Boolean(walkTo); }
+      if (stick.on && (look.x || look.y)) {       // the looking joystick: right turns right, up looks up; from above it moves over the plan
+        if (above()) { panAbove(-look.x * 320 * dt, -look.y * 320 * dt); } else {
+          visitor.yaw -= look.x * Math.PI / 2 * dt;
+          visitor.pitch = Math.min(20 * Math.PI / 180, Math.max(-35 * Math.PI / 180, visitor.pitch - look.y * 40 * Math.PI / 180 * dt));
+        }
+        moving = true;
+      }
       if (stick.on && (stick.x || stick.y)) { moving = true; }
     }
     figures.forEach((figure) => { if (stepFigure(figure, dt)) { moving = true; } });
@@ -1266,8 +1473,10 @@ function buildWorld(THREE) {
       const started = performance.now();
       const moving = step(dt);
       updateCamera(); placeBubbles();
+      if (wall) { wall.mesh.visible = !above() && Math.hypot(visitor.x - 4, visitor.z) < 7; }       // from further away its tiles are unreadable specks
       setText(ceoButton, inCeoRoom() ? t("office_ceo_back") : t("office_ceo_go"));
       setText(viewButton, above() ? t("office_view_walk") : t("office_view_over"));
+      askHowToMove(!above());
       renderer.render(scene, camera);
       lastInfo = { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, ms: performance.now() - started };
       if (firstFrame) { firstFrame = false; show($("#skeleton"), false); show(canvas, true); resize(); renderer.render(scene, camera); }
@@ -1312,7 +1521,7 @@ function buildWorld(THREE) {
     return { x: best.x, y: Math.max(best.y, EYE + 1), z: best.z, yaw: best.yaw, pitch: best.pitch };
   }
   function toOverview(instant) { walkTo = null; const pose = overviewPose(); if (instant) { Object.assign(visitor, pose); glide = null; invalidate(); } else { jump(pose); } }
-  function toFloor(x, z) { jump({ x, y: EYE, z, yaw: 0, pitch: START.pitch }); }
+  function toFloor(x, z) { jump({ x, y: EYE, z, yaw: visitor.yaw, pitch: START.pitch }); }       // facing the way the plan was seen, so it does not spin
 
   // ---- keeping the scene in step with the data ----
   function sync() {
@@ -1398,7 +1607,7 @@ function buildWorld(THREE) {
       jump(pose);
     },
     leaveCeoRoom() { jump(remembered || overviewPose()); remembered = null; },
-    above, toOverview, enter() { toFloor(START.x, START.z); },
+    above, toOverview, enter() { jump({ ...START }); },       // at the entrance, facing into the office
     visit(id) {
       const place = plan.places[id];
       if (!place) { return; }
@@ -1409,23 +1618,24 @@ function buildWorld(THREE) {
   // For page tests only (spec section 8): where everyone is, without looking at pixels. It changes nothing.
   window.__office = {
     figures: () => [...figures.values()].map((f) => ({ id: f.id, look: JSON.parse(f.look)[1], place: f.leaving ? "leaving" : f.target.kind, at: f.place.kind, x: f.x, z: f.z, phase: f.phase,
-      sitting: f.sit >= 0.5, bubble: Boolean(f.bubbleShown), tag: Boolean(f.tagShown), rect: f.rect, inView: bodyInView(f),
+      sitting: f.sit >= 0.5, box: f.bubble && f.bubbleShown ? { w: f.bubble.w, h: f.bubble.h } : null, at2: (() => { const v = toScreen(f.x, 1.85 - 0.3 * f.sit, f.z); return { x: v.x, y: v.y }; })(), bubble: Boolean(f.bubbleShown), tag: Boolean(f.tagShown), rect: f.rect, inView: bodyInView(f),
       text: person(f.id) ? bubbleText(person(f.id)) : null })),
     signs: () => labels.map((label) => {
       camera.updateMatrixWorld();
       const v = label.position.clone().project(camera), depth = -label.position.clone().applyMatrix4(camera.matrixWorldInverse).z;
       const px = label.scale.y * (canvas.clientHeight || window.innerHeight) / (Math.max(0.5, depth) * 2 * Math.tan(camera.fov * Math.PI / 360));
-      return { x: v.x, y: v.y, px, rect: label.visible ? label.rect : null, shown: label.visible && depth > 0 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
+      return { x: v.x, y: v.y, px, text: label.text, rect: label.visible ? label.rect : null, shown: label.visible && depth > 0 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
     }),
     planCorners: () => { updateCamera(); camera.updateMatrixWorld(); return [[0, 0], [30, 0], [0, 24], [30, 24]].map(([x, z]) => { const v = new THREE.Vector3(x, 0, z).project(camera); return { x: v.x, y: v.y }; }); },
     wall: () => {       // where the screen wall's first tile and its far corners are on the screen, in pixels
       const edges = [2.4, 1.5].map((y) => ({ second: toScreen(7 - 12 / 7 + 0.041, y, 0.16).x, third: toScreen(7 - 12 / 7 - 0.041, y, 0.16).x, east: toScreen(7 - 0.041, y, 0.16).x }));
       const tile = toScreen(7 - 6 / 14, 2.4 - 0.9 / 6, 0.16), west = toScreen(1, 1.5, 0.16), east = toScreen(7, 1.5, 0.16), height = Math.abs(toScreen(7, 2.4, 0.16).y - toScreen(7, 2.4 - 1.8 / 6, 0.16).y);
-      return { tile, west, east, tileHeight: height, edges };
+      return { tile, west, east, tileHeight: height, edges, shown: Boolean(wall && wall.mesh.visible) };
     },
     floorTone: () => [colors["scene-floor"].css, colors["scene-wall"].css, colors["scene-desk"].css],
     visitor: () => ({ ...visitor, inCeoRoom: inCeoRoom(), above: above() }),
-    stats: () => ({ ...lastInfo, pixelRatio, lost, restored, mode: stick.on ? "stick" : "tap", walking: Boolean(walkTo), figures: figures.size, desks: plan.desks.length, zones: plan.zones.map((zone) => zone.name), notShown: plan.notShown, drawing: Boolean(frame) }),
+    way: (x, z) => findWay(visitor, { x, z }),
+    stats: () => ({ ...lastInfo, pixelRatio, lost, restored, mode: stick.on ? "stick" : "tap", invert: drag.invert, walking: Boolean(walkTo), figures: figures.size, desks: plan.desks.length, zones: plan.zones.map((zone) => zone.name), notShown: plan.notShown, drawing: Boolean(frame) }),
     screen: (id) => { const f = figures.get(id); updateCamera(); camera.updateMatrixWorld(); return f ? toScreen(f.x, f.sit >= 0.5 ? 0.9 : 1.0, f.z) : null; },
     floor: (x, z) => { updateCamera(); camera.updateMatrixWorld(); return toScreen(x, 0, z); },
     focused: () => focusId,

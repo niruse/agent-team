@@ -9,19 +9,28 @@ report through the board.
    card. Read the lessons below.
 2. **Write the task as cards.** One card per piece of work, each with an owner, a reviewer who is
    not the owner, an estimate and a deadline. A card without an estimate and a deadline does not
-   start. Put a fix round into every deadline.
+   start. Put a fix round into every deadline. For a feature the user touches, the first card is
+   the designer's user journey, written from start to end before building starts (rule 15).
 3. **Brief each agent.** The brief names its card, tells it to read `rules.md` and its role file,
    and says exactly how to report to the board (which two files it may write, and when). It also
    lists what the agent must not touch.
 4. **Record the numbers when each agent finishes.** Write its `tokens`, `actions` and `returns` to
    its agent file, and its `lessons`.
 5. **Send the work to an independent reviewer.** The reviewer did not write the work and did not see
-   it being made. Give it the result and the rules, not the builder's reasoning.
+   it being made. Give it the result and the rules, not the builder's reasoning. Anything with a
+   screen also goes to the usability tester, who does not read the code and walks the written user
+   journeys by touch on a phone-sized screen and on desktop. The browser tests must have run in two
+   engines, one of them WebKit, and the review report names them (rule 14).
 6. **Run fix rounds until the reviewer passes it.** Returned work goes back to its owner with what
-   failed. The reviewer checks again. The manager does not overrule the reviewer.
-7. **Stop for the operator** before a deploy to production (unless the project is on the permit
+   failed. The reviewer checks again. The manager does not overrule the reviewer. A defect found by
+   the operator or a user is fixed together with a test that fails on the old code and passes on
+   the new (rule 17).
+7. **Clear every "not checked" line.** Read the review reports. Each "not checked" on something
+   the user touches is either checked now, or put to the operator, who decides explicitly whether
+   to release without it (rule 16). The manager never makes that decision for the operator.
+8. **Stop for the operator** before a deploy to production (unless the project is on the permit
    list), a push to the public repository, a deletion or any spending.
-8. **Report at the end:** what was done, what was not checked, and what is still open. Say plainly
+9. **Report at the end:** what was done, what was not checked, and what is still open. Say plainly
    what was not run.
 
 ## Lessons from the first project
@@ -38,6 +47,12 @@ report through the board.
 - **Documentation screenshots go stale.** Retake them when wording changes.
 - **Add a fix round to the deadline up front.** Review usually finds something.
 - **A reviewer's "pass with conditions" is carried out exactly**, with nothing else changed.
+- **Passing tests are not proof that it works for a person.** A screen passed every automated test
+  in one browser engine and then failed on a real phone: dragging moved the view the wrong way and
+  one button did nothing. The tests had clicked with a mouse in a desktop engine and never walked
+  the journey by touch. Rules 14 to 17 come from this.
+- **"Not checked" in a report is a finding, not a footnote.** It was written down and the release
+  went ahead anyway. It now blocks the release (rule 16).
 
 ## External components being considered
 
