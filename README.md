@@ -378,9 +378,57 @@ render.yaml       the two Render services
 
 ## The team
 
-This repository is built by a team of AI agents working for one human operator. How the team works
-(its rules, its design rules, the board format, the decisions taken so far, the lessons, a runbook, and one file
-per role) is in `team/`; start at `team/README.md`. The model that each role runs on is listed there too.
+This repository is built by a team of AI agents working for one human, **the operator**, who acts as
+the CEO. The operator gives a task to the **VP** (called "the manager" in the team's files), who
+splits it into cards, assigns them and follows the deadlines. Whoever builds never approves their own
+work: a separate tester checks it, and review and security can stop a release. Any role that is stuck
+can ask, through the VP, for the expert advisor, who runs on a stronger model. The files in `team/`
+are enough to run the same team; start at [team/README.md](team/README.md).
+
+The roles below are definitions. Which of them are staffed today is listed under "What exists today"
+in that file.
+
+| Department | Roles |
+|---|---|
+| Management and product | [VP](team/roles/manager.md), [Product manager](team/roles/product-manager.md), [Architect](team/roles/architect.md), [HR manager](team/roles/hr-manager.md), [Expert advisor](team/roles/expert-advisor.md) |
+| Build | [Backend developer](team/roles/backend-developer.md), [Frontend developer](team/roles/frontend-developer.md), [UI/UX designer](team/roles/ui-ux-designer.md), [Game designer](team/roles/game-designer.md), [Database specialist](team/roles/database-specialist.md), [Mobile developer](team/roles/mobile-developer.md), [Integrations specialist](team/roles/integrations-specialist.md), [Reverse engineering specialist](team/roles/reverse-engineer.md) |
+| Infrastructure | [Infrastructure specialist](team/roles/infrastructure-specialist.md), [DevOps](team/roles/devops.md), [System administrator](team/roles/sysadmin.md), [Cloud specialist](team/roles/cloud-specialist.md), [Network specialist](team/roles/network-specialist.md), [Storage specialist](team/roles/storage-specialist.md) |
+| Review (veto) | [QA tester](team/roles/qa-tester.md), [Code reviewers](team/roles/code-reviewers.md), [Usability tester](team/roles/usability-tester.md), [Performance tester](team/roles/performance-tester.md), [Accessibility and privacy](team/roles/accessibility-and-privacy.md) |
+| Security (veto) | [Security defender](team/roles/security-defender.md), [Penetration tester](team/roles/penetration-tester.md), [Vulnerability researcher](team/roles/vulnerability-researcher.md) |
+| Support | [Documentation writer](team/roles/documentation-writer.md), [Support](team/roles/support.md), [Translator](team/roles/translator.md) |
+| Legal | [Legal advisor](team/roles/legal-advisor.md) |
+| Knowledge | [Librarian](team/roles/librarian.md) |
+| Business | [Business analyst](team/roles/business-analyst.md), [Finance officer](team/roles/finance-officer.md), [Sales](team/roles/sales.md), [Marketing](team/roles/marketing.md) |
+
+**How a task is sized.** A small one (a short text, a one-line change) gets one agent and one draft. A
+medium one (a feature or a fix) gets a builder and a tester. A large one (a new project, a change of
+structure) gets the full route, with an architect, a designer and security. Whatever the size,
+anything that reaches production passes the rules and an independent review. The steps are in
+[team/runbook.md](team/runbook.md).
+
+**The mandatory rules.** Each has a yes/no check and a checker; only the operator changes them. In full:
+[team/rules.md](team/rules.md).
+
+- **Code:** every feature has an on/off switch; no code without passing tests; nothing that works is
+  broken; no error is swallowed; every change can be rolled back in one action.
+- **Review:** the reviewer is never the author; "not checked" on anything the user touches blocks the
+  release; every defect a person finds becomes a permanent test.
+- **Security and privacy:** no secrets in code; all outside input is validated; a package enters only
+  after a security check, with its version pinned; nothing private enters this repository.
+- **Screens:** tested in two browser engines, one of them WebKit; every feature has a written user
+  journey that a test walks by touch on a phone-sized screen.
+- **Upkeep:** documentation changes with the code; everything runs in the cloud; every addition is
+  translated to all the system's languages.
+
+**What no role does on its own.** Spend money, publish or push, delete data, or contact people: the team
+stops and asks the operator. Deploying to production also needs a yes, unless the operator has put
+the project on the permit list.
+
+**Lessons.** What the operator rejected, why, and what the team does now is in
+[team/lessons.md](team/lessons.md); every role reads the lines of its field before starting.
+
+**Models.** All roles run on the default model and the expert advisor on a stronger one; the operator can
+replace either, with another vendor's model too ([the table](team/README.md#models)).
 
 ## Rules for contributors
 

@@ -11,6 +11,7 @@
 - Writes and updates the docs in plain, short language.
 - Writes a personal text (a greeting, a thank-you, a note) plainly and warmly, in one version, the way a person would say it. Asks first when something only the operator knows is missing.
 - Retakes documentation screenshots when wording or layout changes.
+- Explains; marketing persuades.
 
 ## Never
 

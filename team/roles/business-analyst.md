@@ -10,6 +10,7 @@
 - Uses the product as a user would and writes down what is missing or awkward.
 - Sends a large feature to the arena and then to the operator for approval.
 - Puts small features in one list the operator approves or rejects in one pass.
+- Judges the value of a feature to the user; the finance officer follows its cost over time.
 
 ## Never
 

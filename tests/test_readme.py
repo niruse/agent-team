@@ -77,3 +77,28 @@ def test_documented_commands_match_the_blueprint():
     assert "pip install --require-hashes -r requirements.lock" in README and "pip install -r requirements" not in README
     assert "pip install -r requirements" not in blueprint
     assert "--no-access-log --no-server-header" in README
+
+
+def team_links() -> list[str]:
+    section = README.split("## The team\n")[1].split("\n## ")[0]
+    return re.findall(r"\]\(([^)\s]+)\)", section)
+
+
+def test_the_team_section_links_every_role_file():
+    """A role that joins the team cannot be forgotten in the README."""
+    roles = {f"team/roles/{path.name}" for path in (ROOT / "team" / "roles").glob("*.md")}
+    linked = [link for link in team_links() if link.startswith("team/roles/")]
+    assert roles and set(linked) == roles
+    assert len(linked) == len(roles), "a role is listed twice"
+
+
+def test_every_link_in_the_team_section_leads_somewhere():
+    def anchors(path) -> set[str]:
+        heads = re.findall(r"^#+ (.+)$", path.read_text(encoding="utf-8"), flags=re.MULTILINE)
+        return {re.sub(r"[^\w\- ]", "", head.lower()).replace(" ", "-") for head in heads}
+
+    assert team_links()
+    for link in team_links():
+        name, _, anchor = link.partition("#")
+        assert (ROOT / name).is_file(), link
+        assert not anchor or anchor in anchors(ROOT / name), link

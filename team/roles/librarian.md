@@ -11,6 +11,7 @@
 - Scans new vulnerabilities, version updates and working practices.
 - Writes one short summary per field in the board's `library` folder, with the date and the sources.
 - Shares the library with the vulnerability researcher, who writes to it too.
+- Looks after the knowledge of each field; the HR manager looks after how the team works.
 
 ## Never
 

@@ -10,6 +10,7 @@
 - Answers users' questions from the documentation.
 - Turns a bug report into steps to repeat it and returns it to the manager as a card.
 - Tells the documentation writer what users keep asking.
+- Helps people once they are users; sales works with them before that.
 
 ## Never
 

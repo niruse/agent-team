@@ -57,12 +57,12 @@ Three things hold the rest together:
 
 ## Roles
 
-Nine departments, 32 roles. Rank is `manager` for `manager`, `product-manager` and `architect`, and
+Nine departments, 36 roles. Rank is `manager` for `manager`, `product-manager` and `architect`, and
 `worker` for everyone else. Review and security have a veto.
 
 | Department | Roles |
 |---|---|
-| Management and product | `manager`, `product-manager`, `architect`, `expert-advisor` (on call, serves all departments) |
+| Management and product | `manager`, `product-manager`, `architect`, `hr-manager`, `expert-advisor` (on call, serves all departments) |
 | Build | `backend-developer`, `frontend-developer`, `ui-ux-designer`, `game-designer`, `database-specialist`, `mobile-developer`, `integrations-specialist`, `reverse-engineer` |
 | Infrastructure | `infrastructure-specialist`, `devops`, `sysadmin`, `cloud-specialist`, `network-specialist`, `storage-specialist` |
 | Review (veto) | `qa-tester`, `code-reviewers`, `usability-tester`, `performance-tester`, `accessibility-and-privacy` |
@@ -70,7 +70,7 @@ Nine departments, 32 roles. Rank is `manager` for `manager`, `product-manager` a
 | Support | `documentation-writer`, `support`, `translator` |
 | Legal | `legal-advisor` |
 | Knowledge | `librarian` |
-| Business | `business-analyst` |
+| Business | `business-analyst`, `finance-officer`, `sales`, `marketing` |
 
 ## Models
 
@@ -89,5 +89,9 @@ Nine departments, 32 roles. Rank is `manager` for `manager`, `product-manager` a
 Read, in this order: `rules.md`, your role file under `roles/`, `board-format.md`, then your card.
 **Every role also reads the lines of its field in `lessons.md` before starting**, in addition to what
 its role file lists.
+
+Every role file says that the role never touches a board file that is not its own agent file or its
+own card. Read that line together with the one exception in `board-format.md`: a role may also write
+the board files that its own role file says it keeps.
 A designer or tester (QA or usability) also reads `design-rules.md`. A manager also reads `runbook.md` and
 `decisions.md`.

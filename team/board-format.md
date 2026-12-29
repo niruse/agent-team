@@ -13,7 +13,7 @@ Agents write to the board. The web service only reads it.
 | `agents` | One file per agent. |
 | `tasks` | One file per task card. |
 | `rules` | The rules, as fixed files, plus a separate additions file. |
-| `library` | Short dated summaries per field, written by the librarian and the vulnerability researcher. |
+| `library` | Short dated summaries per field, written by the librarian and the vulnerability researcher, the finance officer's cost list, and the sales leads. |
 
 ## Where the state lives
 
@@ -69,7 +69,11 @@ The values above are made up.
 ## Who writes what
 
 - An agent updates **only its own agent file and the task it owns or reviews**. It touches no other
-  file on the board.
+  file on the board, with one exception: a role may also write the board files that its own role file
+  says it keeps (for example the librarian's summaries, the finance officer's cost list and the
+  sales leads, all in `library`).
+- A file kept in `library` is updated by **adding a new file with the date in its name**, because
+  content cannot be changed in place. The newest date counts; older ones stay.
 - The **manager** creates the cards and sets `owner`, `reviewer` and `deadline`. The owner sets
   `estimate_min` before starting and leaves `owner`, `reviewer` and `deadline` as they are.
 - After each agent's run the manager records that agent's `tokens`, `actions` and `returns` and
