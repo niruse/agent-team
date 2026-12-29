@@ -52,7 +52,7 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
               "doing": "...", "updated": "2026-12-29T06:40:00+02:00", "rank": "worker", "tokens": 200507,
               "actions": 18, "returns": 2, "lessons": ["..."], "invalid": false, "faults": []}],
   "tasks": [{"id": "T-002", "title": "...", "status": "doing", "owner": "developer", "reviewer": "tester",
-             "estimate_min": 30, "deadline": "...", "started": "...", "finished": null, "actual_min": null,
+             "estimate_min": 30, "deadline": "...", "expected": null, "started": "...", "finished": null, "actual_min": null,
              "doing": "...", "updated": "...", "overdue": false, "late_min": 0, "invalid": false, "faults": []}],
   "problems": [{"kind": "agent", "id": "tester", "code": "not_json", "field": "description", "message": "..."}]
 }
@@ -64,6 +64,8 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
 - Agent `state`: `idle`, `working`, `blocked`, `meeting`, `off`. Task `status`: `todo`, `doing`, `review`, `done`, `blocked`.
 - `overdue`: the deadline has passed and the status is not `done`. `late_min`: whole minutes past the
   deadline (for a `done` task: how late it finished, 0 if on time).
+- `expected` (optional, `null` when missing): when the owner now expects to finish the task. It does not
+  move the deadline, and lateness is worked out from the deadline alone.
 - `refresh_seconds`: how often the page asks again; 0 when auto refresh is off.
 - `invalid: true`: the record cannot be read at all (no description, not JSON, not a JSON object,
   too long, or a name that is not an id). It is still listed, with nothing but its id.

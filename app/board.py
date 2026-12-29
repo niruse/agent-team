@@ -230,6 +230,7 @@ def _task(file: dict) -> tuple[dict, list[tuple[str, str]]]:
         "reviewer": r.text("reviewer", MAX_SHORT),
         "estimate_min": r.minutes("estimate_min"),
         "deadline": r.date("deadline", required=True),  # a task with no deadline could never be late
+        "expected": r.date("expected"),  # when the owner now honestly expects to finish; it never moves the deadline
         "started": r.date("started"),
         "finished": r.date("finished"),
         "actual_min": r.minutes("actual_min"),
@@ -250,7 +251,7 @@ RECORD_FIELDS = ("description", "name")  # a fault here means the record itself 
 
 
 AGENT_FIELDS = ("role", "dept", "state", "task", "doing", "updated", "tokens", "actions", "returns")
-TASK_FIELDS = ("status", "owner", "reviewer", "estimate_min", "deadline", "started", "finished",
+TASK_FIELDS = ("status", "owner", "reviewer", "estimate_min", "deadline", "expected", "started", "finished",
                "actual_min", "doing", "updated")
 
 

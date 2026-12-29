@@ -213,3 +213,19 @@ def test_with_clock_does_not_change_the_cached_tasks():
     board.with_clock(tasks, NOW)
     assert tasks[0]["overdue"] is False and tasks[0]["late_min"] == 0
     assert isinstance(NOW, datetime)
+
+
+# --- expected: the owner's own estimate of the finish (docs/office-spec.md, 16.14) -----------------------
+
+def test_expected_is_optional_and_never_moves_the_deadline():
+    assert one_task()["tasks"][0]["expected"] is None and codes(one_task()) == []       # missing is not a fault
+    late = timed(deadline=iso(-7), expected=iso(20))
+    assert late["expected"] == iso(20) and late["overdue"] is True and late["late_min"] == 7
+
+
+@pytest.mark.parametrize("value", ["soon", 20261229, "2026-12-29", ["x"], True])
+def test_a_bad_expected_is_named_and_nothing_else_is_lost(value):
+    result = one_task(expected=value)
+    assert codes(result) == [("bad_date", "expected")]
+    task = result["tasks"][0]
+    assert task["expected"] is None and task["faults"] == ["expected"] and task["deadline"] and not task["invalid"]
