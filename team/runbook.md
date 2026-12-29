@@ -49,7 +49,8 @@ report through the board.
    At any step, when a role is stuck, a problem came back after two rounds, or two roles disagree,
    open a consultation with the expert advisor: "Consulting the expert advisor" in `decisions.md`
    lists every case and how to ask.
-9. **Clear every "not checked" line.** Read the review reports. Each "not checked" on something
+9. **Clear every "not checked" line.** Before each release the mobile tester checks it on phones and
+   hands over a list for a real device that takes two minutes. Read the review reports. Each "not checked" on something
    the user touches is either checked now, or put to the operator, who decides explicitly whether
    to release without it (rule 16). The manager never makes that decision for the operator.
 10. **Stop for the operator** before a deploy to production or a push to the public repository

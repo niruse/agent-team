@@ -104,6 +104,7 @@ DEMO_TEAM: dict[str, tuple[str, Text]] = {
     "code-reviewers": ("review", ("Code reviewers", "ביקורת קוד")),
     "usability-tester": ("review", ("Usability tester", "בדיקות שימושיות")),
     "performance-tester": ("review", ("Performance tester", "בדיקות ביצועים")),
+    "mobile-tester": ("review", ("Mobile tester", "בודק מובייל")),
     "accessibility-and-privacy": ("review", ("Accessibility and privacy", "נגישות ופרטיות")),
     "security-defender": ("security", ("Security defender", "הגנת מידע")),
     "penetration-tester": ("security", ("Penetration tester", "בדיקות חדירה")),

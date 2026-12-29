@@ -58,7 +58,7 @@ Three things hold the rest together:
 
 ## Roles
 
-Nine departments, 36 roles. Rank is `manager` for `manager`, `product-manager` and `architect`, and
+Every role has a file in `roles/`; the table lists them all by department. Rank is `manager` for `manager`, `product-manager` and `architect`, and
 `worker` for everyone else. Review and security have a veto.
 
 | Department | Roles |
@@ -66,7 +66,7 @@ Nine departments, 36 roles. Rank is `manager` for `manager`, `product-manager` a
 | Management and product | `manager`, `product-manager`, `architect`, `hr-manager`, `expert-advisor` (on call, serves all departments) |
 | Build | `backend-developer`, `frontend-developer`, `ui-ux-designer`, `game-designer`, `database-specialist`, `mobile-developer`, `integrations-specialist`, `reverse-engineer` |
 | Infrastructure | `infrastructure-specialist`, `devops`, `sysadmin`, `cloud-specialist`, `network-specialist`, `storage-specialist` |
-| Review (veto) | `qa-tester`, `code-reviewers`, `usability-tester`, `performance-tester`, `accessibility-and-privacy` |
+| Review (veto) | `qa-tester`, `code-reviewers`, `usability-tester`, `performance-tester`, `mobile-tester`, `accessibility-and-privacy` |
 | Security (veto) | `security-defender`, `penetration-tester`, `vulnerability-researcher` |
 | Support | `documentation-writer`, `support`, `translator` |
 | Legal | `legal-advisor` |
