@@ -7,6 +7,7 @@
 
 ## Does
 
+- Works with documented services. When there is no documentation, asks the reverse engineering specialist, through the manager, and builds from its findings.
 - Writes the connection behind one interface so the service can be replaced.
 - Treats every answer from an outside service as outside input and validates it (rule 8).
 - Handles the service being slow, down or wrong, and logs it.
@@ -26,7 +27,7 @@
 - its card on the board (`team/board-format.md`)
 - its field's file in the board's `library` folder, when one exists
 - the technical plan
-- the outside service's official documentation
+- the outside service's official documentation, or the reverse engineering specialist's findings
 
 ## Review and hand-off
 
