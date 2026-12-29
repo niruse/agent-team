@@ -873,3 +873,78 @@ The new office browser tests on the code of `c955fb5`: 35 failed, 35 passed. The
 8. **A phone on its side**, and screens narrower than 390 px.
 9. **Frame rate, heat and battery**, and coming back from the background.
 10. **Screen readers**, and contrast.
+
+# Tenth review (T-035): phone fixes, two languages, the whole team in the office
+
+- Date: 2026-12-29. Reviewer: `tester`. Everything between the live `90ad552` and `6c85fef`, and the text-only commit after it (`network-specialist.md`).
+- Engines: Chromium build 1243 and WebKit build 2359 (Playwright 1.63.0), phone size, emulated touch. No real phone.
+
+## Verdict
+
+- **`main`, Chromium: FAIL. WebKit: FAIL.** One defect holds it in both engines, A1. Everything else passes, with lows.
+- **`37c929b` alone (the phone fixes): can go out, PASS WITH LOWS in both engines** on what was checked, once its own browser tests have run on that commit: neither a full run nor the ten journeys were done on it by itself here.
+
+## The suite
+
+The developer's full run on `6c85fef`, both engines: 907 passed, 0 failed, 2 skipped (reported by the manager; not repeated). The two skipped comparisons with the other project were run here and pass. In this review's copy the "nothing unreachable" test fails because of one leftover object, an earlier draft of the office spec with nothing private in it. The original folder has none.
+
+## Defects
+
+**High**
+
+- **A1. A tap on a person opens somebody else's card, or walks away.** Eye level, demo board, 36 people: visit each from the list, close the card, tap the middle of that person's body. **18 of 36 fail, the same 18 in both engines.**
+  - 16 of the 24 people in the break corner open a neighbour's card. `figureAt` in `office.js` tests a box 0.8 m wide around everybody and takes the nearest; people stand 0.85 m apart, so the ray passes through the empty edge of a nearer person's box.
+  - The VP and the blocked employee open nothing and the visitor walks off. `tap()` gives the tap to a sign before a body, also when the sign stands behind that person (for the VP, "Meeting hall · 3").
+  - This breaks journey 5 and section 19 ("a figure without a name can be tapped and opens its card"). The box rule is older: with the same 36 people the live version also fails 18 of 36. The live demo has 4 people, where all 4 are right, so visitors would meet this first in this release. The VP and the blocked employee are right in `37c929b` and wrong only here.
+  - Fix: a box as wide as the body, or the figure's own shape; and a sign takes a tap at eye level only when no figure is in front of it. The test: tap every person of the demo board after visiting them.
+
+**Low**
+
+- **A2.** A stick still stays pushed if only the touch's end is lost while the pointer's end arrives; the next touch frees it. Made events, both engines. Much better than before.
+- **A3.** After visiting three people in crowded or narrow places (`architect`, `code-reviewers`, `infrastructure-specialist`) the visitor stands 1.5 to 1.7 m away and the person's feet are below the view or behind the buttons. The face and the name are visible.
+- **A4.** `docs/office-spec.md`: journey 1 still promises "everyone in view with a name tag". Section 19 changes that, but does not list section 15 among the sections it overrides.
+- **A5.** README: the browser test files listed leave out `tests/test_language_browser.py`, and the layout says the drivers "drive Chromium" and leaves out `lang.js`.
+- **A6.** The "nothing unreachable" test fails in any folder where a file was staged and then changed. That is not a rewrite of history.
+
+## The ninth review's findings
+
+- **Z1 fixed**, both engines: hidden in mid-hold, cancelled, second finger in either order. See A2 for what is left.
+- **Z2 fixed**: visiting each of the 36 employees leaves a way to walk in both engines, none stuck.
+- **Z3 fixed, and it was real for this engine**: WebKit shows the office 0.3 seconds after it is ready, 3 loads of 3; the live version still shows an empty scene after 2.2 seconds, 3 of 3.
+- **Z5 fixed**: section 16 opens with "Planned, not built". **Z6 fixed**: the sign at the entrance no longer covers the people in the hall.
+
+## Languages
+
+- First visit in English on the list, the office and the sign-in page, in a browser that prefers Hebrew. The switch, a reload, a refresh of the data and another page in a new tab all keep the choice. Both engines.
+- No text in the other language anywhere, in the page, its labels, the signs or the bubbles, except the key name "Enter". Both demo boards are whole. The keys of the two languages are the same.
+- Layout mirrored, the CEO wall included. No sideways scroll and no cut button at 390x844, 320x568, 844x390 and 1280x800.
+- `/lang`: two values only, anything else is 400; it returns only to `/` or `/office`, whatever `next` holds (16 hostile and odd requests tried); the cookie is HttpOnly, SameSite=Lax, and Secure over HTTPS; with the flag off it is 404 and the cookie is ignored. It works without signing in and opens nothing.
+
+## The crowd
+
+- 24 on a break: nobody closer than 0.85 m, no two labels overlapping, the way to the counter 1.7 m wide, a tap on the room's sign walks in. From above 3 or 4 of the 24 have names and the sign gives the number. Everybody working, late, blocked or in a meeting has a name whenever in view.
+- The list (36 rows, at least 44 px high) and the CEO wall are usable on a phone, and names stay inside their tiles.
+- 45 people in 12 departments: 40 drawn, the 5 left out are on a break and are counted, all 45 in the list, "and 4 more" on the wall, everybody who works is drawn. 112 draw calls at most.
+
+## The ten journeys
+
+English in WebKit (dark), Hebrew in Chromium (light). All pass except 5 (A1). Journey 4 was walked with one tap on the floor beside the desk; the employee was not in view on arrival, so its last sentence was not confirmed here.
+
+## `team/`, the README and private data
+
+36 role files, 36 links and 36 names in both lists, and the same 36 on the demo board. Eighteen rules everywhere. Rule 18, the permit wording and the new roles agree with each other. The network specialist's new lines agree with the rules: a block is fixed narrowly, a protection is not turned off, and another site's check is not got around. The 267 objects between the two versions and the commit messages: nothing private.
+
+## Not checked, and the user touches it (rule 16)
+
+1. **A real iPhone**: holding both sticks, selection, the magnifier, the opening picture.
+2. **Whether a real phone loses the end of a touch** (A2).
+3. **Real finger drags and pinches in WebKit.**
+4. **The single press of the CEO room button on the operator's phone.**
+5. **The browser's bars, the home indicator and the notch.**
+6. **Both joysticks with two real thumbs.**
+7. **Journey 4 exactly as written.**
+8. **Tapping people from above in the crowd**, one by one.
+9. **A phone on its side and 320 px**: looked at, not walked.
+10. **Frame rate, heat and battery with 36 people**, and coming back from the background.
+11. **Screen readers in both languages**, and contrast.
+12. **The Hebrew and English wording**, by somebody who reads both every day.

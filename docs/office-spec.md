@@ -409,7 +409,7 @@ What the operator reported from an iPhone, and what the page does now. Sections 
 
 Each is walked end to end by touch at 390x844 by one test (`test_journey_*` in `tests/test_office_browser.py`).
 
-1. **Arriving.** The page opens on the whole office from above, everyone in view with a name tag.
+1. **Arriving.** The page opens on the whole office from above, everyone in view, each with a name tag (in a crowded room those whose names fit, with the number of people on the room's sign: section 19).
 2. **Looking around from above.** Drag: the plan moves with the finger. Two fingers: closer and further. A tap on a figure opens its card; the close button closes it.
 3. **Entering at eye level.** The view button goes down to the entrance, facing in. The question about how to move is answered once. Drag: the visitor looks left and right, up and down. The view button goes back up.
 4. **Walking to a desk.** A tap on the floor walks there, round whatever is in the way; the employee at the desk is in view with a label.
@@ -760,7 +760,7 @@ Step 1:
 
 ## 19. The whole team in the office (T-026)
 
-The demo board holds everybody who has a file in `team/roles/`, so most of the people are on a break at the same time. Where this section differs from sections 2, 3, 6, 9 and 13, this section holds. The larger break corner and the VP room of section 16.12 are not built.
+The demo board holds everybody who has a file in `team/roles/`, so most of the people are on a break at the same time. Where this section differs from sections 2, 3, 6, 9, 13 and 15, this section holds. The larger break corner and the VP room of section 16.12 are not built.
 
 - **The break corner** has 40 standing places in the room as it is. Between the two halves a way is kept from the door to the counter: 1.7 m between the people's middles, about 1.2 m between their shoulders. A person's place is its spot number; one whose number is above 39 takes the first place that nobody has. The same rule holds in the meeting hall, with 36 places.
 - **A crowded room.** From 7 people on, somebody in the break corner or in the meeting hall who is neither late nor blocked has a name only where the name fits within 24 px of its own place, from above and at eye level. Everybody else, and everybody late or blocked wherever they are, always has a label, and those are placed first, together with whoever is closer than 5 m. The person the visitor was just taken to is named before anybody else. A figure without a name can be tapped and opens its card.
@@ -768,5 +768,6 @@ The demo board holds everybody who has a file in `team/roles/`, so most of the p
 - **More than 40 people.** The ones left out are those last in trouble order: the ones on a break. When only they are left out the list says `office_more_break`; otherwise `office_not_shown`. The list always holds everybody.
 - **More departments than the nine blocks hold.** Whoever is working or blocked and has no desk of their own sits at a free desk in another block, or at the desk of somebody who is away from it. Nobody who works is missing from the scene.
 - **The screen wall** has 42 tiles. With more people the last one says how many there are besides (`office_wall_more`). A name that is wider than its tile is written smaller, on two lines, and never runs into the next tile.
-- **Visiting somebody in a crowd** puts the visitor at least 0.6 m from everybody else and, where such a place exists, with nobody standing between the two.
+- **Visiting somebody in a crowd** puts the visitor at least 0.5 m from everybody else and, where such a place exists, with nobody within 0.35 m of the line between the two.
+- **A tap opens what is seen under the finger:** a name tag (and from above a sign) first, because it is drawn over everything; then the nearest of the bodies, bubbles and signs that are really there, so nobody and no sign standing behind takes the tap; and only when there is none, the person whose place is within a finger's width (22 px, or their 0.8 m of floor), so somebody alone or far away is easy to press.
 - **Draw calls.** Somebody who stands still is drawn in one piece instead of five. With 40 figures the scene takes about 100 calls (it was about 230), against the limit of 220.

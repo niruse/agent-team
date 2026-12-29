@@ -1432,36 +1432,68 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const v = new THREE.Vector3(x, y, z).project(camera), box = canvas.getBoundingClientRect();
     return { x: box.left + (v.x + 1) / 2 * box.width, y: box.top + (1 - v.y) / 2 * box.height, behind: v.z > 1 };
   }
-  function figureAt(clientX, clientY) {       // figure (its box or its bubble) under a tap, nearest first, within 14 m
+  // How far along a ray somebody's body is met: the head, the trunk with the arms, and the legs, as they are drawn
+  // and turned; Infinity when the ray passes them by. (It was one box 0.8 m wide, and in the break corner people
+  // stand 0.85 m apart: a tap often opened the neighbour's card.)
+  function bodyHit(figure, ray) {
+    const turn = new THREE.Matrix4().makeRotationY(figure.yaw).setPosition(figure.x, 0, figure.z).invert(), local = ray.clone().applyMatrix4(turn);
+    const down = 0.33 * figure.sit, sits = figure.sit >= 0.5, meet = new THREE.Vector3();
+    const boxes = [[0.28, 0.8 - down, 1.37 - down, -0.2, 0.2], sits ? [0.16, 0, 0.6, -0.1, 0.5] : [0.16, 0, 0.8, -0.1, 0.1]];
+    if (sits) { boxes.push([0.28, 0.7, 1.02, 0, 0.45]); }       // the arms, forward on the keyboard
+    let nearest = Infinity;
+    const met = (point) => { if (point) { nearest = Math.min(nearest, point.distanceTo(local.origin)); } };
+    met(local.intersectSphere(new THREE.Sphere(new THREE.Vector3(0, 1.52 - down, 0), 0.17), meet));
+    boxes.forEach(([half, y0, y1, z0, z1]) => met(local.intersectBox(new THREE.Box3(new THREE.Vector3(-half, y0, z0), new THREE.Vector3(half, y1, z1)), meet)));
+    return nearest;
+  }
+  // What is under a finger: what is seen there. In this order:
+  // 1. what is drawn over everything: a name tag, and from above a sign;
+  // 2. the nearest of the people, bubbles and signs that the ray really meets (somebody the visitor was just
+  //    taken to comes before a sign, so a tap on them never walks away);
+  // 3. nothing was met: the person whose place is within a finger's width, so somebody alone or far away is easy to press.
+  function under(clientX, clientY) {
     const box = canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2((clientX - box.left) / box.width * 2 - 1, -((clientY - box.top) / box.height * 2 - 1));
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(ndc, camera);
-    let best = null, byLabel = false, bestDistance = above() ? 200 : 14;
-    figures.forEach((figure) => {
-      const distance = Math.hypot(figure.x - visitor.x, figure.z - visitor.z, visitor.y - EYE);
-      if (distance > bestDistance) { return; }
-      const hit = ray.ray.intersectsBox(new THREE.Box3(new THREE.Vector3(figure.x - 0.4, 0, figure.z - 0.4), new THREE.Vector3(figure.x + 0.4, 1.9, figure.z + 0.4)));
-      const onBubble = Boolean(figure.rect) && Math.abs(ndc.x - figure.rect.x) <= figure.rect.halfWidth && Math.abs(ndc.y - figure.rect.y) <= figure.rect.halfHeight;
-      if (hit || onBubble) { best = figure.id; bestDistance = distance; byLabel = onBubble; }
+    const caster = new THREE.Raycaster();
+    caster.setFromCamera(ndc, camera);
+    const ray = caster.ray, most = above() ? 200 : 14;
+    const on = (rect) => Boolean(rect) && Math.abs(ndc.x - rect.x) <= rect.halfWidth && Math.abs(ndc.y - rect.y) <= rect.halfHeight;
+    const near = [...figures.values()].map((figure) => ({ figure, away: Math.hypot(figure.x - visitor.x, figure.z - visitor.z, visitor.y - EYE) }))
+      .filter(({ away }) => away <= most).sort((a, b) => a.away - b.away);
+    const signs = labels.filter((label) => label.visible && on(label.rect));
+    const tag = near.find(({ figure }) => figure.tagShown && on(figure.rect));
+    if (tag) { return { id: tag.figure.id, ray }; }
+    if (above() && signs.length) { return { sign: signs[0], ray }; }
+    const reach = (mesh) => mesh.position.distanceTo(camera.position), met = [];
+    near.forEach(({ figure }) => {
+      const body = bodyHit(figure, ray), isGuest = Boolean(guest) && guest.id === figure.id;
+      if (body < Infinity) { met.push({ id: figure.id, at: body, isGuest }); }
+      if (figure.bubbleShown && on(figure.rect)) { met.push({ id: figure.id, at: reach(figure.bubble.sprite), isGuest }); }
     });
-    return { id: best, byLabel, ray: ray.ray };
+    met.sort((a, b) => a.at - b.at);
+    const sign = signs.sort((a, b) => reach(a) - reach(b))[0];
+    if (met.length && (!sign || met[0].isGuest || met[0].at <= reach(sign))) { return { id: met[0].id, ray }; }
+    if (sign) { return { sign, ray }; }
+    let closest = null, least = Infinity;
+    near.forEach(({ figure }) => {
+      const middle = toScreen(figure.x, figure.sit >= 0.5 ? 0.75 : 0.9, figure.z);
+      const inBox = ray.intersectsBox(new THREE.Box3(new THREE.Vector3(figure.x - 0.4, 0, figure.z - 0.4), new THREE.Vector3(figure.x + 0.4, 1.9, figure.z + 0.4)));
+      const away = Math.hypot(middle.x - clientX, middle.y - clientY);
+      if (!middle.behind && away < least && (inBox || (!above() && away <= 22))) { closest = figure.id; least = away; }
+    });
+    return { id: closest, ray };
   }
   function tap(clientX, clientY) {
-    const found = figureAt(clientX, clientY);
-    if (found.id && found.byLabel) { openCard(found.id, canvas); return; }       // its own label first
+    const found = under(clientX, clientY);
+    if (found.id) { openCard(found.id, canvas); return; }
     // A tap on a sign goes to what it names: into the room (its sign hangs at its door), or to the department's desks.
-    // A sign that is seen over a figure's head is the sign, not the figure: a label, a sign, then a body.
-    const box = canvas.getBoundingClientRect(), nx = (clientX - box.left) / box.width * 2 - 1, ny = -((clientY - box.top) / box.height * 2 - 1);
-    const named = labels.find((label) => label.visible && label.rect && Math.abs(nx - label.rect.x) <= label.rect.halfWidth && Math.abs(ny - label.rect.y) <= label.rect.halfHeight);
-    if (named) {
-      const spot = { x: named.home.x, z: Math.abs(named.home.z - 6) < 0.01 ? 3.8 : named.home.z };
+    if (found.sign) {
+      const named = found.sign, spot = { x: named.home.x, z: Math.abs(named.home.z - 6) < 0.01 ? 3.8 : named.home.z };
       if (above()) { toFloor(spot.x, spot.z); return; }
       const way = findWay(visitor, spot);
       if (way.length) { walkTo = { ...way[0], rest: way.slice(1), stuck: 0 }; if (reducedMotion.matches) { for (let i = 0; i < 1200 && walkTo; i++) { walkStep(0.05); } walkTo = null; } invalidate(); }
       return;
     }
-    if (found.id) { openCard(found.id, canvas); return; }
     if (above()) {                  // from above, a tap on the floor goes down to that spot
       const spot = found.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
       if (spot && spot.x > -1 && spot.x < 31 && spot.z > -1 && spot.z < 25) { toFloor(spot.x, spot.z); }
@@ -1533,18 +1565,30 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   // end inside a chair, and no direction led out). `from`: a person not to stand on top of.
   let reach = null;       // every square that can be walked to from the entrance; worked out again when the furniture changes
   function landing(x, z, from) {
-    // not on top of anybody, and for a visit with nobody standing between: both given up only when no square has them
+    // Not on top of anybody, and for a visit with nobody standing between, so that the person visited is the one
+    // seen and tapped. In a full break corner such a spot is small: it is looked for every 10 cm, 0.35 m clear of
+    // everybody on the line of sight. Both are given up only when there is no such spot.
     const others = Object.entries(plan.places).filter(([, place]) => place !== from).map(([, place]) => place);
-    const free = (m) => others.every((o) => Math.hypot(m.x - o.x, m.z - o.z) >= 0.6);
+    const free = (m) => others.every((o) => Math.hypot(m.x - o.x, m.z - o.z) >= (from ? 0.5 : 0.6));
     const clear = (m) => !from || others.every((o) => {
       const dx = from.x - m.x, dz = from.z - m.z, along = ((o.x - m.x) * dx + (o.z - m.z) * dz) / (dx * dx + dz * dz);
-      return along <= 0 || along >= 1 || Math.hypot(m.x + along * dx - o.x, m.z + along * dz - o.z) >= 0.3;
+      return along <= 0 || along >= 1 || Math.hypot(m.x + along * dx - o.x, m.z + along * dz - o.z) >= 0.35;
     });
     const want = { x: Math.min(29.7, Math.max(0.3, x)), z: Math.min(23.7, Math.max(0.3, z)) };
     if (!reach) { reach = spread(cellOf(START.x, START.z), () => false).from; }
     const near = (m) => Boolean(from) && Math.hypot(m.x - from.x, m.z - from.z) < 1.4;
     if (!blocked(want.x, want.z, 0.04) && reach[cellOf(want.x, want.z)] >= 0 && !near(want) && free(want) && clear(want)) { return want; }
     let best = null, least = Infinity;
+    if (from) {       // 2 m away or more when such a spot exists, so the whole person is in view
+      for (let i = -40; i <= 40; i++) {
+        for (let k = -40; k <= 40; k++) {
+          const m = { x: from.x + i / 10, z: from.z + k / 10 }, away = Math.hypot(m.x - want.x, m.z - want.z) + (Math.hypot(i, k) < 20 ? 10 : 0);
+          if (away >= least || m.x < 0.3 || m.x > 29.7 || m.z < 0.3 || m.z > 23.7 || near(m) || reach[cellOf(m.x, m.z)] < 0) { continue; }
+          if (free(m) && !blocked(m.x, m.z, 0.04) && clear(m)) { least = away; best = m; }
+        }
+      }
+      if (best) { return best; }
+    }
     for (let cell = 0; cell < COLS * ROWS; cell++) {
       if (reach[cell] < 0) { continue; }
       const m = middle(cell), away = Math.hypot(m.x - want.x, m.z - want.z) + (free(m) ? 0 : 200) + (clear(m) ? 0 : 100);
@@ -1889,7 +1933,9 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       if (!place) { return; }
       const { x, z } = landing(place.x + Math.sin(place.face) * 2.5, place.z + Math.cos(place.face) * 2.5, place);
       guest = { id, x, z };
-      jump({ x, y: EYE, z, yaw: Math.atan2(x - place.x, z - place.z), pitch: -10 * Math.PI / 180 });
+      // closer than that the view looks further down, so that the feet are still in it
+      const feet = Math.atan2(EYE, Math.max(0.5, Math.hypot(x - place.x, z - place.z) - 0.2)), half = camera.fov * Math.PI / 360;
+      jump({ x, y: EYE, z, yaw: Math.atan2(x - place.x, z - place.z), pitch: Math.max(-30 * Math.PI / 180, Math.min(-10 * Math.PI / 180, half * 0.8 - feet)) });
     },
   };
   // For page tests only (spec section 8): where everyone is, without looking at pixels. It changes nothing.
@@ -1948,6 +1994,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     turnTo: (yaw) => { visitor.yaw = yaw; invalidate(); },
     stats: () => ({ ...lastInfo, pixelRatio, lost, restored, mode: stick.on ? "stick" : "tap", push: [stick.x, stick.y], invert: drag.invert, walking: Boolean(walkTo), figures: figures.size, desks: plan.desks.length, zones: plan.zones.map((zone) => zone.name), notShown: plan.notShown, rooms: plan.rooms, drawing: Boolean(frame) }),
     screen: (id) => { const f = figures.get(id); updateCamera(); camera.updateMatrixWorld(); return f ? toScreen(f.x, f.sit >= 0.5 ? 0.9 : 1.0, f.z) : null; },
+    point: (x, y, z) => { updateCamera(); camera.updateMatrixWorld(); return toScreen(x, y, z); },
     floor: (x, z) => { updateCamera(); camera.updateMatrixWorld(); return toScreen(x, 0, z); },
     focused: () => focusId,
     // The colour on the screen at places in the room, without the labels over them: the commonest of the 9 x 9 pixels there.

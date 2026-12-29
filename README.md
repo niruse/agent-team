@@ -233,8 +233,8 @@ Open http://127.0.0.1:8000/ for the page. To read a real board, set `GOOGLE_SERV
 
 The tests use no network: the source is a fake, and Drive's HTTP calls are a fake session.
 
-- **Browser tests** (`tests/test_browser.py` and `tests/test_office_browser.py`) load the pages in
-  a headless browser and take a long time. **Every browser test runs in two engines**, Chromium and
+- **Browser tests** (`tests/test_browser.py`, `tests/test_office_browser.py` and
+  `tests/test_language_browser.py`) load the pages in a headless browser and take a long time. **Every browser test runs in two engines**, Chromium and
   WebKit (the engine of every browser on an iPhone): each test appears twice, as `[chromium]` and
   `[webkit]`. `ENGINE=chromium` or `ENGINE=webkit` limits a run to one of them. Taps go through
   each browser's own touch input. Finger drags and pinches go through Chromium's own input in
@@ -377,7 +377,7 @@ app/templates/office.html  app/static/office.css  app/static/office.js    the 3D
 app/static/office-look.js  what the office's new look is made of (only with FEATURE_NEW_LOOK)
 app/templates/lang.html    app/templates/error.html                       the language switch, the error page
 app/static/vendor/         three.js 0.170.0 (one file) and its licence
-tests/            pytest tests (tests/browser/run.js and office.js drive Chromium)
+tests/            pytest tests (tests/browser/run.js, office.js and lang.js drive Chromium and WebKit)
 team/             the team itself: rules, design rules, board format, decisions, runbook, role files
 tools/lock.py     regenerates the hashed lock files
 docs/             design spec and its change list, the office spec, review, packages, screenshots
