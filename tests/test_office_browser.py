@@ -1541,7 +1541,7 @@ def test_m2_no_notice_pushes_a_button_under_a_joystick(_spoken, viewport):
                             viewport=viewport, TOUCH="1")
     assert result["probes"].pop() == []                                     # no button is squeezed below its own words
     one, two, opened, closed = result["probes"]
-    assert opened["notice"] and opened["walk"] and opened["look"]
+    assert opened["notice"] and closed["walk"] and closed["look"]       # (while the notice is open the joysticks may wait)
     for boxes in result["probes"]:
         for button in ("lang", "list", "move", "summary", "view", "ceo"):
             for pad in ("walk", "look", "walkWord", "lookWord"):
@@ -1632,3 +1632,41 @@ def test_f3_a_sheet_that_opens_again_does_not_say_old_news():
     with Office() as office:
         result = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 900}, {"control": "500"}, {"waitPoll": True}, {"wait": 300}, {"probe": said}, {"press": "Escape", "wait": 200}, {"probe": said}])
     assert he("banner_offline").rstrip(".") in result["probes"][0] and result["probes"][1] == ["", "", ""]
+
+
+@pytest.mark.parametrize("viewport, sticks", [("320x203", False), ("568x232", False), ("652x257", False), ("320x568", True), ("750x295", True), ("390x844", True)])
+@both_languages
+def test_f2_joysticks_cover_nothing_and_wait_where_there_is_no_room(_spoken, viewport, sticks):
+    width, height = map(int, viewport.split("x"))
+    with Office(tasks=[], agents=people() + [UNREADABLE]) as office:
+        result = office.run([*STICKS, {"wait": 300}, {"probe": BOXES}, {"snap": "before"}, {"touchFloor": [15, 19], "wait": 1500, "snap": "after"}], viewport=viewport, TOUCH="1")
+    boxes = result["probes"][0]
+    assert bool(boxes["walk"]) is sticks and bool(boxes["look"]) is sticks
+    buttons = {name: boxes[name] for name in ("summary", "move", "list", "lang", "view", "ceo")}
+    for name, box in buttons.items():
+        assert box["left"] >= 0 and box["right"] <= width and box["top"] >= 0 and box["bottom"] <= height, (name, box)
+        assert [pad for pad in ("walk", "look", "walkWord", "lookWord") if lies_on(box, boxes[pad])] == [], name
+    moved = result["snaps"]["before"]["visitor"]["z"] - result["snaps"]["after"]["visitor"]["z"]
+    assert (moved > 0.5) is (not sticks) or viewport == "320x203"          # without them a tap on the floor walks
+
+
+@pytest.mark.parametrize("viewport", ["320x265", "360x300", "390x370", "320x568", "750x295"])
+@both_languages
+def test_f4_the_question_how_to_move_never_pushes_a_button_out(_spoken, viewport):
+    width, height = map(int, viewport.split("x"))
+    with Office() as office:
+        boxes = office.run([{"goto": "/office"}, {"click": "#view-toggle", "wait": 1300}, {"probe": BOXES}], viewport=viewport, TOUCH="1")["probes"][0]
+    for name in ("move", "list", "lang", "view", "ceo"):
+        assert boxes[name]["top"] >= 0 and boxes[name]["bottom"] <= height and boxes[name]["right"] <= width, (name, boxes[name])
+        assert [other for other in ("move", "list", "lang", "view", "ceo") if other != name and lies_on(boxes[name], boxes[other])] == [], name
+
+
+@pytest.mark.parametrize("viewport", ["568x232", "652x257"])
+@both_languages
+def test_n4_the_opened_notice_is_wide_enough_to_read_on_a_very_low_page(_spoken, viewport):
+    width, height = map(int, viewport.split("x"))
+    with Office(tasks=[], agents=people() + [UNREADABLE, FAULTY]) as office:
+        boxes = office.run([*STICKS, {"click": "#notices summary", "wait": 300}, {"probe": BOXES}], viewport=viewport, TOUCH="1")["probes"][0]
+    notice = boxes["notice"]
+    assert notice["right"] - notice["left"] >= width * 0.8 and notice["bottom"] <= height
+    assert [name for name in ("move", "list", "lang", "view", "ceo", "walk", "look") if lies_on(notice, boxes[name])] == []

@@ -740,10 +740,22 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { let
   part.addEventListener("selectstart", (event) => event.preventDefault());
   part.addEventListener("contextmenu", (event) => event.preventDefault());
 });
+// The joysticks stand in one flow with the buttons. Where the window has no room for all of it, the joysticks are the
+// ones that wait, and a tap walks meanwhile: they never lie on a button or on a notice (accessibility review, F2).
+function fitSticks() {
+  const pads = stickPad.closest(".pads"), room = $(".huds");
+  const before = pads.hidden;
+  show(pads, stick.on && Boolean(world));
+  if (!pads.hidden && $(".dock").getBoundingClientRect().bottom > room.getBoundingClientRect().bottom + 1) { show(pads, false); }
+  if (pads.hidden && !before) { letGo(); }
+}
+const sticksShown = () => stick.on && !stickPad.closest(".pads").hidden;
+new ResizeObserver(() => { fitSticks(); }).observe($(".hud--top"));
+window.addEventListener("resize", () => { fitSticks(); });
 function setMove(mode, remember) {
   stick.on = mode === "stick"; stick.x = stick.y = look.x = look.y = 0;
   document.querySelectorAll('input[name="move"]').forEach((input) => { input.checked = input.value === (stick.on ? "stick" : "tap"); });
-  show(stickPad.closest(".pads"), stick.on && Boolean(world));
+  fitSticks();
   setText($("#move-now"), stick.on ? t("move_stick") : t("move_tap"));
   if (stick.on) { walkStick.draw(); lookStick.draw(); }
   if (world) { world.stop(); }
@@ -1529,7 +1541,7 @@ function buildWorld(THREE) {
       if (spot && spot.x > -1 && spot.x < 31 && spot.z > -1 && spot.z < 25) { toFloor(spot.x, spot.z); }
       return;
     }
-    if (stick.on) { return; }       // with the joystick chosen, a tap on the floor does not walk
+    if (sticksShown()) { return; }       // with the joysticks there, a tap on the floor does not walk
     const point = found.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
     if (!point) { return; }
     // The walk goes round walls, desks and dividers and through the doors (the operator's phone,
