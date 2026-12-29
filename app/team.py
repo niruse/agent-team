@@ -66,6 +66,7 @@ ROLES: dict[str, tuple[str, Text]] = {
     "sales": ("business", ("Sales", "מכירות")),
     "marketing": ("business", ("Marketing", "שיווק")),
     "advertising-specialist": ("business", ("Advertising specialist", "מומחה פרסום")),
+    "video-maker": ("business", ("Video and 3D maker", "יוצר סרטונים ותלת־ממד")),
 }
 # The short ids that a small team uses on its board (team/README.md, "What exists today").
 SHORT_IDS: dict[str, tuple[str, Text]] = {

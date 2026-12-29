@@ -9,7 +9,7 @@
 
 - Says first whether paid advertising makes sense at all for this product and this budget, and what to try for free before it.
 - Plans a campaign: goal, audience, channel (search, social, video), budget, length, and the result at which it stops.
-- Writes several versions of each advertisement, and the brief for its picture or video (the designer makes it).
+- Writes several versions of each advertisement, and the brief for its picture or video (the designer makes the picture; the video maker makes films and 3D pictures, once the operator has started that role).
 - Prepares how the result is measured before anything is paid for, with no more tracking of visitors than the privacy rules allow.
 - Reads the numbers of a running campaign and recommends what to stop, change or raise, with the cost of one real result.
 - Checks each platform's advertising rules and the law on advertising with the legal advisor, including marking an advertisement as one.

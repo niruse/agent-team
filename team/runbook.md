@@ -69,7 +69,8 @@ report through the board.
    **This is an obligation of the manager, not a list to choose from:**
 
    - When the task is planned (step 4), the manager reads the lists above and **starts every role the
-     change needs**, without asking the operator and without waiting to be told.
+     change needs**, without asking the operator and without waiting to be told. A role whose file says
+     "dormant" is the exception: only the operator starts it.
    - Roles that shape the work (for example the architect and the designer) start at the beginning.
      Roles that check it start before the release.
    - The task's card names all of them from the first minute.

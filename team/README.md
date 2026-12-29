@@ -36,6 +36,7 @@ Three things hold the rest together:
   `documentation-writer`.
 - When a checker role was not run, the QA tester checks its rule (see `rules.md`), and the report says
   that the role itself did not run (step 7 of `runbook.md`).
+- The `video-maker` is **dormant**: it is started only when the operator asks for it.
 - The `expert-advisor` is on call: it is opened only for a consultation. **Every role may ask for
   one**, with a reason, through the manager (see `decisions.md`).
 - The **arena** in `decisions.md` is planned and not built yet.
@@ -71,7 +72,7 @@ have a veto, and so does the translator, on language.
 | Support | `documentation-writer`, `support`, `translator` |
 | Legal | `legal-advisor` |
 | Knowledge | `librarian` |
-| Business | `business-analyst`, `finance-officer`, `sales`, `marketing`, `advertising-specialist` |
+| Business | `business-analyst`, `finance-officer`, `sales`, `marketing`, `advertising-specialist`, `video-maker` (dormant) |
 
 ## Models
 
