@@ -753,8 +753,8 @@ z=24 +--------------[entrance]--------+------+
 - **Where the code is:** `app/static/office-look.js` makes the colours, materials, light, pictures and figure parts. Places, routes, solids, labels and controls stay in `office.js`, one copy for both looks.
 
 Step 1:
-- **"Within 8% per channel"** (16.9) is read as 8% of the full range, 20 of 255, because the warm light of 16.4 by itself lowers blue by more than 8% of its value.
-- **Pale walls in the evening.** With the sky and ground colours of 16.4 an upright face gets less than half of the light a floor gets, and `--o-wall` came out far below the limit of 16.9. The light is as specified; in the evening the walls are painted lighter by what the light takes from them, less a fifth.
+- **A balanced light.** Seen for the first time (2026-12-30) the warm light of 16.4 turned everything orange: the floor, the desks and the walls all missed their tokens. The tints of 16.4 are kept, but the whole is balanced so that a face looking up has exactly the colour of its token; the warmth is seen on the sides. "Within 8% per channel" (16.9) is 8% of the full range, 20 of 255.
+- **Pale walls.** An upright face gets about half of the light a floor gets, so `--o-wall` came out beige by day and far too dark in the evening. Walls are painted lighter by what the light takes from them, less a tenth; they still have a sunny and a shaded side.
 - **Chairs** are `--o-leg` until step 2 gives them their department's colour, and a monitor is one box in the colour of its screen until step 2 gives it a body.
 - **The view from above** on a wide screen has the one angle of 16.8, 20 degrees off the axis; on an upright phone it stays straight. Between the two views the lens opens during the last metres of the way down.
 - **A late or blocked tag** keeps its thin outline: its own colour already separates it from the floor.
