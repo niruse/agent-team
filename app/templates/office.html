@@ -24,6 +24,9 @@
 <p id="keys" class="sr-only">{{ s.office_keys }}</p>
 </div>
 <noscript><p class="noscript">{{ s.office_no_3d }} <a href="/">{{ s.nav_list }}</a></p></noscript>
+<div class="hud hud--top">
+<details id="notices"{% if not (view.banners.stale.show or view.banners.demo.show or view.banners.problems.show or view.banners.faults.show or not view.agents) %} hidden{% endif %}>
+<summary>{% set words = [] %}{% for b in (view.banners.stale, view.banners.demo, view.banners.problems, view.banners.faults) %}{% if b.show %}{% set _ = words.append(b.label.rstrip(":")) %}{% endif %}{% endfor %}{% if not view.agents %}{% set _ = words.append(s.empty_agents) %}{% endif %}{{ words | join(" · ") }}</summary>
 <div id="banners">
 {{ banner("script", view.banners.script, false) }}
 {{ banner("offline", view.banners.offline, false) }}
@@ -34,8 +37,14 @@
 {{ banner("faults", view.banners.faults, view.banners.faults.show) }}
 <p class="banner banner--empty" id="no-agents"{% if view.agents %} hidden{% endif %}>{{ s.empty_agents }}</p>
 </div>
+</details>
+<button class="btn" id="move-open" type="button">{{ s.move_setting }}: <span id="move-now">{{ s.move_tap }}</span></button>
 <a class="btn btn--link" id="nav-list" href="/">{{ s.nav_list }}</a>
+</div>
+<div class="hud hud--bottom">
+<button class="btn" id="view-toggle" type="button">{{ s.office_view_walk }}</button>
 <button class="btn btn--primary" id="ceo-go" type="button">{{ s.office_ceo_go }}</button>
+</div>
 <canvas id="stick" width="132" height="132" role="img" aria-label="{{ s.move_stick }}" hidden></canvas>
 
 <dialog id="panel" class="sheet" aria-labelledby="panel-h">
@@ -44,13 +53,17 @@
 <ul class="rows" id="panel-rows"></ul>
 <button class="btn" id="panel-more" type="button" hidden></button>
 <p class="panel__note" hidden></p>
-<fieldset class="setting" id="move-setting"><legend>{{ s.move_setting }}</legend>
-<label><input type="radio" name="move" value="tap" checked> {{ s.move_tap }}</label>
-<label><input type="radio" name="move" value="stick"> {{ s.move_stick }}</label>
-</fieldset>
 <p class="sheet__foot"><span id="updated"><span class="pre">{{ view.updated.pre }}</span><time datetime="{{ view.updated.iso }}" title="{{ view.updated.abs }}"{% if view.updated.ltr %} dir="ltr"{% endif %}>{{ view.updated.text }}</time><span class="post">{{ view.updated.post }}</span></span><span id="refresh-state"{% if not view.refresh_text %} hidden{% endif %}>{{ view.refresh_text }}</span>
 {% if features.auto_refresh %}<button class="btn" id="refresh-toggle" type="button" aria-pressed="false">{{ s.refresh_pause }}</button>{% endif %}
 <button class="btn" id="refresh-now" type="button" hidden>{{ s.refresh_now }}</button></p>
+</dialog>
+
+<dialog id="settings" class="sheet" aria-labelledby="settings-h">
+<div class="sheet__head"><h2 id="settings-h" tabindex="-1">{{ s.move_setting }}</h2><button class="btn" type="button" data-close>{{ s.card_close }}</button></div>
+<fieldset class="setting" id="move-setting" aria-labelledby="settings-h">
+<label><input type="radio" name="move" value="tap" checked> {{ s.move_tap }}</label>
+<label><input type="radio" name="move" value="stick"> {{ s.move_stick }}</label>
+</fieldset>
 </dialog>
 
 <dialog id="card" class="sheet" aria-labelledby="card-h">

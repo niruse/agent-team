@@ -19,6 +19,7 @@ CSS = (APP / "static" / "office.css").read_text(encoding="utf-8")
 VENDORED = APP / "static" / "vendor" / "three.module.min.js"
 THREE_VERSION = "0.170.0"
 THREE_SHA256 = "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+LICENCE_SHA256 = "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
 TOKEN = "correct-horse-battery-staple-0123456789"
 
 
@@ -43,7 +44,12 @@ def test_office_page_is_served_with_its_frame():
     assert no3d["hidden"] and strings.t("office_no_3d") in no3d["text"] and strings.t("nav_list") in no3d["text"]
     assert strings.t("office_no_3d") in p.one("noscript")["text"]
     assert [i["attrs"]["value"] for i in p.find("input", name="move")] == ["tap", "stick"]
-    assert p.one("legend")["text"] == strings.t("move_setting")
+    assert p.one("h2", id="settings-h")["text"] == strings.t("move_setting")
+    assert p.one("button", id="move-open")["text"] == strings.t("move_setting") + ": " + strings.t("move_tap")   # on the scene (O8)
+    assert p.one("button", id="view-toggle")["text"] == strings.t("office_view_walk")
+    notices = p.one("details", id="notices")
+    assert "hidden" not in notices["attrs"] and p.one("summary")["text"] == strings.t("banner_demo").split(":")[0]   # one compact line (O5)
+    assert "open" not in notices["attrs"]
     assert "hidden" in p.one("canvas", id="stick")["attrs"]             # the joystick is not there unless chosen
     live = p.one("p", id="live")
     assert live["attrs"]["role"] == "status" and live["text"] == ""
@@ -130,7 +136,7 @@ def test_missing_new_fields_have_quiet_defaults():
 
 
 @pytest.mark.parametrize("field", ["tokens", "actions", "returns"])
-@pytest.mark.parametrize("value", [-1, 1.5, "12", True, [], {}, 10 ** 13, float("nan")])
+@pytest.mark.parametrize("value", [-1, 1.5, "12", True, [], {}, 10 ** 13, 10 ** 30, float("nan")])
 def test_bad_numbers_become_null_and_a_fault(field, value):
     agent, problems = parsed(**{field: value})
     assert agent[field] is None and agent["faults"] == [field] and problems == [("bad_number", field)]
@@ -219,7 +225,9 @@ def test_the_vendored_library_is_exactly_the_recorded_release():
     assert data.startswith(b"/**\n * @license\n * Copyright 2010-2024 Three.js Authors\n * SPDX-License-Identifier: MIT")
     assert b'const t="170"' in data[:400]
     assert b"import " not in data[:2000] and not re.search(rb"\bfrom\s*[\"']", data[:5000])     # one self-contained file
-    licence = (APP / "static" / "vendor" / "LICENSE.three.txt").read_text(encoding="utf-8")
+    licence_bytes = (APP / "static" / "vendor" / "LICENSE.three.txt").read_bytes()
+    assert hashlib.sha256(licence_bytes).hexdigest() == LICENCE_SHA256
+    licence = licence_bytes.decode("utf-8")
     assert "The MIT License" in licence and "three.js authors" in licence
     packages = (ROOT / "docs" / "packages.md").read_text(encoding="utf-8")
     assert THREE_SHA256 in packages and THREE_VERSION in packages and "/three/-/three-" + THREE_VERSION + ".tgz" in packages
@@ -231,3 +239,20 @@ def test_the_library_is_loaded_only_by_the_office():
     assert "vendor" not in (APP / "templates" / "board.html").read_text(encoding="utf-8")
     assert "vendor" not in TEMPLATE                               # the office script imports it itself, so a failure is caught
     assert make_client().get("/static/vendor/three.module.min.js").status_code == 200
+
+
+@pytest.mark.parametrize("field, most", [("tokens", 10 ** 12), ("actions", 10 ** 7), ("returns", 10 ** 4)])
+def test_each_count_has_its_own_upper_limit(field, most):
+    """Review O7."""
+    agent, problems = parsed(**{field: most})
+    assert agent[field] == most and problems == []
+    agent, problems = parsed(**{field: most + 1})
+    assert agent[field] is None and agent["faults"] == [field] and problems == [("bad_number", field)]
+    assert parsed(returns=1_000_000_000_000)[0]["returns"] is None           # the reviewer's value
+
+
+def test_the_spec_does_not_mention_any_other_project():
+    """Review O9."""
+    spec = (ROOT / "docs" / "office-spec.md").read_text(encoding="utf-8").lower()
+    for phrase in ("walk-through of his own", "earlier walk-through", "that material is private", "the owner already"):
+        assert phrase not in spec, phrase

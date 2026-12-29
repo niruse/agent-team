@@ -13,7 +13,7 @@ deadline. A task that is past its deadline is the one loud thing on the page.
   once per `CACHE_SECONDS`.
 - The page is Hebrew, right to left, phone first, light and dark, with no front-end libraries.
 
-Demo (sample data only): _link to be added when the demo service is created_
+Demo (sample data only): https://agent-team-demo.onrender.com
 
 More: `docs/design.md` (the page design and its strings), `docs/design-changes.md` (the audit that
 led to the current look), `docs/review.md` (the reviewer's findings on the first version),
@@ -84,7 +84,7 @@ An agent's record is a name (the agent id) and a one-line JSON description. Fiel
 | `task` | the id of the task it is on, or `null` |
 | `updated` | ISO time with an offset |
 | `rank` | `manager` or `worker`; missing means `worker` |
-| `tokens`, `actions`, `returns` | whole numbers, 0 or more, or missing: tokens used, actions taken, and how many times the reviewer sent its work back |
+| `tokens`, `actions`, `returns` | whole numbers, 0 or more, or missing: tokens used (at most 10^12), actions taken (at most 10^7), and how many times the reviewer sent its work back (at most 10^4) |
 | `lessons` | a list of at most 5 texts of at most 200 characters each: what this agent should do better, written by the manager |
 
 A task's record is unchanged. A wrong value in any field is never a crash: that field becomes `null`
@@ -126,13 +126,16 @@ the office does.
 - **Who is who.** The bubble above a figure gives its role and what it is doing; a late or blocked
   agent has a strip with the words. Each department has its own top colour **and** its own chest
   emblem shape; a manager (`rank`) wears a dark open jacket with lapels over the shirt.
+- **The first view is from above**, placed so that everybody in the office is in view, each with a
+  name tag; one button goes down to walk at eye level and back up. Names of rooms and departments
+  are on upright signs. Notices are one compact line that opens on demand.
 - **The operator's room.** One button jumps to the CEO room, where a screen wall shows everyone and
   a panel lists every employee, the ones in trouble first. A row, a tap on a figure, or Enter on the
   canvas opens that employee's card: what they are doing, rank and department, their tasks, tokens,
   actions, how often their work was returned, and what to improve.
 - **Moving.** Mouse: click to walk, drag to look. Keyboard: arrows or WASD, Enter for the card of
-  the figure in front. Touch: the panel has one setting, "תנועה", with two options: tap to walk
-  (default) or an on-screen joystick. The choice is remembered in the browser's `localStorage`.
+  the figure in front. Touch: a button on the scene shows the movement setting, "תנועה", and opens its
+  two options: tap to walk (default) or an on-screen joystick. The choice is remembered in the browser's `localStorage`.
 - **When 3D is not available** (no WebGL, or the library fails to load) the page shows one plain
   line and a link to the list page.
 - **The library.** three.js 0.170.0, one file, served from this service
@@ -194,8 +197,11 @@ The tests use no network: the source is a fake, and Drive's HTTP calls are a fak
   (`app/clock.py`). To prove it, run the whole suite with the system clock faked to any moment:
   `BOARD_TEST_NOW=2026-12-29T21:59:30+00:00 .venv/bin/python -m pytest -q`.
   (The browser tests keep the real clock: they need time to pass, not a particular time of day.)
-- **Private data** (`tests/test_no_private_data.py`) scans every file git would publish, the images'
-  metadata and every line ever added in history for email addresses, id-like strings, phone numbers
+- **Private data** (`tests/test_no_private_data.py`) scans every file git would publish and every
+  line ever added in history. Images must be PNG files made of pixel data only (three chunk types,
+  nothing after the end, pixel data of exactly the right size), so there is no place in them for
+  text; the two vendored files are pinned by hash; text files must be valid UTF-8 with no zero bytes.
+  It looks for email addresses, id-like strings, phone numbers
   and host names that are not on its allow-list. Personal names and other private words cannot be
   listed in a public repository, so that part reads them from `PRIVATE_DENY_LIST` (comma separated)
   and is skipped without it; set `REQUIRE_DENY_LIST=1` (in CI, with the list as a secret) to make a

@@ -27,6 +27,12 @@ async function snapshot(page, requests) {
       ceo: visible(q('#ceo-go')) ? q('#ceo-go').textContent : null,
       navList: q('#nav-list').getAttribute('href'),
       stick: visible(q('#stick')),
+      signs: office ? office.signs() : null, wall: office ? office.wall() : null, tones: office ? office.floorTone() : null,
+      notices: { visible: visible(q('#notices')), open: q('#notices').open, summary: q('#notices summary').textContent, height: q('#notices').getBoundingClientRect().height,
+        full: q('#notices').open ? all('#banners .banner').filter(visible).map((b) => b.textContent) : [] },
+      viewButton: text(q('#view-toggle')), moveButton: text(q('#move-open')), settings: q('#settings').open,
+      panelBox: panel.open ? (({ left, right, top, bottom }) => ({ left, right, top, bottom }))(panel.getBoundingClientRect()) : null,
+      screen: { width: innerWidth, height: innerHeight },
       move: (q('input[name="move"]:checked') || {}).value,
       banners: all('.banner').filter(visible).map((b) => b.dataset.banner || b.id),
       live: q('#live').textContent,
@@ -90,6 +96,14 @@ async function snapshot(page, requests) {
     }
     if (step.clickAt) { await page.mouse.click(step.clickAt[0], step.clickAt[1]); await page.waitForTimeout(250); }
     if (step.drag) { const [x0, y0, x1, y1] = step.drag; await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move((x0 + x1) / 2, (y0 + y1) / 2, { steps: 4 }); await page.mouse.move(x1, y1, { steps: 4 }); if (!step.keep) { await page.mouse.up(); } await page.waitForTimeout(step.wait || 150); if (step.keep) { await page.waitForTimeout(step.keep); await page.mouse.up(); } }
+    if (step.loseContext !== undefined) {       // drop the 3D context as a phone does in the background; bring it back after that many ms (false: never)
+      await page.evaluate((back) => {
+        const canvas = document.querySelector('#scene'), gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+        const ext = gl.getExtension('WEBGL_lose_context');
+        ext.loseContext();
+        if (back !== false) { setTimeout(() => ext.restoreContext(), back); }
+      }, step.loseContext);
+    }
     if (step.wait && !step.drag) { await page.waitForTimeout(step.wait); }
     if (step.waitStill) { await still(step.waitStill === true ? 0 : step.waitStill); }
     if (step.frameTime) { out.frameTime = await page.evaluate((n) => window.__office.frameTime(n), step.frameTime); }

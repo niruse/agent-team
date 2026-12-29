@@ -340,3 +340,97 @@ some of those details; a neutral wording there would be better.
 - Screen readers, real phones, other browsers, colour contrast.
 - The S5 guards (no new mutation run), and the README line by line.
 - Text inside the screenshots was read by eye only.
+
+---
+
+# Fourth review (T-012): the 3D office and the `team/` folder
+
+Reviewer: tester. 2026-12-29. Commits `6470d03` and `23151e8` on top of `48310e6`. Spec: `docs/office-spec.md`.
+
+**Verdict: does NOT pass.** The office works and four of the operator's five requirements are met,
+but the first one, seeing where each employee is while walking around, is not met on a phone (O1),
+and what the scene does show is hard to read on any screen (O2 to O5). The mandatory rules are all
+answered "yes"; the private-data scan was weakened and needs repair before it is relied on (O6).
+
+Run on my own twelve-agent board (five departments; working, idle, meeting, blocked, off, an unknown
+state and an unreadable record), at 390x844 with touch and at 1280x800, light and dark, in headless
+Chromium with software rendering.
+
+## The operator's five requirements
+
+| # | Requirement | Met? | What I saw |
+|---|---|---|---|
+| 1 | Walks around as the CEO and sees where each employee is | **phone: no; desktop: partly** | Walking works (tap, click, keys, joystick). From the start position on a phone, of 10 figures 3 are inside the view: one at the left edge with its bubble cut, two 21 m away and a few pixels tall with no bubble; half the screen is empty floor. After walking 5 m forward, 2 are in view. On desktop 8 of 10 are in view, but who is who cannot be read beyond a few metres. Everyone can be found through the list in the CEO room, which jumps to the person. |
+| 2 | Not working: on a break or in a meeting, shown somewhere. Working: gets up and sits at the computer | yes | Idle figures stand in the break corner, meeting ones in the hall, a blocked one beside its chair, an unknown state at the entrance. Changing one agent from idle to working: it walked from the break corner to its desk in about 4 seconds and sat down (phases walk, down, still), and the live region said so. |
+| 3 | A CEO room that opens all employees, with what they do, tokens, actions, returns and lessons | yes | The button moves into the room and opens the list of all 11 listed employees in trouble order, the inactive one behind "one more". A row opens the card: the work sentence, state, rank, department, tasks, tokens 1,200,507, actions 318, "returned 2 times", and the lessons. Missing numbers are left out; an unreadable record shows its badge only. See O4 for the wall. |
+| 4 | Movement is a setting, tap or joystick, remembered | yes | Default tap to walk. Choosing the joystick shows it, it is still chosen after a reload, pushing it up for 1.5 s walked 4.8 m, and a floor tap then does nothing, as specified. A finger drag turns the view. See O8 for where the setting is. |
+| 5 | Manager and worker differ by clothing; departments differ too | yes | A manager wears a dark jacket over the department's top; a worker wears the top alone. Five departments had five top colours and an emblem, and each has its own zone. The card states the rank in words. |
+
+## The thirteen rules
+
+| # | Rule | Answer | Evidence |
+|---|---|---|---|
+| 1 | On/off switch | yes | `FEATURE_OFFICE=off` (or agents off): `/office` answers 404 and the list page has no link. |
+| 2 | Tests that pass | yes | 345 passed with every check required and my own deny list. |
+| 3 | Nothing broken | yes | The list page and API behave as in the third review; the new fields are additive. |
+| 4 | Independent review | yes | This review. |
+| 5 | No swallowed errors | yes | With WebGL unavailable the page says so and links to the list; no console errors or CSP violations in normal use. |
+| 6 | Roll back in one action | yes | The flag. |
+| 7 | No secrets in code | yes | Object scan, below. |
+| 8 | Outside input validated | yes | Wrong types and hostile text in `rank`, `tokens`, `actions`, `returns`, `lessons`: blanked or cut and named as faulty; nothing interpreted as HTML; `/office` is behind the token gate (401). See O7. |
+| 9 | Packages checked and pinned | yes | The vendored library is byte for byte the file `build/three.module.min.js` in the registry's `three` 0.170.0 package (I downloaded it; the package's checksum matches the registry's, the file's sha256 matches the pin, the licence file is identical). Changing one byte, or appending one, fails the pin test. |
+| 10 | Documentation in the same change | yes | README, packages and spec were updated; I did not re-read the README line by line. |
+| 11 | Runs in the cloud | yes | Nothing local. Not deployed by me. |
+| 12 | One strings module | yes | The suite's string checks pass with the new strings. |
+| 13 | Nothing private in a public repository | yes | All 154 objects in the object store, reachable or not, searched with my own patterns: only the scanner's own samples. Images hold image data only. Both new commits have the neutral author and committer. See O6 and O9. |
+
+## Defects
+
+### High
+
+**O1. On a phone the office does not show where people are.** Reproduce: open `/office` at 390x844.
+Expected: the team visible from where the visitor starts. Got: see requirement 1. Causes that add up:
+the start point looks north along the centre aisle with a narrow upright view, so the desk zones are
+outside it on both sides; walls and desk blocks hide seated figures; bubbles exist only for the 12
+nearest within 16 m. `app/static/office.js` (start position, field of view), spec section 5.
+
+### Medium
+
+- **O2. Bubbles are unreadable or cut.** At 9 m a bubble's second line is a few pixels high; bubbles are cropped by the left and right edges on phone and desktop; two figures 1 m apart in the break corner have bubbles on top of each other.
+- **O3. Floor labels cannot be read from eye height** unless the visitor stands next to them; from the start they are a flat smear.
+- **O4. The CEO wall is mostly hidden on a phone.** With the sheet open, one tile is readable; the first tiles, which are the late ones, are cut off or under the banners. On desktop the sheet covers the last tile of the first row.
+- **O5. Banners stay on top of the scene.** With two notices, a third of the phone's upper half is covered, including bubbles and the wall. The spec allows a banner only when something is wrong, but it should not hide the thing it is about.
+- **O6. The private-data scan is weaker than before.** Shown on scratch copies, all passing the suite: (a) an address, a storage-style id, a phone number and another service's host name appended to `app/static/vendor/LICENSE.three.txt`, which is excluded from the scan and not pinned by hash; (b) a deny-listed word in an image when it stands in a run shorter than six characters, is split by a zero byte, is written as UTF-16, or is in Hebrew; (c) a PNG with an unknown chunk type or with bytes after its end. A three-letter name is exactly the kind of word (b) now misses. Fix: pin the licence file by hash too, and allow only the image chunk types a screenshot needs, with nothing after the end, so there is no place for text at all. `tests/test_no_private_data.py`.
+
+### Low
+
+- **O7.** `returns` has no upper limit: 1,000,000,000,000 is accepted and shown.
+- **O8.** The movement setting is inside the "all employees" sheet, reachable only through the CEO room button; nothing on the scene says where it is (design rule 15).
+- **O9.** `docs/office-spec.md` section 11 says the owner has another, private walk-through and lists what was disliked in it. Nothing is copied and nothing identifies it, but a public file does not need to mention it.
+- **O10.** In the dark scheme the floor, walls and desks are almost the same tone, so the room is harder to read than in light.
+
+## Design rules on the overlays
+
+Met: no stripe, no dialog on a dialog (one open at a time), plain labels, badges only for late,
+blocked and unreadable, the whole row is one link with visible focus, the card lives in the address
+(`#a-…`), inactive employees behind "show more", no hover rules, one primary action, nothing nested
+in borders. Keyboard: the scene, the list link and the button are reached in that order with a
+visible outline; arrows walk; Esc closes a sheet and returns focus to the button. Not met in spirit:
+rule 15 (O8) and the banners (O5).
+
+## The developer's untested list
+
+- **Finger drag:** tested here; it turns the view by the specified amount.
+- **Context-loss recovery:** matters. Phones drop the 3D context when a tab is put in the background; without recovery the owner returns to a blank office. Test it before release.
+- **Pixel-ratio step-down:** matters for phones, and can only be judged on a real one.
+- **Mid-walk re-route:** matters somewhat; agents change state often, and a figure in the wrong place misleads. The 45-second limit puts it right in the end.
+- **The 45-second walk limit:** matters least.
+
+## Not checked
+
+- A real phone or a real graphics card: frame rate, the performance budget, heat and battery. Everything here ran in headless Chromium with software rendering.
+- Context loss, pixel-ratio step-down, mid-walk re-route, the 45-second limit.
+- A phone on its side, more than 40 agents, zero agents, a stale or offline board inside the office.
+- Screen readers; colour contrast of the nine department colours; the dark scheme beyond one desktop view.
+- The `team/` folder: `rules.md` has the thirteen rules with a check and a checker each, `design-rules.md` the eighteen, there are 28 role files, and nothing private is in any of them. The role files' content was not reviewed one by one.
+- The README line by line; real Google Drive; a real deployment.

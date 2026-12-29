@@ -48,6 +48,8 @@ class Office(Server):
             self.source.agents = people(developer={"state": "idle"})
         elif what == "designer_working":
             self.source.agents = people(developer={"state": "idle"}, designer={"state": "working"})
+        elif what == "developer_working":
+            self.source.agents = people()
         elif what == "tester_off":
             self.source.agents = people(tester={"state": "off"})
         else:
@@ -97,8 +99,10 @@ def test_the_scene_draws_and_everyone_is_where_the_data_says():
     assert tester["text"]["strip"] == strings.t("state_blocked")
     assert manager["text"] == {"name": "מנהלת", "second": "בישיבה", "strip": "", "late": False}
     assert designer["text"]["second"] == strings.t("state_idle")              # no doing sentence: the state word
-    assert start["visitor"]["x"] == 15 and start["visitor"]["z"] == 23
+    assert start["visitor"]["above"] is True                                    # the opening view is from above
+    assert all(f["inView"] and f["tag"] for f in start["figures"])             # everyone in view, each with a name tag
     assert start["ceo"] == strings.t("office_ceo_go") and start["navList"] == "/" and start["stick"] is False
+    assert start["viewButton"] == strings.t("office_view_walk") and start["notices"]["visible"] is False
     assert start["title"] == "(1 באיחור) " + strings.t("office_title") and start["live"] == ""
     assert start["overflow"] == 0 and clean(result) == [] and result["failed"] == []
 
@@ -184,7 +188,7 @@ def test_the_keyboard_alone_reaches_the_panel_a_card_and_back():
             {"press": "Tab", "snap": "on_canvas"},
             {"hold": ["ArrowUp", 1000], "snap": "walked"},
             {"hold": ["ArrowLeft", 500], "snap": "turned"},
-            {"press": ["Tab", "Tab"], "snap": "on_button"},
+            {"press": ["Tab", "Tab", "Tab", "Tab"], "snap": "on_button"},
             {"press": "Enter", "wait": 900, "snap": "panel"},
             {"press": ["Tab", "Tab"], "snap": "on_row"},
             {"press": "Enter", "wait": 900, "snap": "card"},
@@ -195,6 +199,7 @@ def test_the_keyboard_alone_reaches_the_panel_a_card_and_back():
         ])
     snaps = result["snaps"]
     assert snaps["on_canvas"]["focus"] == "scene"
+    assert snaps["walked"]["visitor"]["above"] is False                        # the first step walks in at the entrance
     assert snaps["walked"]["visitor"]["z"] < 21 and near(snaps["walked"]["visitor"]["x"], 15, 0.05)       # about 3 m forward
     assert 0.5 < snaps["turned"]["visitor"]["yaw"] < 1.1                                                   # about 45 degrees to the left
     assert snaps["on_button"]["focus"] == "ceo-go"
@@ -211,21 +216,28 @@ def test_both_ways_of_moving_work_and_the_choice_is_remembered():
     with Office() as office:
         result = office.run([
             {"goto": "/office", "snap": "start"},
-            {"tapFloor": [15, 20], "waitStill": 20000, "snap": "tapped"},
-            {"click": "#ceo-go", "wait": 900}, {"click": 'input[name="move"][value="stick"]', "snap": "chosen"},
-            {"press": "Escape"}, {"click": "#ceo-go", "wait": 900, "snap": "returned"},
-            {"tapFloor": [15, 17], "wait": 1200, "snap": "tap_ignored"},
+            {"tapFloor": [15, 8], "wait": 1000, "snap": "down"},                 # from above, a tap goes down to that spot
+            {"tapFloor": [15, 3], "waitStill": 20000, "snap": "tapped"},         # at eye level, a tap walks there (through the door)
+            {"click": "#move-open", "snap": "sheet"}, {"click": 'input[name="move"][value="stick"]', "snap": "chosen"},
+            {"press": "Escape", "snap": "closed"},
+            {"tapFloor": [15, 1], "wait": 1200, "snap": "tap_ignored"},
             {"dragEl": ["#stick", 0, -40, 1000], "snap": "pushed"},
             {"goto": "/office", "snap": "reloaded"},
-            {"click": "#ceo-go", "wait": 900}, {"click": 'input[name="move"][value="tap"]', "snap": "tap_again"},
+            {"click": "#move-open"}, {"click": 'input[name="move"][value="tap"]', "snap": "tap_again"},
         ], TOUCH="1")
     snaps = result["snaps"]
     assert snaps["start"]["move"] == "tap" and snaps["start"]["stick"] is False and snaps["start"]["stats"]["mode"] == "tap"
-    assert near(snaps["tapped"]["visitor"]["z"], 20, 0.1) and near(snaps["tapped"]["visitor"]["x"], 15, 0.1)   # walked to the tapped point
+    assert snaps["start"]["moveButton"] == strings.t("move_setting") + ": " + strings.t("move_tap")      # on the scene, saying what is chosen (O8)
+    down = snaps["down"]["visitor"]
+    assert down["above"] is False and near(down["x"], 15, 0.1) and near(down["z"], 8, 0.1) and near(down["y"], 1.6)
+    assert near(snaps["tapped"]["visitor"]["z"], 3, 0.1) and near(snaps["tapped"]["visitor"]["x"], 15, 0.1)
+    assert snaps["sheet"]["settings"] is True and snaps["sheet"]["panel"] is None and snaps["sheet"]["focus"] == "settings-h"
+    assert not snaps["sheet"]["visitor"]["inCeoRoom"]                          # reached without going through the CEO room
     assert snaps["chosen"]["move"] == "stick" and snaps["chosen"]["stats"]["mode"] == "stick" and snaps["chosen"]["stick"] is True
-    assert near(snaps["returned"]["visitor"]["z"], 20, 0.1)                    # back where it stood before the CEO room
-    assert near(snaps["tap_ignored"]["visitor"]["z"], 20, 0.1)                 # with the joystick chosen a floor tap does not walk
-    assert snaps["pushed"]["visitor"]["z"] < 18.5                              # the stick pushed forward walks forward
+    assert snaps["closed"]["settings"] is False and snaps["closed"]["focus"] == "move-open"
+    assert snaps["closed"]["moveButton"] == strings.t("move_setting") + ": " + strings.t("move_stick")
+    assert near(snaps["tap_ignored"]["visitor"]["z"], 3, 0.1)                  # with the joystick chosen a floor tap does not walk
+    assert snaps["pushed"]["visitor"]["z"] < 2                                 # the stick pushed forward walks forward
     assert snaps["reloaded"]["move"] == "stick" and snaps["reloaded"]["stick"] is True      # remembered on the device
     assert snaps["tap_again"]["move"] == "tap" and snaps["tap_again"]["stick"] is False     # and it takes effect at once
     assert clean(result) == []
@@ -237,6 +249,7 @@ def test_without_webgl_there_is_one_plain_line_and_a_link():
     start = result["snaps"]["start"]
     assert start["no3d"] == strings.t("office_no_3d") + " " + strings.t("nav_list") and start["no3dLink"] == "/"
     assert start["canvas"] is False and start["skeleton"] is False and start["ceo"] is None and start["figures"] is None
+    assert start["viewButton"] == "" and start["moveButton"] == ""             # nothing on the page that needs the scene
     assert "script" not in start["banners"] and clean(result) == []           # a missing WebGL is not a fault of the page
     assert result["snaps"]["list"]["path"] == "/" and result["snaps"]["list"]["title"].endswith(strings.t("app_title"))   # the link works
 
@@ -251,7 +264,7 @@ def test_reduced_motion_is_honoured():
     moved = figure(result["snaps"]["changed"], "developer")
     assert moved["phase"] == "still" and moved["at"] == "break" and near(moved["x"], 24) and near(moved["z"], 1.6)   # there at once
     assert result["snaps"]["changed"]["stats"]["drawing"] is False
-    assert result["snaps"]["ceo"]["visitor"]["inCeoRoom"] is True and near(result["snaps"]["ceo"]["visitor"]["z"], 4.6)   # a cut, not a glide
+    assert result["snaps"]["ceo"]["visitor"]["inCeoRoom"] is True and near(result["snaps"]["ceo"]["visitor"]["z"], 3.6)   # a cut, not a glide
     assert clean(result) == []
 
 
@@ -294,3 +307,170 @@ def test_more_agents_than_the_cap_are_listed_but_not_drawn():
     assert snap["stats"]["figures"] == 40 and snap["stats"]["notShown"] > 0
     assert snap["panel"]["note"] == strings.t("office_not_shown").replace("{n}", str(snap["stats"]["notShown"]))
     assert len(snap["panel"]["rows"]) == 60 and clean(result) == []
+
+
+# --- the fourth review: O1 to O5, O8, O10, and the two things it asked to be tested -----------------
+
+def rects(snap):
+    return [f["rect"] for f in snap["figures"] if f["rect"]]
+
+
+def overlapping(boxes):
+    return [(a, b) for i, a in enumerate(boxes) for b in boxes[i + 1:]
+            if abs(a["x"] - b["x"]) < a["halfWidth"] + b["halfWidth"] - 1e-6 and abs(a["y"] - b["y"]) < a["halfHeight"] + b["halfHeight"] - 1e-6]
+
+
+def inside(box):
+    return abs(box["x"]) + box["halfWidth"] <= 1.0001 and box["y"] + box["halfHeight"] <= 1.0001 and box["y"] - box["halfHeight"] >= -1.0001
+
+
+@pytest.mark.parametrize("viewport", ["390x844", "1280x800"])
+def test_o1_the_opening_view_shows_where_everyone_is(viewport):
+    with Office(agents=big_board(10, 4)) as office:
+        result = office.run([{"goto": "/office", "snap": "start"}, {"click": "#view-toggle", "wait": 900, "snap": "walking"},
+                             {"click": "#view-toggle", "wait": 900, "snap": "up_again"}], viewport=viewport)
+    start = result["snaps"]["start"]
+    assert start["visitor"]["above"] is True and len(start["figures"]) == 10
+    assert sum(f["inView"] for f in start["figures"]) == 10                    # all ten, whole, none cut by an edge
+    labels = rects(start)
+    assert len(labels) == 10 and all(inside(box) for box in labels)            # each named, no label cropped
+    assert overlapping(labels) == []
+    xs = [f["rect"]["x"] for f in start["figures"]]; ys = [f["rect"]["y"] for f in start["figures"]]
+    assert max(max(xs) - min(xs), max(ys) - min(ys)) >= 0.7                    # the team fills the view, not a corner of it
+    assert all(f["tag"] for f in start["figures"])
+    walking = result["snaps"]["walking"]
+    assert walking["visitor"]["above"] is False and near(walking["visitor"]["x"], 15) and near(walking["visitor"]["z"], 23)
+    assert walking["viewButton"] == strings.t("office_view_over")
+    assert result["snaps"]["up_again"]["visitor"]["above"] is True and result["snaps"]["up_again"]["viewButton"] == strings.t("office_view_walk")
+    assert clean(result) == []
+
+
+@pytest.mark.parametrize("viewport", ["390x844", "1280x800"])
+def test_o2_labels_are_not_cropped_and_do_not_cover_each_other(viewport):
+    crowd = [agent_file(name=f"p{i}", role=f"תפקיד ארוך מספר {i}", dept="בנייה", state="idle", task=None, doing="", updated=iso(-60)) for i in range(6)]
+    with Office(agents=crowd, tasks=[]) as office:        # six people one metre apart in the break corner
+        result = office.run([{"goto": "/office#a-p2", "wait": 900}, {"press": "Escape", "snap": "close"},
+                             {"focus": "#scene"}, {"hold": ["ArrowDown", 1500], "snap": "far"}], viewport=viewport)
+    for name in ("close", "far"):
+        snap = result["snaps"][name]
+        labels = rects(snap)
+        assert len(labels) >= (1 if name == "close" else 3), name
+        assert all(inside(box) for box in labels), name
+        assert overlapping(labels) == [], name
+    far = result["snaps"]["far"]
+    assert any(f["tag"] for f in far["figures"]) or len(rects(far)) == 6       # beyond the nearest, a name tag instead of nothing
+    assert clean(result) == []
+
+
+def test_o2_a_far_figure_has_a_name_tag_with_its_trouble_in_words():
+    with Office() as office:
+        result = office.run([{"goto": "/office", "snap": "start"}])
+    start = result["snaps"]["start"]
+    assert all(f["tag"] and not f["bubble"] for f in start["figures"])        # from above everyone is far: tags, all of them
+    assert figure(start, "developer")["text"]["late"] is True
+
+
+@pytest.mark.parametrize("viewport", ["390x844", "1280x800"])
+def test_o3_signs_are_upright_and_readable(viewport):
+    with Office() as office:
+        result = office.run([{"goto": "/office", "snap": "above"}, {"click": "#view-toggle", "wait": 900, "snap": "eye"}], viewport=viewport)
+    for name in ("above", "eye"):
+        signs = result["snaps"][name]["signs"]
+        assert len(signs) == 6                                                 # three zones and three rooms
+        assert all(sign["px"] >= 17.5 for sign in signs), name                 # never smaller than 18 px high
+    assert sum(sign["shown"] for sign in result["snaps"]["above"]["signs"]) == 6
+    assert sum(sign["shown"] for sign in result["snaps"]["eye"]["signs"]) >= 2      # from the entrance, at eye height
+    assert "PlaneGeometry(4, 0.8)" not in (ROOT / "app" / "static" / "office.js").read_text(encoding="utf-8")   # nothing flat on the floor
+
+
+def test_o4_on_a_phone_the_first_wall_tiles_are_readable_above_the_sheet():
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 900, "snap": "ceo"}])
+    snap = result["snaps"]["ceo"]
+    tile, sheet = snap["wall"]["tile"], snap["panelBox"]
+    assert sheet["top"] >= 0.4 * 844                                           # the sheet leaves the upper part free
+    assert 0 <= tile["x"] <= 390 and 60 <= tile["y"] <= sheet["top"] - 10      # the first tile (the late one) is above it, below the top row
+    assert snap["wall"]["tileHeight"] >= 40                                    # large enough to read
+    assert snap["notices"]["height"] <= 48
+
+
+def test_o4_on_a_desktop_the_sheet_covers_no_tile():
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 900, "snap": "ceo"}], viewport="1280x800")
+    snap = result["snaps"]["ceo"]
+    sheet = snap["panelBox"]
+    assert sheet["right"] - sheet["left"] <= 381 and sheet["left"] == 0        # the column is at the inline end (the left, in Hebrew)
+    assert snap["wall"]["west"]["x"] >= sheet["right"] + 8                     # the whole wall is clear of it
+    assert snap["wall"]["east"]["x"] <= 1280 and snap["wall"]["tileHeight"] >= 30
+
+
+def test_o5_notices_are_one_compact_line_that_opens_on_demand():
+    broken = people(tester={"tokens": "many"}) + [{"name": "ghost", "description": "not json"}]
+    with Office(agents=broken) as office:
+        result = office.run([{"goto": "/office", "snap": "start"}, {"click": "#notices summary", "snap": "open"}])
+    start, opened = result["snaps"]["start"], result["snaps"]["open"]
+    labels = [strings.t(key).split(":")[0] for key in ("banner_problems_one", "banner_faults_one")]
+    assert start["notices"]["visible"] and start["notices"]["open"] is False and start["notices"]["summary"] == " · ".join(labels)
+    assert start["notices"]["height"] <= 48 and start["notices"]["full"] == []         # one line; the full text is not on the scene
+    assert opened["notices"]["open"] is True and len(opened["notices"]["full"]) == 2
+    assert opened["notices"]["full"][0] == strings.t("banner_problems_one")
+    assert clean(result) == []
+
+
+def luminance(colour):
+    channels = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def contrast(a, b):
+    high, low = sorted((luminance(a), luminance(b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_o10_floor_walls_and_desks_are_clearly_different_tones(scheme):
+    with Office() as office:
+        result = office.run([{"goto": "/office", "snap": "start"}], SCHEME=scheme)
+    floor, wall, desk = result["snaps"]["start"]["tones"]
+    assert contrast(floor, wall) >= 1.6 and contrast(wall, desk) >= 1.4 and contrast(floor, desk) >= 2.4, (floor, wall, desk)
+    assert result["snaps"]["start"]["pixels"]["colours"] >= 12
+
+
+def test_the_scene_comes_back_after_the_3d_context_is_lost():
+    """A phone drops the context when the tab is in the background; coming back must not show a blank office."""
+    with Office() as office:
+        result = office.run([{"goto": "/office", "snap": "before"}, {"loseContext": 500, "wait": 300, "snap": "lost"},
+                             {"wait": 1500, "snap": "after"}, {"click": "#ceo-go", "wait": 900, "snap": "still_works"}])
+    before, lost, after = (result["snaps"][k] for k in ("before", "lost", "after"))
+    assert lost["stats"]["lost"] is True and lost["no3d"] == ""                # not given up on yet
+    assert after["stats"]["lost"] is False and after["stats"]["restored"] == 1
+    assert after["canvas"] is True and after["no3d"] == "" and "script" not in after["banners"]
+    assert after["pixels"]["colours"] >= 12 and after["pixels"]["top"] == BG   # a real picture again
+    assert [f["id"] for f in after["figures"]] == [f["id"] for f in before["figures"]]
+    assert all(f["inView"] and f["tag"] for f in after["figures"]) and after["visitor"]["above"] is True      # the view is kept
+    assert result["snaps"]["still_works"]["panel"] is not None and result["snaps"]["still_works"]["visitor"]["inCeoRoom"]
+    assert [line for line in clean(result) if "CONTEXT_LOST" not in line and "context lost" not in line.lower()] == []
+
+
+def test_a_context_that_does_not_come_back_gives_the_plain_line():
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, {"loseContext": False, "wait": 3600, "snap": "gone"}])
+    gone = result["snaps"]["gone"]
+    assert gone["no3d"] == strings.t("office_no_3d") + " " + strings.t("nav_list") and gone["canvas"] is False and gone["ceo"] is None
+
+
+def test_new_data_in_the_middle_of_a_walk_reroutes_the_figure():
+    with Office() as office:
+        result = office.run([
+            {"goto": "/office"},
+            {"control": "developer_idle", "waitPoll": True, "wait": 2500, "snap": "leaving"},
+            {"control": "developer_working", "waitPoll": True, "wait": 600, "snap": "turned_back"},
+            {"waitStill": 60000, "snap": "seated"},
+        ])
+    leaving, back, seated = (figure(result["snaps"][k], "developer") for k in ("leaving", "turned_back", "seated"))
+    assert leaving["phase"] == "walk" and leaving["place"] == "break"
+    assert back["place"] == "seat" and back["phase"] in ("walk", "down")       # it did not go on to the break corner first
+    assert back["z"] > 7.5                                                     # still in the desk area, not in the rooms
+    assert seated["phase"] == "still" and seated["at"] == "seat" and seated["sitting"] and near(seated["x"], 4) and near(seated["z"], 9.45)
+    assert clean(result) == []

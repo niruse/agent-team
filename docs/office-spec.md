@@ -2,6 +2,7 @@
 
 Owner: designer. Reviewer: manager. The developer builds from this file; it contains no product code.
 New page `/office`, same service, same `/api/board` data and polling, same token gate, same strict CSP, same strings module. Read-only.
+A fix round after the fourth review (docs/review.md, O1 to O10) changed how the scene is first seen and labelled; section 13 lists those changes, and where they differ from sections 2 to 8, section 13 holds.
 Two decisions by the operator on 2026-12-29 override the first draft and are written into sections 1, 4, 5, 7, 10 and 12: movement on touch is a setting (tap to walk, or a joystick), and figures are dressed by rank and department.
 Files: `app/templates/office.html`, `app/static/office.css`, `app/static/office.js` (`<script type="module">`), `app/static/vendor/three.module.min.js` (three.js core only, one pinned release, source and checksum recorded in `docs/packages.md`; no add-ons, loaders, fonts or controls from its examples).
 Tokens, banners, badges, time and duration helpers, bidi rules and focus style are the ones in `docs/design.md`. The eighteen rules in `docs/design-changes.md` apply to every overlay.
@@ -313,14 +314,17 @@ For page tests: the script exposes one read-only handle, `window.__office`, with
 | `move_setting` | תנועה |
 | `move_tap` | נגיעה במקום |
 | `move_stick` | ג'ויסטיק |
+| `tag_late` | באיחור |
+| `office_view_over` | מבט מלמעלה |
+| `office_view_walk` | כניסה למשרד |
 
 Reused as they are: `state_*`, `chip_invalid`, `task_late`, `task_late_soon`, `agent_task`, `agent_quiet`, `label_deadline`, `h_tasks`, `card_fault`, `empty_agents`, `value_missing`, `title_late_prefix`, every `banner_*`, `refresh_*`, `updated_*`, `rel_*`, `dur_*`, `live_*`. The CEO room's floor label uses `office_ceo_go`. "מנכ״ל" is written with the Hebrew gershayim (U+05F4), not a straight quote.
 
-## 11. Lessons carried over
+## 11. Lessons applied
 
-The owner already runs a 3D walk-through of his own with walking figures and phone controls, and what worked and what he complained about there is written down. That material is private and nothing is copied from it; these are the lessons, in general words, and what each one changed here.
+Lessons about 3D walk-throughs with walking figures and phone controls, in general words, and what each one changed in this spec.
 
-| Lesson from the earlier walk-through | Decision it changed in this spec |
+| Lesson | Decision it changed in this spec |
 |---|---|
 | Figures that glide between places were rejected: they have to walk, with legs and arms moving. | Agents walk with swinging legs and arms (section 4). The first draft had them slide. |
 | Box figures were replaced by rounder, more human ones with a face and hair. | Rounded limbs, a head with eyes and a hair cap, four hair shapes so neighbours do not look cloned (section 4). The first draft had plain boxes, all identical. |
@@ -336,7 +340,7 @@ The owner already runs a 3D walk-through of his own with walking figures and pho
 | Script errors were silent until an error bar was added. | Any error at start or in a frame shows `banner_script` and logs the details (section 8). |
 | Colours looked washed out until they were converted correctly. | Token colours go in as sRGB with sRGB output, and the canvas background must match the page (section 0). |
 | Low landscape screens needed their own layout for the controls. | The sheets become a side column under 460px of height (section 5). |
-| Much of that work was "checked in a desktop browser, not on a real phone", and position checks needed a test handle. | `window.__office` for tests (section 8); the review of this page must say what was checked on a real phone and what was not. |
+| Work "checked in a desktop browser, not on a real phone" hides problems, and position checks need a test handle. | `window.__office` for tests (section 8); the review of this page must say what was checked on a real phone and what was not. |
 
 ## 12. Not in this version
 
@@ -349,3 +353,16 @@ The owner already runs a 3D walk-through of his own with walking figures and pho
 - No pinch zoom, pointer lock, VR or gamepad. (A joystick was added as a setting by the operator's decision; see section 5.)
 - No physics engine, no pathfinding library, no model files, no fonts or images loaded from anywhere.
 - No per-agent meeting topics: `meeting` only places the agent in the hall.
+
+## 13. Changes after the fourth review
+
+- **The opening view is from above** (O1). The page opens looking down at the office at an angle (52 degrees down on a wide screen, 64 on an upright one), from the side that fits the screen (along the floor's long side on an upright phone), placed so that every figure in the office is inside the view with room for its label. One button, `office_view_walk` ("כניסה למשרד"), goes down to the entrance at eye level; a tap on the floor goes down to that spot; the first step by keys or joystick walks in at the entrance. At eye level the same button reads `office_view_over` ("מבט מלמעלה") and goes back up. Dragging does not turn the view from above.
+- **Every figure in view has a label** (O2). The six nearest within 9 m have the full bubble; every other figure has a name tag: the role, and for a late or blocked agent the word for it (`tag_late` "באיחור", `state_blocked`) on that colour. A tag keeps the same size on the screen (24 px high) at any distance. A label that would cross a screen edge is moved in; a label that would cover another is stacked above it. The far "strip alone" of section 4 is replaced by the tag.
+- **Names of rooms and departments are on upright signs** (O3) that always face the visitor, above the zone or the room's door, never smaller on the screen than 18 px high. Nothing is written flat on the floor. A sign is drawn over walls, and it gives way: where it would cover a figure's label or a nearer sign it moves down, and if there is still no room it is not shown.
+- **The CEO room view** (O4). With a bottom sheet the visitor stands near the wall's first tiles (top right: the late and blocked ones) and looks so that they sit above the sheet, which is at most 58% of the height. With the side column the visitor turns until the whole wall is clear of the column.
+- **Notices are one compact line** (O5): the bold first words of each notice in a `<details id="notices">` at the top; the full text opens on demand.
+- **The movement setting is on the scene** (O8): a button at the top shows the current choice ("תנועה: נגיעה במקום") and opens a small sheet with the two options. It is no longer inside the "all employees" sheet.
+- **On the scene now:** top row: the notices line (only when there is one), the movement button, the list link. Bottom row: the view button and the CEO room button. The joystick, when chosen.
+- **Tones of the room** (O10): floor, walls, desks and chairs have their own tokens (`--scene-floor`, `--scene-wall`, `--scene-desk`, `--scene-chair`), clearly apart in both colour schemes.
+- **Limits** (O7): `tokens` at most 10^12, `actions` at most 10^7, `returns` at most 10^4; a larger value is `null` and a fault.
+- **Coming back from the background.** When the browser drops the 3D context the scene stops drawing; when the context returns the scene is rebuilt in place and the view is kept; if it does not return within 3 seconds, the plain line and the link are shown.

@@ -35,7 +35,7 @@ MAX_SHORT = 40      # role, dept, owner, reviewer, task id
 MAX_DOING = 200
 MAX_MINUTES = 60 * 24 * 365
 MAX_ITEMS = 500     # per list
-MAX_COUNT = 10 ** 12   # tokens, actions, returns
+MAX_TOKENS, MAX_ACTIONS, MAX_RETURNS = 10 ** 12, 10 ** 7, 10 ** 4   # each count has its own ceiling
 MAX_LESSONS, MAX_LESSON = 5, 200
 
 AGENT_ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
@@ -129,12 +129,12 @@ class _Reader:
             return "worker"
         return value
 
-    def count(self, key: str) -> int | None:
-        """A whole number, 0 or more; anything else is a fault and None."""
+    def count(self, key: str, most: int) -> int | None:
+        """A whole number from 0 to `most`; anything else is a fault and None."""
         value = self.data.get(key)
         if value is None:
             return None
-        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MAX_COUNT:
+        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= most:
             self.issues.append(("bad_number", key))
             return None
         return value
@@ -205,9 +205,9 @@ def _agent(file: dict) -> tuple[dict, list[tuple[str, str]]]:
         "doing": r.text("doing", MAX_DOING),
         "updated": r.date("updated"),
         "rank": r.rank(),
-        "tokens": r.count("tokens"),
-        "actions": r.count("actions"),
-        "returns": r.count("returns"),
+        "tokens": r.count("tokens", MAX_TOKENS),
+        "actions": r.count("actions", MAX_ACTIONS),
+        "returns": r.count("returns", MAX_RETURNS),
         "lessons": r.texts("lessons", MAX_LESSONS, MAX_LESSON),
     }
     return agent, r.issues
