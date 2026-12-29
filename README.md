@@ -294,6 +294,20 @@ Steps for the real one:
 
 The free plan sleeps after a while without visits; the first load after that is slow.
 
+## Release
+
+Before a push to `main` a hook looks at what changed and at who checked it. Switch it on once in a clone:
+
+```bash
+git config core.hooksPath tools/hooks
+```
+
+The release adds one file in `docs/checks/` that says which role checked which commit ([the form](docs/checks/README.md)).
+A version needs every checking role; a small fix, declared as one with its reason, needs the QA tester and the
+roles its files call for (`team/runbook.md`, step 7); documentation only needs none. To ask without pushing:
+`python3 tools/release_check.py`. **It is a guard against forgetting, not a security barrier:** it believes what the
+file says, and `git push --no-verify` goes round it.
+
 ## Roll back (one action)
 
 - **A bad release:** in the host's dashboard, pick the last good deploy and press **Rollback**
@@ -388,6 +402,7 @@ app/static/vendor/         three.js 0.170.0 (one file) and its licence
 tests/            pytest tests (tests/browser/run.js, office.js and lang.js drive Chromium and WebKit)
 team/             the team itself: rules, design rules, board format, decisions, runbook, role files
 tools/lock.py     regenerates the hashed lock files
+tools/release_check.py, tools/hooks/       was a release checked by every role that has to (see "Release")
 docs/             design spec and its change list, the office spec, review, packages, screenshots
 requirements.txt, requirements-dev.txt     the direct packages, pinned
 requirements.lock, requirements-dev.lock   every package, pinned with hashes (what gets installed)

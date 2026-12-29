@@ -1,0 +1,11 @@
+#!/bin/sh
+# Before a push to main: was the release checked by every role that has to? (tools/release_check.py)
+# Switched on once in a clone:  git config core.hooksPath tools/hooks
+none=0000000000000000000000000000000000000000
+while read -r _ commit target before; do
+  [ "$target" = refs/heads/main ] || continue
+  if [ "$commit" = "$none" ]; then echo "release check: main is not to be deleted" >&2; exit 1; fi
+  if [ "$before" = "$none" ]; then before=4b825dc642cb6eb9a060e54bf8d69288fbee4904; fi       # an empty main: compare with nothing
+  python3 "$(git rev-parse --show-toplevel)/tools/release_check.py" --base "$before" --commit "$commit" >&2 || exit 1
+done
+exit 0
