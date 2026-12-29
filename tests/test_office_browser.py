@@ -1582,7 +1582,7 @@ def test_m4_a_turned_phone_shows_the_plan_and_the_ceo_wall_framed_for_the_new_wa
 
 def test_m4_turning_the_phone_does_not_move_a_visitor_who_walked_somewhere():
     with Office() as office:
-        result = office.run([{"goto": "/office"}, {"click": "#view-toggle", "wait": 1300}, {"hold": ["w", 900], "snap": "before"}, {"size": (750, 375), "snap": "after"}], viewport="390x844", TOUCH="1")
+        result = office.run([{"goto": "/office"}, {"click": "#view-toggle", "wait": 1300}, {"focus": "#scene"}, {"hold": ["w", 900], "snap": "before"}, {"size": (750, 375), "snap": "after"}], viewport="390x844", TOUCH="1")
     before, after = result["snaps"]["before"]["visitor"], result["snaps"]["after"]["visitor"]
     assert before["z"] < 22 and all(near(before[name], after[name]) for name in ("x", "y", "z", "yaw", "pitch"))
 
