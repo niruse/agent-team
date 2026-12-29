@@ -623,8 +623,15 @@ function makeStick(pad, push, glyph) {
   const area = pad.parentElement;
   let finger = null;
   const rest = () => { pointer = null; finger = null; push.x = push.y = 0; drawIt(); };
+  // The end of a touch may never be reported (a call, a notification, the page going to the
+  // background in mid-hold). A stick must not stay pushed then: a finger that is no longer among the
+  // touches on the screen is let go at the next touch anywhere, and a new first finger takes over.
+  document.addEventListener("touchstart", (event) => {
+    if (finger !== null && ![...event.touches].some((touch) => touch.identifier === finger && !touchOf(event))) { rest(); }
+  }, { capture: true, passive: true });
   area.addEventListener("pointerdown", (event) => {
     event.preventDefault();
+    if (event.isPrimary) { finger = null; }
     pointer = event.pointerId;
     try { area.setPointerCapture(event.pointerId); } catch (error) { /* the push still follows while the finger is on the pad */ }
     set(event);
@@ -640,9 +647,14 @@ function makeStick(pad, push, glyph) {
   area.addEventListener("touchmove", (event) => { event.preventDefault(); const touch = touchOf(event); if (touch) { set(touch); } }, { passive: false });
   const touchOver = (event) => { if (touchOf(event)) { rest(); } };
   area.addEventListener("touchend", touchOver); area.addEventListener("touchcancel", touchOver);
-  return drawIt;
+  return { draw: drawIt, rest };
 }
-const drawStick = makeStick(stickPad, stick, "walk"), drawLook = makeStick(lookPad, look, "look");
+const walkStick = makeStick(stickPad, stick, "walk"), lookStick = makeStick(lookPad, look, "look");
+// Whoever is away from the page is not holding a stick.
+const letGo = () => { walkStick.rest(); lookStick.rest(); };
+window.addEventListener("blur", letGo);
+window.addEventListener("pagehide", letGo);
+document.addEventListener("visibilitychange", () => { if (document.hidden) { letGo(); } });
 // Nothing on the scene is text to select or a picture to save: no selection, no long-press menu.
 [canvas, stickPad.closest(".pads"), $(".hud--top"), $(".hud--bottom")].forEach((part) => {
   part.addEventListener("selectstart", (event) => event.preventDefault());
@@ -653,7 +665,7 @@ function setMove(mode, remember) {
   document.querySelectorAll('input[name="move"]').forEach((input) => { input.checked = input.value === (stick.on ? "stick" : "tap"); });
   show(stickPad.closest(".pads"), stick.on && Boolean(world));
   setText($("#move-now"), stick.on ? t("move_stick") : t("move_tap"));
-  if (stick.on) { drawStick(); drawLook(); }
+  if (stick.on) { walkStick.draw(); lookStick.draw(); }
   if (world) { world.stop(); }
   if (remember) {
     asked = true; show(moveAsk, false);
@@ -860,7 +872,7 @@ function buildWorld(THREE) {
     // What stops the visitor is exactly what is drawn: each desk, each chair, each divider. (It used
     // to be one box over a department's whole block, 8 m by 2.6 m, however few desks stood in it:
     // open floor that could not be walked on. The operator's phone, 2026-12-29: "cannot pass here".)
-    solids = WALLS.concat(FIXED);
+    solids = WALLS.concat(FIXED); reach = null;
     plan.desks.forEach((desk) => {
       const away = desk.row === 0 ? -1 : 1, back = desk.seat + away * 0.225;
       solids.push([desk.x - 0.7, desk.x + 0.7, desk.desk - 0.35, desk.desk + 0.35]);
@@ -1252,6 +1264,14 @@ function buildWorld(THREE) {
     // A sign gives way. It is shown whole or not at all: moved in from a screen edge it would cross,
     // moved clear of a label or a nearer sign it would cover, and hidden where its
     // place is outside the view, or where there is no free room for it.
+    // At eye level it also gives way to the people themselves: a sign never hides somebody's head (review Z6).
+    const heads = above() ? [] : all.map(({ figure }) => {
+      const p = person(figure.id), low = new THREE.Vector3(figure.x, 1.15 - 0.33 * figure.sit, figure.z), depth = -low.clone().applyMatrix4(camera.matrixWorldInverse).z;
+      if (!p || p.state === "off" || depth < 0.5) { return null; }
+      const bottom = low.project(camera), top = new THREE.Vector3(figure.x, 1.75 - 0.33 * figure.sit, figure.z).project(camera);
+      return Math.abs(bottom.x) > 1.1 ? null : { x: bottom.x, y: (bottom.y + top.y) / 2, halfWidth: 0.3 / (depth * viewWidth) * 2, halfHeight: Math.abs(top.y - bottom.y) / 2 };
+    }).filter(Boolean);
+    placed.push(...heads);
     labels.map((label) => ({ label, depth: -label.home.clone().applyMatrix4(camera.matrixWorldInverse).z }))
       .sort((one, two) => one.depth - two.depth).forEach(({ label, depth }) => {
         label.visible = false; label.position.copy(label.home); label.rect = null;
@@ -1416,6 +1436,23 @@ function buildWorld(THREE) {
     }
     return way;
   }
+  // Where the visitor is put down by a jump: the wanted spot when it is free and has a way to the
+  // entrance, otherwise the nearest square that is and does (review Z2: a jump to an employee could
+  // end inside a chair, and no direction led out). `from`: a person not to stand on top of.
+  let reach = null;       // every square that can be walked to from the entrance; worked out again when the furniture changes
+  function landing(x, z, from) {
+    const want = { x: Math.min(29.7, Math.max(0.3, x)), z: Math.min(23.7, Math.max(0.3, z)) };
+    if (!reach) { reach = spread(cellOf(START.x, START.z), () => false).from; }
+    const near = (m) => Boolean(from) && Math.hypot(m.x - from.x, m.z - from.z) < 1.4;
+    if (!blocked(want.x, want.z, 0.04) && reach[cellOf(want.x, want.z)] >= 0 && !near(want)) { return want; }
+    let best = null, least = Infinity;
+    for (let cell = 0; cell < COLS * ROWS; cell++) {
+      if (reach[cell] < 0) { continue; }
+      const m = middle(cell), away = Math.hypot(m.x - want.x, m.z - want.z);
+      if (away < least && !near(m)) { least = away; best = m; }
+    }
+    return best || { x: START.x, z: START.z };
+  }
   function walkStep(dt) {
     const dx = walkTo.x - visitor.x, dz = walkTo.z - visitor.z, distance = Math.hypot(dx, dz), step = Math.min(distance, 3 * dt);
     if (distance < 0.05) { walkTo = walkTo.rest.length ? { ...walkTo.rest[0], rest: walkTo.rest.slice(1), stuck: 0 } : null; return; }
@@ -1459,6 +1496,9 @@ function buildWorld(THREE) {
     visitor.x = centre.x + Math.sin(visitor.yaw) * reach; visitor.z = centre.z + Math.cos(visitor.yaw) * reach;
     glide = null; invalidate();
   }
+  // The browser's own answer to a finger on the scene (an iPhone's magnifier, a late click) is not
+  // wanted. Taps and drags here are pointer events, which this does not stop.
+  canvas.addEventListener("touchstart", (event) => event.preventDefault(), { passive: false });
   canvas.addEventListener("pointerdown", (event) => {
     keyboardFocus = false;
     if (event.isPrimary) { touches.clear(); }       // a first finger: whatever was not reported as lifted is gone
@@ -1574,7 +1614,17 @@ function buildWorld(THREE) {
       askHowToMove(!above());
       renderer.render(scene, camera);
       lastInfo = { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, ms: performance.now() - started };
-      if (firstFrame) { firstFrame = false; show($("#skeleton"), false); show(canvas, true); resize(); renderer.render(scene, camera); }
+      if (firstFrame) {
+        firstFrame = false; show($("#skeleton"), false); show(canvas, true); resize(); renderer.render(scene, camera);
+        // The labels above were placed while the scene was still hidden and had no size, and WebKit may
+        // not show a picture drawn in the moment its canvas appears: the office stayed empty until the next
+        // poll (review Z3, seen at an iPhone's pixel density). So it is drawn again:
+        // in the next frame, a little later, and once the page has loaded and its fonts are ready.
+        const again = () => { resize(); invalidate(); };
+        window.requestAnimationFrame(again); window.setTimeout(again, 250); window.setTimeout(again, 1000);
+        if (document.readyState !== "complete") { window.addEventListener("load", again, { once: true }); }
+        if (document.fonts && document.fonts.ready) { document.fonts.ready.then(again, again); }
+      }
       if (moving) {
         slowFrames.push(dt * 1000);
         if (slowFrames.length >= 60) {
@@ -1619,8 +1669,7 @@ function buildWorld(THREE) {
   // Going down from above: to the nearest spot that can be stood on (review X2), facing into the
   // office: toward the three nearest people, or the middle of the plan when nobody is there (X4).
   function toFloor(x, z) {
-    let spot = { x: Math.min(29.7, Math.max(0.3, x)), z: Math.min(23.7, Math.max(0.3, z)) };
-    if (blocked(spot.x, spot.z)) { const free = spread(cellOf(spot.x, spot.z), standable).found; if (free < 0) { return; } spot = middle(free); }
+    const spot = landing(x, z);
     const near = [...figures.values()].map((f) => ({ x: f.x, z: f.z, d: Math.hypot(f.x - spot.x, f.z - spot.z) })).filter((f) => f.d > 1).sort((a, b) => a.d - b.d).slice(0, 3);
     const toward = near.length ? { x: near.reduce((sum, f) => sum + f.x, 0) / near.length, z: near.reduce((sum, f) => sum + f.z, 0) / near.length } : { x: 15, z: 12 };
     jump({ x: spot.x, y: EYE, z: spot.z, yaw: Math.atan2(-(toward.x - spot.x), -(toward.z - spot.z)), pitch: START.pitch });
@@ -1656,6 +1705,7 @@ function buildWorld(THREE) {
 
   readColors(); buildStatics(); buildGeometries(); resize(); updateCamera();
   window.addEventListener("resize", () => { resize(); invalidate(); });
+  window.addEventListener("pageshow", () => { resize(); invalidate(); });
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { try { recolor(); } catch (error) { scriptFault("the colours could not be changed", error); } });
   let lostTimer = null;
   // A phone drops the 3D context when the tab goes to the background. Coming back, the scene is
@@ -1725,7 +1775,7 @@ function buildWorld(THREE) {
     visit(id) {
       const place = plan.places[id];
       if (!place) { return; }
-      const x = Math.min(29.7, Math.max(0.3, place.x + Math.sin(place.face) * 2.5)), z = Math.min(23.7, Math.max(0.3, place.z + Math.cos(place.face) * 2.5));
+      const { x, z } = landing(place.x + Math.sin(place.face) * 2.5, place.z + Math.cos(place.face) * 2.5, place);
       jump({ x, y: EYE, z, yaw: Math.atan2(x - place.x, z - place.z), pitch: -10 * Math.PI / 180 });
     },
   };

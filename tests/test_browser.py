@@ -80,7 +80,10 @@ class Server:
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             self.port = probe.getsockname()[1]
-        self.server = uvicorn.Server(uvicorn.Config(self.asgi, host="127.0.0.1", port=self.port, log_level="warning", interface="asgi3"))
+        # Kept open far longer than a test takes: uvicorn closes an idle connection after 5 s, and a request
+        # sent on it at that very moment fails with "socket hang up" (review Z4), which says nothing about the page.
+        self.server = uvicorn.Server(uvicorn.Config(self.asgi, host="127.0.0.1", port=self.port, log_level="warning", interface="asgi3",
+                                                   timeout_keep_alive=300))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
 
     async def asgi(self, scope, receive, send):

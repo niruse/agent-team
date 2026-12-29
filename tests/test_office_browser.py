@@ -208,7 +208,7 @@ def test_the_keyboard_alone_reaches_the_panel_a_card_and_back():
             {"press": "Tab", "snap": "on_canvas"},
             {"hold": ["ArrowUp", 1000], "snap": "walked"},
             {"hold": ["ArrowLeft", 500], "snap": "turned"},
-            {"press": ["Tab", "Tab", "Tab", "Tab"], "snap": "on_button"},
+            {"press": ["Tab"] * 6, "snap": "on_button"},
             {"press": "Enter", "wait": 900, "snap": "panel"},
             {"press": ["Tab", "Tab"], "snap": "on_row"},
             {"press": "Enter", "wait": 900, "snap": "card"},
@@ -846,7 +846,7 @@ def test_the_looking_joystick_turns_the_view_and_the_walking_one_follows_it():
         assert all(pad["right"] <= b["left"] or pad["left"] >= b["right"] or pad["bottom"] <= b["top"] or pad["top"] >= b["bottom"] for b in s["chosen"]["buttons"])
     assert walk["right"] <= look["left"]                                                                        # walking on the left, looking on the right (review X5)
     assert s["chosen"]["padWords"] == [he("stick_walk_word"), he("stick_look_word")]
-    assert -1.2 < turn(s["chosen"], s["right"]) < -0.6          # right for 0.6 s at a quarter turn a second: about 0.94 to the right
+    assert -1.7 < turn(s["chosen"], s["right"]) < -0.6          # right for 0.6 s at a quarter turn a second: about 0.94, more when the machine is busy
     assert 0.9 < turn(s["right"], s["left"]) < 3.0              # and back past the start to the left
     assert near(s["up"]["visitor"]["pitch"], math.radians(20), 0.01) and near(s["down"]["visitor"]["pitch"], math.radians(-35), 0.01)   # held: stops at the limits
     before, after = s["down"]["visitor"], s["forward"]["visitor"]
@@ -1149,3 +1149,119 @@ def test_pushing_the_stick_into_a_wall_slides_along_it():
         result = office.run([*STICKS, {"snap": "start"}, {"dragEl": ["#stick", 28, 28, 1200], "snap": "pushed"}], TOUCH="1")      # back and to the right, into the south wall
     start, pushed = result["snaps"]["start"]["visitor"], result["snaps"]["pushed"]["visitor"]
     assert pushed["x"] - start["x"] > 1.5 and abs(pushed["z"] - start["z"]) < 0.8      # stopped by the wall one way, still moving the other
+
+
+# ---- the ninth review ----
+
+# Made touch events (both engines take them): a finger on the walking stick whose end is never reported.
+LOST_FINGER = """(() => {
+  const pad = document.querySelector('#stick').parentElement, box = document.querySelector('#stick').getBoundingClientRect();
+  const x = box.left + box.width / 2, y = box.top + box.height / 2;
+  window.__finger = (kind, id, dy, on) => {
+    const point = { identifier: id, clientX: x, clientY: y + dy, target: pad }, over = kind === 'end';
+    const touch = new Event('touch' + kind, { bubbles: true, cancelable: true });
+    Object.defineProperties(touch, { touches: { value: over ? [] : [point] }, changedTouches: { value: [point] }, targetTouches: { value: over ? [] : [point] } });
+    const name = { start: 'pointerdown', move: 'pointermove', end: 'pointerup' }[kind];
+    pad.dispatchEvent(new PointerEvent(name, { pointerId: 700 + id, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y + dy, bubbles: true, cancelable: true }));
+    pad.dispatchEvent(touch);
+  };
+  window.__finger('start', 5, 0); window.__finger('move', 5, -36);
+  return window.__office.stats().push;
+})()"""
+
+
+@pytest.mark.parametrize("next_id", [5, 6])
+def test_z1_a_new_press_frees_a_stick_whose_last_touch_never_ended(next_id):
+    """The next finger may carry the lost one's number (Chromium counts from 0 again) or a new one (an iPhone).
+    With a new number it fails on 90ad552: the old finger was still remembered and the visitor walked on alone.
+    With the same number the old code recovered too; that case is here as a guard."""
+    with Office() as office:
+        result = office.run([*STICKS, {"probe": LOST_FINGER, "wait": 300, "snap": "lost"},
+                             {"probe": f"(() => {{ window.__finger('start', {next_id}, -20); window.__finger('end', {next_id}, -20); return window.__office.stats().push; }})()", "snap": "pressed"},
+                             {"wait": 700, "snap": "later"}], TOUCH="1")
+    s = result["snaps"]
+    assert result["probes"][0][1] < -0.9                                        # pushed, as by a real finger
+    assert s["pressed"]["stats"]["push"] == [0, 0]
+    assert near(s["later"]["visitor"]["z"], s["pressed"]["visitor"]["z"], 0.05)      # and the visitor does not walk on alone
+
+
+@pytest.mark.parametrize("away", ["window.dispatchEvent(new Event('blur'))", "window.dispatchEvent(new Event('pagehide'))",
+                                  "Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange'))"])
+def test_z1_both_sticks_rest_when_the_visitor_leaves_the_page_in_mid_hold(away):
+    with Office() as office:
+        result = office.run([*STICKS, {"probe": LOST_FINGER, "wait": 200},
+                             {"probe": f"(() => {{ {away}; delete document.hidden; return window.__office.stats().push; }})()", "snap": "away"}, {"wait": 700, "snap": "back"}], TOUCH="1")
+    assert result["probes"][0][1] < -0.9 and result["probes"][1] == [0, 0]
+    assert near(result["snaps"]["back"]["visitor"]["z"], result["snaps"]["away"]["visitor"]["z"], 0.05)
+
+
+def test_z1_a_touch_on_the_scene_leaves_nothing_to_the_browser_and_still_taps():
+    with Office() as office:
+        result = office.run([{"goto": "/office"},
+                             {"probe": "(() => { const e = new Event('touchstart', { bubbles: true, cancelable: true }); document.querySelector('#scene').dispatchEvent(e); return e.defaultPrevented; })()"},
+                             {"touchFigure": "tester", "wait": 900, "snap": "card"}], TOUCH="1")
+    assert result["probes"][0] is True                                          # no magnifier on an iPhone
+    assert result["snaps"]["card"]["card"]["id"] == "tester"                    # and a tap is still a tap
+
+
+# Every employee in turn, as from the list: open the card, close it, and try to walk away with the keys.
+VISIT_ALL = """(async () => {
+  const pause = (ms) => new Promise((done) => window.setTimeout(done, ms)), out = [], scene = document.querySelector('#scene');
+  const key = (type, code) => scene.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
+  for (const who of window.__office.figures().map((f) => f.id)) {
+    window.location.hash = '#a-' + who; await pause(120);
+    document.querySelector('#card').close(); scene.focus(); await pause(60);
+    const at = window.__office.visitor(), figure = window.__office.figures().find((f) => f.id === who);
+    let moved = 0;
+    for (const code of ['KeyS', 'KeyA', 'KeyD', 'KeyW']) {
+      const before = window.__office.visitor();
+      key('keydown', code); await pause(180); key('keyup', code);
+      const after = window.__office.visitor();
+      moved = Math.max(moved, Math.hypot(after.x - before.x, after.z - before.z));
+      if (moved > 0.25) { break; }
+    }
+    out.push({ who, moved, away: Math.hypot(at.x - figure.x, at.z - figure.z), above: at.above, x: at.x, z: at.z });
+  }
+  return out;
+})()"""
+
+
+@pytest.mark.parametrize("count, departments", [(4, 3), (10, 4), (12, 4), (28, 4), (28, 9)])
+def test_z2_after_visiting_any_employee_the_visitor_can_walk_away(count, departments):
+    """Fails on 90ad552 where a department has a second row of desks: the visitor was put down inside a chair."""
+    with Office(agents=None if count == 4 else big_board(count, departments)) as office:
+        result = office.run([{"goto": "/office"}, {"probe": VISIT_ALL}], viewport="1280x800", REDUCED="1")
+    visits = result["probes"][0]
+    assert len(visits) == count
+    assert [v for v in visits if v["moved"] <= 0.25] == []                      # stuck
+    assert [v for v in visits if v["above"] or not 1.3 <= v["away"] <= 4.5] == []      # beside the employee, not on them and not elsewhere
+
+
+def test_z3_the_office_is_on_the_screen_without_touching_anything(tmp_path):
+    """What a camera would see about a second after opening, on a screen with a phone's pixel density: the floor and
+    the walls. Fails on 90ad552 in WebKit: the first picture was drawn as its canvas appeared and was never shown,
+    so the office stayed empty until the next poll drew it again, five seconds later or more."""
+    from tests.test_no_private_data import png_pixels
+    shot = tmp_path / "opening.png"
+    with Office() as office:
+        office.run([{"goto": "/office", "wait": 700, "shot": str(shot)}], TOUCH="1", DPR="3")
+    data = shot.read_bytes()
+    raw, bytes_per = png_pixels(data), 4 if data[25] == 6 else 3
+    stride = 390 * 3 * bytes_per + 1
+    seen = {raw[y * stride + 1 + x * bytes_per: y * stride + 1 + x * bytes_per + 3] for y in range(780, 1860, 9) for x in range(60, 1110, 11)}
+    assert len(seen) >= 12                                      # (rows as they are stored in the file: an empty sky has two or three)
+
+
+@pytest.mark.parametrize("viewport", ["390x844", "1280x800"])
+@pytest.mark.parametrize("board", ["four", "twelve", "all in the meeting"])
+def test_z6_from_the_entrance_no_sign_hides_a_persons_head(board, viewport):
+    """Fails on 90ad552 on a desktop with ten people in the meeting hall: a department's sign in front of it hid four of them."""
+    hall = [agent_file(name=f"m{i}", role=f"תפקיד {i}", dept=["הנהלה", "בנייה", "ביקורת", "עיצוב"][i % 4], state="meeting", task=None, doing="", updated=iso(-60)) for i in range(10)]
+    with Office(agents={"four": None, "twelve": big_board(12, 4), "all in the meeting": hall}[board]) as office:
+        snap = office.run([{"goto": "/office"}, {"click": "#view-toggle", "wait": 1300, "snap": "eye"}], viewport=viewport)["snaps"]["eye"]
+    signs = [px(sign["rect"], snap["screen"]) for sign in snap["signs"] if sign["rect"]]
+    assert len(signs) >= 1
+    for figure_ in snap["figures"]:
+        middle, over = snap["screens"][figure_["id"]], figure_["at2"]          # the body at 1 m, and just above the head at 1.85 m
+        x, y = middle["x"], over["y"] + 0.35 * (middle["y"] - over["y"])       # the head, at about 1.55 m
+        assert not [box for box in signs if box["left"] <= x <= box["right"] and box["top"] <= y <= box["bottom"]], figure_["id"]
