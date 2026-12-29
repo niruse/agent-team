@@ -21,7 +21,7 @@ The check file: one per release, docs/checks/<name>.md, added in the release its
     | mobile-tester | - | not checked, accepted by the operator | 2026-12-30 |
 
 Without "Kind: fix" and a reason a release is a version, and every checking role is required. A verdict counts
-when it begins with "pass" and nothing that role answers for has changed since the commit it was given on.
+when it is "pass", "pass with lows" or "pass with findings" and nothing that role answers for has changed since the commit it was given on.
 """
 from __future__ import annotations
 
@@ -32,11 +32,12 @@ import sys
 from fnmatch import fnmatch
 from pathlib import Path
 
-SCREENS = ("app/static/*", "app/templates/*")
-TEXTS = ("app/strings.py", "app/team.py", "app/sources.py", "app/templates/*")
+VIEW = "app/view.py"       # turns the board into what both pages show: texts, screens and what comes from outside, so all four roles answer for it
+SCREENS = ("app/static/*", "app/templates/*", VIEW)
+TEXTS = ("app/strings.py", "app/team.py", "app/sources.py", "app/templates/*", VIEW)
 DATA = ("app/board.py", "app/store.py", "app/drive.py")
 DEPENDENCIES = ("requirements*", "app/static/vendor/*")
-INPUT = ("app/main.py", "app/security.py", "app/config.py", "app/language.py", "app/board.py", "app/drive.py", "render.yaml", *DEPENDENCIES)
+INPUT = ("app/main.py", "app/security.py", "app/config.py", "app/language.py", "app/board.py", "app/drive.py", VIEW, "render.yaml", *DEPENDENCIES)
 CODE = ("app/*", "tests/*", "tools/*", "render.yaml", "requirements*")
 DOCS = ("*.md", "docs/*")
 RECORDS = ("docs/checks/*", "docs/review*.md")       # what the checkers themselves write: it never calls for a check
@@ -58,6 +59,7 @@ VERSION = {
 LEGAL = ("legal-advisor", (*TEXTS, *DATA, *DEPENDENCIES, "LICENSE*", "docs/packages.md"))
 ANSWERS_FOR = {**VERSION, LEGAL[0]: LEGAL[1]}
 ACCEPTED = "accepted by the operator"
+GOOD = ("pass", "pass with lows", "pass with findings")       # word for word: "pass, no: failed" is not one of them
 
 
 def git(*args: str) -> str:
@@ -93,13 +95,18 @@ def too_big_for_a_fix(base: str, commit: str) -> list[str]:
     return [f"a feature ({name})" for name in sorted(flags)] + [f"a route ({name})" for name in sorted(routes)] + [f"a dependency ({name})" for name in packages]
 
 
+def nobodys(files: list[str]) -> list[str]:
+    """Files of the app that no line of the table names. They call for every role of the table, and make its verdicts too old."""
+    known = [pattern for _, patterns in FIX.values() for pattern in patterns]
+    return [name for name in files if name.startswith("app/") and not matching([name], known)]
+
+
 def required(files: list[str], kind: str) -> list[str]:
     if not [name for name in files if not matching([name], DOCS)]:
         return []                                                # documentation only
     if kind == "version":
         return [*VERSION, *([LEGAL[0]] if matching(files, LEGAL[1]) else [])]
-    known = [pattern for _, patterns in FIX.values() for pattern in patterns]
-    strange = [name for name in files if name.startswith("app/") and not matching([name], known)]
+    strange = nobodys(files)
     return ["qa-tester", *(role for role, patterns in FIX.values() if strange or matching(files, patterns))]       # a file nobody placed: ask everybody
 
 
@@ -134,11 +141,14 @@ def missing(role: str, row: tuple[str, str] | None, commit: str) -> str:
     given_on, verdict = row
     if verdict.startswith("not checked"):
         return "" if ACCEPTED in verdict else f'"not checked" needs the words "{ACCEPTED}"'
-    if not verdict.startswith("pass"):
-        return f"verdict: {verdict or 'none'}"
+    if verdict not in GOOD:
+        return f"verdict: {verdict or 'none'} (what counts: {', '.join(GOOD)})"
     if not re.fullmatch(r"[0-9a-f]{7,40}", given_on) or subprocess.run(["git", "merge-base", "--is-ancestor", given_on, commit], capture_output=True).returncode:
         return f"its commit ({given_on or 'none'}) is not part of this release"
-    since = matching(changed(given_on, commit), ANSWERS_FOR.get(role, ("*",)))
+    later = changed(given_on, commit)
+    since = matching(later, ANSWERS_FOR.get(role, ("*",)))
+    if role in {asked for asked, _ in FIX.values()}:
+        since += nobodys(later)
     return f"checked {given_on[:7]}, and since then changed: {', '.join(since[:4])}{' ...' if len(since) > 4 else ''}" if since else ""
 
 

@@ -21,4 +21,5 @@ Which roles those are is in `team/runbook.md`, step 7.
   feature flag, a route or a dependency is treated as a version.
 - **Commit:** the one the role really checked. When something that role answers for changed after it, the role
   checks again.
-- **Verdict:** begins with `pass`, or is `not checked, accepted by the operator`. The operator says that, nobody else.
+- **Verdict:** `pass`, `pass with lows` or `pass with findings`, word for word, or `not checked, accepted by the operator`.
+  Anything else stops the release; what there is to add goes under the table. The operator says that, nobody else.

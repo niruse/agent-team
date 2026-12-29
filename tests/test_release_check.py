@@ -97,6 +97,17 @@ def test_a_verdict_is_too_old_only_when_something_of_that_role_changed_since(rep
     assert code == 1 and "mobile-tester: checked" in said and "app/static/office.css" in said and said.count("MISSING") == 1
 
 
+@pytest.mark.parametrize("name", ["app/view.py", "app/something_new.py"])
+def test_what_both_pages_show_makes_four_verdicts_too_old(repo, name):
+    """The QA tester on 926351b (Q2): app/view.py was in nobody's list, so a change to it left old verdicts standing."""
+    first = repo.change({"app/strings.py": "b"})
+    second = repo.change({name: "b"})
+    roles = ("translator", "mobile-tester", "accessibility-and-privacy", "security-defender")
+    repo.record({"qa-tester": (second, "pass"), **{role: (first, "pass") for role in roles}}, FIX)
+    code, said = repo.gate()
+    assert code == 1 and all(f"{role}: checked" in said for role in roles) and said.count("MISSING") == 4
+
+
 @pytest.mark.parametrize("grown, why", [({"app/config.py": 'x = "FEATURE_SHINY"'}, "a feature (FEATURE_SHINY)"), ({"requirements.txt": "shiny==1.0"}, "a dependency (requirements.txt)"),
                                         ({"app/main.py": '@app.get("/shiny")'}, 'a route ("/shiny")')])
 def test_a_fix_that_adds_something_is_a_version(repo, grown, why):
@@ -119,7 +130,8 @@ def test_documentation_only_needs_no_role(repo):
     assert code == 0 and "documentation only" in said and "test_no_private_data" in said
 
 
-@pytest.mark.parametrize("row, why", [(("-", "not checked"), "accepted by the operator"), (("{}", "fail"), "verdict: fail"), (("0" * 7, "pass"), "not part of this release"), (("{}", ""), "verdict: none")])
+@pytest.mark.parametrize("row, why", [(("-", "not checked"), "accepted by the operator"), (("{}", "fail"), "verdict: fail"), (("0" * 7, "pass"), "not part of this release"), (("{}", ""), "verdict: none"),
+                                      (("{}", "pass, no: failed"), "verdict: pass, no: failed"), (("{}", "passed over"), "verdict: passed over")])
 def test_what_does_not_count_as_a_check(repo, row, why):
     commit = repo.change({"tests/test_x.py": "b"})
     repo.record({"qa-tester": (row[0].format(commit), row[1])}, FIX)
