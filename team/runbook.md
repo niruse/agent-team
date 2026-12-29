@@ -41,6 +41,19 @@ report through the board.
    screen also goes to the usability tester, who does not read the code and walks the written user
    journeys by touch on a phone-sized screen and on desktop. The browser tests must have run in two
    engines, one of them WebKit, and the review report names them (rule 14).
+
+   What changed decides who else must check it before it ships:
+
+   | The change touches | Must be checked by |
+   |---|---|
+   | Text or language | Translator |
+   | Anything seen or used on a phone | Mobile tester |
+   | Screens or personal data | Accessibility and privacy |
+   | Input, sign-in or secrets | Security defender |
+
+   A change that touches several gets all of them. The report names each role that ran and what it
+   ran on. A role that was not run is written down as "not checked" (rule 16), never assumed; if the
+   QA tester did the check in its place, the report says so.
 8. **Run fix rounds until the reviewer passes it.** Returned work goes back to its owner with what
    failed. The reviewer checks again. The manager does not overrule the reviewer. A defect found by
    the operator or a user is fixed together with a test that fails on the old code and passes on
