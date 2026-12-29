@@ -182,3 +182,29 @@ def test_the_scripts_tell_the_language_of_a_text_as_the_server_does(opened):
                              {"probe": f"(() => {{ window.location.href = '/?lang={opened}'; }})()", "wait": 1500}, {"probe": marks}, {"waitPoll": True}, {"probe": marks}])
     wanted = ["" if code == opened else code for code in texts.values()]
     assert result["probes"][3] == result["probes"][4] == wanted and result["probes"][1] == wanted[0]
+
+
+def test_a_mixed_text_is_laid_out_by_most_of_its_letters_everywhere(opened):
+    """The translator on 926351b (the direction went by the first letter), and N2 of the mobile review (a Hebrew line of
+    "To improve" stood at the far edge of the English card, its dot cut)."""
+    from tests.conftest import agent_file, task_file
+    from tests.test_browser import iso
+    from tests.test_names import MIXED
+    board = {"agents": [agent_file(name="gardener", role=MIXED[:22], doing=MIXED, task="T-900", lessons=[MIXED, "Ask first"], updated=iso(-60))],
+             "tasks": [task_file(name="T-900 " + MIXED, doing=MIXED, deadline=iso(3600), updated=iso(-60))]}
+    held = "[...document.querySelectorAll('%s')].filter((e) => !e.children.length && e.textContent.startsWith('PayPal') && e.checkVisibility()).map((e) => getComputedStyle(e).direction)"
+    dots = "[...document.querySelectorAll('#card li')].map((e) => getComputedStyle(e).direction)"
+    long = "PayPal Stripe Google Apple Payments בודקים עכשיו את כל ארבעת הספקים האלה ביחד בסביבת הניסוי"        # its first line alone is mostly Latin
+    board["agents"].append(agent_file(name="painter", role="PayPal צבעים ובדיקות", doing=long, updated=iso(-60)))
+    drawn = """(() => { const real = CanvasRenderingContext2D.prototype.fillText; window.drawn = [];
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) { if (text.includes('PayPal')) { window.drawn.push(this.direction); } return real.call(this, text, ...rest); }; })()"""
+    with Office(**board) as office:
+        result = office.run([{"goto": "/office"}, {"probe": drawn}, {"click": "#view-toggle", "wait": 1200}, {"probe": "window.drawn.length"}, {"click": "#ceo-go", "wait": 1200}, {"probe": "window.drawn"},
+                             {"probe": "(() => { window.location.hash = '#a-gardener'; })()", "wait": 900}, {"probe": held % "#card *"}, {"probe": dots},
+                             {"probe": f"(() => {{ window.location.href = '/?lang={opened}'; }})()", "wait": 1500}, {"probe": held % "main *, .card *"},
+                             {"waitPoll": True}, {"probe": held % "main *, .card *"}])
+    _, _, canvas, _, card, lines, _, first, later = result["probes"]
+    assert canvas and set(canvas) == {"rtl"}
+    assert len(card) >= 4 and set(card) == {"rtl"}
+    assert len(lines) >= 3 and set(lines) == {"ltr" if opened == "en" else "rtl"}
+    assert len(first) >= 4 and first == later and set(first) == {"rtl"} and clean(result) == []

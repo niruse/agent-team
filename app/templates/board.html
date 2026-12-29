@@ -74,7 +74,7 @@
 <ul class="list" id="tasks-list">
 {% for task in view.tasks %}
 <li class="card task" data-id="{{ task.key }}" data-status="{{ task.status }}" data-overdue="{{ 'true' if task.overdue else 'false' }}"{% if task.invalid %} data-invalid="true"{% endif %}{% if task.capped %} hidden{% endif %}>
-<div class="card__head"><h3 class="card__title"><bdi class="id"{% if not task.invalid %} dir="ltr"{% endif %}>{{ task.id }}</bdi> <span class="title__text" dir="auto"{{ task.title | tongue(lang) }}>{{ task.title }}</span></h3><span class="badges"><span class="badge badge--late"{% if not task.overdue %} hidden{% endif %}>{{ task.late_text }}</span>{{ badge(task.badge_kind, task.badge_text) }}</span></div>
+<div class="card__head"><h3 class="card__title"><bdi class="id"{% if not task.invalid %} dir="ltr"{% endif %}>{{ task.id }}</bdi> <span class="title__text"{{ task.title | tongue(lang) }}>{{ task.title }}</span></h3><span class="badges"><span class="badge badge--late"{% if not task.overdue %} hidden{% endif %}>{{ task.late_text }}</span>{{ badge(task.badge_kind, task.badge_text) }}</span></div>
 <p class="card__doing"{% if not task.doing %} hidden{% endif %}><bdi{{ task.doing | tongue(lang) }}>{{ task.doing }}</bdi></p>
 <dl class="facts"{% if task.invalid %} hidden{% endif %}>
 <div class="fact fact--status"{% if not task.status_text %} hidden{% endif %}><dt>{{ s.label_status }}</dt><dd>{{ task.status_text }}</dd></div>

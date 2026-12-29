@@ -227,7 +227,7 @@ Not checked and so not allowed: `--muted` on any `-bg` other than `--late-bg`; `
 - `<html lang="he" dir="rtl">`. Only logical properties: `margin-inline`, `padding-inline`, `border-inline-start`, `inset-inline`, `text-align: start`. No `left`/`right` anywhere in the CSS.
 - Task ids, agent ids and file names: `<bdi dir="ltr">T-002</bdi>` (file names of invalid cards: plain `<bdi>`, direction auto). Without isolation the hyphen can reorder to `002-T`.
 - Clock times and dates: `<time dir="ltr" datetime="ISO">07:20</time>`, with `time { unicode-bidi: isolate; }`.
-- Numbers inside Hebrew sentences ("לפני 2 דקות", "30 דקות") need no wrapper. Free text from Drive (`doing`, titles, roles) goes in an element with `dir="auto"` so an English sentence still reads correctly.
+- Numbers inside Hebrew sentences ("לפני 2 דקות", "30 דקות") need no wrapper. Free text from Drive (`doing`, titles, roles) goes in an element of its own whose `dir` is set by the majority of its letters, like its `lang` (`strings.said`, `setSaid` in the scripts), so an English sentence reads correctly, and so does a Hebrew one that begins with a Latin name ("PayPal נבדק."). `dir="auto"`, which goes by the first letter, only for a text with no Hebrew or Latin letter.
 - All of it is inserted with `textContent`, never `innerHTML`.
 - The diamond and other marks are symmetric, so nothing needs mirroring.
 

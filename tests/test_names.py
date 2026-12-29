@@ -85,7 +85,7 @@ def test_the_boards_own_words_win_when_they_are_in_the_visitors_language():
 def test_what_people_wrote_stays_and_is_marked_with_its_own_language():
     _, page = seen(written_in("he"), "en")
     title = page.one("span", cls="title__text")
-    assert title["text"] == "טופס הזמנה" and title["attrs"]["lang"] == "he" and title["attrs"]["dir"] == "auto"
+    assert title["text"] == "טופס הזמנה" and title["attrs"]["lang"] == "he" and title["attrs"]["dir"] == "rtl"
     assert [e["attrs"].get("lang") for e in page.find("bdi") if e["text"] == "כותבת"] == ["he"]
     _, same = seen(written_in("he"), "he")
     assert "lang" not in same.one("span", cls="title__text")["attrs"]
@@ -99,9 +99,22 @@ def test_a_bad_extra_name_is_named_and_harms_nothing():
 
 def test_the_language_of_a_text_is_told_by_most_of_its_letters():
     """The accessibility review: "QA של הטופס" was marked as English, because its first letter is."""
-    assert strings.other_language("QA של הטופס החדש", "en") == "he" and strings.other_language("QA של הטופס החדש", "he") == ""
-    assert strings.other_language("The טופס form", "he") == "en" and strings.other_language("The טופס form", "en") == ""
-    assert strings.other_language("שלום", "he") == "" and strings.other_language("12:30", "en") == "" and strings.other_language(None, "en") == ""
+    he, en = {"dir": "rtl"}, {"dir": "ltr"}
+    assert strings.said("QA של הטופס החדש", "en") == {**he, "lang": "he"} and strings.said("QA של הטופס החדש", "he") == he
+    assert strings.said("The טופס form", "he") == {**en, "lang": "en"} and strings.said("The טופס form", "en") == en
+    assert strings.said("שלום", "he") == he and strings.said("12:30", "en") == {"dir": "auto"} == strings.said(None, "en")
+
+
+MIXED = "PayPal נבדק, עכשיו בודקים את Bit (שלב 2)."
+
+
+@pytest.mark.parametrize("lang", ["he", "en"])
+def test_a_mixed_text_is_laid_out_by_most_of_its_letters_too(lang):
+    """The translator on 926351b: the text was marked as Hebrew and laid out as English, because it begins with "PayPal"."""
+    board = {"agents": [agent_file(name="gardener", role=MIXED[:40], doing=MIXED)], "tasks": [task_file(name="T-900 " + MIXED, doing=MIXED)]}
+    _, page = seen(board, lang)
+    held = [e["attrs"] for e in [*page.find("bdi"), *page.find("span", cls="title__text")] if e["text"].startswith("PayPal")]
+    assert len(held) >= 4 and all(a.get("dir") == "rtl" and a.get("lang") == ("he" if lang == "en" else None) for a in held)
 
 
 @pytest.mark.parametrize("lang, owner, reviewer", [("en", "Tester", "Documentation writer"), ("he", "בודק", "כתיבת תיעוד")])

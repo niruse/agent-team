@@ -132,7 +132,7 @@ If a spot number is beyond the room's spots, or the entrance spots are full, the
 **Bubble.** A camera-facing sprite 2.0 wide x 0.75 high, its bottom edge 1.85 above the figure's feet (1.55 when sitting). Its picture is a 512 x 192 canvas drawn by the script, redrawn only when its text changes:
 - Background `--surface`, one 2px outline `--line`, corner radius 16px, text `--text`, font `--font`.
 - Line 1: `role`, weight 600, 36px. Lines 2 and 3: the `doing` sentence, 28px, wrapped by measured width to at most two lines, the second ending in "…" when cut. When `doing` is empty: the state word (`state_idle`, `state_meeting`, `state_working`).
-- Lines start at the right padding on a Hebrew page and at the left padding on an English one (`ctx.textAlign`). `ctx.direction` follows the text's own first letter, whichever the page's language. (Until 2026-12-29 the page was Hebrew only.) Task ids are not put in the bubble.
+- Lines start at the right padding on a Hebrew page and at the left padding on an English one (`ctx.textAlign`). `ctx.direction` follows the majority of the whole text's letters, whichever the page's language, and is the same for all its lines. (Until 2026-12-29 the page was Hebrew only.) Task ids are not put in the bubble.
 - **Exception strip:** a late agent's bubble has a solid strip across its top, 44px high, `--surface` text on `--late`, with the late text ("באיחור של 7 דקות"). A blocked agent's has the same strip in `--block` on `--block-bg` with "תקוע". Late and blocked together: the late strip, and "תקוע" becomes line 2.
 - **Close up** (added in the build): nearer than about 3 m on a narrow screen a full-size bubble is wider than the view, so the sprite is scaled down to at most 82% of the view's width at its distance (never below 30% of its size).
 - **When it hides:** a bubble is drawn only between 1.2 m and 16 m from the visitor (closer than 1.2 m it would fill the screen), and only for the 12 nearest figures. A late or blocked agent farther than 16 m shows the strip alone, as a sprite 2.0 x 0.2, at any distance, so trouble is visible across the office. No bubble for `off`.
@@ -214,7 +214,7 @@ The `h1` (`office_title`) is visually hidden. The "updated" text and the pause b
 Order, top to bottom:
 
 1. Head: `<h2 id="card-h" tabindex="-1">` the role; the badges (late, blocked, unreadable); the close button `card_close`.
-2. The `doing` sentence in full (`dir="auto"`), omitted when empty.
+2. The `doing` sentence in full (its `dir` by the majority of its letters), omitted when empty.
 3. The meta line: "עובד · דרג עובד · פיתוח · לפני 2 דקות" (state word, the rank in words: `rank_manager` or `rank_worker`, department, relative update time; `agent_quiet` when it applies).
 4. `<h3>` `h_tasks` ("משימות") and a list: the agent's current task first, then its other late tasks, at most 3 lines. Each line: `<bdi dir="ltr">T-003</bdi>` title · "דדליין" clock time · the late badge when that task is overdue. Omitted when there is nothing to list.
 5. `<dl class="facts">`, three facts. A fact whose value is `null` or absent is left out; if all three are, the `dl` is left out.
@@ -225,7 +225,7 @@ Order, top to bottom:
    | `label_actions` "פעולות" | the number, same format: `18` |
    | `label_returns` "החזרות" | 0: `returns_none` "לא הוחזר"; 1: `returns_one` "הוחזר פעם אחת"; else `returns_many` "הוחזר {n} פעמים" |
 
-6. `<h3>` `h_lessons` ("לשיפור") and a `<ul>` of the lessons, each `dir="auto"`. Omitted when `lessons` is empty.
+6. `<h3>` `h_lessons` ("לשיפור") and a `<ul>` of the lessons, each in a `<bdi>` with its own `dir`; the line and its dot stay at the page's side. Omitted when `lessons` is empty.
 7. `card_fault` line, as on the list page, when the record has faulty fields.
 
 An unreadable agent's card has only the head with its badge: the name the team's table has for that id, in the page's language, or the id when the table does not know it.

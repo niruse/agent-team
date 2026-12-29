@@ -34,8 +34,8 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
     settings = load_settings() if settings is None else settings
     store = BoardStore(settings) if store is None else store
     templates = Jinja2Templates(directory=str(HERE / "templates"))  # autoescape is on for .html
-    # {{ text | tongue(lang) }}: a lang attribute for the element that holds a text in another language than the page
-    templates.env.filters["tongue"] = lambda text, lang: Markup(f' lang="{other}"') if (other := strings.other_language(text, lang)) else ""
+    # {{ text | tongue(lang) }}: the direction of a text that people wrote, and its language when it is not the page's
+    templates.env.filters["tongue"] = lambda text, lang: Markup("".join(f' {name}="{value}"' for name, value in strings.said(text, lang).items()))
     page_limit = security.WindowLimiter(settings.rate_per_minute, 60.0)
     static_limit = security.WindowLimiter(security.STATIC_PER_MINUTE, 60.0)
     wrong_tokens = security.WindowLimiter(security.AUTH_TRIES, security.AUTH_WINDOW)

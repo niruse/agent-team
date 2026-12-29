@@ -384,13 +384,19 @@ SERVER_ONLY = ("problem_", "error_")  # never sent to the page script
 HEBREW, LATIN = re.compile("[\u0590-\u05ff]"), re.compile("[A-Za-z\u00c0-\u024f]")
 
 
-def other_language(text: str | None, lang: str) -> str:
+def language_of(text: str | None) -> str:
     """The language of a text that people wrote, by the majority of its letters (a Hebrew sentence often begins with
-    a Latin name or term), when it is not the page's own; else ''. For the `lang` of the element that holds it, so
-    that a screen reader pronounces it right. The page scripts decide in the same way."""
+    a Latin name or term); '' when it has no letter of either. The page scripts decide in the same way."""
     hebrew, latin = len(HEBREW.findall(text or "")), len(LATIN.findall(text or ""))
-    code = "" if not hebrew + latin else ("he" if hebrew >= latin else "en")
-    return code if code != lang else ""
+    return "" if not hebrew + latin else ("he" if hebrew >= latin else "en")
+
+
+def said(text: str | None, lang: str) -> dict[str, str]:
+    """The attributes of the element that holds a text people wrote. `dir` by the same majority: by the first letter,
+    as the browser does it alone, "PayPal נבדק." would be laid out as English. `lang` only when it is not the
+    page's own, so that a screen reader pronounces it right."""
+    code = language_of(text)
+    return {"dir": {"he": "rtl", "en": "ltr"}.get(code, "auto"), **({"lang": code} if code and code != lang else {})}
 
 
 def lang_strings(lang: str = DEFAULT_LANG) -> dict[str, str]:

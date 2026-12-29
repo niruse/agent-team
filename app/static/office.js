@@ -85,14 +85,18 @@ function setAttr(node, name, value) {
   if (value === null || value === undefined) { node.removeAttribute(name); }
   else if (node.getAttribute(name) !== String(value)) { node.setAttribute(name, String(value)); }
 }
-// The language of a text that people wrote, by the majority of its letters, when it is not the page's own (as strings.py does).
+// The language of a text that people wrote, by the majority of its letters (as strings.py does).
 function tongue(text) {
   const hebrew = (String(text || "").match(/[\u0590-\u05FF]/g) || []).length, latin = (String(text || "").match(/[A-Za-z\u00C0-\u024F]/g) || []).length;
-  const code = hebrew + latin ? (hebrew >= latin ? "he" : "en") : "";
-  return code && code !== document.documentElement.lang ? code : null;
+  return hebrew + latin ? (hebrew >= latin ? "he" : "en") : "";
 }
-const setSaid = (node, text) => { setText(node, text); setAttr(node, "lang", tongue(text)); };
-const said = (tag, text) => { const node = el(tag, "", { dir: "auto" }, text); setAttr(node, "lang", tongue(text)); return node; };
+function setSaid(node, text) {       // its direction by the same majority; its language only when it is not the page's own
+  const code = tongue(text);
+  setText(node, text);
+  setAttr(node, "dir", code ? (code === "he" ? "rtl" : "ltr") : "auto");
+  setAttr(node, "lang", code && code !== document.documentElement.lang ? code : null);
+}
+const said = (tag, text) => { const node = el(tag); setSaid(node, text); return node; };
 function el(tag, className, attrs, ...children) {
   const node = document.createElement(tag);
   if (className) { node.className = className; }
@@ -110,11 +114,11 @@ const numberFormat = new Intl.NumberFormat(document.documentElement.lang);
 // The page's direction. What is drawn on a canvas follows it like the page itself: a line starts at
 // the right in Hebrew and at the left in English. A text from the board keeps its own direction.
 const RTL = document.documentElement.dir === "rtl";
-function directionOf(text) {       // by its first letter; a text with none follows the page
-  const letter = /[A-Za-z\u00C0-\u024F\u0590-\u08FF]/.exec(text);
-  return letter ? (/[\u0590-\u08FF]/.test(letter[0]) ? "rtl" : "ltr") : (RTL ? "rtl" : "ltr");
+function directionOf(text) {       // by the majority of its letters; a text with none follows the page
+  const code = tongue(text);
+  return code ? (code === "he" ? "rtl" : "ltr") : (RTL ? "rtl" : "ltr");
 }
-const isolated = (text) => "\u2068" + text + "\u2069";       // a name inside a sentence of the page keeps its own direction
+const isolated = (text) => (directionOf(text) === "rtl" ? "\u2067" : "\u2066") + text + "\u2069";       // a name inside a sentence of the page keeps its own direction
 function parts(ms) {
   const out = {};
   partsFormat.formatToParts(new Date(ms)).forEach((part) => { out[part.type] = part.value; });
@@ -454,7 +458,7 @@ function drawCard(nowMs) {
   const lessons = p.invalid ? [] : (p.lessons || []), ul = $(".card__lessons", card), lessonsKey = JSON.stringify(lessons);
   if (ul.getAttribute("data-text") !== lessonsKey) {
     ul.setAttribute("data-text", lessonsKey);
-    ul.replaceChildren(...lessons.map((lesson) => said("li", lesson)));
+    ul.replaceChildren(...lessons.map((lesson) => el("li", "", {}, said("bdi", lesson))));       // the line and its dot stay at the page's side
   }
   show(ul, lessons.length); show($("#card-lessons-h"), lessons.length);
   const fields = (!p.invalid && Array.isArray(p.faults)) ? p.faults.map((name) => (t("field_" + name) === "field_" + name ? name : t("field_" + name))).join(", ") : "";
@@ -893,8 +897,9 @@ function buildWorld(THREE) {
     texture.minFilter = THREE.LinearFilter; texture.magFilter = THREE.LinearFilter;
     return { picture, texture, ctx: picture.getContext("2d") };
   }
-  function drawLine(ctx, text, edge, y) {       // `edge`: where a line of the page starts, its right edge in Hebrew, its left in English
-    ctx.direction = directionOf(text);
+  // `edge`: where a line of the page starts, its right edge in Hebrew, its left in English. `whole`: the text this is one line of; its direction is that of all its lines.
+  function drawLine(ctx, text, edge, y, whole) {
+    ctx.direction = directionOf(whole || text);
     ctx.textAlign = RTL ? "right" : "left";
     ctx.fillText(text, edge, y);
   }
@@ -1016,7 +1021,7 @@ function buildWorld(THREE) {
       ctx.textBaseline = "middle"; ctx.font = "700 34px " + font;
       if (ctx.measureText(p.name).width > W - 48) { ctx.font = "700 27px " + font; }
       const lines = wrap(ctx, p.name, W - 48), one = lines.length < 2;
-      lines.forEach((line, n) => drawLine(ctx, line, start, y + (one ? 36 : 23 + n * 27)));
+      lines.forEach((line, n) => drawLine(ctx, line, start, y + (one ? 36 : 23 + n * 27), p.name));
       ctx.font = (one ? "26px " : "23px ") + font;
       drawLine(ctx, late ? lateText(p.late) : stateWord(p), start, y + (one ? 72 : 78));
     });
@@ -1273,7 +1278,7 @@ function buildWorld(THREE) {
     ctx.fillStyle = colors.text.css; ctx.textBaseline = "middle";
     ctx.font = "600 36px " + font; drawLine(ctx, text.name, start, top + (text.strip ? 30 : 38));
     ctx.font = "28px " + font;
-    lines.forEach((piece, i) => drawLine(ctx, piece, start, top + (text.strip ? 70 : 88) + i * (text.strip ? 34 : 40)));
+    lines.forEach((piece, i) => drawLine(ctx, piece, start, top + (text.strip ? 70 : 88) + i * (text.strip ? 34 : 40), text.second));
     figure.bubble.texture.needsUpdate = true;
   }
   // A short name tag for a figure that is too far for its bubble: the role, and for a late or blocked

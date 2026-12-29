@@ -82,13 +82,17 @@
       node.setAttribute(name, String(value));
     }
   }
-  // The language of a text that people wrote, by the majority of its letters, when it is not the page's own (as strings.py does).
+  // The language of a text that people wrote, by the majority of its letters (as strings.py does).
   function tongue(text) {
     var hebrew = (String(text || "").match(/[\u0590-\u05FF]/g) || []).length, latin = (String(text || "").match(/[A-Za-z\u00C0-\u024F]/g) || []).length;
-    var code = hebrew + latin ? (hebrew >= latin ? "he" : "en") : "";
-    return code && code !== document.documentElement.lang ? code : null;
+    return hebrew + latin ? (hebrew >= latin ? "he" : "en") : "";
   }
-  function setSaid(node, text) { setText(node, text); setAttr(node, "lang", tongue(text)); }
+  function setSaid(node, text) {       // its direction by the same majority; its language only when it is not the page's own
+    var code = tongue(text);
+    setText(node, text);
+    setAttr(node, "dir", code ? (code === "he" ? "rtl" : "ltr") : "auto");
+    setAttr(node, "lang", code && code !== document.documentElement.lang ? code : null);
+  }
   function el(tag, className, attrs) {
     var node = document.createElement(tag);
     if (className) { node.className = className; }
