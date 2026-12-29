@@ -519,3 +519,58 @@ the published branch have the neutral author and committer. No stashes, nothing 
 - A phone on its side, more than 40 agents, zero agents, a stale or offline board inside the office.
 - Screen readers; contrast of the department colours and of the name tags.
 - The README line by line; real Google Drive; a real deployment.
+
+---
+
+# Sixth review (T-017): the 3D office after the second fix round
+
+Reviewer: tester. 2026-12-29. Commit `d62cc61`.
+
+**Verdict: PASS WITH LOWS.** U1, which blocked, is fixed, and so are U2 to U6. Nothing found in this
+round blocks; three low items are listed below.
+
+Same method: my own twelve-agent board, 390x844 with emulated touch and 1280x800, light and dark,
+headless Chromium with software rendering.
+
+## The fifth review's findings
+
+| Finding | Now | What I saw |
+|---|---|---|
+| U1 a tap on a figure does not open its card | Fixed | With touch, from above (three different figures) and at eye level 2.5 m away: the card opens, shows the right person, sets the address, and stays open through a data refresh. A tap outside the sheet closes it; so does the close button. A tap on empty floor afterwards walks there and opens nothing. A mouse click still opens and closes as before. |
+| U2 three gaps in the privacy scan | Fixed | A home-directory path in a text file, a deny-listed word as a folder name, and an address in a new `.lock` file are all refused. New attempts also refused: a home path that exists only in history, a deny-listed word only in a commit message, a Windows-style home path, a deny-listed folder name in another letter case two levels down, an address in a file named like a lock file. See V1. |
+| U3 labels collide at eye level | Fixed | Signs stack one above the other and stay inside the screen on phone and desktop; no oversized outline, no fragments at the edges. |
+| U4 third wall tile cut on a phone | Fixed | Two whole tiles a row above the sheet; the third is out of view entirely. |
+| U5 the notices line repeated itself | Fixed | It reads "2 הודעות · קובץ אחד בלוח לא קריא." and opens by touch. |
+| U6 opening view frames people, not the room | Fixed | The whole plan is inside the view on phone and desktop, in my board and in the developer's ten-agent screenshot. See V2. |
+
+Every sheet by touch: the movement setting opens, takes a choice and stays open until closed; the
+"all employees" sheet opens from the CEO room button; a row opens the card and it stays; a tap
+outside closes each one. Never more than one sheet open.
+
+## Regressions
+
+- Full suite with every check required and my own deny list: 401 passed.
+- `FEATURE_OFFICE` or agents off: `/office` answers 404 and the list page has no link. Behind the token: 401. The list page and API under my hostile-input set, the redirect, lockout and limiter attacks: as before. No console errors or CSP violations.
+- The changed test, which now reads a pixel in the middle of the opening view: still a meaningful "the canvas is not blank" check. In the view from above the top and bottom edges are both the page background by design (246, 243, 236 in light), so the old top-against-bottom comparison could no longer tell a drawn scene from an empty one; the middle is the floor (255, 253, 248), and a canvas that drew nothing would have the background there too and fail. It is a single point, though (V3).
+
+## Rule 13 and the object store
+
+255 objects, all reachable from the branch (the count of all objects equals the count reachable);
+nothing unreachable, nothing dangling, no stash. Every object searched again with my own patterns:
+only the scanner's own samples and this project's own demo address. Images hold image data only.
+All commits have the neutral author and committer.
+
+## Lows
+
+- **V1.** Two ways past the scan remain, both passing the suite on a scratch copy: a deny-listed word in the name of a file that was added and removed again, so it exists only in history (file names in history are not searched); and a home path written with a tilde and a user name.
+- **V2.** On an upright phone the plan is narrow, so about a quarter of the screen above it and a strip below stay empty. Everything is in view and named.
+- **V3.** The "not blank" test reads one point. Asserting the number of different colours as well would make it harder to pass by accident.
+
+## Not checked
+
+- A real phone or graphics card: frame rate, the performance budget, pixel-ratio step-down. Touch was emulated in Chromium.
+- Mid-walk re-route and the 45-second walk limit.
+- A phone on its side, more than 40 agents, zero agents, a stale or offline board inside the office.
+- Screen readers; contrast of the department colours and name tags.
+- Context loss was not repeated in this round (it worked in the fifth).
+- The README line by line; real Google Drive; a real deployment.
