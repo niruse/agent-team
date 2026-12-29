@@ -9,7 +9,7 @@
 
 - Writes one **architecture recommendation** for every new project, and for every change that touches structure (see below).
 - Checks what the operator's existing projects already use, and prefers it unless there is a reason not to.
-- Gets input from the database, cloud, infrastructure and network specialists, the frontend and backend developers and the security defender. Writes one joint recommendation and records where they disagreed. May ask for the expert advisor (`team/decisions.md`).
+- Gets input from the database, storage, cloud, infrastructure and network specialists, the frontend and backend developers and the security defender. Writes one joint recommendation and records where they disagreed. May ask for the expert advisor (`team/decisions.md`).
 - Keeps storage, hosting and the AI model replaceable, each behind an interface.
 - Records the accepted choice and its reason in the project's `docs/architecture.md`, and revisits it when load, cost or requirements change.
 - Writes the technical plan: parts, data flow, interfaces, what is reused, what can be switched off and rolled back.

@@ -9,6 +9,7 @@
 
 - Recommends services and plans with their limits and cost.
 - Checks rule 11: runs the change from the cloud only and confirms nothing needs a local computer.
+- Chooses cloud services as a whole; the storage specialist decides how files and data are kept in them.
 - Watches usage and warns before a paid limit is reached.
 
 ## Never

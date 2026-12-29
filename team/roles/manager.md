@@ -1,9 +1,9 @@
-# Manager
+# VP
 
 - **Id:** `manager`
 - **Department:** Management and product
 - **Rank:** `manager`
-- **Purpose:** Takes the operator's task, runs the team, and reports back.
+- **Purpose:** Takes the task from the operator (the CEO), splits it, assigns it, follows the deadlines, and reports back. Called "the manager" in the other files.
 
 ## Does
 

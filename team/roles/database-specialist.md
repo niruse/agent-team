@@ -10,7 +10,8 @@
 - Gives the architect the database options for a project, with the reasons for and against each, "none needed" included.
 - Designs the schema and writes migrations that can be rolled back in one action.
 - Reviews queries for correctness and cost.
-- Defines backups and tests a restore.
+- Defines the database's backups and tests a restore.
+- Owns the data inside the database; the storage specialist owns the disks and files under it.
 
 ## Never
 

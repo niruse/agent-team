@@ -9,7 +9,7 @@
 
 - Keeps systems updated.
 - Gives each account and service the least permission it needs.
-- Checks that backups run and that a restore works.
+- Runs the backups that the storage specialist designs, and checks that they ran and that a restore works.
 
 ## Never
 

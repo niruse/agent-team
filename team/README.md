@@ -4,6 +4,9 @@ This folder holds the rules, role definitions and operating instructions of an A
 these files and a board (see `board-format.md`), a new session, or anyone who takes this repository,
 can run the same team. The human who owns the team is called **the operator** throughout.
 
+In company terms the operator is the CEO and the role that runs the team is the **VP**. Its id is
+`manager`, and everywhere else in these files it is called "the manager": they are the same role.
+
 ## How it works
 
 1. The operator gives a task to the **manager**, who sizes it: a small task gets one agent, a large
@@ -54,14 +57,14 @@ Three things hold the rest together:
 
 ## Roles
 
-Nine departments, 31 roles. Rank is `manager` for `manager`, `product-manager` and `architect`, and
+Nine departments, 32 roles. Rank is `manager` for `manager`, `product-manager` and `architect`, and
 `worker` for everyone else. Review and security have a veto.
 
 | Department | Roles |
 |---|---|
 | Management and product | `manager`, `product-manager`, `architect`, `expert-advisor` (on call, serves all departments) |
 | Build | `backend-developer`, `frontend-developer`, `ui-ux-designer`, `game-designer`, `database-specialist`, `mobile-developer`, `integrations-specialist`, `reverse-engineer` |
-| Infrastructure | `infrastructure-specialist`, `devops`, `sysadmin`, `cloud-specialist`, `network-specialist` |
+| Infrastructure | `infrastructure-specialist`, `devops`, `sysadmin`, `cloud-specialist`, `network-specialist`, `storage-specialist` |
 | Review (veto) | `qa-tester`, `code-reviewers`, `usability-tester`, `performance-tester`, `accessibility-and-privacy` |
 | Security (veto) | `security-defender`, `penetration-tester`, `vulnerability-researcher` |
 | Support | `documentation-writer`, `support`, `translator` |
