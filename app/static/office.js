@@ -9,7 +9,7 @@ const show = (node, on) => { if (node && node.hidden === Boolean(on)) { node.hid
 // A fault in this script is shown as one and written to the console with its details.
 function scriptFault(where, error) {
   console.error("office: " + where, error);
-  show($('[data-banner="script"]'), true);
+  turn("script", true);
   summarise();
 }
 // The notices are one compact line (the bold first words of each); the full text opens on demand,
@@ -29,6 +29,24 @@ function summarise() {
   const text = open.length > 1 ? count.replace("{n}", String(open.length)) + " · " + say(open[0], ".banner__rest") : (open.length ? short(open[0]) : "");
   if (line.textContent !== text) { line.textContent = text; }
   show(box, open.length);
+}
+// What a screen reader is told. Everything that happens in one refresh is one message: two messages set one
+// after the other would be read as the last one only.
+const news = [];
+let telling = null;
+function tell(text) {
+  if (!text || news.includes(text)) { return; }
+  news.push(text);
+  if (telling === null) { telling = window.setTimeout(() => { telling = null; setText($("#live"), news.splice(0).join(". ")); }, 60); }
+}
+// Connection lost, access ended, a fault in the page: said once when the banner appears, and once when it goes.
+const NEWS = { offline: "live_fresh", auth: "", script: "live_fixed" };       // what is said when it goes; when it appears, its own words
+function turn(name, on) {
+  const banner = $('[data-banner="' + name + '"]');
+  if (!banner || banner.hidden === !on) { return; }
+  show(banner, on);
+  if (!(name in NEWS)) { return; }
+  if (on) { tell(banner.textContent.trim().replace(/\.$/, "")); } else if (NEWS[name]) { tell(t(NEWS[name])); }
 }
 window.addEventListener("error", (event) => scriptFault("uncaught error", event.error || event.message));
 window.addEventListener("unhandledrejection", (event) => scriptFault("unhandled rejection", event.reason));
@@ -193,7 +211,11 @@ function layout(people) {
   // by the department's key, which is the same in every language: so are the blocks, their order and the colours
   const deptOf = (p) => p.dept_key || "";
   const names = [...new Set(readable.map(deptOf))].sort((a, b) => (a === "") - (b === "") || byCode(a, b));
-  const called = (key) => (readable.find((p) => deptOf(p) === key && p.dept) || { dept: none }).dept;
+  const called = (key) => {       // people of one department may have written it differently: its sign says it as most of them did
+    const count = {};
+    readable.forEach((p) => { if (deptOf(p) === key && p.dept) { count[p.dept] = (count[p.dept] || 0) + 1; } });
+    return Object.keys(count).sort((a, b) => count[b] - count[a] || byCode(a, b))[0] || none;
+  };
   const zones = [], desks = [], deskOf = {}, deptIndex = {}, homeless = new Set();
   names.forEach((name, index) => { deptIndex[name] = index % 9; });
   let free = 0;
@@ -306,7 +328,7 @@ function setBanner(name, on, text) {
     const split = labelRest(text);
     setText($(".banner__label", banner), split[0]); setText($(".banner__rest", banner), split[1]);
   }
-  show(banner, on);
+  turn(name, Boolean(on));
   summarise();
 }
 function badgesFor(p, late, state) {
@@ -453,7 +475,7 @@ function announce(stale) {
   if (!changes.length) { return; }
   let text = changes.slice(0, 2).join(". ");
   if (changes.length > 2) { text += ". " + fill(t("live_more"), "n", changes.length - 2); }
-  setText($("#live"), text);
+  tell(text);
 }
 
 function drawPage() {
@@ -499,7 +521,7 @@ function render() {
   goodAnswer = false;
   if (clear) { faultSeen = false; }
   try { drawPage(); } catch (error) { faultSeen = true; scriptFault("the office could not be shown", error); }
-  if (clear && !faultSeen) { show($('[data-banner="script"]'), false); }
+  if (clear && !faultSeen) { turn("script", false); }
 }
 
 function load() {

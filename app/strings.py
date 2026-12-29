@@ -162,6 +162,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "live_task_late": "Task {id} is late",
         "live_stale": "The data is old, no connection to the board source",
         "live_fresh": "The connection is back, the data is up to date",
+        "live_fixed": "The fault in the page has passed, the data is shown again",
         "live_more": "and {n} more changes",
         # problems[] messages in the API (not shown on the page, which only counts them)
         "problem_missing": "The file has no description",
@@ -339,6 +340,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "live_task_late": "משימה {id} באיחור",
         "live_stale": "הנתונים ישנים, אין חיבור למקור הלוח",
         "live_fresh": "החיבור חזר, הנתונים מעודכנים",
+        "live_fixed": "התקלה בדף חלפה, הנתונים מוצגים שוב",
         "live_more": "ועוד {n} שינויים",
         # problems[] messages in the API (not shown on the page, which only counts them)
         "problem_missing": "אין תיאור בקובץ",

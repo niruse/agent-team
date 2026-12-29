@@ -66,6 +66,7 @@ async function snapshot(page, requests) {
     if (step.click) { await page.click(step.click); await page.waitForTimeout(200); }
     if (step.wait) { await page.waitForTimeout(step.wait); }
     if (step.fontSize) { await page.evaluate((size) => { document.documentElement.style.fontSize = size; }, step.fontSize); await page.waitForTimeout(200); }
+    if (step.probe) { out.probes = (out.probes || []).concat([await page.evaluate(step.probe)]); }
     if (step.shot) { await page.screenshot({ path: step.shot, fullPage: true }); }
     if (step.snap) { out.snaps[step.snap] = await snapshot(page, requests); }
   }

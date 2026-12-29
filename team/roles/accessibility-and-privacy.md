@@ -25,6 +25,7 @@
 - `team/rules.md`
 - its card on the board (`team/board-format.md`)
 - its field's file in the board's `library` folder, when one exists
+- its checklist, [`team/checklists/accessibility-and-privacy.md`](../checklists/accessibility-and-privacy.md)
 - the designer's spec
 - the product manager's spec
 

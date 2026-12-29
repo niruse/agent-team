@@ -263,3 +263,36 @@ def test_no_sideways_scroll_with_text_at_200_percent_on_a_board_with_late_tasks(
     assert [t["late"] != "" for t in large["tasks"]] == [True, True, True, False]     # the late badges are still shown
     assert large["tasks"][1]["badge"] == he("status_blocked") and large["tasks"][3]["badge"] == he("chip_invalid")
     assert result["console"] == []
+
+
+# --- the accessibility review's veto on 098020f ---------------------------------------------------------
+
+@pytest.mark.parametrize("page", ["/", "/office"])
+def test_h2_connection_access_and_page_faults_are_said_once_when_they_come_and_when_they_go(page):
+    """Each used to change the page without a word to a screen reader."""
+    listen = """(() => { window.__said = []; const live = document.querySelector('#live');
+      new MutationObserver(() => { if (live.textContent) { window.__said.push(live.textContent); } }).observe(live, { childList: true, characterData: true, subtree: true }); return true; })()"""
+    steps = [{"goto": page}, {"wait": 1200}, {"probe": listen}, {"wait": 5500}, {"probe": "window.__said.splice(0)"},
+             {"control": "500"}, {"wait": 6500}, {"probe": "window.__said.splice(0)"}, {"wait": 6000}, {"probe": "window.__said.splice(0)"},
+             {"control": "ok"}, {"wait": 6500}, {"probe": "window.__said.splice(0)"},
+             {"control": "garbage"}, {"wait": 6500}, {"probe": "window.__said.splice(0)"}, {"control": "ok"}, {"wait": 6500}, {"probe": "window.__said.splice(0)"},
+             {"control": "401"}, {"wait": 6500}, {"probe": "window.__said.splice(0)"}]
+    with Server() as server:
+        server.source.tasks = [task_file(name="T-001 משימה", deadline=iso(3600), updated=iso(-60))]
+        said = server.run(steps)["probes"]
+    _, quiet, lost, still, back, fault, passed, refused = said
+    assert quiet == [] and still == []                                       # no news, not a word
+    assert lost == [he("banner_offline").rstrip(".")] and back == [he("live_fresh")]
+    assert fault == [he("banner_script").rstrip(".")] and passed == [he("live_fixed")]
+    assert refused == [he("banner_auth").rstrip(".")]
+
+
+@pytest.mark.parametrize("viewport", ["320x568", "390x844", "1280x800"])
+def test_h3_a_long_doing_text_can_be_read_whole_on_the_list(viewport):
+    long = "כותבת בדיקות לטופס ההזמנה ובודקת שכל השדות נשמרים גם כשחוזרים אחורה, " * 2 + "סוף"
+    with Server() as server:
+        server.source.agents = [agent_file(name="writer", state="working", doing=long, updated=iso(-60))]
+        server.source.tasks = [task_file(name="T-001 משימה", status="doing", deadline=iso(3600), doing=long, updated=iso(-60))]
+        cut = server.run([{"goto": "/"}, {"probe": "[...document.querySelectorAll('.card__doing')].filter((e) => !e.hidden).map((e) => [e.textContent.endsWith('סוף'), e.scrollHeight - e.clientHeight])"}],
+                         viewport=viewport)["probes"][0]
+    assert cut == [[True, 0], [True, 0]]

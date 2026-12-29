@@ -3,10 +3,13 @@ for the demo.
 
 A board file says `role` and `dept` in whatever language its writer used. Somebody who reads the page in
 another language would see those names untranslated (the operator, 2026-12-29: the whole team in Hebrew on the
-English page). So for an id of the team the names come from here; for any other id from the file's own
-`role_<language>` and `dept_<language>`, and without those the text stands as it was written.
+English page). So: the board's own words when they are in the visitor's language already, which are also the
+file's `role_<language>` and `dept_<language>`; otherwise, for an id of the team, the names from here; and for
+any other id the text as it was written.
 """
 from __future__ import annotations
+
+from . import strings
 
 LANGS = ("en", "he")         # the order of the two texts in each pair below
 Text = tuple[str, str]
@@ -75,22 +78,36 @@ KNOWN = {**ROLES, **SHORT_IDS}
 _DEPARTMENT_OF = {name.casefold(): key for key, pair in DEPARTMENTS.items() for name in (key, *pair)}
 
 
+def _written_in(text: str | None) -> str:
+    """The language of a name: Hebrew when it has a Hebrew letter (also beside Latin ones, "עיצוב UI"), else English."""
+    if not text:
+        return ""
+    return "he" if strings.HEBREW.search(text) else ("en" if strings.LATIN.search(text) else "")
+
+
+def _name(agent: dict, field: str, lang: str, table: Text | None) -> str | None:
+    """The board's own words when they are in the visitor's language, then the table, then whatever is written."""
+    own, text = agent.get("names") or {}, agent.get(field)
+    if own.get(f"{field}_{lang}"):
+        return own[f"{field}_{lang}"]
+    if table is None or _written_in(text) == lang:
+        return text or next((own[f"{field}_{code}"] for code in LANGS if own.get(f"{field}_{code}")), None)
+    return table[LANGS.index(lang)]
+
+
 def spoken(agent: dict, lang: str) -> dict:
     """An agent as the page in `lang` shows it. `dept_key` is the department's own key, the same in every
     language: agents are grouped by it, and the departments stand in its order."""
     out = {name: value for name, value in agent.items() if name != "names"}
     if agent.get("invalid"):
         return {**out, "dept_key": ""}
-    own, column, known = agent.get("names") or {}, LANGS.index(lang), KNOWN.get(agent["id"])
-    if known:
-        key = known[0]
-        out["role"] = known[1][column]
-    else:
-        key = _DEPARTMENT_OF.get((agent.get("dept") or "").casefold(), "")
-        out["role"] = own.get(f"role_{lang}") or agent.get("role")
+    known, dept = KNOWN.get(agent["id"]), agent.get("dept")
+    key = known[0] if known else _DEPARTMENT_OF.get((dept or "").casefold(), "")
+    out["role"] = _name(agent, "role", lang, known[1] if known else None)
+    out["dept"] = _name(agent, "dept", lang, DEPARTMENTS[key] if key else None)
     if key:
-        out["dept"], out["dept_key"] = DEPARTMENTS[key][column], f"{list(DEPARTMENTS).index(key):02d} {key}"
+        out["dept_key"] = f"{list(DEPARTMENTS).index(key):02d} {key}"
     else:
-        first = agent.get("dept") or next((own[f"dept_{code}"] for code in LANGS if own.get(f"dept_{code}")), None)
-        out["dept"], out["dept_key"] = own.get(f"dept_{lang}") or first, f"99 {first}" if first else ""
+        first = dept or next((text for code in LANGS if (text := (agent.get("names") or {}).get(f"dept_{code}"))), "")
+        out["dept_key"] = f"99 {first}" if first else ""
     return out

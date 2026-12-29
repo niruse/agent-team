@@ -14,7 +14,24 @@
   function scriptFault(where, error) {
     if (window.console && console.error) { console.error("board: " + where, error); }
     faultSeen = true;
-    show($('[data-banner="script"]'), true);
+    turn("script", true);
+  }
+  // What a screen reader is told. Everything that happens in one refresh is one message: two messages set one
+  // after the other would be read as the last one only.
+  var news = [], telling = null;
+  function tell(text) {
+    if (!text || news.indexOf(text) >= 0) { return; }
+    news.push(text);
+    if (telling === null) { telling = window.setTimeout(function () { telling = null; setText($("#live"), news.splice(0).join(". ")); }, 60); }
+  }
+  // Connection lost, access ended, a fault in the page: said once when the banner appears, and once when it goes.
+  var NEWS = { offline: "live_fresh", auth: "", script: "live_fixed" };       // what is said when it goes; when it appears, its own words
+  function turn(name, on) {
+    var banner = $('[data-banner="' + name + '"]');
+    if (!banner || banner.hidden === !on) { return; }
+    show(banner, on);
+    if (!(name in NEWS)) { return; }
+    if (on) { tell(banner.textContent.trim().replace(/\.$/, "")); } else if (NEWS[name]) { tell(t(NEWS[name])); }
   }
   window.addEventListener("error", function (event) { scriptFault("uncaught error", event.error || event.message); });
   window.addEventListener("unhandledrejection", function (event) { scriptFault("unhandled rejection", event.reason); });
@@ -334,7 +351,7 @@
       setText($(".banner__label", banner), split[0]);
       setText($(".banner__rest", banner), split[1]);
     }
-    show(banner, on);
+    turn(name, Boolean(on));
   }
 
   // One short sentence for screen readers, only when something changed since the last render.
@@ -355,7 +372,7 @@
     if (!changes.length) { return; }
     var text = changes.slice(0, 2).join(". ");
     if (changes.length > 2) { text += ". " + fill(t("live_more"), "n", changes.length - 2); }
-    setText($("#live"), text);
+    tell(text);
   }
 
   function draw() {
@@ -465,7 +482,7 @@
     goodAnswer = false;
     if (clear) { faultSeen = false; }
     try { draw(); } catch (error) { scriptFault("the board could not be shown", error); }
-    if (clear && !faultSeen) { show($('[data-banner="script"]'), false); }
+    if (clear && !faultSeen) { turn("script", false); }
   }
 
   // ---- refresh ---------------------------------------------------------------------------

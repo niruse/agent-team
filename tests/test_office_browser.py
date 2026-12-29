@@ -1477,3 +1477,22 @@ def test_somebody_visited_in_a_narrow_place_is_in_view_from_head_to_feet(viewpor
         snap = result["snaps"][name]
         assert figure(snap, name)["inView"], name
         assert y <= snap["hud"]["bottom"], (name, y, snap["hud"]["bottom"])
+
+
+@pytest.mark.parametrize("viewport", ["320x568", "390x844", "1280x800"])
+def test_h1_the_row_that_has_the_focus_is_never_under_the_strip_at_the_foot_of_the_list(viewport):
+    """The accessibility review of 098020f: 7 of 36 rows at 390x844 and 12 at 320x568 were hidden while they had the focus."""
+    walk = """(async () => {
+      const strip = document.querySelector('#panel .sheet__rest'), sheet = document.querySelector('#panel'), out = [];
+      const links = [...sheet.querySelectorAll('.row__link')];
+      for (const link of links.concat([...links].reverse())) {
+        link.focus(); await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const row = link.closest('.row').getBoundingClientRect(), box = sheet.getBoundingClientRect(), bar = strip.getBoundingClientRect();
+        const floor = bar.height ? Math.min(bar.top, box.bottom) : box.bottom;
+        if (row.bottom > floor + 1 || row.top < box.top - 1) { out.push([link.textContent, Math.round(row.bottom - floor), Math.round(row.top - box.top)]); }
+      }
+      return [links.length, out];
+    })()"""
+    with Office(**whole_team()) as office:
+        count, hidden = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 1000}, {"probe": walk}], viewport=viewport)["probes"][0]
+    assert count == len(sources.DEMO_TEAM) and hidden == []

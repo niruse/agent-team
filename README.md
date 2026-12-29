@@ -140,9 +140,10 @@ language: the sheets, the lists, the bubbles and the CEO room are mirrored; the 
 their sides.
 
 The names of people and departments follow the page's language too, whatever language the board file is
-in: for an id of the team (a file in `team/roles/`, or a short id such as `developer`) from the table in
-`app/team.py`, which goes before the file's own text; for any other id from the optional fields `role_en`,
-`role_he`, `dept_en` and `dept_he` of the file, and without them its `role` and `dept` as written. The
+in. What the file says is shown as it is when it is in that language already (its `role` and `dept`, or the
+optional fields `role_en`, `role_he`, `dept_en` and `dept_he`). Otherwise an id of the team (a file in
+`team/roles/`, or a short id such as `developer`) gets the names of the table in `app/team.py`, and any
+other id keeps what is written. The
 order of people and departments does not depend on the language. What people write (task titles, "doing"
 sentences, lessons) stays as it was written and is marked with its own language; only the demo's sample
 board has it in both.

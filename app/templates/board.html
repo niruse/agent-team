@@ -5,7 +5,7 @@
 {%- macro badge(kind, text) -%}
 <span class="badge badge--state" data-kind="{{ kind }}"{% if not kind %} hidden{% endif %}>{{ text }}</span>
 {%- endmacro -%}
-{%- macro banner(name, b, show, role="status") -%}
+{%- macro banner(name, b, show) -%}
 <p class="banner banner--{{ name }}" data-banner="{{ name }}"{% if not show %} hidden{% endif %}><strong class="banner__label">{{ b.label }}</strong><span class="banner__rest">{{ b.rest }}</span></p>
 {%- endmacro -%}
 {%- macro fault(f) -%}

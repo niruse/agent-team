@@ -75,7 +75,7 @@ If any task is overdue, the summary line (which shows nothing else, and is hidde
 ```
 
 - Line 1: role (`--fs-md`, weight 600) at inline start. A badge at inline end only when the agent is `blocked` ("תקוע") or the record is unreadable ("לא קריא").
-- Line 2: `doing`, `--fs-base`, max 2 lines; full text stays in the DOM.
+- Line 2: `doing`, `--fs-base`, whole, on as many lines as it needs. (It was cut at two lines, and nothing on the page opened the rest.)
 - Line 3 (`--fs-sm`, `--muted`): state as plain text (`working`, `idle`, `off`; weight 600, text colour) · department · task id (omitted when `task` is null) · relative `updated`. The separators are CSS `::after` content. Result: "עובד · בנייה · משימה T-002 · לפני דקה".
 - `off`: whole card at `--muted` text colour, no doing line. `blocked`: the state word is not repeated in the meta line; `doing` shown in full, it is the reason.
 - An agent whose `updated` is older than 30 minutes while `working` gets the muted suffix `agent_quiet` after the time.

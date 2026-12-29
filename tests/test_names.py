@@ -68,6 +68,20 @@ def test_an_id_the_table_does_not_know_uses_the_files_own_names_and_then_what_is
         assert marked["צבע"] == ("he" if lang == "en" else None) and marked["Runner"] == ("en" if lang == "he" else None)
 
 
+def test_the_boards_own_words_win_when_they_are_in_the_visitors_language():
+    files = [agent_file(name="manager", role="המנהלת הראשית", dept="הנהלה ומוצר"), agent_file(name="ui-ux-designer", role="UI מעצבת", dept="בנייה"),
+             agent_file(name="qa-tester", role="Head of quality", dept="Quality"), agent_file(name="sales", role=None, dept=None),
+             agent_file(name="devops", role="תפעול", dept="תשתיות", role_en="Release captain")]
+    wanted = {"he": {"manager": ("המנהלת הראשית", "הנהלה ומוצר"), "ui-ux-designer": ("UI מעצבת", "בנייה"), "qa-tester": ("בדיקות איכות", "ביקורת"), "sales": ("מכירות", "עסקים"), "devops": ("תפעול", "תשתיות")},
+              "en": {"manager": ("VP", "Management"), "ui-ux-designer": ("UI/UX designer", "Build"), "qa-tester": ("Head of quality", "Quality"), "sales": ("Sales", "Business"), "devops": ("Release captain", "Infrastructure")}}
+    keys = []
+    for lang, names in wanted.items():
+        api, _ = seen({"agents": files, "tasks": []}, lang)
+        assert {a["id"]: (a["role"], a["dept"]) for a in api["agents"]} == names
+        keys.append([a["dept_key"] for a in api["agents"]])
+    assert keys[0] == keys[1]                                     # the same groups, whatever the words
+
+
 def test_what_people_wrote_stays_and_is_marked_with_its_own_language():
     _, page = seen(written_in("he"), "en")
     title = page.one("span", cls="title__text")

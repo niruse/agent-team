@@ -283,7 +283,7 @@ def test_d17_demo_data_is_invented_and_unlike_a_real_board():
 
 def test_d9_script_faults_are_reported_as_faults():
     script = (ROOT / "app" / "static" / "board.js").read_text(encoding="utf-8")
-    assert "console.error(" in script and 'data-banner="script"' in script
+    assert "console.error(" in script and 'turn("script", true)' in script
     assert 'window.addEventListener("error"' in script
     assert not re.search(r"\.catch\(function \(\) \{ setBanner\(\"offline\", true\); \}\)", script)
     page = Page(make_client().get("/").text)

@@ -119,10 +119,6 @@ h2, .card { scroll-margin-block-start: var(--s6); }
 .card__title .id { font-family: var(--font-mono); font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
 .card__doing {
   margin-block-start: var(--s1); overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
-}
-.card[data-state="blocked"] .card__doing, .card[data-status="blocked"] .card__doing {
-  display: block; -webkit-line-clamp: none; line-clamp: none; overflow: visible;
 }
 .card__meta { margin-block-start: var(--s1); font-size: var(--fs-sm); color: var(--muted); overflow-wrap: anywhere; }
 .meta__state { color: var(--text); font-weight: 600; }

@@ -83,6 +83,9 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
   background: var(--surface); display: grid; place-items: center; color: var(--muted); font-size: var(--fs-sm); font-weight: 600;
 }
 .sheet__rest:not(:empty) { border-block-start: 1px solid var(--hair); }
+/* A row that gets the focus is scrolled clear of that strip, with its second line (WCAG 2.4.11). */
+.sheet:has(.sheet__rest) { scroll-padding-block-end: calc(var(--target) + 2 * var(--s4)); }
+.sheet .row__link { scroll-margin-block: 0.75rem 3.5rem; }
 /* A sheet that does not take a press yet shows it: its rows and buttons are dimmed. */
 .sheet--quiet .rows, .sheet--quiet .btn, .sheet--quiet .setting, .sheet--quiet .card__tasks { opacity: 0.45; }
 .sheet__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-block-end: var(--s2); }

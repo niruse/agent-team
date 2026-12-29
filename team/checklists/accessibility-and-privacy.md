@@ -1,0 +1,55 @@
+# Accessibility and privacy checklist
+
+For the `accessibility-and-privacy` role, on every change to something a visitor sees, sends or leaves
+behind. Aim: WCAG 2.2 AA, plus the local standard the project names (in Israel: Standard 5568).
+
+- **Block** = the change does not ship until it is fixed. **Report** = a finding with an owner and a date.
+- Answer each line yes, no or "does not apply" with the reason. **A check that was skipped, or a tool
+  that was missing, is written "not run". It is never a pass.**
+- Run it in two engines (one WebKit), in every language, light and dark, at 320, 390 and 1280 px.
+- A developer turns every "no" into a test that fails before the fix (rule 17).
+
+## Accessibility
+
+| # | Check | How | If not |
+|---|---|---|---|
+| A1 | Every control is reached and used by keyboard, in reading order, and nothing traps the focus. | Tab forward and back through each page and open sheet; Enter, Space, Escape. | Block |
+| A2 | The focus is always visible, and the focused item is never wholly under a sticky bar or sheet. | At each stop compare its box with every sticky or fixed box; look at a screenshot. Use long lists. | Block |
+| A3 | Opening a sheet puts the focus on its title, not in a text box; closing gives it back to what opened it; the page behind neither scrolls nor takes focus. | Open and close each by keyboard and by touch. | Block |
+| A4 | Every control has a name and the right role and state. A toggle changes its label or its pressed state, not both. | Read the browser's accessibility tree, not only the HTML. | Block |
+| A5 | News and errors (connection lost, access ended, late) are announced once and politely; a refresh with no news says nothing. | Cut the server, answer 401, change one record; read the live region. Repeat with a sheet open. | Block |
+| A6 | Text contrast is 4.5:1, large text and control edges 3:1. Text drawn on a canvas counts. | Compute it for every visible text in both colour schemes; for a canvas, from the colours it is drawn with. | Block |
+| A7 | No meaning is carried by colour alone. | Every state also has a word or a shape. | Block |
+| A8 | Targets are at least 24 x 24 px, main controls 44 x 44. | Measure every control. | Block under 24, report under 44 |
+| A9 | At 320 px, with text at 200%, and with WCAG text spacing: no sideways scroll, nothing cut, nothing covered. | Measure overflow and clipped boxes, with long real-length texts, and look at the screenshots. | Block |
+| A10 | Shortened text can be opened in full on the same page. | Use a text twice as long as the sample data. | Block |
+| A11 | Everything done by dragging, pinching or a joystick can also be done by single taps and by keyboard. | List the gestures and try the other way for each. | Block if information or a task is lost, otherwise report |
+| A12 | With reduced motion nothing glides. Anything that moves or refreshes by itself can be paused. | Emulate the setting; find the pause control by keyboard. | Block |
+| A13 | A 3D, canvas or map view has a plain-page equal: the same facts and actions, with no 3D available too. | Compare field by field; switch WebGL off. | Block |
+| A14 | The way to that plain page comes before the scene in keyboard order. | First Tab on the page. | Report |
+| A15 | Page language, direction and title are right on every page, error and sign-in pages included; an error says what to do next. | Open each error page in each language. | Report |
+| A16 | An automated scanner (such as axe-core) finds 0 WCAG A and AA violations. | Run it on every page and open sheet, if it is approved and installed. | Block on a violation; "not run" if missing |
+| A17 | A person has used the main journey with a real screen reader and a real phone. | Record who, which reader, which device, when. | "Not checked": rule 16 |
+
+## Privacy
+
+| # | Check | How | If not |
+|---|---|---|---|
+| P1 | Each item collected, stored, logged or sent has a written purpose, and nothing is without one. | List cookies, browser storage, server memory, logs and outside services from the code and from a real run. | Block |
+| P2 | No request goes to another host: fonts, scripts, images, analytics. | Record all requests on every page. | Block, unless the operator approved it and the notice names it |
+| P3 | Cookies hold no personal data and no raw token; they are HttpOnly, SameSite and Secure, with a stated life. | Read them after every action that sets one. | Block |
+| P4 | Logs hold no token, no content of private records and no visitor address beyond what abuse handling needs; how long they are kept is known. | Trigger each log line and read it. Ask the host's settings for the retention. | Block on a token or content, otherwise report |
+| P5 | A private page shows nothing before sign-in: page, API, title, error text, source. | Open every address without access and with wrong access. | Block |
+| P6 | A public demo runs on made-up data and holds no key. | Read its settings (names only) and its API answer. | Block |
+| P7 | The README and the privacy page say exactly what the code does. | Compare them line by line with P1. They change in the same change as the code. | Block |
+
+## A public site also needs
+
+| # | Check | How | If not |
+|---|---|---|---|
+| S1 | An accessibility statement, linked from every page: standard and level, date and method of the last check, known gaps and the other way round them, and a named contact with a way to reach them. | Open it in every language; an empty or placeholder contact is a "no". | Block, unless the legal advisor recorded that it is not needed |
+| S2 | A privacy page: who runs the site, what is collected and why, who receives it, how long it is kept, how to ask about it. | Compare with P1. | Block, unless the legal advisor recorded that it is not needed |
+| S3 | The operator supplied the contact and approved its publication. It comes from the environment, never from the repository. | Look for the approval on the card. | Block |
+
+Whether a law applies, an exemption, and the final wording are for a human lawyer, through the legal
+advisor. This list gives no legal sign-off.
