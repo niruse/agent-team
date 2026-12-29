@@ -1610,3 +1610,25 @@ def test_m7_the_joysticks_and_their_words_stand_clear_of_the_buttons_under_them(
         assert boxes[pad], pad
         for button in ("view", "ceo", "list", "lang"):
             assert not lies_on(boxes[pad], boxes[button]), (pad, button, boxes)
+
+
+# ---- the accessibility review of 926351b ----
+
+@pytest.mark.parametrize("viewport", ["667x375", "640x406"])
+@both_languages
+def test_f1_with_text_at_200_percent_nothing_of_the_top_row_leaves_a_phone_held_sideways(_spoken, viewport):
+    width, height = map(int, viewport.split("x"))
+    with Office(tasks=[], agents=people() + [UNREADABLE, FAULTY]) as office:
+        result = office.run([{"goto": "/office"}, {"probe": "(() => { document.documentElement.style.fontSize = '200%'; })()", "wait": 400}, {"probe": BOXES}, {"probe": CUT_WORDS}], viewport=viewport, TOUCH="1")
+    boxes = result["probes"][1]
+    for name in ("summary", "move", "list", "lang"):
+        assert boxes[name]["left"] >= 0 and boxes[name]["right"] <= width and boxes[name]["top"] >= 0, (name, boxes[name])
+        assert [other for other in ("summary", "move", "list", "lang") if other != name and lies_on(boxes[name], boxes[other])] == [], name
+    assert result["probes"][2] == []
+
+
+def test_f3_a_sheet_that_opens_again_does_not_say_old_news():
+    said = "(() => [...document.querySelectorAll('.sheet__live')].map((e) => e.textContent))()"
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 900}, {"control": "500"}, {"waitPoll": True}, {"wait": 300}, {"probe": said}, {"press": "Escape", "wait": 200}, {"probe": said}])
+    assert he("banner_offline").rstrip(".") in result["probes"][0] and result["probes"][1] == ["", "", ""]

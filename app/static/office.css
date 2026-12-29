@@ -145,10 +145,10 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
   .office #notices #banners { position: static; max-block-size: calc(100dvh - 3 * var(--target) - 24px); border: 0; padding-block-start: 0; }
   .huds:has(#notices[open]) .hud--bottom { display: none; }
 }
-/* A phone held sideways: the top row stays one line, and the notice's words give way ("..."); a second line would
-   push the language switch under a joystick (mobile review, M2). The whole words are one press away. */
+/* A phone held sideways: the notice asks for 8rem of the top row and takes what the buttons leave, so its words give
+   way ("...") and no second line pushes the language switch under a joystick (mobile review, M2). The whole words
+   are one press away. With text so large that the buttons fill the row, the row wraps as everywhere: nothing is
+   pushed off the edge (accessibility review, F1). */
 @media (max-height: 459px) and (min-width: 560px) {
-  .hud--top { flex-wrap: nowrap; }
-  .hud--top > * { flex-shrink: 0; }
-  .hud--top > #notices { flex-shrink: 1; }       /* only the notice gives way, never the words of a button */
+  #notices { flex: 1 1 8rem; max-inline-size: max-content; }
 }

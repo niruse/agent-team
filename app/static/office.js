@@ -603,6 +603,7 @@ function openCard(id, from) {
 }
 SHEETS.forEach((sheet) => {
   sheet.addEventListener("close", () => {
+    setText($(".sheet__live", sheet), "");       // what was news then is not news when the sheet opens again (accessibility review, F3)
     if (sheet.getAttribute("data-quiet")) { sheet.removeAttribute("data-quiet"); return; }   // the other sheet is taking over
     if (window.location.hash) { history.replaceState(null, "", window.location.pathname + window.location.search); }
     const back = openedFrom && !openedFrom.hidden ? openedFrom : ceoButton;
