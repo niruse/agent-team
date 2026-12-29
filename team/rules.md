@@ -86,4 +86,5 @@ Rule 19 was added after a release passed its checks on the demo, which has every
 languages, and then showed text in the wrong language on a real board (see `lessons.md`).
 
 Rule 20 also covers sites that were there before it: a site that has no menu yet gets one in its next
-version. How each part is checked is in `checklists/accessibility-and-privacy.md`.
+version (a release declared as a small fix is not that version). How each part is checked is in
+`checklists/accessibility-and-privacy.md`.
