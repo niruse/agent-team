@@ -7,6 +7,7 @@
 
 ## Does
 
+- Gives the architect the database options for a project, with the reasons for and against each, "none needed" included.
 - Designs the schema and writes migrations that can be rolled back in one action.
 - Reviews queries for correctness and cost.
 - Defines backups and tests a restore.

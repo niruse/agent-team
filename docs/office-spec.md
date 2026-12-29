@@ -428,3 +428,229 @@ Each is walked end to end by touch at 390x844 by one test (`test_journey_*` in `
 - **What stops the visitor is exactly what is drawn** (this replaces "one box per used zone" in the collision row of section 5): the walls, the CEO desk, the counter, each desk (1.4 x 0.7), each chair and each divider, each with the visitor's radius of 0.3. The floor beside a department's desks, where no desk stands, is open. A test reads the drawn boxes back from the meshes and checks a grid of points over the whole plan both ways. Pushing into something slides along it.
 - **Every room and every department is reached from the entrance** with the walking stick alone and by tap to walk; a test walks to each.
 - **Signs sit just over the walls** (1.3 m, the walls are 1.2 m), over their room's door or their department's desks, not in the air above them.
+
+## 16. Look
+
+A redesign of how the office looks. Nothing here changes the data, the strings, the controls, the labels' behaviour or the user journeys of section 15. Where this section differs from sections 0, 2, 4 and 9 on colour, shape, light and shadow, this section holds. It is built in three steps (16.9), each shippable on its own.
+
+### 16.1 Direction
+
+**A warm, cut-open model office in daylight: honey wood floor, off-white walls with a dark cap, light-wood desks on dark legs, people in department colours.** Every kind of object has its own colour, so the room reads at a glance from above; the red of a late task and the amber of a blocked one still appear only on a label, with the word.
+
+It replaces "an architect's paper model" in section 0. The style is generic low-poly; no product, logo, furniture design or character of any real brand is copied, and no sign or screen in the scene carries a mark.
+
+### 16.2 Colour tokens
+
+New custom properties in `office.css`, read by the script like the existing ones (sRGB in, sRGB out). They replace `--scene-floor`, `--scene-wall`, `--scene-desk`, `--scene-chair`, and give `--dept-0..8` and `--jacket` new values. The page's own tokens (`--bg`, `--surface`, `--text`, `--late`, `--block`…) are unchanged, and the canvas background stays `--bg`.
+
+| Token | What it colours | Light | Dark (evening) |
+|---|---|---|---|
+| `--o-floor` | floor planks | `#E9C894` | `#4E3722` |
+| `--o-plank` | plank joints | `#C9A066` | `#3A2816` |
+| `--o-wall` | wall faces | `#FBF7EE` | `#CFC4B0` |
+| `--o-wall-top` | the cap on top of every wall | `#6B5744` | `#2A221B` |
+| `--o-frame` | glass-wall and window frames | `#2E3338` | `#A9B1AB` |
+| `--o-glass` | panes (drawn at 25% opacity) | `#BFD9DC` | `#9CC3CC` |
+| `--o-window` | the outside seen in a window (unlit) | `#D6EAF2` | `#2B3A55` |
+| `--o-desk` | desk tops, round table tops | `#F6E7C8` | `#D9BD90` |
+| `--o-leg` | desk legs, chair bases, stool posts, table feet | `#33383D` | `#15181B` |
+| `--o-wood` | counter, cabinets, bookcase, doors, CEO desk | `#8A5A2C` | `#A87A48` |
+| `--o-monitor` | monitor bodies, coffee machine, CEO chair | `#1F2327` | `#101214` |
+| `--o-screen` | a screen whose owner is working (unlit, glows) | `#BFE3F5` | `#CFEAFF` |
+| `--o-screen-off` | any other screen | `#3A4046` | `#2A2F34` |
+| `--o-key` | keyboards, papers, cups | `#E4E2DC` | `#B9B6AE` |
+| `--o-leaf` | plant leaves | `#3A7340` | `#6FB56F` |
+| `--o-pot` | plant pots | `#A6532F` | `#D08A62` |
+| `--o-shade` | lamp shades (unlit and glowing in dark) | `#FBF7EE` | `#FFD9A0` |
+| `--o-pool` | pools of lamp light on the floor (dark only) | none | `#FFC98A` at 22% |
+| `--o-shadow` | soft shadows on the floor | `#3A2A14` at 28% | `#000000` at 40% |
+| `--o-trousers` | trousers | `#2C3440` | `#AEB6C2` |
+| `--o-shoe` | shoes | `#1F2327` | `#E4E2DC` |
+| `--jacket` | a manager's jacket | `#2F3A4A` | `#8D9AB3` |
+| `--o-sign` / `--o-sign-text` | room and department signs | `#5A4737` / `#FFFDF8` | `#F4EEE2` / `#1F2421` |
+| `--dept-0` … `--dept-8` | shirts and chair seats, in zone order | `#2F6CA3` blue, `#A8560F` orange, `#2F7D50` green, `#7A55B0` purple, `#1B747B` teal, `#A8456E` pink, `#5F6E1F` olive, `#4A5568` slate, `#3F4FA0` indigo | `#6FA8DC`, `#F0A050`, `#6FC48F`, `#B49AE0`, `#55C2C2`, `#E083A8`, `#A9BB52`, `#B3BDCC`, `#8FA0E8` |
+| `--skin-0` … `--skin-4` | skin, same in both schemes | `#F2D3B8`, `#E0B08A`, `#C68E63`, `#9A6442`, `#6B4530` | same |
+| `--hairc-0` … `--hairc-5` | hair, same in both schemes | `#1E1A17`, `#4A2F1E`, `#8A5A2B`, `#D2B15C`, `#9A9A96`, `#A8442A` | same |
+
+**The rule behind the values.** In the light scheme everything that stands on the floor is darker than the floor; in the dark scheme it is lighter. That is what stops "grey on grey" in both. Contrast of each token against its neighbour (WCAG relative-luminance ratio, computed on the token values):
+
+| Pair | Light | Dark |
+|---|---|---|
+| each `--dept-N` on `--o-floor` (lowest of the nine) | 3.15 | 4.22 |
+| `--o-trousers` on `--o-floor` | 7.87 | 5.42 |
+| `--jacket` on `--o-floor` | 7.21 | 3.91 |
+| `--o-wood` on `--o-floor` | 3.67 | 2.93 |
+| `--o-leaf` on `--o-floor` | 3.55 | 4.50 |
+| `--o-pot` on `--o-floor` | 3.37 | 3.96 |
+| `--o-leg` on `--o-desk` | 9.69 | 9.87 |
+| `--o-wall-top` on `--o-wall` | 6.39 | 9.07 |
+| `--o-wall-top` on `--o-floor` (light) / `--o-wall` on `--o-floor` (dark) | 4.28 | 6.43 |
+| `--o-frame` on `--o-floor` | 7.99 | 5.05 |
+| `--o-screen` on `--o-monitor` | 11.69 | 15.08 |
+| `--o-screen-off` against `--o-screen` | 7.75 | 10.85 |
+| `--o-sign-text` on `--o-sign` | 8.64 | 13.64 |
+| `--o-sign` on `--o-floor` | 5.50 | 9.60 |
+| `--text` on `--o-floor` (label outline) | 9.87 | 9.31 |
+| `--late` on `--o-floor` | 4.66 | 5.42 |
+| `--block` on `--o-floor` | 4.26 | 6.06 |
+
+Known low pairs, and what separates them instead: desk top on floor (1.31 light) and wall face on floor (1.49 light) are separated by the dark legs, the dark wall cap and the soft shadow; plank joints (1.51 / 1.27) are meant to be faint; `--surface` (label background) on the floor is 1.57 / 1.44, so every label gets a `--text` outline (16.6). These ratios are for the token values; shading moves the pixels, so the tester measures the screenshots (16.9).
+
+**The evening office, exactly.** The dark scheme is the same room after sunset with the lamps on, not a black room:
+- the floor is dark walnut and the walls stay pale (`#CFC4B0`), so the plan's shape is as clear as in daylight;
+- the light is warm and comes from inside (16.4), the windows show dusk blue;
+- lamp shades and working screens are unlit materials, so they glow at full token colour;
+- under every lamp and under every working screen there is a pool of warm light on the floor;
+- clothes are the lighter tints in the table, trousers are light grey.
+
+### 16.3 Objects
+
+All boxes are 12 triangles. "cyl N" is a cylinder with N sides and no bottom cap (3N triangles with a top cap, 2N without). Counts are per object.
+
+| Object | Built from | Colours | Triangles |
+|---|---|---|---|
+| Floor | one plane 30 x 24 with the plank picture (16.4) | `--o-floor`, `--o-plank` | 2 |
+| Wall | the boxes of section 2, same footprints, 1.2 high; the top face of each box is `--o-wall-top`, and a skirting is not drawn | `--o-wall`, `--o-wall-top` | 12 each |
+| Door | at each of the three room doors and the entrance: a leaf 0.8 x 1.15 x 0.05 standing open at 90 degrees, flat against the wall inside the room, hinged at the gap's edge, plus a handle box. The gap itself stays empty and 1.6 wide. The entrance has two leaves. | `--o-wood`, handle `--o-leg` | 24 a leaf |
+| Window | in the outer walls only: a pane quad 1.2 wide, `y 0.5..1.1`, set 0.01 proud of the inner wall face, and a sill box 1.3 x 0.04 x 0.1. Places: west wall `z = 2, 4, 10.5, 15.5, 20.5`; east wall the same; south wall `x = 5, 10, 20, 25`. | pane `--o-window` (unlit), sill `--o-wall-top` | 14 |
+| Glass wall | the meeting hall's three inner walls (`z = 6` from `x 8..22`, `x = 8` and `x = 22` from `z 0..6`): the wall box becomes a sill 0.25 high in `--o-wall` with its cap, and above it a post 0.05 x 0.95 x 0.05 every 2 m, one top rail per run, and one pane quad per bay. The door gap is unchanged. | `--o-frame`, panes `--o-glass` at 25% opacity, both sides, no depth write | 14 a bay, 12 a rail |
+| Desk | top box 1.4 x 0.04 x 0.7 at 0.75; two side frames 0.04 x 0.73 x 0.6 | `--o-desk`, `--o-leg` | 36 |
+| Monitor | body box 0.5 x 0.32 x 0.03, neck box, and the screen as a separate quad 0.46 x 0.28 on its front | `--o-monitor`; screen `--o-screen` or `--o-screen-off` | 24 + 2 |
+| Keyboard | box 0.4 x 0.015 x 0.13 on the desk, in front of the monitor | `--o-key` | 12 |
+| Desk object | one per desk, by spot number modulo 3: a cup (cyl 6, 0.07 high), two sheets of paper (2 quads), or a small plant (cyl 6 pot + one 8-triangle octahedron) | `--o-key`; plant `--o-leaf`, `--o-pot` | 18, 4 or 26 |
+| Chair | seat box 0.45 x 0.06 x 0.45 at 0.44; back box 0.42 x 0.4 x 0.05; post cyl 6 without caps; foot: a flat cyl 6, radius 0.25 | seat and back `--dept-N` of the desk's department; post and foot `--o-leg` | 54 |
+| Plant | pot: tapered cyl 6, 0.35 high, radius 0.22 to 0.16; leaves: three icosahedrons (detail 0) of radius 0.28, 0.24, 0.2 stacked off-centre to 1.2 high | `--o-pot`, `--o-leaf` | 78 |
+| Floor lamp | foot cyl 6 (radius 0.15), post cyl 4 to 1.5 high, shade: open tapered cyl 8, 0.25 high | `--o-leg`, shade `--o-shade` (unlit) | 42 |
+| Cabinet | box 1.2 x 0.8 x 0.45 with a top slab 1.24 x 0.03 x 0.48 | `--o-wood`, top `--o-desk` | 24 |
+| Bookcase (CEO room) | box 2.0 x 1.6 x 0.35 against the west wall, with three rows of books as boxes set 0.01 proud | `--o-wood`; books in `--dept-0`, `--dept-2`, `--dept-3` | 48 |
+| CEO desk | top 1.6 x 0.05 x 0.75 on two pedestal boxes; monitor, keyboard as above; chair as above with a back 0.6 high | `--o-wood`, `--o-monitor` | 140 |
+| Screen wall | the plane of section 6 inside a frame of four boxes | frame `--o-monitor` | 50 |
+| Counter | the box of section 2 with a top slab | `--o-wood`, top `--o-desk` | 24 |
+| Coffee machine | on the counter at `(24, 0.5)`: body box 0.3 x 0.4 x 0.3, a spout box, a tray box; beside it three cups (cyl 6) | `--o-monitor`, cups `--o-key` | 90 |
+| Round table | top cyl 16, radius 0.9, at 0.74; pedestal cyl 8; foot cyl 8 | `--o-desk`, `--o-leg` | 88 |
+| Stool | seat cyl 8, radius 0.17, at 0.6; post cyl 6 without caps | `--o-desk`, `--o-leg` | 36 |
+| Soft shadow | a flat quad 0.01 above the floor under every object and figure, with the round shadow picture (16.4): desks 1.7 x 1.0, chairs and figures 0.7, plants 0.8, tables 2.2, cabinets 1.5 x 0.7 | `--o-shadow` | 2 |
+| Light pool (dark only) | a flat quad 0.012 above the floor: 5 x 5 under each floor lamp, 1.6 x 1.6 in front of each working screen | `--o-pool`, additive | 2 |
+
+**Where the new furniture stands.** Chosen so that no route of section 3 and no standing spot touches it.
+
+| Thing | Place |
+|---|---|
+| Plants, each with a floor lamp 0.45 beside it along the wall | floor corners `(0.6, 23.4)`, `(29.4, 23.4)`; CEO room `(0.6, 5.4)`, `(7.4, 0.6)`; meeting hall `(8.6, 0.6)`, `(21.4, 0.6)`; against the south face of the `z = 6` wall at `(8, 6.55)`, `(22, 6.55)` |
+| Cabinets | against the south face of the `z = 6` wall, centred at `(11, 6.45)` and `(19, 6.45)` |
+| Bookcase | CEO room, west wall, `z 1.5..3.5` |
+| Meeting tables | two round tables, centres `(11.5, 3)` and `(18.5, 3)`, eight chairs each on a ring of radius 1.45, the first due south of the centre and the rest every 45 degrees |
+| Break table and stools | table centre `(29, 5.1)` (radius 0.4, same build as the round table at that size); stools at `(28.3, 5.2)` and `(29.4, 5.65)`; two more stools at the counter, `(24.5, 1.05)` and `(25.5, 1.05)` |
+
+**Two placement changes that the furniture needs** (the only changes to section 3):
+- `meeting`: an agent sits at a meeting-table chair, facing the table's centre, instead of standing in a grid. Chairs are taken in order of spot number: table one's eight, then table two's. From the door point `(15, 5.5)` the figure walks to that table's first chair (due south of its centre), then round the ring from chair to chair by the shorter way. With more than 16 in a meeting, the rest stand in a row along the north wall, `x = 9.5 + i` (i 0..11), `z = 0.8`, and beyond that at their own approach point.
+- `idle`: break spots number 33 and 34 (`(28, 5.2)` and `(29, 5.2)`) are not used, since the table stands there; those agents stand at their own approach point. An idle figure holds a cup (16.5).
+
+### 16.4 Light, shadow and the two pictures
+
+- **Lights.** One hemisphere light and one directional light, as today; Lambert material, flat shaded, vertex colours. No shadow maps: the pinned build can do them, but one shadow pass over this scene costs a second full render on a phone and the budget of 16.7 does not allow it. Depth comes from the soft shadow quads.
+
+  | | Light scheme (daylight) | Dark scheme (evening) |
+  |---|---|---|
+  | Hemisphere, sky / ground | `#FFF6E6` / `#E9C894` | `#FFE2B8` / `#4E3722` |
+  | Directional | `#FFE9C4`, from the south-west, 50 degrees above the floor | `#FFC98A`, straight down |
+  | Balance | hemisphere to directional about 2 : 1 | about 3 : 1 |
+
+  The developer sets the two intensities so that the acceptance pixels of 16.9 hold; they are not given as numbers here because they depend on the library's light units.
+- **Soft shadows.** One picture, drawn once by the script on a 64 x 64 canvas: a radial fade from `--o-shadow` at the centre to nothing at the edge. Every shadow quad uses it. Static shadows are one instanced mesh; the figures' shadows are a second instanced mesh whose places are updated while figures move.
+- **Floor planks.** One picture, drawn once by the script on a 256 x 256 canvas and repeated every 2 m: `--o-floor` with joints in `--o-plank` every 0.2 m running east-west, end joints staggered. It may have mipmaps (it is the one picture seen at a grazing angle). Redrawn when the colour scheme changes.
+- **Light pools** (dark only) use the same 64 x 64 radial picture in `--o-pool`, additive, as one instanced mesh.
+- **No image files.** Everything above is vertex colours plus these two script-drawn pictures and the label canvases that already exist. No texture, model, font or picture is loaded from anywhere, and no package is added.
+
+### 16.5 Figures
+
+Standing height 1.70. Chunkier than today so a figure reads from above: bigger head, wider torso, clear colour blocks.
+
+| Part | Shape | Colour |
+|---|---|---|
+| Head | icosahedron detail 1, radius 0.17, centre `y 1.50` | `--skin-N` |
+| Hair | the cap shapes of section 4, radius 0.18 | `--hairc-N` |
+| Eyes | two boxes 0.035 on the front of the head | `--o-monitor` |
+| Torso | cyl 8, radius 0.19, `y 0.80..1.32` | `--dept-N` |
+| Arm | cyl 8, radius 0.055, length 0.52; the lowest 0.09 is the hand | sleeve `--dept-N` (a manager: `--jacket`); hand `--skin-N` |
+| Leg | cyl 8, radius 0.075, length 0.80, with a shoe box 0.1 x 0.07 x 0.2 at the foot | `--o-trousers`, `--o-shoe` |
+| Sitting legs | as section 4, with the shoes | `--o-trousers`, `--o-shoe` |
+| Manager's jacket | the open shell, lapels and square shoulders of section 4 | `--jacket`, lapels `--emblem` |
+| Chest emblem | the nine shapes of section 4 | `--emblem` |
+
+- **Skin and hair** are picked from the agent's spot number: skin = spot number modulo 5, hair colour = (spot number x 7) modulo 6, hair shape as today. They carry no meaning and nothing depends on them.
+- **Who is who** is unchanged: the label's first line says the role; the department is the zone, its sign, the shirt colour and the emblem shape; a manager is the jacket and the words on the card.
+- **Poses.** Standing, walking and sitting as section 4 (the sitting drop is 0.33; hands forward on the keyboard). **Holding a cup:** a figure in the break corner has its right arm bent 70 degrees forward with a cup (cyl 6, 0.09 high, `--o-key`) at the hand; the cup appears when the figure arrives and goes when it leaves. All cups are one instanced mesh.
+- **Late or blocked, seen from above.** As well as the label with its word, the figure's soft shadow is replaced by a flat ring on the floor (inner radius 0.42, outer 0.55; `--late`, or `--block` for blocked; late wins). The ring never appears without the label, does not move or pulse, and is the only place those two colours appear in the scene itself. No shirt, chair or object uses them: the department palette above keeps away from both.
+- Triangles: about 420 standing, 460 for a manager.
+
+### 16.6 Labels and signs over the richer scene
+
+- **Name tags and bubbles** keep their `--surface` background and `--text` words, and their outline becomes 2px `--text` (it was `--line`), because `--surface` is close to the floor and wall colours. Late and blocked tags are unchanged.
+- **Signs** (rooms and departments) become `--o-sign` with `--o-sign-text`, square corners (4px), no outline, so a place is told from a person by shape and tone, not only position. A room's sign sits above its door; nothing is written on it but the name.
+- Labels are drawn last and are never hidden by glass, plants or lamps. The rules of sections 13 to 15 on size, stacking and staying clear of the page's buttons are unchanged.
+- Overlays (card, list, settings, notices) do not change at all.
+
+**The eighteen rules, against this look.** 1: no stripe on any card or row; the floor ring is not on a card and always has its word. 2, 4, 13: no new text; signs carry names only; screens and book spines carry no words or marks. 3: no new dialog. 5: every object above is in the concept image or carries light; nothing else is added (16.10). 6, 14: red and amber only for late and blocked, each with its word; department colour is state-free and doubled by the emblem. 7: the skeleton's two bands become `--bg` over `--o-floor`, same split. 8, 15, 16, 17: unchanged. 9: the reference is the operator's concept image, described in words in the task; no product was copied. 10: one skeleton, swapped once. 11: no gradient on any overlay, no glow effect or bloom, nothing pulses; lamp shades and screens are flat unlit colour and light pools are static. 12: labels have one outline. 18: nothing reacts to hover.
+
+### 16.7 Budget
+
+The limits of section 9 stand: 30,000 triangles in view, 220 draw calls with 28 agents (never above 300), 33 ms a frame, pixel ratio capped at 2, frames only when something changes.
+
+| Group | How it is drawn | Draw calls | Triangles at 28 agents | at 40 |
+|---|---|---|---|---|
+| Floor | one plane | 1 | 2 | 2 |
+| Everything static and opaque (walls, doors, sills, glass frames, desks, monitor bodies, keyboards, desk objects, chairs, plants, lamp posts, cabinets, bookcase, CEO desk, counter, coffee machine, tables, stools, screen-wall frame) | merged into **one** mesh with vertex colours; rebuilt only when the set of desks or the colour scheme changes | 1 | about 6,900 | about 8,400 |
+| Screens | one instanced quad with a colour per instance, unlit | 1 | 58 | 82 |
+| Window panes, lamp shades | one merged unlit mesh | 1 | 170 | 170 |
+| Glass panes | one merged transparent mesh, drawn after the opaque ones | 1 | 24 | 24 |
+| Soft shadows, static / figures | two instanced meshes | 2 | about 260 | about 330 |
+| Late and blocked rings | one instanced ring | 1 | up to 900 | up to 1,300 |
+| Light pools (dark only) | one instanced mesh | 1 | 72 | 96 |
+| Cups in hands | one instanced mesh | 1 | up to 500 | up to 720 |
+| Screen wall picture | one plane | 1 | 2 | 2 |
+| Figures | body, two arms, two legs or the sitting legs: at most 5 each; colours are vertex colours, one shared material | 140 | about 11,900 | about 17,000 |
+| Labels and signs | sprites, as today | about 40 | 80 | 110 |
+| **Total** | | **about 191** | **about 21,000** | **about 28,300** (251 calls) |
+
+If a phone still misses 33 ms after the pixel-ratio steps of section 9: first drop the desk objects and light pools, then the soft shadows. Never drop a label, a ring or a figure.
+
+### 16.8 The opening view, and eye level
+
+- **From above.** Pitch 45 degrees down on a wide screen and 58 on an upright one (it was 52 and 64). The field of view narrows to 30 degrees with the camera moved back to keep the same framing, which flattens the perspective toward the concept's isometric feel. On a wide screen the camera is also turned 20 degrees clockwise off the plan's axis, so two wall faces show; on an upright phone it stays on the axis, because the plan must fill the width. The framing rule (the whole plan in view), the map-like drag and the zoom of section 15 are unchanged. Signs and tags are placed as today.
+- **At eye level** nothing changes in height, speed, field of view or controls. What is different to the eye: the plank floor runs to the walls; walls are waist-high with the dark cap, so the visitor still sees across the office; the meeting hall is seen through glass; windows show sky or dusk; beyond the walls is `--bg`. Screens and lamps are the bright things in the evening scheme.
+
+### 16.9 Build order
+
+Each step ships alone, behind the existing `FEATURE_OFFICE` flag, and is rolled back by reverting its one commit.
+
+| Step | What | Screenshots to retake (light and dark, phone and desktop) | What the tester compares |
+|---|---|---|---|
+| **1. Materials and light** | the tokens of 16.2, wall caps, the plank floor, the two lights, soft shadows under what already exists, label outline, sign colours, the new camera angles | `office-start-*`, `office-floor-*`, `office-desk-*`, `office-ceo-*` | Sampled pixels on `office-start-*`: a lit patch of floor within 8% of `--o-floor` per channel; a wall cap darker than the wall face beside it by at least 4 : 1; the canvas edge equal to `--bg`. In dark: the floor is not darker than `#3A2816` and a wall face not darker than `#A89E8C`. Every tag and sign of the old screenshot is still present and readable. Frame time on the 28-agent demo. |
+| **2. Furniture** | desks with legs, monitors with separate screens, keyboards, desk objects, chairs in department colour, doors, windows, glass hall, plants, lamps and pools, cabinets, bookcase, CEO desk, counter and coffee machine, tables and stools; the two placement changes of 16.3; the solids of 16.10 | all of step 1's, plus `office-two-departments-*`, `office-start-ten-*`, and new `office-meeting-*`, `office-break-*` | Each object type is a different colour from its neighbour in the screenshot (by eye, both schemes). A working agent's screen is pale blue and an absent one's is dark. Every journey test of section 15 passes unchanged. New test: the visitor can walk from the entrance to every door, round every plant and table, and a tap behind each solid finds a way. Draw calls and triangles against 16.7 (read from the renderer's own counters). |
+| **3. Figures** | the proportions, skin, hair colours, trousers and shoes, sleeves and hands, the cup, the floor ring | `office-desk-*`, `office-card-*`, `office-manager-and-worker-*`, `office-start-*`, `office-break-*` | From above at 390 px wide a figure is told from its chair and desk. Manager and worker differ by the jacket. A late and a blocked agent each show ring + tag with the word; no other red or amber in the scene. Sitting figures' hands reach the keyboard, feet are on the floor, nobody floats or sinks. Budget again with 40 figures. |
+
+For all three the review must say which checks were made on a real phone and which only in the test browser.
+
+### 16.10 Walking: what is solid, and what is not
+
+The operator has already reported places he could not pass. The rule for everything this section adds: **what looks solid is solid, and it can always be walked round.**
+
+| Thing | For the visitor | Why it cannot trap anyone |
+|---|---|---|
+| Doors | The gap is empty and 1.6 wide (never under 1.2). The open leaf lies flat against the wall, inside the 0.3 the visitor already keeps from a wall, and is not a solid of its own. | Nothing stands within 1 m of a gap on either side. |
+| Plants and floor lamps | Each plant-and-lamp pair is one solid circle, radius 0.5. | They stand only in corners and against a wall with at least 1.2 clear in front. None is between a divider and a wall or in an aisle. |
+| Cabinets, bookcase | Solid boxes, flush to a wall. | 1.1 or more to the cross aisle `z = 8`; the room doors are 2 m away. |
+| Meeting tables and their chairs | Each table is a solid circle of radius 1.0; the chairs are not solid. | 1.5 between the two tables' rings and the door line; 1.0 or more to every wall. |
+| Break table, stools | The table is a solid circle of radius 0.45; stools are solid circles of radius 0.2. | In a corner, and at the counter; 1.3 clear between the counter stools and the spots. |
+| Desks, dividers, counter, CEO desk, walls | As today. A chair pushed under a desk is inside the desk block's box; a chair with someone on it is not solid. | Unchanged. |
+| Glass walls | Solid exactly like the walls they replace. The frame and the dark sill make them visible; a tap through glass walks round through the door. | Same footprint as today. |
+| Windows, keyboards, cups, desk objects, rings, shadows, light pools | Not solid; they are on or in something that already is, or flat on the floor. | |
+
+- The path finder of section 15 takes its solids from the same list, so tap-to-walk goes round all of them, and a tap on a solid lands beside it.
+- Agents' routes (section 3) pass none of them by construction; the step-2 test checks that no route segment enters a solid.
+- A test places the visitor on each side of every new solid and asks for a walk to the other side; each must arrive.
+
+### 16.11 Not in this look
+
+No ceiling, ceiling lamps or roof; no rugs, pictures, clocks, whiteboard writing or logos; no real shadows, reflections, bloom or fog; no day-and-night clock (the scheme follows the device's light or dark setting only); no animated doors, steam, screens with moving content or swaying plants; no faces beyond the eyes; no per-person looks beyond the picks above.

@@ -17,6 +17,9 @@ variable.
 - Carrying out a decision already made does **not** go back to the arena. It is checked by review
   and security, like every change. For anything with a screen, review includes the usability
   tester's walk through the user journeys and browser tests in two engines (rules 14 and 15).
+- The architect recommends the architecture; it does not decide it. A choice that is hard to undo
+  goes to the arena (until it exists: to the operator, through the manager), and anything that costs
+  money always goes to the operator. No code on a new project before the recommendation is accepted.
 - The arena cannot bypass a rule in `rules.md`. A winning solution that breaks a rule is stopped by
   veto like any other.
 
@@ -45,9 +48,10 @@ The operator may ask for the full arena on any decision.
 
 ## Models
 
-For now every competitor and every judge is the same model; they differ by their cards. Each role in
-the arena is defined separately, so that any of them can later be replaced by another vendor's
-model.
+In the arena, for now, every competitor and every judge is planned to run on the same model; they
+differ by their cards. Each role in the arena is defined separately, so that any of them can later
+be replaced by another vendor's model. Outside the arena, the expert advisor runs on a stronger
+model than the other roles: see "Models" in `README.md`.
 
 ## After the arena
 
@@ -56,6 +60,34 @@ model.
   approval; the arena's answer is a recommendation, not an approval.
 - The Arena skill is an external component. It must pass rule 9 before it is used (see
   `runbook.md`).
+
+## Consulting the expert advisor
+
+The `expert-advisor` runs on a stronger model and advises in every field: product, design, code,
+infrastructure, testing, security, writing, legal and the rest. **Every role may ask for a
+consultation, with a reason, through the manager.**
+
+**When:**
+
+- A problem came back after two rounds of fixing, or its cause is still unknown.
+- A choice is hard to undo, and the arena does not exist yet. Once it exists, the expert advisor may
+  be one voice in it. The advice does not replace the operator's say on such a choice.
+- A question the role responsible for it cannot settle.
+- Two roles disagree. The advice does not cancel a veto.
+
+Not for routine work: a stronger model uses more of the operator's quota.
+
+**How:**
+
+1. The **manager opens** the consultation, tells the expert advisor which field it is, and gives it
+   the file of the role that asked, so that it answers by that role's rules.
+2. The **question** carries the problem, what was tried, the evidence, and the files to read.
+3. The **answer** is a recommendation, its reasons, what would prove it wrong, and how sure it is.
+4. The manager **records** the question, the answer and what was done with it.
+5. The **role that asked stays responsible** for the result.
+
+It advises only. It does not do the asking role's work, approve, release, or replace a reviewer or a
+real lawyer. Review, security and all the rules apply to the result as usual.
 
 ## Decisions recorded
 

@@ -32,6 +32,8 @@ Three things hold the rest together:
   `tester` and `writer`.
 - While a checker role is not staffed, the QA tester checks its rule (see `rules.md`). That includes
   the `usability-tester`, which is defined and not staffed yet.
+- The `expert-advisor` is on call: it is opened only for a consultation. **Every role may ask for
+  one**, with a reason, through the manager (see `decisions.md`).
 - The **arena** in `decisions.md` is planned and not built yet.
 - None of the external components listed in `runbook.md` is installed.
 - An agent is a session that wakes when it is given a task, works to the end and stops. Nobody is
@@ -44,19 +46,19 @@ Three things hold the rest together:
 | `rules.md` | The seventeen mandatory rules with their checks and checkers; when to stop for the operator; estimates and deadlines. |
 | `design-rules.md` | The design rules every screen passes before it ships. |
 | `board-format.md` | The board: folders, the JSON of an agent and of a task, who may write what and when. |
-| `decisions.md` | What counts as a decision, how the arena decides it, and the decisions recorded so far. |
+| `decisions.md` | What counts as a decision, how the arena decides it, when to consult the expert advisor, and the decisions recorded so far. |
 | `runbook.md` | How a manager session runs the team, step by step; lessons from the first project; external components being considered. |
 | `roles/<id>.md` | One file per role. |
 
 ## Roles
 
-Nine departments, 29 roles. Rank is `manager` for the management and product department and
+Nine departments, 31 roles. Rank is `manager` for `manager`, `product-manager` and `architect`, and
 `worker` for everyone else. Review and security have a veto.
 
 | Department | Roles |
 |---|---|
-| Management and product | `manager`, `product-manager`, `architect` |
-| Build | `backend-developer`, `frontend-developer`, `ui-ux-designer`, `game-designer`, `database-specialist`, `mobile-developer`, `integrations-specialist` |
+| Management and product | `manager`, `product-manager`, `architect`, `expert-advisor` (on call, serves all departments) |
+| Build | `backend-developer`, `frontend-developer`, `ui-ux-designer`, `game-designer`, `database-specialist`, `mobile-developer`, `integrations-specialist`, `reverse-engineer` |
 | Infrastructure | `infrastructure-specialist`, `devops`, `sysadmin`, `cloud-specialist`, `network-specialist` |
 | Review (veto) | `qa-tester`, `code-reviewers`, `usability-tester`, `performance-tester`, `accessibility-and-privacy` |
 | Security (veto) | `security-defender`, `penetration-tester`, `vulnerability-researcher` |
@@ -64,6 +66,18 @@ Nine departments, 29 roles. Rank is `manager` for the management and product dep
 | Legal | `legal-advisor` |
 | Knowledge | `librarian` |
 | Business | `business-analyst` |
+
+## Models
+
+| Role | Model | Example with Claude |
+|---|---|---|
+| All roles, unless listed below | The default model | `opus` |
+| `expert-advisor` | A stronger model | `fable` |
+
+- The operator may replace either one. Another vendor's model can take either place.
+- This is a **convention**: the manager follows it when opening an agent. The board server does not
+  read this table and does not enforce it.
+- A stronger model uses more of the operator's quota, so it is kept for consultations.
 
 ## If you are a new agent
 

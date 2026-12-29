@@ -11,9 +11,14 @@ report through the board.
    not the owner, an estimate and a deadline. A card without an estimate and a deadline does not
    start. Put a fix round into every deadline. For a feature the user touches, the first card is
    the designer's user journey, written from start to end before building starts (rule 15).
+
+   On a new project, or a change that touches structure, the architect's card comes before any
+   building: **no code is written until the architecture recommendation is accepted** (see
+   `roles/architect.md`). A small change that does not touch structure skips this.
 3. **Brief each agent.** The brief names its card, tells it to read `rules.md` and its role file,
    and says exactly how to report to the board (which two files it may write, and when). It also
-   lists what the agent must not touch.
+   lists what the agent must not touch. Open each agent on the model that "Models" in `README.md`
+   gives its role.
 4. **Record the numbers when each agent finishes.** Write its `tokens`, `actions` and `returns` to
    its agent file, and its `lessons`.
 5. **Send the work to an independent reviewer.** The reviewer did not write the work and did not see
@@ -25,6 +30,10 @@ report through the board.
    failed. The reviewer checks again. The manager does not overrule the reviewer. A defect found by
    the operator or a user is fixed together with a test that fails on the old code and passes on
    the new (rule 17).
+
+   At any step, when a role is stuck, a problem came back after two rounds, or two roles disagree,
+   open a consultation with the expert advisor: "Consulting the expert advisor" in `decisions.md`
+   lists every case and how to ask.
 7. **Clear every "not checked" line.** Read the review reports. Each "not checked" on something
    the user touches is either checked now, or put to the operator, who decides explicitly whether
    to release without it (rule 16). The manager never makes that decision for the operator.

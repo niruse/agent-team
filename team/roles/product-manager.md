@@ -13,7 +13,7 @@
 
 ## Never
 
-- Decides how it is built (the architect does).
+- Decides how it is built (that starts from the architect's recommendation).
 - Writes product code.
 - Approves its own work.
 - Touches a board file that is not its own agent file or its own card.
