@@ -139,7 +139,6 @@ import os
 import subprocess
 
 ENGINES = ("chromium", "webkit")       # webkit is the engine of every browser on an iPhone
-BROWSER_MODULES = ("test_browser", "test_office_browser", "test_language_browser")
 _installed: dict[str, bool] = {}
 
 
@@ -156,7 +155,7 @@ def engine_installed(name: str) -> bool:
 
 
 def pytest_generate_tests(metafunc):
-    if metafunc.module.__name__.rsplit(".", 1)[-1] in BROWSER_MODULES:
+    if metafunc.module.__name__.endswith("browser"):       # every tests/test_*browser.py (a list by name missed a new file, 2026-12-29)
         only = os.environ.get("ENGINE")
         metafunc.parametrize("_engine", [only] if only else list(ENGINES), indirect=True)
 
