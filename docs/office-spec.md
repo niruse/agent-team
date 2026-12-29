@@ -322,6 +322,7 @@ For page tests: the script exposes one read-only handle, `window.__office`, with
 | `drag_invert` | להפוך את כיוון הגרירה |
 | `tag_late` | באיחור |
 | `notices_count` | {n} הודעות |
+| `panel_below` | עוד {n} בהמשך הרשימה ↓ |
 | `office_view_over` | מבט מלמעלה |
 | `office_view_walk` | כניסה למשרד |
 
@@ -412,3 +413,10 @@ Each is walked end to end by touch at 390x844 by one test (`test_journey_*` in `
 8. **A card from the list.** A row opens that employee's card and takes the visitor to them; the CEO room button goes back to the room and the list.
 9. **Changing how to move.** The movement button opens its sheet: joysticks or tap, and the drag direction. With joysticks, one walks and one looks.
 10. **Back to the list page.** The list link leaves the office for the list page.
+
+### After the eighth review
+
+- **The list on a short phone** (Y1): the strip at the foot of the list says how many rows are below it, `panel_below` ("עוד {n} בהמשך הרשימה ↓"), and is empty when none are. In the CEO room on a phone the visitor's look is raised just enough (from 9 degrees down to at most 20 up) for the first row of wall tiles to sit below the top row of buttons.
+- **A sheet that takes no press yet shows it** (Y2): its rows and buttons are dimmed for the quiet time and brighten when it ends.
+- **The zoom from above** (Y3) stays between the opening distance (the whole plan) and four times closer; a further notch at either end changes nothing.
+- **The two toggles** (Y4) ignore a press until the move they started has ended and 0.45 s more, in every browser.

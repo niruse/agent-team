@@ -69,7 +69,13 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; }
 .sheet::backdrop { background: transparent; }
 /* The list rises over the button that opened it. The strip at its foot keeps every row and button
    of the sheet away from that spot: a second tap where the button was presses nothing. */
-.sheet__rest { position: sticky; inset-block-end: calc(-1 * var(--s4)); block-size: calc(var(--target) + 2 * var(--s4)); margin-block-end: calc(-1 * var(--s4)); background: var(--surface); }
+.sheet__rest {
+  position: sticky; inset-block-end: calc(-1 * var(--s4)); block-size: calc(var(--target) + 2 * var(--s4)); margin-block-end: calc(-1 * var(--s4));
+  background: var(--surface); display: grid; place-items: center; color: var(--muted); font-size: var(--fs-sm); font-weight: 600;
+  border-block-start: 1px solid var(--hair);
+}
+/* A sheet that does not take a press yet shows it: its rows and buttons are dimmed. */
+.sheet--quiet .rows, .sheet--quiet .btn, .sheet--quiet .setting, .sheet--quiet .card__tasks { opacity: 0.45; }
 .sheet__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-block-end: var(--s2); }
 .sheet__head h2 { flex: 1 1 auto; font-size: var(--fs-lg); border: 0; margin: 0; padding: 0; }
 .sheet h3 { font-size: var(--fs-base); margin-block: var(--s3) var(--s1); }

@@ -37,6 +37,7 @@ async function snapshot(page, requests) {
         full: q('#notices').open ? all('#banners .banner').filter(visible).map((b) => b.textContent) : [] },
       dragInvert: q('#drag-invert') ? q('#drag-invert').checked : null,
       viewButton: text(q('#view-toggle')), moveButton: text(q('#move-open')), settings: q('#settings').open,
+      below: text(q('#panel .sheet__rest')), quiet: all('dialog[open].sheet--quiet').length > 0, rowsShown: panel.open && q('#panel .sheet__rest') ? all('.row', panel).filter((r) => r.getBoundingClientRect().bottom <= q('#panel .sheet__rest').getBoundingClientRect().top + 1 && r.getBoundingClientRect().bottom > panel.getBoundingClientRect().top).length : null,
       panelBox: panel.open ? (({ left, right, top, bottom }) => ({ left, right, top, bottom }))(panel.getBoundingClientRect()) : null,
       screen: { width: innerWidth, height: innerHeight },
       move: (q('input[name="move"]:checked') || {}).value,

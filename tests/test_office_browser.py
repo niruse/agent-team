@@ -968,3 +968,44 @@ def test_a_card_opened_by_a_tap_stays_open_when_its_close_button_comes_up_under_
     s = result["snaps"]
     assert s["near"]["card"] is None and near(s["near"]["visitor"]["z"], 12.3, 0.4)
     assert s["card"]["card"] is not None and s["card"]["card"]["id"] == "developer" and s["card"]["hash"] == "#a-developer"
+
+
+# ---- the eighth review's lows ----
+
+def test_y1_a_short_phone_says_how_much_of_the_list_is_below_and_keeps_the_tiles_under_the_buttons():
+    with Office(agents=big_board(12, 4)) as office:
+        office.source.mode = "demo"                    # the notice makes the top row two rows high on a phone
+        result = office.run([{"goto": "/office"}, {"touchEl": "#ceo-go", "wait": 1500, "snap": "list"},
+                             {"probe": "(() => { const p = document.querySelector('#panel'); p.scrollTop = p.scrollHeight; return p.scrollTop; })()", "wait": 300, "snap": "end"}],
+                            viewport="390x664", TOUCH="1")
+    s = result["snaps"]["list"]
+    hidden = 12 - s["rowsShown"]
+    assert 1 <= s["rowsShown"] < 12 and s["below"] == strings.t("panel_below").replace("{n}", str(hidden))      # "8 more below", not a blank strip
+    top_of_tiles = s["wall"]["tile"]["y"] - s["wall"]["tileHeight"] / 2
+    assert top_of_tiles >= s["hud"]["top"] and s["wall"]["tile"]["y"] + s["wall"]["tileHeight"] / 2 <= s["panelBox"]["top"]     # whole, between the buttons and the sheet
+    assert result["snaps"]["end"]["below"] == ""                               # at the end of the list the strip says nothing
+
+
+def test_y2_a_sheet_is_dimmed_while_it_takes_no_press():
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, {"click": "#ceo-go", "raw": True, "snap": "at_once"}, {"wait": 900, "snap": "ready"}])
+    assert result["snaps"]["at_once"]["quiet"] is True and result["snaps"]["ready"]["quiet"] is False
+
+
+@pytest.mark.parametrize("viewport", ["1280x800", "1024x600", "390x844"])
+def test_y3_the_zoom_stays_between_the_whole_plan_and_four_times_closer(viewport):
+    x, y = [int(n) // 2 for n in viewport.split("x")]
+    with Office() as office:
+        result = office.run([{"goto": "/office", "snap": "start"}, *[{"wheel": [x, y, -100]}] * 14, {"snap": "in"}, {"wheel": [x, y, -100], "snap": "one_more"},
+                             *[{"wheel": [x, y, 100]}] * 16, {"snap": "out"}, {"wheel": [x, y, 100], "snap": "out_more"}], viewport=viewport)
+    s = {name: snap["visitor"] for name, snap in result["snaps"].items()}
+    assert all(v["above"] for v in s.values())
+    assert near(s["in"]["y"], s["start"]["y"] / 4, 0.05 * s["start"]["y"]) and near(s["one_more"]["y"], s["in"]["y"], 0.001)       # four times, and no jump past it
+    assert near(s["out"]["y"], s["start"]["y"], 0.01 * s["start"]["y"]) and near(s["out_more"]["y"], s["out"]["y"], 0.001)        # back to the opening view exactly
+
+
+@pytest.mark.parametrize("gap", [550, 600, 700, 800])
+def test_y4_a_second_tap_at_the_end_of_the_glide_is_ignored_in_every_browser(gap):
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, {"doubleTouch": ["#view-toggle", gap], "wait": 700, "waitStill": 20000, "snap": "after"}], TOUCH="1")
+    assert result["snaps"]["after"]["visitor"]["above"] is False

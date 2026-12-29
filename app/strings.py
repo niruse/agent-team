@@ -91,6 +91,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "drag_invert": "להפוך את כיוון הגרירה",
         "tag_late": "באיחור",
         "notices_count": "{n} הודעות",
+        "panel_below": "עוד {n} בהמשך הרשימה ↓",
         "office_view_over": "מבט מלמעלה",
         "office_view_walk": "כניסה למשרד",
         # the 3D office (docs/office-spec.md section 10)

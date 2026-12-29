@@ -269,6 +269,15 @@ function badgesFor(p, late, state) {
 }
 function taskOf(p) { return p.task ? model.tasks.find((task) => task.id === p.task && !task.invalid) : null; }
 
+// On a phone the list ends in a strip that stays in place. It says how many rows are below it (review Y1).
+function countBelow() {
+  const strip = $(".sheet__rest", panel);
+  if (!strip) { return; }
+  const edge = strip.getBoundingClientRect().top, hidden = [...panel.querySelectorAll(".row")].filter((row) => row.getBoundingClientRect().bottom > edge + 1).length;
+  setText(strip, panel.open && hidden && strip.getBoundingClientRect().height > 0 ? t("panel_below").replace("{n}", String(hidden)) : "");
+}
+panel.addEventListener("scroll", countBelow, { passive: true });
+window.addEventListener("resize", countBelow);
 function drawPanel(nowMs) {
   const list = $("#panel-rows");
   const off = model.people.filter((p) => p.state === "off");
@@ -433,7 +442,7 @@ function drawPage() {
   const late = model.tasks.filter((task) => task.overdue).length;
   const title = (late ? fill(t("title_late_prefix"), "n", late) + " " : "") + t("office_title");
   if (document.title !== title) { document.title = title; }
-  drawPanel(nowMs); drawCard(nowMs);
+  drawPanel(nowMs); drawCard(nowMs); countBelow();
   if (world) { world.sync(); }
   announce(stale);
 }
@@ -478,6 +487,11 @@ const SHEETS = [panel, card, settings];
 // (Review X1: a second tap where the button was chose the row that had come up under it.)
 const QUIET = 600;
 let sheetReady = 0, lastDown = 0, lastKey = 0;
+// While a sheet takes no press its rows and buttons are dimmed (review Y2), and brighten when it does.
+function wake() {
+  if (performance.now() < sheetReady) { window.setTimeout(wake, sheetReady - performance.now() + 20); return; }
+  SHEETS.forEach((sheet) => sheet.classList.remove("sheet--quiet"));
+}
 document.addEventListener("pointerdown", () => { lastDown = performance.now(); }, true);
 document.addEventListener("pointerup", () => { if (sheetReady > performance.now()) { sheetReady = performance.now() + QUIET; } }, true);       // the quiet time starts when the finger lifts
 document.addEventListener("keydown", () => { lastKey = performance.now(); }, true);
@@ -491,8 +505,9 @@ function closeSheets() { SHEETS.forEach((sheet) => { if (sheet.open) { sheet.clo
 function openSheet(sheet, from) {
   SHEETS.forEach((other) => { if (other !== sheet && other.open) { other.setAttribute("data-quiet", "1"); other.close(); } });
   openedFrom = from || openedFrom || canvas;
-  if (!sheet.open) { sheet.showModal(); sheetReady = performance.now() + QUIET; }
+  if (!sheet.open) { sheet.showModal(); sheetReady = performance.now() + QUIET; sheet.classList.add("sheet--quiet"); window.setTimeout(wake, QUIET + 20); }
   $("h2", sheet).focus();
+  countBelow();
 }
 function openCard(id, from) {
   if (!person(id)) { return; }
@@ -684,7 +699,7 @@ function buildWorld(THREE) {
   const keys = new Set();
   let colors = {}, statics = null, furniture = null, wall = null, labels = [];
   let figures = new Map(), figureMaterial = null, geometries = null;
-  let frame = 0, lastTime = 0, firstFrame = true, glide = null, walkTo = null, remembered = null;
+  let frame = 0, lastTime = 0, firstFrame = true, glide = null, glideEnded = -1e6, walkTo = null, remembered = null;
   let lost = false, restored = 0;
   let viewWidth = 1, keyboardFocus = false, focusId = null, slowFrames = [], lastInfo = { triangles: 0, calls: 0, ms: 0 };
   const TEXT_FONT = () => getComputedStyle(document.documentElement).getPropertyValue("--font").trim() || "sans-serif";
@@ -1384,7 +1399,7 @@ function buildWorld(THREE) {
   function zoomAbove(factor) {    // factor above 1 moves away, below 1 moves closer, the middle of the view stays put
     const centre = groundCentre(), far = overviewPose();
     const whole = far.y / Math.sin(-far.pitch);       // from the whole plan in view down to a quarter of that distance
-    const distance = Math.min(whole * 1.1, Math.max(whole / 4, 4 / lookDown(), visitor.y / lookDown() * factor));
+    const distance = Math.min(whole, Math.max(whole / 4, 3.2 / lookDown(), visitor.y / lookDown() * factor));
     visitor.y = distance * lookDown();
     const reach = visitor.y / Math.tan(Math.max(0.2, -visitor.pitch));
     visitor.x = centre.x + Math.sin(visitor.yaw) * reach; visitor.z = centre.z + Math.cos(visitor.yaw) * reach;
@@ -1466,7 +1481,7 @@ function buildWorld(THREE) {
       const turn = ((b.yaw - a.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
       visitor.x = a.x + (b.x - a.x) * k; visitor.y = a.y + (b.y - a.y) * k; visitor.z = a.z + (b.z - a.z) * k;
       visitor.yaw = a.yaw + turn * k; visitor.pitch = a.pitch + (b.pitch - a.pitch) * k;
-      if (k >= 1) { const done = glide.done; glide = null; if (done) { done(); } }
+      if (k >= 1) { const done = glide.done; glide = null; glideEnded = performance.now(); if (done) { done(); } }
       moving = true;
     } else {
       const ahead = (keys.has("ArrowUp") || keys.has("KeyW") ? 1 : 0) - (keys.has("ArrowDown") || keys.has("KeyS") ? 1 : 0) - (stick.on ? stick.y : 0);
@@ -1621,12 +1636,19 @@ function buildWorld(THREE) {
         // Review U4: no tile is cut by a screen edge. Stand in front of the first two tiles of each
         // row and as far back as keeps exactly those two, whole, inside the width of the screen.
         const tile = 6 / 7, near = { x: 7 - tile, y: EYE, z: 3.6, yaw: 0, pitch: -9 * Math.PI / 180 };
-        let close = 1.2, far = 5.6;
-        for (let i = 0; i < 20; i++) {
-          near.z = (close + far) / 2;
+        const H = canvas.clientHeight || window.innerHeight, clear = hudTop.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 8;
+        // ... and look up just enough for the first row of tiles to sit below the top row of buttons (review Y1)
+        for (let degrees = -9; degrees <= 20; degrees++) {
+          near.pitch = degrees * Math.PI / 180;
+          let close = 1.2, far = 5.6;
+          for (let i = 0; i < 20; i++) {
+            near.z = (close + far) / 2;
+            probe.position.set(near.x, EYE, near.z); probe.rotation.set(near.pitch, 0, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
+            const edge = Math.max(new THREE.Vector3(7 - 0.04, 2.4, 0.16).project(probe).x, new THREE.Vector3(7 - 0.04, 1.2, 0.16).project(probe).x);
+            if (edge > 0.985) { close = near.z; } else { far = near.z; }
+          }
           probe.position.set(near.x, EYE, near.z); probe.rotation.set(near.pitch, 0, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
-          const edge = Math.max(new THREE.Vector3(7 - 0.04, 2.4, 0.16).project(probe).x, new THREE.Vector3(7 - 0.04, 1.2, 0.16).project(probe).x);
-          if (edge > 0.985) { close = near.z; } else { far = near.z; }
+          if ((1 - new THREE.Vector3(near.x, 2.4, 0.16).project(probe).y) / 2 * H >= clear) { break; }
         }
         jump(near); return;
       }
@@ -1641,7 +1663,7 @@ function buildWorld(THREE) {
       jump(pose);
     },
     leaveCeoRoom() { jump(remembered || overviewPose()); remembered = null; },
-    gliding: () => Boolean(glide), above, toOverview, enter() { jump({ ...START }); },       // at the entrance, facing into the office
+    gliding: () => Boolean(glide) || performance.now() - glideEnded < 450, above, toOverview, enter() { jump({ ...START }); },       // at the entrance, facing into the office
     visit(id) {
       const place = plan.places[id];
       if (!place) { return; }
