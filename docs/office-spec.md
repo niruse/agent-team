@@ -553,8 +553,8 @@ All boxes are 12 triangles. "cyl N" is a cylinder with N sides and no bottom cap
 | VP room | see 16.12 |
 
 **Two placement changes that the furniture needs** (with the VP's own seat, 16.12, the only changes to section 3):
-- `meeting`: an agent sits at a meeting-table chair, facing the table's centre, instead of standing in a grid. Chairs are taken in order of spot number among those in the meeting: table one's eight, then two's, then three's. From the door point `(21.5, 5.5)` the figure walks along `z = 5.5` to the table's `x`, up to `z = 5.05`, round the table on an eight-point ring of radius 2.05 (outside the chairs) by the shorter way, and steps in to its chair. With more than 24 in a meeting, the rest stand along the north wall, `x = 14 + i` (i 0..15), `z = 0.8`, reached by `(18.75, 5.5)` and `(18.75, 0.8)`, between two tables.
-- `idle`: the 40 spots of the larger break corner (16.12), 12 of them sitting. An idle figure holds a cup (16.5).
+- `meeting`: an agent sits at a meeting-table chair, facing the table's centre, instead of standing in a grid. Chairs are taken in order of spot number among those in the meeting: table one's eight, then two's, then three's. From the door point `(21.5, 5.5)` the figure walks along `z = 5.5` to the table's `x`, up to `z = 5.05`, round the table on an eight-point ring of radius 2.05 (outside the chairs) by the shorter way, and steps in to its chair. With more than 24 in a meeting, the rest stand along the north wall, `x = 14 + i` (i 0..15), `z = 0.8`, reached by `(18.75, 5.5)` and `(18.75, 0.8)`, between two tables; beyond those 40, at their own approach point.
+- `idle`: the 72 places of the larger break corner (16.12), 12 of them sitting. An idle figure holds a cup (16.5).
 
 ### 16.4 Light, shadow and the two pictures
 
@@ -592,7 +592,19 @@ Standing height 1.70. Chunkier than today so a figure reads from above: bigger h
 - **Who is who** is unchanged: the label's first line says the role; the department is the zone, its sign, the shirt colour and the emblem shape; a manager is the jacket and the words on the card.
 - **Poses.** Standing, walking and sitting as section 4 (the sitting drop is 0.33; hands forward on the keyboard). **Holding a cup:** a figure in the break corner has its right arm bent 70 degrees forward with a cup (cyl 6, 0.09 high, `--o-key`) at the hand; the cup appears when the figure arrives and goes when it leaves. All cups are one instanced mesh.
 - **Late or blocked, seen from above.** As well as the label with its word, the figure's soft shadow is replaced by a flat ring on the floor (12 sides, inner radius 0.42, outer 0.55; `--late`, or `--block` for blocked; late wins). The ring never appears without the label, does not move or pulse, and is the only place those two colours appear in the scene itself. No shirt, chair or object uses them: the department palette above keeps away from both.
-- Triangles: about 390 standing, 430 for a manager (arms and legs have six sides; from two metres it does not show).
+- **Triangles:** about 290 for a whole figure. Arms and legs have six sides, and faces that can never be seen are left out: the ends of a part that sit inside another part, the head under the hair, the soles. A part that is uncovered in some pose keeps its face there (the hip end of a leg, the shoulder end of an arm): no hole may show in any pose, walking included.
+- **The simple figure**, about 150 triangles, for people far away:
+
+  | | Whole figure | Simple figure |
+  |---|---|---|
+  | Stays exactly the same | height, place, facing, pose (standing, sitting, cup in hand); skin, hair, shirt, jacket, trousers and shoe colours; soft shadow, ring, label | the same |
+  | Stays recognisable | hair in its own shape, torso, two separate arms with hands, two separate legs, a manager's jacket with the shirt showing in front | the same shapes with 4 to 6 sides, outline within 2 cm of the whole figure's |
+  | Left out | | eyes, chest emblem, lapels |
+
+  The emblem is under 7 px at that distance on a phone. The department is still not told by colour alone: it is the zone and its sign, and the word on the card.
+- **When each is used.** The whole figure within 8 m of the visitor, and back to the simple one only beyond 9 m, so nobody flickers at the border. **At most 24 whole figures at a time:** the nearest ones that are in view; the rest are simple even when nearer than 8 m. Without this limit up to 56 people stand within 8 m in a full break corner, and the scene would pass 32,000 triangles.
+- **Whoever walks, stands up or sits down has moving legs and arms at any distance**, also from above: they are drawn whole, before the nearest are counted in, within the same 24. Nobody ever glides. If more than 24 move at once, those farthest from the visitor are put in their place at once.
+- **So that the change is not noticed:** both figures share place, facing, pose, colours and outline, so only small facets and the eyes change; a figure changes whole, in one frame, with no fading. While the visitor stands still and nobody moves, nothing changes. A person whose card is open, and the one being visited, are always whole.
 
 ### 16.6 Labels and signs over the richer scene
 
@@ -607,29 +619,31 @@ Standing height 1.70. Chunkier than today so a figure reads from above: bigger h
 
 ### 16.7 Budget
 
-The limits of section 9 stand, and now hold for every number of people: 30,000 triangles in view, **220 draw calls also at the cap of 40 figures**, 33 ms a frame, pixel ratio capped at 2, frames only when something changes.
+The limits of section 9 stand, and now hold for every number of people: 30,000 triangles in view, **220 draw calls also at the cap of 60 figures**, 33 ms a frame, pixel ratio capped at 2, frames only when something changes.
 
-The first draft of this section came to 251 calls at 40 people, because each figure was five meshes. **Figures are therefore instanced by part**: one instanced mesh for each kind of part, with a place per figure and, where the colour differs, a colour per figure. The parts are head, eyes, hair (3 shapes), torso, arms, hands, legs with shoes, sitting legs, jacket (11 calls) and the nine emblem shapes: about 20 calls, however many people there are. Only the places of figures that moved are written again; a part a figure does not show (standing legs while it sits) gets scale zero. Automatic culling is off for these meshes, since their people spread over the whole plan. Hit boxes stay separate and are never drawn.
+**The cap is 60 drawn people once step 3 is built.** It rests on the lighter figures of 16.5, so until then it stays 40.
 
-| Group | How it is drawn | Draw calls | Triangles at 36 people | at 40 |
+The first draft of this section came to 251 calls at 40 people, because each figure was five meshes. **Figures are therefore instanced by part**: one instanced mesh for each kind of part, with a place per figure and, where the colour differs, a colour per figure. The parts are head, eyes, hair (3 shapes), torso, arms, hands, legs with shoes, sitting legs, jacket (11 calls) and the nine emblem shapes: about 20 calls, and about 6 more for the simple figures (standing, sitting, three hair shapes, jacket), however many people there are. Only the places of figures that moved are written again; a part a figure does not show (standing legs while it sits) gets scale zero. Automatic culling is off for these meshes, since their people spread over the whole plan. Hit boxes stay separate and are never drawn.
+
+| Group | How it is drawn | Draw calls | Triangles, 60 people from above | 60 people at eye level |
 |---|---|---|---|---|
 | Floor | one plane | 1 | 2 | 2 |
-| Everything static and opaque (walls, doors, sills, glass frames, desks, monitor bodies, keyboards, desk objects, chairs, dividers, plants, lamp posts, cabinets, bookcase, CEO and VP desks, counter, coffee machine, tables, stools, screen-wall frame) | merged into **one** mesh with vertex colours; rebuilt only when the set of desks or the colour scheme changes | 1 | about 9,850 | about 10,420 |
-| Screens | one instanced quad with a colour per instance, unlit | 1 | 74 | 82 |
+| Everything static and opaque (walls, doors, sills, glass frames, desks, monitor bodies, keyboards, desk objects, chairs, dividers, plants, lamp posts, cabinets, bookcase, CEO and VP desks, counter, coffee machine, tables, stools, screen-wall frame) | merged into **one** mesh with vertex colours; rebuilt only when the set of desks or the colour scheme changes | 1 | about 13,260 | about 13,260 |
+| Screens | one instanced quad with a colour per instance, unlit | 1 | 122 | 122 |
 | Window panes, lamp shades | one merged unlit mesh | 1 | 190 | 190 |
 | Glass panes | one merged transparent mesh, drawn after the opaque ones | 1 | 20 | 20 |
-| Soft shadows, static / figures | two instanced meshes | 2 | about 340 | about 360 |
-| Late and blocked rings | one instanced ring | 1 | up to 860 | up to 960 |
-| Light pools (dark only) | one instanced mesh | 1 | about 30 | about 30 |
-| Cups in hands | one instanced mesh | 1 | up to 650 | up to 720 |
+| Soft shadows, static / figures | two instanced meshes | 2 | about 490 | about 490 |
+| Late and blocked rings | one instanced ring | 1 | 120 with five, 1,440 if all | the same |
+| Light pools (dark only) | one instanced mesh | 1 | about 60 | about 60 |
+| Cups in hands | one instanced mesh | 1 | up to 1,060 | up to 1,060 |
 | Screen wall picture | one plane | 1 | 2 | 2 |
-| Figures | instanced by part, as above | 20 | about 14,000 | about 15,600 |
-| Labels and signs | sprites: one per figure at most, and 13 signs | up to 49 / 53 | 98 | 106 |
-| **Total** | | **about 80 / 84** | **about 26,100** | **about 28,500** |
+| Figures | instanced by part, whole and simple (16.5) | 26 | 9,000 | 24 whole, 36 simple: about 12,400 |
+| Labels and signs | sprites: one per figure at most, and 13 signs | up to 73 | about 180 | about 180 |
+| **Total** | | **about 110** | **about 24,500** | **about 27,900** |
 
-These are calculated, not measured. Draw calls have wide room; triangles have about 5% at 40, so nothing is added to the scene without taking something out.
+With everybody late as well it is about 29,200, still inside the limit. With ten people walking, the view from above is about 25,700. These are calculated, not measured. Draw calls have wide room, triangles do not: every further desk costs 142, so nothing is added to the scene without taking something out.
 
-**More than 40 people.** At most 40 figures are drawn, chosen in trouble order as in section 9, so the ones left out are idle. They are counted on the break corner's sign and listed in the panel like everyone else. For them the note `office_not_shown` is not needed and is not shown; it stays for anyone left out who is not idle.
+**More people than the cap** (60; 40 until step 3). The figures drawn are chosen in trouble order as in section 9, so the ones left out are idle. They are counted on the break corner's sign and listed in the panel like everyone else. For them the note `office_not_shown` is not needed and is not shown; it stays for anyone left out who is not idle.
 
 If a phone still misses 33 ms after the pixel-ratio steps of section 9: first drop the desk objects and light pools, then the soft shadows. Never drop a label, a ring or a figure.
 
@@ -645,8 +659,8 @@ Each step ships alone, behind the existing `FEATURE_OFFICE` flag, and is rolled 
 | Step | What | Screenshots to retake (light and dark, phone and desktop) | What the tester compares |
 |---|---|---|---|
 | **1. Materials and light** | the tokens of 16.2, wall caps, the plank floor, the two lights, soft shadows under what already exists, label outline, sign colours, the new camera angles; today's figures drawn instanced by part (16.7), with no visible change | `office-start-*`, `office-floor-*`, `office-desk-*`, `office-ceo-*` | Sampled pixels on `office-start-*`: a lit patch of floor within 8% of `--o-floor` per channel; a wall cap darker than the wall face beside it by at least 4 : 1; the canvas edge equal to `--bg`. In dark: the floor is not darker than `#3A2816` and a wall face not darker than `#A89E8C`. Every tag and sign of the old screenshot is still present and readable. Frame time and the renderer's own counters with 36 and 40 people: at most 220 draw calls. |
-| **2. Furniture, and the plan of 16.12: the VP room and the larger break corner** | the 36 x 24 plan, the VP room with its desk, chairs, glass wall and sign, the break corner with its tables and 40 spots, the count on the two signs and the crowded-room rule; desks with legs, monitors with separate screens, keyboards, desk objects, chairs in department colour, doors, windows, glass hall, plants, lamps and pools, cabinets, bookcase, CEO desk, counter and coffee machine, tables and stools; the two placement changes of 16.3; the solids of 16.10 | all of step 1's, plus `office-two-departments-*`, `office-start-ten-*`, and new `office-meeting-*`, `office-break-*` (30 people), `office-vp-*` | Each object type is a different colour from its neighbour in the screenshot (by eye, both schemes). A working agent's screen is pale blue and an absent one's is dark. Every journey test of section 15 passes; the only one whose expectation changes is journey 1, "everyone in view with a name tag", which follows 16.6. The checks listed at the end of 16.12. New test: the visitor can walk from the entrance to every door, round every plant and table, and a tap behind each solid finds a way. Draw calls and triangles against 16.7 (read from the renderer's own counters). |
-| **3. Figures** | the proportions, skin, hair colours, trousers and shoes, sleeves and hands, the cup, the floor ring | `office-desk-*`, `office-card-*`, `office-manager-and-worker-*`, `office-start-*`, `office-break-*` | From above at 390 px wide a figure is told from its chair and desk. Manager and worker differ by the jacket. A late and a blocked agent each show ring + tag with the word; no other red or amber in the scene. Sitting figures' hands reach the keyboard, feet are on the floor, nobody floats or sinks. Budget again with 36 and 40 figures. |
+| **2. Furniture, and the plan of 16.12: the VP room and the larger break corner** | the 36 x 24 plan, the VP room with its desk, chairs, glass wall and sign, the break corner with its tables and 72 places (the drawing cap stays 40 in this step), the count on the two signs and the crowded-room rule; desks with legs, monitors with separate screens, keyboards, desk objects, chairs in department colour, doors, windows, glass hall, plants, lamps and pools, cabinets, bookcase, CEO desk, counter and coffee machine, tables and stools; the two placement changes of 16.3; the solids of 16.10 | all of step 1's, plus `office-two-departments-*`, `office-start-ten-*`, and new `office-meeting-*`, `office-break-*` (30 people), `office-vp-*` | Each object type is a different colour from its neighbour in the screenshot (by eye, both schemes). A working agent's screen is pale blue and an absent one's is dark. Every journey test of section 15 passes; the only one whose expectation changes is journey 1, "everyone in view with a name tag", which follows 16.6. The checks listed at the end of 16.12. New test: the visitor can walk from the entrance to every door, round every plant and table, and a tap behind each solid finds a way. Draw calls and triangles against 16.7 (read from the renderer's own counters). |
+| **3. Figures** | the proportions, skin, hair colours, trousers and shoes, sleeves and hands, the cup, the floor ring; the simple figure and the limit of 24 whole ones; the cap goes from 40 to 60 | `office-desk-*`, `office-card-*`, `office-manager-and-worker-*`, `office-start-*`, `office-break-*` | From above at 390 px wide a figure is told from its chair and desk. Manager and worker differ by the jacket. A late and a blocked agent each show ring + tag with the word; no other red or amber in the scene. Sitting figures' hands reach the keyboard, feet are on the floor, nobody floats or sinks. Budget again with 36 and 60 figures, 59 of them in the break corner: from above, and at eye level in the middle of the crowd. Walking slowly from 12 m to 3 m from somebody, compare the frame before and the frame after the change of figure: same place, pose, colours and outline. Somebody walking far away moves legs and arms. |
 
 For all three the review must say which checks were made on a real phone and which only in the test browser.
 
@@ -674,7 +688,7 @@ The operator has already reported places he could not pass. The rule for everyth
 
 No ceiling, ceiling lamps or roof; no rugs, pictures, clocks, whiteboard writing or logos; no real shadows, reflections, bloom or fog; no day-and-night clock (the scheme follows the device's light or dark setting only); no animated doors, steam, screens with moving content or swaying plants; no faces beyond the eyes; no per-person looks beyond the picks above; no terrace or second break room (one larger break corner holds everyone, 16.12).
 
-### 16.12 The plan for 36 people: the VP room and the break corner
+### 16.12 The plan for up to 60 people: the VP room and the break corner
 
 Part of **build step 2**; by the operator's decision neither is built before the new look. The floor grows 6 m to the east, to `x 0..36`, `z 0..24`; the visitor's bounds become `x 0.3..35.7`. The nine department cells, the aisles, the entrance and the CEO room do not move.
 
@@ -704,14 +718,17 @@ z=24 +--------------[entrance]--------+------+
 - The VP has no desk in its department's cell, and takes no slot there. The shirt, the emblem and the manager's jacket stay. When the board has no agent `manager`, the room stands with its desk empty and the screen off.
 - The sign over the door says `office_room_vp`. A tap on the VP opens the same card as for anyone; a tap on the sign walks to `(10.5, 4.8)`. Choosing the VP in the panel stands the visitor at `(10.5, 4.2)`, facing the desk.
 
-**The break corner.** Up to 40 people, 12 sitting, so 30 on a break at once have room, and one place is enough.
+**The break corner.** 72 places, 12 of them sitting, so all 60 drawn people fit; one place is enough.
 - Counter `x 30.6..35.4`, `z 0.2..0.8`, with the coffee machine. Three tables with four stools each (16.3).
-- Spots 0 to 11 are the stools, table by table from the north, in the order north, east, south, west, each facing its table. Spots 12 to 39 are standing: rows `z = 1.9, 3.3, 8.1, 9.5, 10.9, 15.6, 17.4`, in each row `x = 32.3, 33.3, 34.3, 35.3`, facing one another in pairs (east, west, east, west). A person's place is its spot number (section 1.2); from 40 on, the first place no idle person has.
+- **People stand in groups of four, facing each other**, as people do over coffee. Straight rows 1.1 m apart with everybody facing one way would look like a queue, so there are none.
+- Places 0 to 11 are the stools, table by table from the north, in the order north, east, south, west, each facing its table. Places 12 to 71 are 15 groups. The four of a group stand 0.42 north or south and 0.42 east or west of its centre and face the centre (0.84 between neighbours). Centres: `x = 32.95` and `34.95` in the rows `z = 2.4, 7.6, 9.25, 10.9, 15.1, 16.75, 18.4`, and `(32.95, 22.6)` alone (the plant has the other corner). Neighbouring rows of groups have 0.81 between their people, neighbouring groups in a row 1.16.
+- The groups are filled in this order of rows, west before east, so that a smaller team is spread along the room and not packed at one end: `2.4, 9.25, 16.75, 7.6, 18.4, 10.9, 15.1, 22.6`.
+- A person's place is its spot number (section 1.2); from 72 on, the first place no idle person has.
 - The strip `x 30.1..32` is kept free of people and furniture along the whole length: that is the passage.
-- Route: the cross aisles `z = 8` and `z = 18` run on through the doors to the lane `x = 31`. A place with `z` up to 13 uses the north door (anchor `(31, 8)`), the others the south door (anchor `(31, 18)`). Along the lane to 0.6 south of the row, along the row, and up to the spot; for a stool, along the lane to the table's `z`, to `(32.2, z)`, and round the table on an eight-point ring of radius 1.4.
+- Route: the cross aisles `z = 8` and `z = 18` run on through the doors to the lane `x = 31`. A place with `z` up to 13 uses the north door (anchor `(31, 8)`), the others the south door (anchor `(31, 18)`). For a group: along the lane to 0.82 south of the group's centre, along to the centre's `x`, up to the centre, and out to the place. For a stool: along the lane to the table's `z`, to `(32.2, z)`, and round the table on an eight-point ring of radius 1.4.
 - The sign stands over the wall between the two doors, at `(30, 13)`. A tap on it walks to `(31, 13)`.
 
-**Desks.** 36 roles are 35 desks in the nine cells and one in the VP room. A cell holds eight; the largest department has exactly eight today. If the departments ever need more than nine cells, the smallest departments with at most four people share a cell two by two, one row of desks each and each with its own sign over its row; only if that is not enough does the rule of section 9 leave someone out.
+**Desks.** 36 roles are 35 desks in the nine cells and one in the VP room; 60 people are 59 and one, and the cells hold 72. A cell holds eight; the largest department has exactly eight today. If the departments ever need more than nine cells, the smallest departments with at most four people share a cell two by two, one row of desks each and each with its own sign over its row; only if that is not enough does the rule of section 9 leave someone out.
 
 **New strings**, added to the strings module in every language in the same change:
 
@@ -721,13 +738,14 @@ z=24 +--------------[entrance]--------+------+
 | `office_room_count` | {room} · {n} | {room} · {n} |
 | `office_room_break` (exists, unchanged) | as today | פינת קפה |
 
-**Checked on paper:** the plan above, with every wall, desk, chair, stool, table and plant as a solid and the visitor as a circle of 0.3, was run through a small path search on the 0.4 m squares of section 15. Every free square is reached from the entrance, the VP room (behind the desk too), the hall and both ends of the break corner included, and no agent route in this section touches a solid.
+**Checked on paper:** the plan above, with every wall, desk, chair, stool, table and plant as a solid and the visitor as a circle of 0.3, was run through a small path search on the 0.4 m squares of section 15. Every free square is reached from the entrance, the VP room (behind the desk too), the hall and both ends of the break corner included, and no agent route in this section touches a solid. The 15 groups were added to the same search: no place and no route to it touches a solid.
 
 **What the tester checks:**
 - the VP room, both sides of its desk and the space behind it are reached from the entrance with the walking stick alone and by tap; so are the hall and both ends of the break corner;
 - the VP sits there when `working`, walks to the hall for `meeting` and to the break corner for `idle`, and opens the usual card;
 - with 30 idle people nobody shares a place, the passage is free, the sign says 30, and every late or blocked person has a tag;
-- with 45 people, 5 or more of them idle: 40 figures, the sign counts all the idle ones, and the panel lists all 45.
+- with 60 people, 59 of them idle: nobody shares a place, people stand in groups and not in rows, the passage is free from end to end, and any one of them can be tapped and visited;
+- above the cap (45 people until step 3, 65 after it, enough of them idle): exactly the cap is drawn, the sign counts all the idle ones, and the panel lists everybody.
 
 ### 16.13 How it was built
 
