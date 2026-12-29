@@ -458,7 +458,8 @@ checking role runs in its own field. The steps are in
 - **Security and privacy:** no secrets in code; all outside input is validated; a package enters only
   after a security check, with its version pinned; nothing private enters this repository.
 - **Screens:** tested in two browser engines, one of them WebKit; every feature has a written user
-  journey that a test walks by touch on a phone-sized screen.
+  journey that a test walks by touch on a phone-sized screen; every site has an accessibility menu, in
+  addition to being accessible by itself.
 - **Upkeep:** documentation changes with the code; everything runs in the cloud; every addition is
   translated to all the system's languages.
 - **People:** no role contacts a human being before the operator has approved the text and the recipient.
@@ -496,3 +497,7 @@ replace either, with another vendor's model too ([the table](team/README.md#mode
 - One more was added when a release checked only on the demo showed text in the wrong language on a real
   board (2026-12-29): every release is also checked on a made-up board in a single language, with
   missing fields, long texts, and more people and tasks than the demo.
+- **Rule 20: every site or page people use has an accessibility menu** (text size, contrast, spacing,
+  stopping motion, more as needed). It is an addition and never replaces a site that is accessible by
+  itself to WCAG 2.2 AA. **This app does not have the menu yet: it is being built.** What is checked,
+  and how, is in `team/checklists/accessibility-and-privacy.md`.
