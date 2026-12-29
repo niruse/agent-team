@@ -187,8 +187,10 @@ def test_g1_a_branch_that_is_checked_out_changes_neither_the_hook_nor_the_checke
 def test_another_hook_is_not_overwritten(repo):
     (repo.path / ".git" / "hooks").mkdir(exist_ok=True)
     (repo.path / ".git" / "hooks" / "pre-push").write_text("#!/bin/sh\n# mine\n")
+    repo.git("config", "core.hooksPath", "somewhere/else")
     done = subprocess.run([sys.executable, str(SCRIPT), "--install-hook"], cwd=repo.path, capture_output=True, text=True)
     assert done.returncode != 0 and "another hook" in done.stderr and "mine" in (repo.path / ".git" / "hooks" / "pre-push").read_text()
+    assert repo.git("config", "core.hooksPath") == "somewhere/else"       # "nothing was changed" is true (security review, G4)
 
 
 @pytest.mark.parametrize("name", ["app/\u05d3\u05e3.py", "app/static/caf\u00e9 menu.css"])

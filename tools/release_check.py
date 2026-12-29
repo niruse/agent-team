@@ -166,10 +166,11 @@ def install_hook() -> str:
     """Copies the hook into the clone's own .git/hooks. A hook that git takes from the working tree would change with
     every branch that is checked out, a stranger's branch included."""
     source = (Path(__file__).resolve().parent / "hooks" / "pre-push").read_bytes()
-    subprocess.run(["git", "config", "--local", "--unset-all", "core.hooksPath"], capture_output=True)
-    target = Path(git("rev-parse", "--git-path", "hooks").strip()) / "pre-push"
+    # The place without core.hooksPath, looked at before anything is changed: when another hook is there, all stays as it is.
+    target = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()) / "hooks" / "pre-push"
     if target.exists() and b"release check" not in target.read_bytes():
         raise SystemExit(f"release check: {target} is another hook; nothing was changed")
+    subprocess.run(["git", "config", "--local", "--unset-all", "core.hooksPath"], capture_output=True)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(source)
     target.chmod(0o755)
