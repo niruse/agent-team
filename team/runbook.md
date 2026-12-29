@@ -16,6 +16,7 @@ report through the board.
    In doubt between two sizes, take the smaller and grow if it fails. **For anything that reaches
    production, the mandatory rules and an independent review always apply, whatever the size.** The
    steps below are written for the full route; a smaller task uses only the parts its route needs.
+   The size decides who builds; who must check it before it ships is in step 7.
 2. **Ask before, not after.** When the result depends on something only the operator knows (a
    relationship, taste, the audience, the purpose), ask one short question first. Never invent a
    personal fact.
@@ -42,26 +43,37 @@ report through the board.
    journeys by touch on a phone-sized screen and on desktop. The browser tests must have run in two
    engines, one of them WebKit, and the review report names them (rule 14).
 
-   What changed decides who else must check it before it ships:
+   **Who checks before it ships.** In a version, every checking role runs, each in its own field,
+   whatever changed:
 
-   | The change touches | Must be checked by |
+   - QA tester, code reviewers, usability tester, mobile tester, performance tester, accessibility and
+     privacy, translator;
+   - security defender, penetration tester, vulnerability researcher;
+   - documentation writer;
+   - legal advisor, when texts visitors read, personal data or licences changed.
+
+   Only a **small fix** may run with fewer. It is declared as one on its card, with the reason, and it
+   may not add a feature, a dependency or a route; if it does, it is a version. The QA tester always
+   runs, and this table adds the rest:
+
+   | The small fix touches | Must also be checked by |
    |---|---|
    | Text or language | Translator |
    | Anything seen or used on a phone | Mobile tester |
    | Screens or personal data | Accessibility and privacy |
    | Input, sign-in or secrets | Security defender |
 
-   A change that touches several gets all of them. Every release is also checked on a made-up board
+   A small fix that touches several gets all of them. Every release, small or not, is also checked on a made-up board
    shaped like a real one, not only on the demo (rule 19).
 
    **This is an obligation of the manager, not a list to choose from:**
 
-   - When the task is planned (step 4), the manager reads the table and **starts every role the change
-     needs**, without asking the operator and without waiting to be told.
+   - When the task is planned (step 4), the manager reads the lists above and **starts every role the
+     change needs**, without asking the operator and without waiting to be told.
    - Roles that shape the work (for example the architect and the designer) start at the beginning.
      Roles that check it start before the release.
    - The task's card names all of them from the first minute.
-   - A small task gets the roles the table asks for, and no more.
+   - A small fix gets the QA tester and the roles the table asks for, and no more.
    - The report names each role that ran and what it ran on. A role that was not run is written down
      as "not checked" (rule 16), never assumed. If the QA tester did the check in its place, the
      report says so, and the role still counts as not run.

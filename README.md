@@ -411,7 +411,8 @@ in that file.
 **How a task is sized.** A small one (a short text, a one-line change) gets one agent and one draft. A
 medium one (a feature or a fix) gets a builder and a tester. A large one (a new project, a change of
 structure) gets the full route, with an architect, a designer and security. Whatever the size,
-anything that reaches production passes the rules and an independent review. The steps are in
+anything that reaches production passes the rules and an independent review, and in a new version every
+checking role runs in its own field. The steps are in
 [team/runbook.md](team/runbook.md).
 
 **The mandatory rules.** Each has a yes/no check and a checker; only the operator changes them. In full:
