@@ -235,6 +235,7 @@
       el("p", "card__doing", {}, el("bdi")),
       el("p", "card__meta", {},
         el("span", "meta__state"),
+        el("span", "meta__computer"),
         el("span", "meta__dept", {}, el("bdi")),
         el("span", "meta__task", {}, el("span", "pre"), el("bdi", "", { dir: "ltr" }), el("span", "post")),
         el("time", "meta__time"),
@@ -255,6 +256,7 @@
     setSaid($(".card__doing bdi", card), doing); show($(".card__doing", card), doing);
     show($(".card__meta", card), !invalid);
     setText($(".meta__state", card), plain ? t("state_" + state) : ""); show($(".meta__state", card), plain);
+    setText($(".meta__computer", card), a.computer ? t("computer_" + a.computer) : ""); show($(".meta__computer", card), a.computer);
     setSaid($(".meta__dept bdi", card), a.dept || ""); show($(".meta__dept", card), a.dept);
     var task = around(t("agent_task"), "id");
     setText($(".meta__task .pre", card), task[0]); setText($(".meta__task bdi", card), a.task || "");

@@ -137,6 +137,7 @@ def _agent(s: dict, key: str, a: dict, now: datetime) -> dict:
         "state_text": s[f"state_{state}"] if plain else "",
         "title": a.get("role") or a["id"],
         "doing": "" if invalid or state == "off" else (a.get("doing") or ""),
+        "computer": s[f"computer_{a['computer']}"] if a.get("computer") and not invalid else "",
         "dept": a.get("dept") or "", "task": a.get("task") or "",
         "updated": a.get("updated") or "", "updated_rel": rel(s, updated, now),
         "updated_abs": absolute(s, updated), "quiet": quiet, "fault": _fault(s, a), "capped": False,

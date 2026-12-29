@@ -156,7 +156,7 @@ def test_c3_agent_state_is_plain_text_first_in_the_meta_line():
     assert states["tester"]["hidden"] and states["tester"]["text"] == ""      # blocked: the badge says it, once
     meta = p.find("p", cls="card__meta")[0]
     assert meta["text"].startswith(he("state_working"))
-    assert '.meta__state::after, .meta__dept::after, .meta__task::after { content: " · "; font-weight: 400; }' in CSS
+    assert '.meta__state::after, .meta__computer::after, .meta__dept::after, .meta__task::after { content: " · "; font-weight: 400; }' in CSS
 
 
 def test_c4_task_status_is_a_plain_first_fact_followed_by_the_deadline():
@@ -272,7 +272,7 @@ def test_demo_banner():
 def test_sorting_agents_and_tasks():
     p = page()
     states = [e["attrs"]["data-state"] for e in p.find("li", cls="agent")]
-    assert states == ["working"] * 8 + ["blocked"] + ["meeting"] * 3 + ["idle"] * (DEMO_AGENTS - 12)
+    assert states == ["working"] * 8 + ["blocked"] + ["meeting"] * 3 + ["idle"] * (DEMO_AGENTS - 13) + ["off"]
     # overdue first, then blocked, doing, review, todo, done
     assert [e["attrs"]["data-id"] for e in p.find("li", cls="task")] == [
         "T-103", "T-104", "T-102", "T-109", "T-105", "T-110", "T-111", "T-106", "T-108", "T-107", "T-101"]

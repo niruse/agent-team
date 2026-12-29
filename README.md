@@ -50,7 +50,7 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
   "refresh_seconds": 10,
   "agents": [{"id": "developer", "role": "...", "dept": "...", "state": "working", "task": "T-002",
               "doing": "...", "updated": "2026-12-29T06:40:00+02:00", "rank": "worker", "tokens": 200507,
-              "actions": 18, "returns": 2, "lessons": ["..."], "invalid": false, "faults": [], "dept_key": "02 build"}],
+              "actions": 18, "returns": 2, "lessons": ["..."], "invalid": false, "faults": [], "dept_key": "02 build", "computer": ""}],
   "tasks": [{"id": "T-002", "title": "...", "status": "doing", "owner": "developer", "owner_name": "...", "reviewer": "tester", "reviewer_name": "...",
              "estimate_min": 30, "deadline": "...", "started": "...", "finished": null, "actual_min": null,
              "doing": "...", "updated": "...", "overdue": false, "late_min": 0, "invalid": false, "faults": []}],
@@ -221,7 +221,7 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `FEATURE_OFFICE` | `on` | Feature flag. `off`: `/office` answers 404 and the list page has no link to it. The office also needs `FEATURE_AGENTS`. |
 | `FEATURE_LANG_SWITCH` | `on` | Feature flag. `off`: every page is in `DEFAULT_LANG`, there is no switch, `/lang` answers 404, and the cookie and `?lang=` are ignored. |
 | `DEFAULT_LANG` | `en` | The language before a visitor chooses one: `en` or `he`. |
-| `COMPUTER_ROLES` | empty | The roles that may use somebody's own computer or phone: a comma-separated list of role ids. Empty: none of them. The manager follows it when starting a role. Which roles these are, and what works without them, is under "Roles that need your computer". |
+| `COMPUTER_ROLES` | empty | The roles that may use somebody's own computer or phone: a comma-separated list of role ids. Empty: none of them. The manager follows it when starting a role, and the board shows it. A name that is not such a role is an error in the log and is ignored. Which roles these are, and what works without them, is under "Roles that need your computer". |
 | `PYTHON_VERSION` | set in `render.yaml` | Read by Render only, to pick the Python version. The app does not read it. |
 
 Flags accept `on/off`, `true/false`, `yes/no`, `1/0`. A bad value in any variable never stops the
@@ -458,6 +458,11 @@ empty by default, for example `COMPUTER_ROLES=video-maker,mobile-tester`.
 | `accessibility-and-privacy` | For part of the work | A Windows computer (real high contrast, a screen reader) and a real phone with its screen reader | Every other line of its checklist; lines A17 and A18 are written as emulated or "not checked" |
 | `reverse-engineer` | For part of the work | The device itself, and a computer near it with Bluetooth or on the same network, to record what it sends | Reading files, apps and recordings that were already made |
 | `storage-specialist` | For part of the work | Access to the machine that holds the disks, for local disks and network storage | Cloud storage, plans, and the design of backups |
+
+On the board: a role that needs a computer for all its work and is not in the list is shown as "Off", with
+"Needs a computer, switched off", whatever its board file says, and is never counted as working. A role in
+the list has a small "Needs a computer" beside its state. A role that needs one only for a part of its work
+is never shown as off because of that. In the API it is `computer`: `"on"`, `"off"` or `""`.
 
 No other role may quietly depend on a computer: a task that turns out to need one stops and says so (rule
 21 in [team/rules.md](team/rules.md)).

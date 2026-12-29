@@ -78,6 +78,13 @@ SHORT_IDS: dict[str, tuple[str, Text]] = {
     "writer": ("support", ("Writer", "כותב תיעוד")),
 }
 KNOWN = {**ROLES, **SHORT_IDS}
+# The roles that need somebody's own computer or phone: "all" of their work, or a "part" of it (the README's table
+# "Roles that need your computer"; tests/test_computer_roles.py compares the two). COMPUTER_ROLES switches them on.
+COMPUTER: dict[str, str] = {
+    "video-maker": "all",
+    **dict.fromkeys(("manager", "mobile-developer", "mobile-tester", "performance-tester", "accessibility-and-privacy",
+                     "reverse-engineer", "storage-specialist"), "part"),
+}
 _DEPARTMENT_OF = {name.casefold(): key for key, pair in DEPARTMENTS.items() for name in (key, *pair)}
 _RENAMED = {old.casefold(): new for key, pairs in FORMER.items() for pair in pairs for old, new in zip(pair, DEPARTMENTS[key])}
 
@@ -118,6 +125,16 @@ def spoken(agent: dict, lang: str) -> dict:
     out["dept"] = _name(agent, "dept", lang, DEPARTMENTS[key] if key else None)
     out["dept_key"] = f"{list(DEPARTMENTS).index(key):02d} {key}" if key else (f"99 {written[0]}" if written else "")
     return out
+
+
+def with_computer(agent: dict, switched_on: tuple[str, ...]) -> dict:
+    """`computer`: "on" for a role named in COMPUTER_ROLES, "off" for one that cannot work without a computer and is
+    not named, else "". Such a role is off whatever its board file says. A role that needs a computer for a part of its
+    work is never off for that: only the part waits."""
+    needs = "" if agent.get("invalid") else COMPUTER.get(agent["id"], "")
+    if needs and agent["id"] in switched_on:
+        return {**agent, "computer": "on"}
+    return {**agent, "state": "off", "computer": "off"} if needs == "all" else {**agent, "computer": ""}
 
 
 def with_names(task: dict, agents: list[dict], lang: str) -> dict:

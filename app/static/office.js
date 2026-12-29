@@ -384,6 +384,7 @@ function drawPanel(nowMs) {
     const meta = [], task = taskOf(p);
     if (!p.invalid) {
       if (p.state !== "blocked") { meta.push([stateWord(p)]); }
+      if (p.computer) { meta.push([t("computer_" + p.computer)]); }
       if (p.task) { meta.push([...around(t("agent_task"), "id"), p.task]); }
       if (task && !isNaN(parse(task.deadline))) { meta.push([t("label_deadline") + " ", "", "", clock(parse(task.deadline), nowMs)]); }
     }
@@ -416,7 +417,7 @@ function drawCard(nowMs) {
   const doing = p.invalid || p.state === "off" ? "" : (p.doing || "");
   setSaid($(".card__doing bdi", card), doing); show($(".card__doing", card), doing);
   const meta = $(".card__meta", card), updated = parse(p.updated);
-  const bits = p.invalid ? [] : [p.state === "blocked" ? "" : stateWord(p), t(p.rank === "manager" ? "rank_manager" : "rank_worker"), p.dept || "", rel(updated, nowMs),
+  const bits = p.invalid ? [] : [p.state === "blocked" ? "" : stateWord(p), p.computer ? t("computer_" + p.computer) : "", t(p.rank === "manager" ? "rank_manager" : "rank_worker"), p.dept || "", rel(updated, nowMs),
     (p.state === "working" && !isNaN(updated) && nowMs - updated > QUIET_MS) ? t("agent_quiet") : ""].filter(Boolean);
   if (meta.getAttribute("data-text") !== bits.join("|")) {
     meta.setAttribute("data-text", bits.join("|"));

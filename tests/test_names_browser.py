@@ -208,3 +208,20 @@ def test_a_mixed_text_is_laid_out_by_most_of_its_letters_everywhere(opened):
     assert len(card) >= 4 and set(card) == {"rtl"}
     assert len(lines) >= 3 and set(lines) == {"ltr" if opened == "en" else "rtl"}
     assert len(first) >= 4 and first == later and set(first) == {"rtl"} and clean(result) == []
+
+
+def test_a_role_that_waits_for_a_computer_is_off_with_the_reason_on_both_pages(opened):
+    """Rule 21. The scripts draw the same as the server's first page."""
+    from app import strings
+    from tests.conftest import agent_file
+    from tests.test_browser import iso
+    why = strings.t("computer_off", opened)
+    board = {"agents": [agent_file(name="video-maker", state="working", task=None, updated=iso(-60)), agent_file(name="developer", task=None, updated=iso(-60))], "tasks": []}
+    marks = "[...document.querySelectorAll('.agent')].map((e) => [e.dataset.id, e.dataset.state, e.querySelector('.meta__computer').textContent, e.querySelector('.meta__computer').checkVisibility()])"
+    with Office(**board) as office:
+        result = office.run([{"goto": "/office", "snap": "office"}, {"probe": "(() => { window.location.hash = '#a-video-maker'; })()", "wait": 900}, {"probe": CARD},
+                             {"probe": f"(() => {{ window.location.href = '/?lang={opened}'; }})()", "wait": 1500}, {"probe": marks}, {"waitPoll": True}, {"probe": marks}])
+    assert [f["id"] for f in result["snaps"]["office"]["figures"]] == ["developer"]
+    _, card, _, first, later = result["probes"]
+    assert card[1:3] == [strings.t("state_off", opened), why]
+    assert first == later == [["developer", "working", "", False], ["video-maker", "off", why, True]] and clean(result) == []

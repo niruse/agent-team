@@ -39,7 +39,7 @@ def test_most_of_the_demo_team_is_on_a_break_and_some_of_every_other_state_is_th
     data = board()
     states = Counter(a["state"] for a in data["agents"])
     assert (states["working"], states["blocked"], states["meeting"]) == (8, 1, 3)
-    assert states["idle"] == len(ROLES) - 12
+    assert states["idle"] == len(ROLES) - 13 and [a["id"] for a in data["agents"] if a["state"] == "off"] == ["video-maker"]       # rule 21
     assert [t["id"] for t in data["tasks"] if t["overdue"]] == ["T-103"]
 
 
@@ -50,7 +50,7 @@ def test_the_demo_tasks_fit_the_demo_people():
     for task in tasks.values():
         assert task["owner"] in people and task["reviewer"] in people and task["owner"] != task["reviewer"], task["id"]
     for agent in people.values():
-        if agent["state"] == "idle":
+        if agent["state"] in ("idle", "off"):
             assert not agent["task"] and not agent["doing"], agent["id"]
             continue
         task = tasks[agent["task"]]
