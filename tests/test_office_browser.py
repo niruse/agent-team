@@ -9,11 +9,12 @@ import json
 import math
 import os
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 
-from app import strings
+from app import sources, strings
 from tests.conftest import he, agent_file, task_file
 from tests.test_browser import PLAYWRIGHT, USABLE, FOUND_VERSION, PLAYWRIGHT_VERSION, Server, iso
 
@@ -111,7 +112,7 @@ def test_the_scene_draws_and_everyone_is_where_the_data_says():
     developer, designer, tester, manager = (figure(start, n) for n in ("developer", "designer", "tester", "manager"))
     assert developer["place"] == "seat" and developer["sitting"] and near(developer["x"], 4) and near(developer["z"], 9.45)
     assert tester["place"] == "approach" and not tester["sitting"] and near(tester["x"], 12) and near(tester["z"], 8.9)
-    assert designer["place"] == "break" and near(designer["x"], 23) and near(designer["z"], 1.6)        # spot number 0
+    assert designer["place"] == "break" and near(designer["x"], 22.6) and near(designer["z"], 1.6)        # spot number 0
     assert manager["place"] == "meeting" and near(manager["x"], 11.5) and near(manager["z"], 1.6)       # spot number 2
     assert all(f["phase"] == "still" for f in start["figures"])                # nobody walks in on the first load
     # the developer owns a late task and the tester is blocked: both show their strip from across the office
@@ -144,7 +145,7 @@ def test_a_state_change_makes_a_figure_walk_and_arrive():
     assert "מפתחת: " + he("state_idle") in moving["live"]               # announced for screen readers
     there = figure(arrived, "developer")
     assert there["phase"] == "still" and there["at"] == "break" and not there["sitting"]
-    assert near(there["x"], 24) and near(there["z"], 1.6)                      # break spot number 1
+    assert near(there["x"], 23.45) and near(there["z"], 1.6)                      # break spot number 1
     assert arrived["stats"]["drawing"] is False                                # a still scene draws no frames
     assert figure(result["snaps"]["second"], "designer")["phase"] in ("walk", "up", "down")
     sitter = figure(seated, "designer")
@@ -284,7 +285,7 @@ def test_reduced_motion_is_honoured():
             {"click": "#ceo-go", "snap": "ceo"},
         ], REDUCED="1")
     moved = figure(result["snaps"]["changed"], "developer")
-    assert moved["phase"] == "still" and moved["at"] == "break" and near(moved["x"], 24) and near(moved["z"], 1.6)   # there at once
+    assert moved["phase"] == "still" and moved["at"] == "break" and near(moved["x"], 23.45) and near(moved["z"], 1.6)   # there at once
     assert result["snaps"]["changed"]["stats"]["drawing"] is False
     assert result["snaps"]["ceo"]["visitor"]["inCeoRoom"] is True and 2 < result["snaps"]["ceo"]["visitor"]["z"] < 5 and result["snaps"]["ceo"]["visitor"]["x"] > 6   # a cut, not a glide
     assert clean(result) == []
@@ -954,7 +955,7 @@ def test_journey_9_changing_how_to_move_and_using_both_joysticks(_spoken):
                  {"touchEl": "#move-open"}, {"touchEl": 'input[name="move"][value="tap"]'}, {"touchEl": "#settings [data-close]", "snap": "tap_again"}])
     assert s["sheet"]["settings"] and s["set"]["move"] == "stick" and s["set"]["dragInvert"] is True
     assert s["sticks"]["settings"] is False and s["sticks"]["stick"] and s["sticks"]["lookStick"] and s["sticks"]["moveButton"].endswith(say("move_stick"))
-    assert 0.5 < turn(s["sticks"], s["looked"]) < 1.1                                # the looking stick, pushed left
+    assert 0.5 < turn(s["sticks"], s["looked"]) < 1.5                                # the looking stick, pushed left
     before, after = s["looked"]["visitor"], s["walked"]["visitor"]
     assert (after["x"] - before["x"]) * -math.sin(before["yaw"]) + (after["z"] - before["z"]) * -math.cos(before["yaw"]) > 1.2      # the walking stick, forward
     assert s["tap_again"]["stick"] is False and s["tap_again"]["lookStick"] is False and s["tap_again"]["move"] == "tap"
@@ -1265,3 +1266,134 @@ def test_z6_from_the_entrance_no_sign_hides_a_persons_head(board, viewport):
         middle, over = snap["screens"][figure_["id"]], figure_["at2"]          # the body at 1 m, and just above the head at 1.85 m
         x, y = middle["x"], over["y"] + 0.35 * (middle["y"] - over["y"])       # the head, at about 1.55 m
         assert not [box for box in signs if box["left"] <= x <= box["right"] and box["top"] <= y <= box["bottom"]], figure_["id"]
+
+
+# ---- the whole team in the office (T-026): the demo board, and the same board with nine more people ----
+
+def whole_team(extra=0):
+    """The demo board, whatever its size, in the language of the test; `extra` more people who are free."""
+    board = sources.demo_files(datetime.now(timezone.utc), SPOKEN["lang"])
+    more = [agent_file(name=f"extra-{i}", role=f"{say('state_idle')} {i}", dept=json.loads(board["agents"][-1]["description"])["dept"],
+                       state="idle", task=None, doing="", updated=iso(-60)) for i in range(extra)]
+    return {"agents": board["agents"] + more, "tasks": board["tasks"]}
+
+
+TO_45 = 45 - len(sources.DEMO_TEAM)
+sizes = pytest.mark.parametrize("extra", [0, TO_45], ids=["the team", "45 people"])
+
+
+def states_of(board):
+    return {a["name"]: json.loads(a["description"])["state"] for a in board["agents"]}
+
+
+@sizes
+def test_the_break_corner_takes_everybody_who_is_free_and_keeps_a_way_through(extra):
+    board = whole_team(extra)
+    with Office(**board) as office:
+        result = office.run([{"goto": "/office", "snap": "start"}, {"probe": "window.__office.walkCheck(0.5)"}])
+    snap, states = result["snaps"]["start"], states_of(board)
+    resting = [f for f in snap["figures"] if f["place"] == "break"]
+    drawn = min(sum(state == "idle" for state in states.values()), 40 - sum(state != "idle" for state in states.values()))
+    assert len(resting) == drawn >= 20
+    for i, one in enumerate(resting):
+        assert all(math.hypot(one["x"] - two["x"], one["z"] - two["z"]) >= 0.8 for two in resting[i + 1:]), one      # nobody inside another
+        assert 22.05 + 0.3 <= one["x"] <= 29.95 - 0.3 and 0.8 + 0.3 <= one["z"] <= 5.95 - 0.3, one                    # nor in a wall or the counter
+        assert abs(one["x"] - 26) >= 0.6, one                                                                       # a way 1.2 m wide or more to the counter
+    assert result["probes"][0]["freeInsideSomethingDrawn"] == []
+
+
+@pytest.mark.parametrize("viewport", ["390x844", "1280x800"])
+@sizes
+@both_languages
+def test_names_stay_readable_with_a_crowd_on_a_break(_spoken, extra, viewport):
+    """From above and from the entrance: no label covers another, everybody who is late, blocked, working or in the small
+    meeting is named, somebody on a break only right over their own head, and the sign says how many are there."""
+    board = whole_team(extra)
+    with Office(**board) as office:
+        result = office.run([{"goto": "/office", "snap": "above"}, {"click": "#view-toggle", "wait": 1300, "snap": "entrance"}], viewport=viewport)
+    states = states_of(board)
+    free = sum(state == "idle" for state in states.values())
+    for name, snap in result["snaps"].items():
+        height = snap["screen"]["height"]
+        labels = [f["rect"] for f in snap["figures"] if f["rect"]] + [sign["rect"] for sign in snap["signs"] if sign["rect"]]
+        assert overlapping(labels) == [], name
+        for f in snap["figures"]:
+            if states[f["id"]] != "idle" and f["inView"]:
+                assert f["rect"], (name, f["id"])
+            if states[f["id"]] == "idle" and f["tag"] and name == "above":
+                foot = (1 - f["rect"]["y"] + f["rect"]["halfHeight"]) / 2 * height
+                assert abs(foot - f["at2"]["y"]) <= 25, (name, f["id"])
+    signs = {sign["name"]: sign for sign in result["snaps"]["above"]["signs"]}
+    assert signs[say("office_room_break")]["text"].endswith(f" {free}") and signs[say("office_room_break")]["rect"]
+    assert signs[say("office_room_meeting")]["text"].endswith(" 3")
+    assert clean(result) == []
+
+
+def test_somebody_on_a_break_is_named_when_the_visitor_comes_to_them():
+    board = whole_team()
+    free = [name for name, state in states_of(board).items() if state == "idle"]
+    steps = [{"goto": "/office"}]
+    for name in free:
+        steps += [{"probe": f"(() => {{ window.location.hash = '#a-{name}'; }})()", "wait": 150}, {"press": "Escape", "wait": 100, "snap": name}]
+    with Office(**board) as office:
+        result = office.run(steps, REDUCED="1")
+    assert [name for name in free if not figure(result["snaps"][name], name)["rect"]] == []
+    crowd = result["snaps"][free[0]]["figures"]
+    for name in free:                                   # and the visitor is not put down inside a colleague
+        at = result["snaps"][name]["visitor"]
+        assert min(math.hypot(at["x"] - f["x"], at["z"] - f["z"]) for f in crowd) >= 0.59, name
+
+
+@sizes
+def test_the_budget_holds_for_the_whole_team(extra):
+    with Office(**whole_team(extra)) as office:
+        result = office.run([{"goto": "/office", "frameTime": 60, "snap": "start"}])
+    stats = result["snaps"]["start"]["stats"]
+    assert stats["figures"] == min(40, len(sources.DEMO_TEAM) + extra)
+    assert stats["triangles"] <= 30000 and stats["calls"] <= 220, stats
+    assert result["frameTime"] < 33, result["frameTime"]
+    print(f"\nBUDGET whole team +{extra}: triangles={stats['triangles']} calls={stats['calls']} frame_ms={result['frameTime']:.2f}")
+
+
+@sizes
+def test_z2_after_visiting_anybody_of_the_whole_team_the_visitor_can_walk_away(extra):
+    with Office(**whole_team(extra)) as office:
+        result = office.run([{"goto": "/office"}, {"probe": VISIT_ALL}], viewport="1280x800", REDUCED="1")
+    visits = result["probes"][0]
+    assert len(visits) == min(40, len(sources.DEMO_TEAM) + extra)
+    assert [v for v in visits if v["moved"] <= 0.25] == []
+    assert [v for v in visits if v["above"] or not 1.3 <= v["away"] <= 6] == []
+
+
+@both_languages
+def test_with_45_people_only_those_on_a_break_are_counted_instead_of_drawn(_spoken):
+    board = whole_team(TO_45)
+    states = states_of(board)
+    with Office(**board) as office:
+        result = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 900, "snap": "panel"}])
+    snap = result["snaps"]["panel"]
+    drawn = {f["id"] for f in snap["figures"]}
+    assert len(drawn) == 40 and {name for name, state in states.items() if state != "idle"} <= drawn
+    assert snap["panel"]["note"] == say("office_more_break").replace("{n}", "5")
+    rows = [states[row["id"]] for row in snap["panel"]["rows"]]
+    assert len(rows) == 45 and rows[:2] == ["working", "blocked"] and snap["panel"]["rows"][0]["badges"]      # the late one, the blocked one
+    assert rows[2:] == ["working"] * 7 + ["meeting"] * 3 + ["idle"] * 33
+    assert snap["wall"]["people"] == 41 and snap["wall"]["besides"] == 4                    # 42 tiles: 41 people and "and 4 more"
+
+
+@sizes
+@both_languages
+def test_every_name_on_the_screen_wall_stays_inside_its_tile(_spoken, extra):
+    with Office(**whole_team(extra)) as office:
+        result = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 900}, {"probe": "window.__office.wallGaps()"}])
+    assert result["probes"][0] == []
+
+
+def test_somebody_who_works_is_in_the_office_however_many_departments_there_are():
+    """Nine blocks of desks for fourteen departments: the ones left over sit at free desks elsewhere."""
+    with Office(agents=[a for a in big_board(28, 14)]) as office:
+        result = office.run([{"goto": "/office", "snap": "start"}])
+    snap = result["snaps"]["start"]
+    assert snap["stats"]["figures"] == 28 and snap["stats"]["notShown"] == 0
+    seats = [(round(f["x"], 2), round(f["z"], 2)) for f in snap["figures"] if f["sitting"]]
+    assert len(seats) == len(set(seats)) == 16

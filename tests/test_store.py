@@ -4,7 +4,7 @@ from app.config import Settings
 from app.drive import DriveError
 from app.sources import DemoSource
 from app.store import BoardStore
-from tests.conftest import Clock, FakeDrive, agent_file, live_settings, task_file
+from tests.conftest import DEMO_AGENTS, DEMO_TASKS, Clock, FakeDrive, agent_file, live_settings, task_file
 
 
 def make(settings=None, drive=None):
@@ -126,11 +126,11 @@ def test_demo_mode_without_a_key():
     store = BoardStore(Settings(), source=DemoSource(now=clock.now), monotonic=clock.monotonic, now=clock.now)
     snap = store.snapshot()
     assert snap["mode"] == "demo" and snap["stale"] is False and snap["problems"] == []
-    assert [a["id"] for a in snap["agents"]] == ["manager", "designer", "developer", "tester"]
-    assert [t["id"] for t in snap["tasks"]] == ["T-101", "T-102", "T-103", "T-104"]
+    assert [a["id"] for a in snap["agents"]][0] == "manager" and len(snap["agents"]) == DEMO_AGENTS
+    assert [t["id"] for t in snap["tasks"]] == [f"T-{n}" for n in range(101, 101 + DEMO_TASKS)]
     assert not any(i["invalid"] for i in snap["agents"] + snap["tasks"])
     overdue = {t["id"]: (t["overdue"], t["late_min"]) for t in snap["tasks"]}
-    assert overdue == {"T-101": (False, 0), "T-102": (False, 0), "T-103": (True, 7), "T-104": (False, 0)}
+    assert overdue == {f"T-{n}": (n == 103, 7 if n == 103 else 0) for n in range(101, 101 + DEMO_TASKS)}
 
 
 def test_feature_flags_in_the_snapshot():

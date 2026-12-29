@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 import uvicorn
 
-from app import strings
+from app import sources, strings
 from app.main import create_app
 from app.store import BoardStore
 from tests.conftest import he, FakeDrive, agent_file, live_settings, task_file
@@ -222,6 +222,22 @@ def test_auto_refresh_off_and_the_done_cap_in_chromium():
     assert not any(t["hidden"] for t in everything["tasks"]) and everything["doneMore"] == ""
     assert everything["tasks"][5]["focused"]                                   # focus moved to the first newly shown card
     assert manual["apiCalls"] == 1 and not any(t["hidden"] for t in manual["tasks"])   # the choice survives a refresh
+    assert result["console"] == [] and result["failed"] == []
+
+
+def test_the_whole_team_on_a_phone_leaves_the_tasks_within_reach():
+    """The list page with the demo board: everybody who does something, three of those who are free, a button for the rest."""
+    board = sources.demo_files(datetime.now(timezone.utc), "he")
+    with Server(feature_auto_refresh=False) as server:
+        server.source.agents, server.source.tasks = board["agents"], board["tasks"]
+        result = server.run([{"goto": "/", "snap": "start"}, {"click": "#idle-more", "snap": "all"}, {"click": "#refresh-now", "wait": 800, "snap": "later"}])
+    start, everybody, later = (result["snaps"][k] for k in ("start", "all", "later"))
+    free = len(sources.DEMO_TEAM) - 12
+    assert len(start["agentsShown"]) == 12 + 3 and start["idleMore"] == f"עוד {free - 3} פנויים"
+    assert start["tasksTop"] < 3 * 844 and start["sideways"] <= 0                # three screens of a phone, not eight
+    assert len(everybody["agentsShown"]) == len(sources.DEMO_TEAM) and everybody["idleMore"] == ""
+    assert everybody["focusedAgent"] == everybody["agents"][15]                  # the keyboard goes on from the first new card
+    assert len(later["agentsShown"]) == len(sources.DEMO_TEAM)                   # the choice survives a refresh
     assert result["console"] == [] and result["failed"] == []
 
 

@@ -7,7 +7,7 @@ from app import drive, sources
 from app.config import load_settings
 from app.sources import DemoSource, SourceError, make_source
 from app.store import BoardStore
-from tests.conftest import ACCOUNT, FOLDER_ID, Clock, live_settings, make_client
+from tests.conftest import DEMO_AGENTS, DEMO_TASKS, ACCOUNT, FOLDER_ID, Clock, live_settings, make_client
 
 DRIVE_ENV = {"GOOGLE_SERVICE_ACCOUNT_JSON": json.dumps(ACCOUNT), "BOARD_FOLDER_ID": FOLDER_ID}
 
@@ -42,14 +42,14 @@ def test_demo_source_drops_the_key_and_never_constructs_the_drive_code(monkeypat
     assert isinstance(make_source(settings), DemoSource)
     client = make_client(settings)                       # the store builds its own source from the settings
     data = client.get("/api/board").json()
-    assert data["mode"] == "demo" and len(data["agents"]) == 4
+    assert data["mode"] == "demo" and len(data["agents"]) == DEMO_AGENTS
     assert client.get("/").status_code == 200
 
 
 def test_demo_data_is_made_up_and_self_contained():
     text = json.dumps(DemoSource().read(), ensure_ascii=False)
     assert "id\"" not in text.replace('"description"', "")   # records carry names and descriptions only
-    assert DemoSource().read(agents=False)["agents"] == [] and len(DemoSource().read(agents=False)["tasks"]) == 4
+    assert DemoSource().read(agents=False)["agents"] == [] and len(DemoSource().read(agents=False)["tasks"]) == DEMO_TASKS
 
 
 def test_drive_source_is_built_only_when_chosen_and_fails_softly():

@@ -56,7 +56,7 @@
 <p class="empty"{% if view.agents %} hidden{% endif %}>{{ s.empty_agents }}</p>
 <ul class="list" id="agents-list">
 {% for a in view.agents %}
-<li class="card agent" data-id="{{ a.key }}" data-state="{{ a.state }}"{% if a.invalid %} data-invalid="true"{% endif %}>
+<li class="card agent" data-id="{{ a.key }}" data-state="{{ a.state }}"{% if a.invalid %} data-invalid="true"{% endif %}{% if a.capped %} hidden{% endif %}>
 <div class="card__head"><h3 class="card__title"><bdi>{{ a.title }}</bdi></h3><span class="badges">{{ badge(a.badge_kind, a.badge_text) }}</span></div>
 <p class="card__doing" dir="auto"{% if not a.doing %} hidden{% endif %}>{{ a.doing }}</p>
 <p class="card__meta"{% if a.invalid %} hidden{% endif %}><span class="meta__state"{% if not a.state_text %} hidden{% endif %}>{{ a.state_text }}</span><span class="meta__dept" dir="auto"{% if not a.dept %} hidden{% endif %}>{{ a.dept }}</span><span class="meta__task"{% if not a.task %} hidden{% endif %}><span class="pre">{{ view.agent_task.pre }}</span><bdi dir="ltr">{{ a.task }}</bdi><span class="post">{{ view.agent_task.post }}</span></span><time class="meta__time" datetime="{{ a.updated }}" title="{{ a.updated_abs }}">{{ a.updated_rel }}</time><span class="meta__quiet"{% if not a.quiet %} hidden{% endif %}>{{ s.agent_quiet }}</span></p>
@@ -64,6 +64,7 @@
 </li>
 {% endfor %}
 </ul>
+<button class="btn" id="idle-more" type="button"{% if not view.idle_more %} hidden{% endif %}>{{ view.idle_more }}</button>
 </section>
 {% endif %}
 {% if features.tasks %}

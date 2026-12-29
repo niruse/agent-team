@@ -33,7 +33,7 @@
   var TASK_ORDER = ["blocked", "doing", "review", "todo"];
   var QUIET_MS = 30 * 60 * 1000;
   var MAX_INTERVAL_MS = 5 * 60 * 1000;
-  var DONE_SHOWN = 5;
+  var DONE_SHOWN = 5, IDLE_SHOWN = 3;
   var PAUSE_KEY = "board-refresh-paused";
 
   var features = board.features;
@@ -41,7 +41,7 @@
   var interval = baseInterval;
   var receivedAt = performance.now();
   var paused = false, stopped = false, slowed = false, busy = false, timer = null;
-  var showAllDone = false, focusKey = null, faultSeen = false, goodAnswer = false;
+  var showAllDone = false, showAllIdle = false, focusKey = null, faultSeen = false, goodAnswer = false;
   var shown = null; // what the last render showed, for the live region: {status: {id}, late: {id}, stale}
   try { paused = window.localStorage.getItem(PAUSE_KEY) === "1"; } catch (error) { paused = false; }
 
@@ -213,11 +213,12 @@
         el("span", "meta__quiet")),
       newFault());
   }
-  function patchAgent(card, a, nowMs) {
+  function patchAgent(card, a, nowMs, capped) {
     var invalid = Boolean(a.invalid), state = invalid ? "" : (a.state || "");
     var updated = parse(a.updated);
     var plain = state === "working" || state === "meeting" || state === "idle" || state === "off";
     setAttr(card, "data-state", state);
+    show(card, !capped);
     setAttr(card, "data-invalid", invalid ? "true" : null);
     setText($(".card__title bdi", card), invalid ? a.id : (a.role || a.id));
     setBadge(card, invalid ? "invalid" : (state === "blocked" ? "blocked" : ""),
@@ -417,7 +418,17 @@
     show($("section.tasks"), features.tasks && !emptyAll);
     show($("section.agents .empty"), !agents.length);
     show($("section.tasks .empty"), !tasks.length);
-    patchList($("#agents-list"), agents, newAgent, function (card, a) { patchAgent(card, a, nowMs); });
+    // employees who are free, beyond the first few, stay hidden until "show more" is pressed
+    var idleSeen = 0, hiddenIdle = 0, resting = {};
+    agents.forEach(function (pair) {
+      if (!pair[1].invalid && pair[1].state === "idle") {
+        idleSeen += 1;
+        if (idleSeen > IDLE_SHOWN && !showAllIdle) { resting[pair[0]] = true; hiddenIdle += 1; }
+      }
+    });
+    patchList($("#agents-list"), agents, newAgent, function (card, a) { patchAgent(card, a, nowMs, resting[card.getAttribute("data-id")]); });
+    var moreIdle = $("#idle-more");
+    setText(moreIdle, hiddenIdle ? countText("agents_more_idle", hiddenIdle) : ""); show(moreIdle, hiddenIdle > 0);
 
     // finished tasks beyond the first few stay hidden until "show more" is pressed
     var doneSeen = 0, hiddenDone = 0, capped = {};
@@ -433,8 +444,8 @@
     var more = $("#done-more");
     setText(more, hiddenDone ? countText("tasks_more_done", hiddenDone) : ""); show(more, hiddenDone > 0);
     if (focusKey) {
-      var target = Array.prototype.filter.call(document.querySelectorAll("#tasks-list > li"), function (card) {
-        return card.getAttribute("data-id") === focusKey;
+      var target = Array.prototype.filter.call(document.querySelectorAll(focusKey[0] + " > li"), function (card) {
+        return card.getAttribute("data-id") === focusKey[1];
       })[0];
       focusKey = null;
       if (target) { target.setAttribute("tabindex", "-1"); target.focus(); }
@@ -514,14 +525,17 @@
       load().then(schedule);
     });
   }
-  var more = $("#done-more");
-  if (more) {
-    more.addEventListener("click", function () {
-      var first = Array.prototype.filter.call(document.querySelectorAll("#tasks-list > li"), function (card) { return card.hidden; })[0];
-      showAllDone = true; focusKey = first ? first.getAttribute("data-id") : null;
+  // "Show more" under a list: everything is shown, and the keyboard goes on from the first card that was hidden.
+  function whenAsked(button, list, open) {
+    if (!button) { return; }
+    button.addEventListener("click", function () {
+      var first = Array.prototype.filter.call(document.querySelectorAll(list + " > li"), function (card) { return card.hidden; })[0];
+      open(); focusKey = first ? [list, first.getAttribute("data-id")] : null;
       render();
     });
   }
+  whenAsked($("#done-more"), "#tasks-list", function () { showAllDone = true; });
+  whenAsked($("#idle-more"), "#agents-list", function () { showAllIdle = true; });
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden && features.auto_refresh && !paused && !stopped) { tick(); }
   });

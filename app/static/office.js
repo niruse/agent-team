@@ -163,8 +163,15 @@ const EYE = 1.6;
 const START = { x: 15, y: EYE, z: 23, yaw: 0, pitch: -8 * Math.PI / 180 };
 const CEO_SPOT = { x: 4, y: EYE, z: 4.6, yaw: 0, pitch: 4 * Math.PI / 180 };
 const EXIT = { x: 15, z: 23.8 };
-const MAX_FIGURES = 40;
 const NORTH = Math.PI, SOUTH = 0;          // a figure's yaw: 0 faces south (+z), PI faces north
+const MAX_FIGURES = 40;
+const CROWD = 7;       // from this many people on, a room's sign speaks for those whose name tags do not fit
+// Where people stand in the two shared rooms: a person's place is its spot number, so it does not move
+// when others come and go. The break corner keeps a free way 1.7 m wide from its door to the counter.
+const SPOTS = {
+  break: Array.from({ length: 40 }, (_, n) => ({ x: [22.6, 23.45, 24.3, 25.15, 26.85, 27.7, 28.55, 29.4][n % 8], z: 1.6 + 0.9 * Math.floor(n / 8), face: SOUTH })),
+  meeting: Array.from({ length: 36 }, (_, n) => ({ x: 9.5 + (n % 12), z: 1.6 + 1.2 * Math.floor(n / 12), face: NORTH })),
+};
 
 function seatOf(cell, k) {
   const X = cell[0] * 10, Z = 8 + cell[1] * 5, col = k % 4, row = Math.floor(k / 4), x = X + 2 + 2 * col;
@@ -178,19 +185,29 @@ function layout(people) {
   const none = t("office_dept_none");
   const deptOf = (p) => p.dept || none;
   const names = [...new Set(readable.map(deptOf))].sort((a, b) => (a === none) - (b === none) || byCode(a, b));
-  const zones = [], desks = [], deskOf = {}, deptIndex = {};
+  const zones = [], desks = [], deskOf = {}, deptIndex = {}, homeless = new Set();
   names.forEach((name, index) => { deptIndex[name] = index % 9; });
-  let free = 0, unplaced = 0;
+  let free = 0;
   names.forEach((name) => {
     const members = readable.filter((p) => deptOf(p) === name).sort((a, b) => byCode(a.id, b.id));
     const need = Math.ceil(members.length / 8), mine = [];
     for (let i = 0; i < need && free < CELLS.length; i++) { mine.push(CELLS[free]); zones.push({ cell: CELLS[free], name }); free += 1; }
     members.forEach((p, index) => {
       const cell = mine[Math.floor(index / 8)];
-      if (!cell) { unplaced += p.state === "off" ? 0 : 1; return; }
+      if (!cell) { homeless.add(p.id); return; }
       const desk = { ...seatOf(cell, index % 8), id: p.id, lit: p.state === "working" };
       desks.push(desk); deskOf[p.id] = desk;
     });
+  });
+  // The nine blocks are full: whoever needs a desk now sits at any free one, or at the desk of somebody who is away from it.
+  const taken = new Set(desks.map((desk) => desk.x + "," + desk.seat));
+  const spare = zones.flatMap((zone) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => seatOf(zone.cell, k))).filter((seat) => !taken.has(seat.x + "," + seat.seat));
+  const away = people.filter((p) => deskOf[p.id] && ["idle", "meeting", "off"].includes(p.state)).reverse();
+  people.filter((p) => homeless.has(p.id) && !["idle", "meeting", "off"].includes(p.state)).forEach((p) => {
+    const lit = p.state === "working";
+    if (spare.length) { deskOf[p.id] = { ...spare.shift(), id: p.id, lit }; desks.push(deskOf[p.id]); return; }
+    const lender = away.shift();
+    if (lender) { deskOf[p.id] = Object.assign(deskOf[lender.id], { id: p.id, lit }); delete deskOf[lender.id]; }
   });
   const places = {};
   let waiting = 0, shown = 0;
@@ -199,25 +216,35 @@ function layout(people) {
     via: { x: desk.x, z: desk.approach }, anchor: { x: desk.x, z: desk.anchor },
   });
   const room = (kind, x, z, face) => ({ kind, x, z, face, sit: false, via: { x: DOORS[kind], z: 5.5 }, anchor: { x: DOORS[kind], z: 8 } });
-  // people are in trouble order, so when the cap bites the ones in trouble stay in the scene
-  people.forEach((p) => {
-    const desk = deskOf[p.id];
-    if (p.invalid || p.state === "off" || !desk) { return; }
-    if (shown >= MAX_FIGURES) { unplaced += 1; return; }
-    shown += 1;
-    const n = p.spot;
+  // People are in trouble order, so when the cap bites the ones left out are those on a break.
+  const present = people.filter((p) => !p.invalid && p.state !== "off");
+  const drawn = present.filter((p) => (["idle", "meeting"].includes(p.state) || !p.state || deskOf[p.id]) && (shown += 1) <= MAX_FIGURES);
+  // each to the spot of its own number; whoever has no such spot takes the first that nobody has
+  const spotOf = {};
+  [["idle", "break"], ["meeting", "meeting"]].forEach(([state, kind]) => {
+    const here = drawn.filter((p) => p.state === state), used = new Set();
+    here.forEach((p) => { if (p.spot < SPOTS[kind].length) { used.add(p.spot); spotOf[p.id] = SPOTS[kind][p.spot]; } });
+    here.forEach((p) => {
+      if (spotOf[p.id]) { return; }
+      const n = SPOTS[kind].findIndex((_, index) => !used.has(index));
+      if (n >= 0) { used.add(n); spotOf[p.id] = SPOTS[kind][n]; }
+    });
+  });
+  drawn.forEach((p) => {
+    const desk = deskOf[p.id], spot = spotOf[p.id];
     if (p.state === "working") { places[p.id] = own(desk, true); }
     else if (p.state === "blocked") { places[p.id] = own(desk, false); }
-    else if (p.state === "idle" && n < 35) { places[p.id] = room("break", 23 + (n % 7), 1.6 + 0.9 * Math.floor(n / 7), SOUTH); }
-    else if (p.state === "meeting" && n < 36) { places[p.id] = room("meeting", 9.5 + (n % 12), 1.6 + 1.2 * Math.floor(n / 12), NORTH); }
-    else if (!p.state && waiting < 8) {
+    else if (spot) { places[p.id] = room(p.state === "idle" ? "break" : "meeting", spot.x, spot.z, spot.face); }
+    else if (!p.state && (waiting < 8 || !desk)) {
       const x = 12.2 + 0.8 * waiting; waiting += 1;
       places[p.id] = { kind: "entrance", x, z: 22.4, face: NORTH, sit: false, via: { x, z: 22.4 }, anchor: { x, z: 23 } };
-    } else { places[p.id] = own(desk, false); }
+    } else if (desk) { places[p.id] = own(desk, false); }
   });
+  const left = present.filter((p) => !places[p.id]), count = (state) => present.filter((p) => p.state === state).length;
   const look = {};       // what each agent wears: its department's colour and emblem, and a jacket for a manager
   readable.forEach((p) => { look[p.id] = { dept: deptIndex[deptOf(p)], manager: p.rank === "manager" }; });
-  return { zones, desks, places, look, notShown: unplaced };
+  // `rooms`: everyone the board says is there, the ones beyond the cap included
+  return { zones, desks, places, look, notShown: left.length, notShownFree: left.length > 0 && left.every((p) => p.state === "idle"), rooms: { break: count("idle"), meeting: count("meeting") } };
 }
 // Straight segments on the aisles only (spec section 3): from a corner that knows its aisle anchor.
 function route(from, to) {
@@ -332,7 +359,7 @@ function drawPanel(nowMs) {
   const more = $("#panel-more");
   setText(more, off.length && !showOff ? countText("office_more_off", off.length) : ""); show(more, off.length && !showOff);
   const note = $(".panel__note");
-  setText(note, plan.notShown ? countText("office_not_shown", plan.notShown) : ""); show(note, plan.notShown > 0);
+  setText(note, plan.notShown ? countText(plan.notShownFree ? "office_more_break" : "office_not_shown", plan.notShown) : ""); show(note, plan.notShown > 0);
   show($("#panel-empty"), !model.people.length);
 }
 
@@ -751,6 +778,7 @@ function buildWorld(THREE) {
   let colors = {}, statics = null, furniture = null, wall = null, labels = [];
   let figures = new Map(), figureMaterial = null, geometries = null;
   let frame = 0, lastTime = 0, firstFrame = true, glide = null, glideEnded = -1e6, walkTo = null, remembered = null;
+  let guest = null;       // whom the visitor was just taken to, and where from: named before anybody else while standing there
   let lost = false, restored = 0;
   let viewWidth = 1, keyboardFocus = false, focusId = null, slowFrames = [], lastInfo = { triangles: 0, calls: 0, ms: 0 };
   const TEXT_FONT = () => getComputedStyle(document.documentElement).getPropertyValue("--font").trim() || "sans-serif";
@@ -807,7 +835,8 @@ function buildWorld(THREE) {
   }
   // A room's or a department's name on an upright sign that always faces the visitor, so it reads
   // from eye height and from above alike.
-  function sign(text, x, z) {
+  function sign(name, x, z, room) {
+    const people = room ? plan.rooms[room] : 0, text = people ? fill(fill(t("office_room_count"), "room", name), "n", people) : name;
     const { texture, ctx } = canvasTexture(512, 128);
     ctx.beginPath(); ctx.roundRect(5, 5, 502, 118, 14);       // a border wide enough to stay whole when the sign is 18 px high
     ctx.fillStyle = colors.surface.css; ctx.fill(); ctx.lineWidth = 9; ctx.strokeStyle = colors.line.css; ctx.stroke();
@@ -815,7 +844,7 @@ function buildWorld(THREE) {
     ctx.direction = directionOf(text);
     ctx.fillText(text, 256, 68, 480);
     const mesh = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
-    mesh.center.set(0.5, 0); mesh.scale.set(2.6, 0.65, 1); mesh.position.set(x, 1.3, z); mesh.home = mesh.position.clone(); mesh.renderOrder = 5; mesh.text = text;       // 1.3: just over the walls (1.2 m), not in the air above them
+    mesh.center.set(0.5, 0); mesh.scale.set(2.6, 0.65, 1); mesh.position.set(x, 1.3, z); mesh.home = mesh.position.clone(); mesh.renderOrder = 5; mesh.text = text; mesh.named = name; mesh.room = room || "";       // 1.3: just over the walls (1.2 m), not in the air above them
     scene.add(mesh); labels.push(mesh);
   }
   function disposeMesh(mesh) {
@@ -847,7 +876,7 @@ function buildWorld(THREE) {
   // Desks, monitors, chairs and dividers: one instanced mesh (one draw call) each, rebuilt when the desks change.
   let furnitureKey = "";
   function buildFurniture() {
-    const key = JSON.stringify([plan.desks.map((d) => [d.id, d.x, d.seat, d.lit]), plan.zones]);
+    const key = JSON.stringify([plan.desks.map((d) => [d.id, d.x, d.seat, d.lit]), plan.zones, plan.rooms]);
     if (key === furnitureKey) { return; }
     furnitureKey = key;
     if (furniture) { furniture.forEach(disposeMesh); }
@@ -884,7 +913,8 @@ function buildWorld(THREE) {
       solids.push([X + 0.95, X + 1.05, Z + 1.2, Z + 3.8], [X + 8.95, X + 9.05, Z + 1.2, Z + 3.8]);
       sign(zone.name, X + 5, Z + 2.5);
     });
-    sign(t("office_ceo_go"), DOORS.ceo, 6); sign(t("office_room_meeting"), DOORS.meeting, 6); sign(t("office_room_break"), DOORS.break, 6);
+    sign(t("office_ceo_go"), DOORS.ceo, 6);
+    Object.keys(SPOTS).forEach((room) => sign(t("office_room_" + room), DOORS[room], 6, room));
     furniture = [tops, legs, monitors, seats, backs, dividers];
     furniture.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) { mesh.instanceColor.needsUpdate = true; } scene.add(mesh); });
   }
@@ -892,8 +922,9 @@ function buildWorld(THREE) {
   // The CEO room's screen wall: one picture, redrawn only when what it shows changes.
   let wallKey = "";
   function drawWall() {
-    const shown = model.people.filter((p) => !p.invalid).slice(0, 42);
-    const key = JSON.stringify(shown.map((p) => [p.name, p.state, p.late, p.late >= 0 ? lateText(p.late) : ""])) + colors.bg.css;
+    // 42 tiles; with more people the last one says how many there are besides
+    const everyone = model.people.filter((p) => !p.invalid), shown = everyone.slice(0, everyone.length > 42 ? 41 : 42), rest = everyone.length - shown.length;
+    const key = JSON.stringify([rest, shown.map((p) => [p.name, p.state, p.late, p.late >= 0 ? lateText(p.late) : ""])]) + colors.bg.css;
     if (!wall) {
       const made = canvasTexture(2048, 614);
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.8), new THREE.MeshBasicMaterial({ map: made.texture }));
@@ -901,19 +932,28 @@ function buildWorld(THREE) {
       scene.add(mesh); wall = { ...made, mesh };
     }
     if (key === wallKey) { return; }
-    wallKey = key;
+    wallKey = key; wall.people = shown.length; wall.besides = rest;
     const ctx = wall.ctx, W = 2048 / 7, H = 614 / 6, font = TEXT_FONT();
     ctx.fillStyle = colors.surface.css; ctx.fillRect(0, 0, 2048, 614);
+    const placeOf = (i) => { const x = RTL ? 2048 - (i % 7 + 1) * W : (i % 7) * W; return { x, start: RTL ? x + W - 28 : x + 28, y: Math.floor(i / 7) * H }; };
+    if (rest) {
+      const { start, y } = placeOf(41);
+      ctx.fillStyle = colors.text.css; ctx.textBaseline = "middle"; ctx.font = "700 34px " + font;
+      drawLine(ctx, countText("office_wall_more", rest), start, y + 54);
+    }
     shown.forEach((p, i) => {
-      const x = RTL ? 2048 - (i % 7 + 1) * W : (i % 7) * W, start = RTL ? x + W - 28 : x + 28, y = Math.floor(i / 7) * H, late = p.late >= 0, blocked = p.state === "blocked";
+      const { x, start, y } = placeOf(i), late = p.late >= 0, blocked = p.state === "blocked";
       ctx.fillStyle = late ? colors.late.css : (blocked ? colors["block-bg"].css : colors.surface.css);
       ctx.fillRect(x + 14, y + 6, W - 28, H - 12);       // 8 cm between tiles, so a screen edge can fall between two of them (review U4)
       ctx.strokeStyle = colors.hair.css; ctx.lineWidth = 2; ctx.strokeRect(x + 14, y + 6, W - 28, H - 12);
       ctx.fillStyle = late ? colors.surface.css : (blocked ? colors.block.css : colors.text.css);
+      // a name stays inside its tile: smaller when it is too wide, and then on two lines
       ctx.textBaseline = "middle"; ctx.font = "700 34px " + font;
-      drawLine(ctx, p.name, start, y + 36);
-      ctx.font = "26px " + font;
-      drawLine(ctx, late ? lateText(p.late) : stateWord(p), start, y + 72);
+      if (ctx.measureText(p.name).width > W - 48) { ctx.font = "700 27px " + font; }
+      const lines = wrap(ctx, p.name, W - 48), one = lines.length < 2;
+      lines.forEach((line, n) => drawLine(ctx, line, start, y + (one ? 36 : 23 + n * 27)));
+      ctx.font = (one ? "26px " : "23px ") + font;
+      drawLine(ctx, late ? lateText(p.late) : stateWord(p), start, y + (one ? 72 : 78));
     });
     wall.texture.needsUpdate = true;
   }
@@ -932,22 +972,25 @@ function buildWorld(THREE) {
     () => [new THREE.CircleGeometry(0.025, 8).translate(-0.035, 0, 0), new THREE.CircleGeometry(0.025, 8).translate(0.035, 0, 0)],   // two dots
     () => [new THREE.RingGeometry(0.028, 0.05, 12)],                                     // ring
   ];
+  const ARM_X = 0.23, LEG_X = 0.085;
   function buildGeometries() {
-    if (geometries) { [...geometries.bodies.values(), ...geometries.arms.values(), geometries.leg, geometries.sitting].forEach((g) => g.dispose()); }
+    if (geometries) { [...geometries.bodies.values(), ...geometries.wholes.values(), ...geometries.arms.values(), geometries.leg, geometries.sitting].forEach((g) => g.dispose()); }
     const skin = colors.muted.three;
     const limb = (radius, length, tint) => merged([[new THREE.CylinderGeometry(radius, radius, length, 8).translate(0, -length / 2, 0), tint]]);
     const thigh = (x) => new THREE.CylinderGeometry(0.07, 0.07, 0.42, 8).rotateX(Math.PI / 2).translate(x, 0.5, 0.21);
     const shin = (x) => new THREE.CylinderGeometry(0.07, 0.07, 0.45, 8).translate(x, 0.275, 0.42);
     geometries = {
-      bodies: new Map(), arms: new Map(), limb, leg: limb(0.07, 0.8, skin),
+      bodies: new Map(), wholes: new Map(), arms: new Map(), limb, leg: limb(0.07, 0.8, skin),
       sitting: merged([[thigh(0.085), skin], [thigh(-0.085), skin], [shin(0.085), skin], [shin(-0.085), skin]]),
     };
     if (figureMaterial) { figureMaterial.dispose(); }
     figureMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   }
-  function bodyGeometry(hair, look) {
-    const key = [hair, look.dept, look.manager].join("/");
-    if (geometries.bodies.has(key)) { return geometries.bodies.get(key); }
+  // `whole`: with the arms and legs of somebody who stands still, in one piece: one draw call instead of
+  // five, and most of a large team stands still.
+  function bodyGeometry(hair, look, whole) {
+    const key = [hair, look.dept, look.manager].join("/"), made = whole ? geometries.wholes : geometries.bodies;
+    if (made.has(key)) { return made.get(key); }
     const skin = colors.muted.three, dark = colors.text.three, top = colors["dept-" + look.dept].three, jacket = colors.jacket.three;
     const cap = () => new THREE.SphereGeometry(0.15, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2);
     const hairs = [
@@ -971,9 +1014,13 @@ function buildWorld(THREE) {
       pieces.push([new THREE.BoxGeometry(0.06, 0.3, 0.03).rotateZ(0.3).translate(-0.105, 1.2, 0.172), jacket]);
       pieces.push([new THREE.BoxGeometry(0.44, 0.04, 0.3).translate(0, 1.355, -0.01), jacket]);                   // square shoulders
     }
-    const made = merged(pieces);
-    geometries.bodies.set(key, made);
-    return made;
+    if (whole) {
+      const limb = (radius, length, x, y) => new THREE.CylinderGeometry(radius, radius, length, 8).translate(x, y - length / 2, 0);
+      [ARM_X, -ARM_X].forEach((x) => pieces.push([limb(look.manager ? 0.058 : 0.05, 0.5, x, 1.33), look.manager ? jacket : top]));
+      [LEG_X, -LEG_X].forEach((x) => pieces.push([limb(0.07, 0.8, x, 0.8), skin]));
+    }
+    made.set(key, merged(pieces));
+    return made.get(key);
   }
   function armGeometry(look) {
     const key = look.manager ? "jacket" : "dept-" + look.dept;
@@ -986,12 +1033,13 @@ function buildWorld(THREE) {
     const upper = new THREE.Group(), look = plan.look[p.id] || { dept: 0, manager: false };
     const bodyMesh = part(bodyGeometry(p.spot % 4, look));
     const armL = part(armGeometry(look)), armR = part(armGeometry(look)), legL = part(geometries.leg), legR = part(geometries.leg), sitting = part(geometries.sitting);
-    armL.position.set(0.23, 1.33, 0); armR.position.set(-0.23, 1.33, 0);
-    legL.position.set(0.085, 0.8, 0); legR.position.set(-0.085, 0.8, 0);
-    upper.add(bodyMesh, armL, armR); group.add(upper, legL, legR, sitting);
+    armL.position.set(ARM_X, 1.33, 0); armR.position.set(-ARM_X, 1.33, 0);
+    legL.position.set(LEG_X, 0.8, 0); legR.position.set(-LEG_X, 0.8, 0);
+    const whole = part(bodyGeometry(p.spot % 4, look, true));
+    upper.add(bodyMesh, armL, armR); group.add(upper, legL, legR, sitting, whole);
     scene.add(group);
     const figure = {
-      id: p.id, group, upper, bodyMesh, armL, armR, legL, legR, sitting, place, target: place, look: JSON.stringify([p.spot % 4, look]),
+      id: p.id, group, upper, whole, bodyMesh, armL, armR, legL, legR, sitting, place, target: place, look: JSON.stringify([p.spot % 4, look]),
       x: at ? at.x : place.x, z: at ? at.z : place.z, yaw: place.face, sit: !at && place.sit ? 1 : 0,
       phase: "still", path: [], corner: null, clock: 0, walked: 0, leaving: false, bubble: null, tag: null, rect: null, text: "", tagText: "",
     };
@@ -1002,7 +1050,7 @@ function buildWorld(THREE) {
   function dress(figure, p) {       // the rank or department changed: new clothes, same figure
     const look = plan.look[p.id] || { dept: 0, manager: false }, key = JSON.stringify([p.spot % 4, look]);
     if (figure.look === key) { return; }
-    figure.look = key; figure.bodyMesh.geometry = bodyGeometry(p.spot % 4, look);
+    figure.look = key; figure.bodyMesh.geometry = bodyGeometry(p.spot % 4, look); figure.whole.geometry = bodyGeometry(p.spot % 4, look, true);
     figure.armL.geometry = figure.armR.geometry = armGeometry(look);
   }
   function removeFigure(figure) {
@@ -1019,7 +1067,9 @@ function buildWorld(THREE) {
     const forward = -s * Math.PI / 3;
     figure.armL.rotation.x = forward + swing * 25 * Math.PI / 180; figure.armR.rotation.x = forward - swing * 25 * Math.PI / 180;
     figure.legL.rotation.x = -swing * 30 * Math.PI / 180; figure.legR.rotation.x = swing * 30 * Math.PI / 180;
-    figure.legL.visible = figure.legR.visible = s < 0.5; figure.sitting.visible = s >= 0.5;   // swapped at the midpoint
+    const still = figure.phase === "still" && s === 0;
+    figure.whole.visible = still; figure.upper.visible = !still;
+    figure.legL.visible = figure.legR.visible = !still && s < 0.5; figure.sitting.visible = s >= 0.5;   // swapped at the midpoint
   }
   function snap(figure) {
     const place = figure.target;
@@ -1210,11 +1260,19 @@ function buildWorld(THREE) {
     });
     const placed = [];
     let fullCount = 0;
-    all.forEach((item) => {
-      const figure = item.figure, p = person(figure.id);
-      if (figure.bubble) { figure.bubble.sprite.visible = false; }
-      if (figure.tag) { figure.tag.sprite.visible = false; }
-      figure.rect = null; figure.bubbleShown = false; figure.tagShown = false;
+    // A crowded room (spec section 19). Somebody there who is neither late nor blocked is named only where the
+    // name fits beside its own figure; the room's sign says how many are there. The order of placing: the
+    // person the visitor came to and the one the keyboard is on, everybody who must have a label together
+    // with whoever is close, the crowded rooms' signs, and then the rest, the nearest first.
+    if (guest && !glide && Math.hypot(visitor.x - guest.x, visitor.z - guest.z) > 0.6) { guest = null; }
+    const optional = ({ figure }) => {
+      const p = person(figure.id), kind = figure.phase === "still" ? figure.place.kind : "";
+      return Boolean(p) && p.late < 0 && p.state !== "blocked" && (plan.rooms[kind] || 0) >= CROWD && figure.id !== focusId && !(guest && guest.id === figure.id);
+    };
+    const first = ({ figure }) => (figure.id === focusId || (guest && guest.id === figure.id) ? 0 : 1);
+    const musts = all.filter((item) => !optional(item) || item.distance < 5).sort((a, b) => first(a) - first(b));
+    const name = (item) => {
+      const figure = item.figure, p = person(figure.id), fits24 = optional(item);
       if (!p || p.state === "off" || item.distance < 1.2) { return; }       // closer than that a label would fill the screen
       const base = new THREE.Vector3(figure.x, 1.85 - 0.3 * figure.sit, figure.z);
       const depth = -base.clone().applyMatrix4(camera.matrixWorldInverse).z;
@@ -1256,11 +1314,19 @@ function buildWorld(THREE) {
           y = over.y - over.halfHeight - halfHeight - 0.006;
         }
       }
+      if (fits24 && !full && (Math.abs(y - Math.min(topLimit - halfHeight, at.y + halfHeight)) * H / 2 > 24
+        || placed.some((r) => Math.abs(r.x - x) < r.halfWidth + halfWidth && Math.abs(r.y - y) < r.halfHeight + halfHeight))) { return; }
       placed.push({ x, y, halfWidth, halfHeight, full });
       sprite.position.copy(base).addScaledVector(right, (x - at.x) * depth * viewWidth / 2).addScaledVector(up, (y - halfHeight - at.y) * depth * viewHeight / 2);
       sprite.visible = true;
       figure.rect = { x, y, halfWidth, halfHeight }; figure.bubbleShown = full; figure.tagShown = !full;
+    };
+    all.forEach(({ figure }) => {
+      if (figure.bubble) { figure.bubble.sprite.visible = false; }
+      if (figure.tag) { figure.tag.sprite.visible = false; }
+      figure.rect = null; figure.bubbleShown = false; figure.tagShown = false;
     });
+    musts.forEach(name);
     // A sign gives way. It is shown whole or not at all: moved in from a screen edge it would cross,
     // moved clear of a label or a nearer sign it would cover, and hidden where its
     // place is outside the view, or where there is no free room for it.
@@ -1271,8 +1337,8 @@ function buildWorld(THREE) {
       const bottom = low.project(camera), top = new THREE.Vector3(figure.x, 1.75 - 0.33 * figure.sit, figure.z).project(camera);
       return Math.abs(bottom.x) > 1.1 ? null : { x: bottom.x, y: (bottom.y + top.y) / 2, halfWidth: 0.3 / (depth * viewWidth) * 2, halfHeight: Math.abs(top.y - bottom.y) / 2 };
     }).filter(Boolean);
-    placed.push(...heads);
-    labels.map((label) => ({ label, depth: -label.home.clone().applyMatrix4(camera.matrixWorldInverse).z }))
+    const crowdSign = (label) => (plan.rooms[label.room] || 0) >= CROWD;
+    const putSigns = (chosen, most) => labels.filter(chosen).map((label) => ({ label, depth: -label.home.clone().applyMatrix4(camera.matrixWorldInverse).z }))
       .sort((one, two) => one.depth - two.depth).forEach(({ label, depth }) => {
         label.visible = false; label.position.copy(label.home); label.rect = null;
         label.material.depthTest = !above();       // from above a sign shows over the walls; at eye level a wall hides it
@@ -1282,10 +1348,10 @@ function buildWorld(THREE) {
         if (Math.abs(at.x) > 1 || at.y > 1 || at.y < -1 || halfWidth > 0.9) { return; }
         const x = Math.max(-0.98 + halfWidth, Math.min(0.98 - halfWidth, at.x)), first = at.y + halfHeight;
         const start = Math.min(first, topLimit - halfHeight);
-        const hit = (y) => placed.find((r) => Math.abs(r.x - x) < r.halfWidth + halfWidth + 0.004 && Math.abs(r.y - y) < r.halfHeight + halfHeight + 0.004);
+        const hit = (y) => placed.concat(heads).find((r) => Math.abs(r.x - x) < r.halfWidth + halfWidth + 0.004 && Math.abs(r.y - y) < r.halfHeight + halfHeight + 0.004);
         const seek = (step) => {       // step up (1) or down (-1) past whatever is in the way; null when the screen runs out
           let y = start;
-          for (let tries = 0; tries < 8; tries++) {
+          for (let tries = 0; tries < most; tries++) {
             const over = hit(y);
             if (!over) { return y + halfHeight <= topLimit + 0.001 && y - halfHeight >= bottomLimit ? y : null; }
             y = over.y + step * (over.halfHeight + halfHeight + 0.008);
@@ -1299,6 +1365,9 @@ function buildWorld(THREE) {
         label.visible = true; label.rect = { x, y, halfWidth, halfHeight };
         placed.push(label.rect);
       });
+    putSigns(crowdSign, 40);
+    all.filter((item) => !musts.includes(item)).forEach(name);
+    putSigns((label) => !crowdSign(label), 8);
   }
 
   // ---- the visitor (spec section 5) ----
@@ -1441,14 +1510,21 @@ function buildWorld(THREE) {
   // end inside a chair, and no direction led out). `from`: a person not to stand on top of.
   let reach = null;       // every square that can be walked to from the entrance; worked out again when the furniture changes
   function landing(x, z, from) {
+    // not on top of anybody, and for a visit with nobody standing between: both given up only when no square has them
+    const others = Object.entries(plan.places).filter(([, place]) => place !== from).map(([, place]) => place);
+    const free = (m) => others.every((o) => Math.hypot(m.x - o.x, m.z - o.z) >= 0.6);
+    const clear = (m) => !from || others.every((o) => {
+      const dx = from.x - m.x, dz = from.z - m.z, along = ((o.x - m.x) * dx + (o.z - m.z) * dz) / (dx * dx + dz * dz);
+      return along <= 0 || along >= 1 || Math.hypot(m.x + along * dx - o.x, m.z + along * dz - o.z) >= 0.3;
+    });
     const want = { x: Math.min(29.7, Math.max(0.3, x)), z: Math.min(23.7, Math.max(0.3, z)) };
     if (!reach) { reach = spread(cellOf(START.x, START.z), () => false).from; }
     const near = (m) => Boolean(from) && Math.hypot(m.x - from.x, m.z - from.z) < 1.4;
-    if (!blocked(want.x, want.z, 0.04) && reach[cellOf(want.x, want.z)] >= 0 && !near(want)) { return want; }
+    if (!blocked(want.x, want.z, 0.04) && reach[cellOf(want.x, want.z)] >= 0 && !near(want) && free(want) && clear(want)) { return want; }
     let best = null, least = Infinity;
     for (let cell = 0; cell < COLS * ROWS; cell++) {
       if (reach[cell] < 0) { continue; }
-      const m = middle(cell), away = Math.hypot(m.x - want.x, m.z - want.z);
+      const m = middle(cell), away = Math.hypot(m.x - want.x, m.z - want.z) + (free(m) ? 0 : 200) + (clear(m) ? 0 : 100);
       if (away < least && !near(m)) { least = away; best = m; }
     }
     return best || { x: START.x, z: START.z };
@@ -1776,6 +1852,7 @@ function buildWorld(THREE) {
       const place = plan.places[id];
       if (!place) { return; }
       const { x, z } = landing(place.x + Math.sin(place.face) * 2.5, place.z + Math.cos(place.face) * 2.5, place);
+      guest = { id, x, z };
       jump({ x, y: EYE, z, yaw: Math.atan2(x - place.x, z - place.z), pitch: -10 * Math.PI / 180 });
     },
   };
@@ -1788,7 +1865,7 @@ function buildWorld(THREE) {
       camera.updateMatrixWorld();
       const v = label.position.clone().project(camera), depth = -label.position.clone().applyMatrix4(camera.matrixWorldInverse).z;
       const px = label.scale.y * (canvas.clientHeight || window.innerHeight) / (Math.max(0.5, depth) * 2 * Math.tan(camera.fov * Math.PI / 360));
-      return { x: v.x, y: v.y, px, text: label.text, rect: label.visible ? label.rect : null, shown: label.visible && depth > 0 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
+      return { x: v.x, y: v.y, px, text: label.text, name: label.named, room: label.room, rect: label.visible ? label.rect : null, shown: label.visible && depth > 0 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
     }),
     planCorners: () => { updateCamera(); camera.updateMatrixWorld(); return [[0, 0], [30, 0], [0, 24], [30, 24]].map(([x, z]) => { const v = new THREE.Vector3(x, 0, z).project(camera); return { x: v.x, y: v.y }; }); },
     // Where the screen wall's first tile and its far corners are on the screen, in pixels, counted from
@@ -1798,7 +1875,7 @@ function buildWorld(THREE) {
       const spot = (x, y) => { const at = toScreen(RTL ? x : 8 - x, y, 0.16); return RTL ? at : { ...at, x: window.innerWidth - at.x }; };
       const edges = [2.4, 1.5].map((y) => ({ second: spot(7 - 12 / 7 + 0.041, y).x, third: spot(7 - 12 / 7 - 0.041, y).x, east: spot(7 - 0.041, y).x }));
       const tile = spot(7 - 6 / 14, 2.4 - 0.9 / 6), west = spot(1, 1.5), east = spot(7, 1.5), height = Math.abs(spot(7, 2.4).y - spot(7, 2.4 - 1.8 / 6).y);
-      return { tile, west, east, tileHeight: height, edges, shown: Boolean(wall && wall.mesh.visible) };
+      return { people: wall ? wall.people : 0, besides: wall ? wall.besides : 0, tile, west, east, tileHeight: height, edges, shown: Boolean(wall && wall.mesh.visible) };
     },
     floorTone: () => [colors["scene-floor"].css, colors["scene-wall"].css, colors["scene-desk"].css],
     visitor: () => ({ ...visitor, inCeoRoom: inCeoRoom(), above: above() }),
@@ -1824,8 +1901,14 @@ function buildWorld(THREE) {
       }
       return out;
     },
+    // The strips between the screen wall's columns of tiles, read back from its picture: which of them hold anything.
+    wallGaps: () => [1, 2, 3, 4, 5, 6].filter((n) => {
+      const data = wall.ctx.getImageData(Math.round(n * 2048 / 7) - 8, 0, 16, 614).data, first = data.slice(0, 3).join();
+      for (let i = 0; i < data.length; i += 4) { if (data.slice(i, i + 3).join() !== first) { return true; } }
+      return false;
+    }),
     turnTo: (yaw) => { visitor.yaw = yaw; invalidate(); },
-    stats: () => ({ ...lastInfo, pixelRatio, lost, restored, mode: stick.on ? "stick" : "tap", push: [stick.x, stick.y], invert: drag.invert, walking: Boolean(walkTo), figures: figures.size, desks: plan.desks.length, zones: plan.zones.map((zone) => zone.name), notShown: plan.notShown, drawing: Boolean(frame) }),
+    stats: () => ({ ...lastInfo, pixelRatio, lost, restored, mode: stick.on ? "stick" : "tap", push: [stick.x, stick.y], invert: drag.invert, walking: Boolean(walkTo), figures: figures.size, desks: plan.desks.length, zones: plan.zones.map((zone) => zone.name), notShown: plan.notShown, rooms: plan.rooms, drawing: Boolean(frame) }),
     screen: (id) => { const f = figures.get(id); updateCamera(); camera.updateMatrixWorld(); return f ? toScreen(f.x, f.sit >= 0.5 ? 0.9 : 1.0, f.z) : null; },
     floor: (x, z) => { updateCamera(); camera.updateMatrixWorld(); return toScreen(x, 0, z); },
     focused: () => focusId,

@@ -8,12 +8,13 @@ from datetime import datetime, timezone
 import pytest
 from starlette.testclient import TestClient
 
-from app import strings
+from app import sources, strings
 from app.config import Settings
 from app.main import create_app
 from app.store import BoardStore
 
 NOW = datetime(2026, 12, 29, 5, 0, 0, tzinfo=timezone.utc)   # 07:00 in Israel
+DEMO_AGENTS, DEMO_TASKS = len(sources.DEMO_TEAM), len(sources.demo_files(NOW)["tasks"])       # the demo board grows with the team
 FOLDER_ID = "board-folder-id-0001"
 ACCOUNT = {"client_email": "board-reader@users.noreply.github.com", "private_key": "not-a-real-key",
            "token_uri": "https://oauth2.googleapis.com/token"}

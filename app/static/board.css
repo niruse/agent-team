@@ -130,7 +130,7 @@ h2, .card { scroll-margin-block-start: var(--s6); }
 .card[data-state="off"] .meta__state { color: inherit; }
 .meta__quiet::before { content: " · "; }
 .card__fault { margin-block-start: var(--s1); font-size: var(--fs-sm); color: var(--muted); overflow-wrap: anywhere; }
-#done-more { margin-block-start: var(--s2); }
+#done-more, #idle-more { margin-block-start: var(--s2); }
 .card[data-state="off"], .card[data-status="done"] { color: var(--muted); }
 .card[data-status="done"] .actual__over { color: var(--text); }
 

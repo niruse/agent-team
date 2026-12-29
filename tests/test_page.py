@@ -7,7 +7,7 @@ from pathlib import Path
 from app import strings
 from app.config import Settings
 from app.drive import DriveError
-from tests.conftest import he, he_settings, said, Clock, FakeDrive, agent_file, banners, live_settings, make_client, task_file
+from tests.conftest import DEMO_AGENTS, DEMO_TASKS, he, he_settings, said, Clock, FakeDrive, agent_file, banners, live_settings, make_client, task_file
 
 APP = Path(__file__).parent.parent / "app"
 CSS = (APP / "static" / "board.css").read_text(encoding="utf-8")
@@ -83,8 +83,8 @@ def test_structure_matches_the_spec():
     live_region = p.one("p", id="live")
     assert live_region["attrs"]["role"] == "status" and live_region["attrs"]["aria-live"] == "polite"
     assert live_region["text"] == ""                       # nothing is announced on the first load
-    assert len(p.find("li", cls="agent")) == 4 and len(p.find("li", cls="task")) == 4
-    assert len(p.find("h3")) == 8 and len(p.find("dl", cls="facts")) == 4
+    assert len(p.find("li", cls="agent")) == DEMO_AGENTS and len(p.find("li", cls="task")) == DEMO_TASKS
+    assert len(p.find("h3")) == DEMO_AGENTS + DEMO_TASKS and len(p.find("dl", cls="facts")) == DEMO_TASKS
 
 
 def test_no_inline_script_or_style_anywhere():
@@ -106,14 +106,14 @@ def test_script_data_is_in_data_attributes():
     body = page().one("body")
     assert json.loads(body["attrs"]["data-strings"]) == strings.page_strings("he")
     board = json.loads(body["attrs"]["data-board"])
-    assert board["mode"] == "demo" and len(board["agents"]) == 4 and len(board["tasks"]) == 4
+    assert board["mode"] == "demo" and len(board["agents"]) == DEMO_AGENTS and len(board["tasks"]) == DEMO_TASKS
     assert body["attrs"]["data-sections"] == "2"
 
 
 def test_ids_are_isolated_for_right_to_left():
     p = page()
     ids = p.find("bdi", cls="id")
-    assert len(ids) == 4 and all(e["attrs"].get("dir") == "ltr" for e in ids)
+    assert len(ids) == DEMO_TASKS and all(e["attrs"].get("dir") == "ltr" for e in ids)
     assert all(e["attrs"].get("dir") == "auto" for e in p.find("p", cls="card__doing"))
 
 
@@ -245,6 +245,16 @@ def test_c12_finished_tasks_are_capped_at_five_newest_first():
     assert five.one("button", id="done-more")["hidden"] and not any(c["hidden"] for c in five.find("li", cls="task"))
 
 
+def test_free_employees_are_capped_at_three_and_nobody_else_is():
+    people = [agent_file(name=f"free-{n}", state="idle") for n in range(5)] + [
+        agent_file(name=f"busy-{n}", state=state) for n, state in enumerate(["working", "blocked", "meeting", "off"] * 3)]
+    p = live(agents=people)
+    hidden = [c["attrs"]["data-id"] for c in p.find("li", cls="agent") if c["hidden"]]
+    assert hidden == ["free-3", "free-4"] and p.one("button", id="idle-more")["text"] == "עוד 2 פנויים"
+    assert live(agents=people[1:]).one("button", id="idle-more")["text"] == he("agents_more_idle_one")
+    assert live(agents=people[2:]).one("button", id="idle-more")["hidden"]
+
+
 def test_c12_open_late_blocked_and_invalid_tasks_are_never_capped():
     tasks = [task_file(name=f"T-{n:03d} פתוחה", deadline="2026-12-29T09:00:00+02:00") for n in range(1, 13)]
     p = live(tasks=tasks)
@@ -261,9 +271,11 @@ def test_demo_banner():
 
 def test_sorting_agents_and_tasks():
     p = page()
-    assert [e["attrs"]["data-id"] for e in p.find("li", cls="agent")] == ["developer", "tester", "manager", "designer"]
+    states = [e["attrs"]["data-state"] for e in p.find("li", cls="agent")]
+    assert states == ["working"] * 8 + ["blocked"] + ["meeting"] * 3 + ["idle"] * (DEMO_AGENTS - 12)
     # overdue first, then blocked, doing, review, todo, done
-    assert [e["attrs"]["data-id"] for e in p.find("li", cls="task")] == ["T-103", "T-104", "T-102", "T-101"]
+    assert [e["attrs"]["data-id"] for e in p.find("li", cls="task")] == [
+        "T-103", "T-104", "T-102", "T-109", "T-105", "T-110", "T-111", "T-106", "T-108", "T-107", "T-101"]
 
 
 def test_overdue_card():
@@ -345,14 +357,14 @@ def test_one_empty_list_says_so_under_its_heading():
 def test_agents_flag_off_renders_no_agents_section():
     p = page(he_settings(feature_agents=False))
     assert p.find("section", cls="agents") == [] and p.find("li", cls="agent") == [] and p.find("h2", id="h-agents") == []
-    assert len(p.find("li", cls="task")) == 4 and p.one("body")["attrs"]["data-sections"] == "1"
+    assert len(p.find("li", cls="task")) == DEMO_TASKS and p.one("body")["attrs"]["data-sections"] == "1"
     assert not p.one("p", cls="summary")["hidden"]
 
 
 def test_tasks_flag_off_renders_no_tasks_section():
     p = page(he_settings(feature_tasks=False))
     assert p.find("section", cls="tasks") == [] and p.find("li", cls="task") == [] and p.find("h2", id="h-tasks") == []
-    assert len(p.find("li", cls="agent")) == 4 and p.one("body")["attrs"]["data-sections"] == "1"
+    assert len(p.find("li", cls="agent")) == DEMO_AGENTS and p.one("body")["attrs"]["data-sections"] == "1"
     assert p.find("a", cls="summary__late") == [] and p.one("title")["text"] == he("app_title")
     assert p.find("button", id="done-more") == []
 

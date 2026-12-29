@@ -120,6 +120,8 @@ A faulty field never hides any of this: only a record that cannot be read at all
 
 **Finished tasks** are last, newest finish first. Only the first 5 are shown; the rest are `hidden` and the button `#done-more` under the list (`tasks_more_done`, with the number hidden) shows them all, moves focus to the first newly shown card, and stays that way until the page is reloaded. The server applies the same cap in the first render. Open, late, blocked and unreadable tasks are never capped.
 
+**Free employees** (added with the whole team on the board, T-026). A team of 36 has about 24 people free at once, and on a phone their cards stood between the visitor and the tasks. Only the first 3 with the state `idle` are shown; the rest are `hidden` and the button `#idle-more` under the list (`agents_more_idle`) shows them all, by the same rules as `#done-more`. Everybody working, blocked, in a meeting, off or unreadable is always shown.
+
 ## 7. Badges: for exceptions only, a word and no shape
 
 A badge exists for exactly three reasons: late, blocked, unreadable. On a healthy board there is no badge on the page. Every state is still a Hebrew word; normal states are plain text (agent: first item of the meta line; task: the "מצב" fact).
@@ -285,6 +287,8 @@ Not checked and so not allowed: `--muted` on any `-bg` other than `--late-bg`; `
 | `dur_hours` | {n} hours | {n} שעות |
 | `task_late` | {dur} late | באיחור של {dur} |
 | `task_late_soon` | Less than a minute late | באיחור של פחות מדקה |
+| `agents_more_idle` | {n} more are free | עוד {n} פנויים |
+| `agents_more_idle_one` | 1 more is free | עוד אחד פנוי |
 | `tasks_more_done` | {n} more finished tasks | עוד {n} משימות שהושלמו |
 | `tasks_more_done_one` | 1 more finished task | עוד משימה אחת שהושלמה |
 | `card_fault` | Invalid field: {fields} | שדה לא תקין: {fields} |

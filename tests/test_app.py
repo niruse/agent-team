@@ -4,7 +4,7 @@ import logging
 from app import security, strings
 from app.config import Settings
 from app.drive import DriveError
-from tests.conftest import he, he_settings, said, Clock, FakeDrive, agent_file, banners, live_settings, make_client, task_file
+from tests.conftest import DEMO_AGENTS, DEMO_TASKS, he, he_settings, said, Clock, FakeDrive, agent_file, banners, live_settings, make_client, task_file
 
 TOKEN = "correct-horse-battery-staple-0123456789"
 
@@ -75,7 +75,7 @@ def test_feature_agents_off():
     html, data = client.get("/").text, client.get("/api/board").json()
     assert 'class="agents"' not in html and 'id="h-agents"' not in html and 'id="agents-list"' not in html
     assert 'class="tasks"' in html and "T-102" in html and 'data-sections="1"' in html
-    assert data["agents"] == [] and len(data["tasks"]) == 4 and data["features"]["agents"] is False
+    assert data["agents"] == [] and len(data["tasks"]) == DEMO_TASKS and data["features"]["agents"] is False
 
 
 def test_feature_tasks_off():
@@ -83,7 +83,7 @@ def test_feature_tasks_off():
     html, data = client.get("/").text, client.get("/api/board").json()
     assert 'class="tasks"' not in html and 'id="h-tasks"' not in html and 'id="tasks-list"' not in html
     assert 'class="agents"' in html and 'data-id="manager"' in html and 'data-sections="1"' in html
-    assert data["tasks"] == [] and len(data["agents"]) == 4 and data["features"]["tasks"] is False
+    assert data["tasks"] == [] and len(data["agents"]) == DEMO_AGENTS and data["features"]["tasks"] is False
 
 
 def test_feature_auto_refresh_off():
@@ -94,7 +94,7 @@ def test_feature_auto_refresh_off():
     assert 'id="refresh-now"' in html                               # the script shows it; it reloads once
     assert 'class="agents"' in html and 'class="tasks"' in html
     assert data["refresh_seconds"] == 0 and data["features"]["auto_refresh"] is False
-    assert len(data["agents"]) == 4 and len(data["tasks"]) == 4
+    assert len(data["agents"]) == DEMO_AGENTS and len(data["tasks"]) == DEMO_TASKS
 
 
 def test_all_features_off_still_answers():

@@ -18,6 +18,9 @@ async function snapshot(page, requests) {
       summary: visible(q('.summary')) ? q('.summary').textContent : '',
       live: q('#live').textContent,
       agents: [...document.querySelectorAll('#agents-list > li')].map((li) => li.dataset.id),
+      agentsShown: [...document.querySelectorAll('#agents-list > li')].filter(visible).map((li) => li.dataset.id),
+      idleMore: visible(q('#idle-more')) ? q('#idle-more').textContent : '', focusedAgent: document.activeElement.closest('#agents-list > li') ? document.activeElement.dataset.id : null,
+      tasksTop: q('#h-tasks') ? q('#h-tasks').getBoundingClientRect().top + window.scrollY : null, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       tasks: [...document.querySelectorAll('#tasks-list > li')].map((li) => ({
         id: li.dataset.id, overdue: li.dataset.overdue, status: li.dataset.status, hidden: li.hidden,
         late: visible(li.querySelector('.badge--late')) ? li.querySelector('.badge--late').textContent : '',

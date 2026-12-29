@@ -115,6 +115,7 @@ def keyed(items: list[dict]) -> list[tuple[str, dict]]:
 
 
 DONE_SHOWN = 5  # finished tasks shown before "show more"; live work is never capped
+IDLE_SHOWN = 3  # the same for employees who are free, so the tasks are not under dozens of cards on a phone
 
 
 def _fault(s: dict, item: dict) -> dict:
@@ -138,7 +139,7 @@ def _agent(s: dict, key: str, a: dict, now: datetime) -> dict:
         "doing": "" if invalid or state == "off" else (a.get("doing") or ""),
         "dept": a.get("dept") or "", "task": a.get("task") or "",
         "updated": a.get("updated") or "", "updated_rel": rel(s, updated, now),
-        "updated_abs": absolute(s, updated), "quiet": quiet, "fault": _fault(s, a),
+        "updated_abs": absolute(s, updated), "quiet": quiet, "fault": _fault(s, a), "capped": False,
     }
 
 
@@ -226,10 +227,14 @@ def build(board: dict, lang: str = strings.DEFAULT_LANG) -> dict:
     agents = cards(board["agents"], _agent_rank, lambda key, a: _agent(s, key, a, now), task=False)
     tasks = cards(board["tasks"], _task_rank, lambda key, t: _task(s, key, t, roles, now), task=True)
 
-    done = [t for t in tasks if t["done"]]
-    for task in done[DONE_SHOWN:]:
-        task["capped"] = True
-    capped = max(0, len(done) - DONE_SHOWN)
+    def cap(cards_: list[dict], most: int) -> int:
+        """Hides the cards after the first `most`; returns how many."""
+        for card in cards_[most:]:
+            card["capped"] = True
+        return max(0, len(cards_) - most)
+
+    done_hidden = cap([t for t in tasks if t["done"]], DONE_SHOWN)
+    idle_hidden = cap([a for a in agents if a["state"] == "idle"], IDLE_SHOWN)
 
     late = sum(1 for t in tasks if t["overdue"])
     unreadable = sum(1 for item in agents + tasks if item["invalid"])
@@ -260,7 +265,8 @@ def build(board: dict, lang: str = strings.DEFAULT_LANG) -> dict:
             "script": label_rest(s["banner_script"]),
         },
         "summary_late": count_text(s, "summary_late", late) if late else "",
-        "done_more": count_text(s, "tasks_more_done", capped) if capped else "",
+        "done_more": count_text(s, "tasks_more_done", done_hidden) if done_hidden else "",
+        "idle_more": count_text(s, "agents_more_idle", idle_hidden) if idle_hidden else "",
         "sections": sections,
         "empty_all": sections == 2 and not agents and not tasks,
         "agent_task": around(s["agent_task"], "id"),

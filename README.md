@@ -100,7 +100,12 @@ Sections: header (title, "updated" line, pause/resume button), banners, the late
 task is late), the team, the tasks. Normal states are plain words; a badge appears only for the three
 exceptions: late, blocked, unreadable. A late task also has a tinted card, sorts first, and is counted
 in the browser tab's title. Finished tasks are last, newest first, and only five are shown until
-"show more" is pressed.
+"show more" is pressed. In the same way only three of the employees who are free are shown at first;
+everybody else always is.
+
+In demo mode the board is made-up sample data: the whole team of `team/roles/`, building a web shop
+for a bakery. A test compares the two, so a new role file needs its line in `DEMO_TEAM`
+(`app/sources.py`), with its department and its name in every language.
 
 Lateness follows the server's rule (the deadline has passed and the task is not done) on the page's
 own clock, so a task turns late on time even while refresh is paused, switched off or failing.
@@ -152,7 +157,9 @@ the office does.
   agent has a strip with the words. Each department has its own top colour **and** its own chest
   emblem shape; a manager (`rank`) wears a dark open jacket with lapels over the shirt.
 - **The first view is from above**, framing the whole floor plan, so everybody in the office is in
-  view, each with a name tag; one button goes down to walk at eye level and back up. Names of rooms
+  view, each with a name tag. In a crowded room (seven or more in the break corner or the meeting
+  hall) only the names that fit are shown, more of them as the visitor comes closer, and the room's
+  sign says how many are there; whoever works, is late or is blocked always has a name. One button goes down to walk at eye level and back up. Names of rooms
   and departments are on upright signs, shown whole or not at all. Notices are one compact line that
   opens on demand: one notice in its own words, several as a count and the first one's words.
 - **The operator's room.** One button jumps to the CEO room, where a screen wall shows everyone and
@@ -175,8 +182,9 @@ the office does.
 - **The library.** three.js 0.170.0, one file, served from this service
   (`app/static/vendor/three.module.min.js`); nothing is loaded from another host. Its source,
   checksum and licence are recorded in `docs/packages.md`, and a test checks the file's hash.
-- **Limits.** At most 40 figures and 9 departments are drawn; the rest are listed in the panel with
-  a note. It is tested in headless Chromium and WebKit at phone and desktop sizes, with emulated
+- **Limits.** At most 40 figures are drawn. With more people the ones on a break are the first to be
+  counted instead of drawn; the panel lists everybody and says how many are not in the scene. There
+  are nine blocks of desks; when the departments need more, whoever works sits at a free desk elsewhere. It is tested in headless Chromium and WebKit at phone and desktop sizes, with emulated
   touch; not on a real phone by a test (see "Run the tests").
 
 ## Environment variables

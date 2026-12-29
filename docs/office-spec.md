@@ -58,7 +58,7 @@ z=24 +---------------------------------+
 |---|---|---|
 | CEO room | `x 0..8`, `z 0..6` | Door centre `(4, 6)`. Screen wall on the north wall: `x 1..7`, `y 0.6..2.4`, at `z 0.15`. Desk box `x 3.3..4.7`, `z 2.2..2.9`, height 0.75. Visitor spot `(4, 4.6)` facing north. |
 | Meeting hall | `x 8..22`, `z 0..6` | Door centre `(15, 6)`. A plain board on the north wall, `x 11..19`. 36 standing spots facing north: `x = 9.5 + i` (i 0..11), `z = 1.6 + 1.2k` (k 0..2); spot number = `12k + i`. |
-| Break corner | `x 22..30`, `z 0..6` | Door centre `(26, 6)`. Counter box `x 22.5..29.5`, `z 0.2..0.8`, height 0.9. 35 standing spots facing south: `x = 23 + i` (i 0..6), `z = 1.6 + 0.9k` (k 0..4); spot number = `7k + i`. |
+| Break corner | `x 22..30`, `z 0..6` | Door centre `(26, 6)`. Counter box `x 22.5..29.5`, `z 0.2..0.8`, height 0.9. 40 standing spots facing south: `x` = 22.6, 23.45, 24.3, 25.15, then 26.85, 27.7, 28.55, 29.4 (i 0..7), `z = 1.6 + 0.9k` (k 0..4); spot number = `8k + i`. Between the fourth and the fifth is the free way from the door to the counter (section 19). |
 | Entrance | south door, centre `(15, 24)` | 8 waiting spots just inside, facing north: `x = 12.2 + 0.8j` (j 0..7), `z = 22.4`. |
 | Zone cell `(c, r)` | `x 10c..10c+10`, `z 8+5r..13+5r`, c and r 0..2 | One department. See below. |
 | Cross aisles | lines `z = 8, 13, 18, 23`, `x 0.5..29.5` | Agents walk only here and on the spines. |
@@ -289,6 +289,11 @@ For page tests: the script exposes one read-only handle, `window.__office`, with
 | `office_more_off_one` | 1 more is off | עוד אחד לא פעיל |
 | `office_not_shown` | {n} employees are not shown in the office | {n} עובדים לא מוצגים במשרד |
 | `office_not_shown_one` | 1 employee is not shown in the office | עובד אחד לא מוצג במשרד |
+| `office_more_break` | and {n} more on a break | ועוד {n} בהפסקה |
+| `office_more_break_one` | and 1 more on a break | ועוד אחד בהפסקה |
+| `office_wall_more` | and {n} more | ועוד {n} |
+| `office_wall_more_one` | and 1 more | ועוד אחד |
+| `office_room_count` | {room} · {n} | {room} · {n} |
 | `office_room_meeting` | Meeting hall | אולם ישיבות |
 | `office_room_break` | Coffee corner | פינת קפה |
 | `office_dept_none` | No department | ללא מחלקה |
@@ -674,3 +679,16 @@ No ceiling, ceiling lamps or roof; no rugs, pictures, clocks, whiteboard writing
 - **Not mirrored:** the plan itself, the way the scene is dragged, and the joysticks (walking left, looking right: it is the hands that matter).
 - **Mixed text:** a role from the board inside a sentence of the page is isolated, so "מפתחת · Late" and "Developer · באיחור" read in the page's order. Ids, numbers and times stay left to right.
 - **Dates** that are not today: "29.12" in Hebrew, "29 Dec" in English.
+
+## 19. The whole team in the office (T-026)
+
+The demo board holds everybody who has a file in `team/roles/`, so most of the people are on a break at the same time. Where this section differs from sections 2, 3, 6, 9 and 13, this section holds. The larger break corner and the VP room of section 16.12 are not built.
+
+- **The break corner** has 40 standing places in the room as it is. Between the two halves a way is kept from the door to the counter: 1.7 m between the people's middles, about 1.2 m between their shoulders. A person's place is its spot number; one whose number is above 39 takes the first place that nobody has. The same rule holds in the meeting hall, with 36 places.
+- **A crowded room.** From 7 people on, somebody in the break corner or in the meeting hall who is neither late nor blocked has a name only where the name fits within 24 px of its own place, from above and at eye level. Everybody else, and everybody late or blocked wherever they are, always has a label, and those are placed first, together with whoever is closer than 5 m. The person the visitor was just taken to is named before anybody else. A figure without a name can be tapped and opens its card.
+- **The two rooms' signs say how many are there** (`office_room_count`) from one person on. The number is everybody the board says is there, those beyond the cap included. The sign of a crowded room is placed before the names inside it, so it is not pushed away by them.
+- **More than 40 people.** The ones left out are those last in trouble order: the ones on a break. When only they are left out the list says `office_more_break`; otherwise `office_not_shown`. The list always holds everybody.
+- **More departments than the nine blocks hold.** Whoever is working or blocked and has no desk of their own sits at a free desk in another block, or at the desk of somebody who is away from it. Nobody who works is missing from the scene.
+- **The screen wall** has 42 tiles. With more people the last one says how many there are besides (`office_wall_more`). A name that is wider than its tile is written smaller, on two lines, and never runs into the next tile.
+- **Visiting somebody in a crowd** puts the visitor at least 0.6 m from everybody else and, where such a place exists, with nobody standing between the two.
+- **Draw calls.** Somebody who stands still is drawn in one piece instead of five. With 40 figures the scene takes about 100 calls (it was about 230), against the limit of 220.

@@ -8,7 +8,7 @@ import pytest
 
 from app import config, language, strings
 from app.config import Settings
-from tests.conftest import FakeDrive, agent_file, live_settings, make_client, said, task_file
+from tests.conftest import DEMO_AGENTS, DEMO_TASKS, FakeDrive, agent_file, live_settings, make_client, said, task_file
 from tests.test_page import Page
 
 ROOT = Path(__file__).parent.parent
@@ -41,7 +41,7 @@ def test_english_is_the_default_and_both_languages_are_complete():
         if key not in dates:
             marks = [sorted(re.findall(r"\{\w+\}", table[key])) for table in (english, hebrew)]
             assert marks[0] == marks[1], key                      # and the same placeholders
-        if key not in dates | {"value_missing", "live_agent_state"}:
+        if key not in dates | {"value_missing", "live_agent_state", "office_room_count"}:       # signs and placeholders only, no word
             assert HEBREW.search(hebrew[key]), key
     assert all(len(strings.STRINGS[lang]["months"].split()) == 12 for lang in LANGS)
 
@@ -67,7 +67,7 @@ SINKS = re.compile(r"(?:setText|drawLine|fillText|sign|createTextNode|strokeText
 
 
 MARKUP = {"600 36px ", "h3", "{n}", "actual", "actual__over", "actual__value", "aria-pressed", "auto", "badge badge--late", "bdi", "card__title",
-          "data-kind", "datetime", "dd", "false", "id", "span", "state_", "status_", "string", "time", "title", "title__text", "true"}
+          "data-kind", "datetime", "dd", "false", "id", "office_room_", "span", "state_", "status_", "string", "time", "title", "title__text", "true"}
 
 
 def script_literals(text: str) -> list[str]:
@@ -272,7 +272,7 @@ def test_the_sample_board_is_the_same_board_in_both_languages():
     words = {"role", "dept", "doing", "title", "lessons"}
     for kind in ("agents", "tasks"):
         plain = [[{k: v for k, v in item.items() if k not in words | {"updated", "deadline", "started", "finished"}} for item in b[kind]] for b in boards]
-        assert plain[0] == plain[1] and len(plain[0]) == 4
+        assert plain[0] == plain[1] and len(plain[0]) == (DEMO_AGENTS if kind == "agents" else DEMO_TASKS)
         assert [len(item.get("lessons") or []) for item in boards[0][kind]] == [len(item.get("lessons") or []) for item in boards[1][kind]]
     assert boards[0]["problems"] == boards[1]["problems"] == []
 

@@ -8,7 +8,7 @@ import pytest
 
 from app import board, sources, strings
 from app.config import Settings, load_settings
-from tests.conftest import he, he_settings, said, NOW, FakeDrive, agent_file, live_settings, make_client
+from tests.conftest import DEMO_AGENTS, DEMO_TASKS, he, he_settings, said, NOW, FakeDrive, agent_file, live_settings, make_client
 from tests.test_page import Page
 
 ROOT = Path(__file__).parent.parent
@@ -97,7 +97,7 @@ def test_office_off_is_a_404_and_the_rest_works(settings):
     assert listing.status_code == 200 and api.status_code == 200 and client.get("/healthz").status_code == 200
     assert api.json()["features"]["office"] is False
     assert 'href="/office"' not in listing.text and 'id="nav-office"' not in listing.text
-    assert len(api.json()["tasks"]) == 4
+    assert len(api.json()["tasks"]) == DEMO_TASKS
 
 
 def test_list_page_links_to_the_office_when_it_is_on():
@@ -181,7 +181,7 @@ def test_demo_data_uses_every_place_in_the_office():
     client = make_client()
     agents = client.get("/api/board").json()["agents"]
     assert {a["state"] for a in agents} == {"working", "idle", "blocked", "meeting"}     # desk, break corner, standing by a desk, hall
-    assert [a["id"] for a in agents if a["rank"] == "manager"] == ["manager"]
+    assert [a["id"] for a in agents if a["rank"] == "manager"] == ["manager", "architect", "product-manager"]
     assert all(isinstance(a["tokens"], int) and isinstance(a["actions"], int) and isinstance(a["returns"], int) for a in agents)
     assert any(a["lessons"] for a in agents) and all(not a["faults"] for a in agents)
     assert {a["returns"] for a in agents} >= {0, 1, 2}                                    # all three wordings appear

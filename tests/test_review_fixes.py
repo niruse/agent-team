@@ -12,7 +12,7 @@ from starlette.testclient import TestClient
 from app import board, security, sources, strings, view
 from app.config import Settings
 from app.main import create_app
-from tests.conftest import he, he_settings, said, Clock, FakeDrive, NOW, agent_file, desc, live_settings, make_client, task_file
+from tests.conftest import DEMO_AGENTS, DEMO_TASKS, he, he_settings, said, Clock, FakeDrive, NOW, agent_file, desc, live_settings, make_client, task_file
 from tests.test_page import Page
 
 ROOT = Path(__file__).parent.parent
@@ -38,9 +38,10 @@ def test_d1_the_default_app_is_the_same_at_any_time_of_day(monkeypatch, moment):
     data = client.get("/api/board").json()
     assert data["generated_at"] == fixed.isoformat(timespec="seconds")
     assert {t["id"]: (t["overdue"], t["late_min"]) for t in data["tasks"]} == {
-        "T-101": (False, 0), "T-102": (False, 0), "T-103": (True, 7), "T-104": (False, 0)}
+        f"T-{n}": (n == 103, 7 if n == 103 else 0) for n in range(101, 101 + DEMO_TASKS)}
     page = Page(client.get("/").text)
-    assert [c["attrs"]["data-id"] for c in page.find("li", cls="task")] == ["T-103", "T-104", "T-102", "T-101"]
+    assert [c["attrs"]["data-id"] for c in page.find("li", cls="task")] == [
+        "T-103", "T-104", "T-102", "T-109", "T-105", "T-110", "T-111", "T-106", "T-108", "T-107", "T-101"]
     assert page.find("span", cls="badge--late")[0]["text"] == "באיחור של 7 דקות"
     assert page.one("p", cls="summary")["text"] == "משימה אחת באיחור"
 
@@ -272,7 +273,7 @@ def test_d16_the_script_handles_the_401_and_429_details():
 def test_d17_demo_data_is_invented_and_unlike_a_real_board():
     files = sources.DemoSource(lambda: NOW).in_language("he").read()
     names = [f["name"] for f in files["tasks"]]
-    assert names == ["T-101 עמוד הבית של המאפייה", "T-102 טופס הזמנת עוגות", "T-103 תפריט החגים", "T-104 בדיקת נגישות לטופס"]
+    assert names[:4] == ["T-101 עמוד הבית של המאפייה", "T-102 טופס הזמנת עוגות", "T-103 תפריט החגים", "T-104 בדיקת נגישות לטופס"]
     text = json.dumps(files, ensure_ascii=False)
     for word in ("דרייב", "הלוח", "שרת", "Drive", "T-001", "T-002", "T-003", "T-004"):
         assert word not in text, word
