@@ -4,7 +4,7 @@ import logging
 from app import security, strings
 from app.config import Settings
 from app.drive import DriveError
-from tests.conftest import Clock, FakeDrive, agent_file, banners, live_settings, make_client, task_file
+from tests.conftest import he, he_settings, said, Clock, FakeDrive, agent_file, banners, live_settings, make_client, task_file
 
 TOKEN = "correct-horse-battery-staple-0123456789"
 
@@ -17,7 +17,7 @@ def test_healthz():
 
 
 def test_healthz_needs_no_token_and_no_known_host_and_is_not_rate_limited():
-    client = make_client(Settings(view_token=TOKEN, allowed_hosts=("board.example.com",), rate_per_minute=10))
+    client = make_client(he_settings(view_token=TOKEN, allowed_hosts=("board.example.com",), rate_per_minute=10))
     for _ in range(30):
         assert client.get("/healthz").status_code == 200
 
@@ -27,7 +27,7 @@ def test_page_in_demo_mode_says_so():
     assert response.status_code == 200 and response.headers["content-type"].startswith("text/html")
     html = response.text
     assert '<html lang="he" dir="rtl">' in html
-    assert banners(html) == ["demo"] and strings.t("app_title") in html
+    assert banners(html) == ["demo"] and he("app_title") in html
     assert 'class="agents"' in html and 'class="tasks"' in html
     assert "T-103" in html and 'data-overdue="true"' in html
     assert "<style" not in html and "style=" not in html and "onclick" not in html  # nothing inline
@@ -71,7 +71,7 @@ def test_static_files_are_served():
 # --- feature flags --------------------------------------------------------------------------
 
 def test_feature_agents_off():
-    client = make_client(Settings(feature_agents=False))
+    client = make_client(he_settings(feature_agents=False))
     html, data = client.get("/").text, client.get("/api/board").json()
     assert 'class="agents"' not in html and 'id="h-agents"' not in html and 'id="agents-list"' not in html
     assert 'class="tasks"' in html and "T-102" in html and 'data-sections="1"' in html
@@ -79,7 +79,7 @@ def test_feature_agents_off():
 
 
 def test_feature_tasks_off():
-    client = make_client(Settings(feature_tasks=False))
+    client = make_client(he_settings(feature_tasks=False))
     html, data = client.get("/").text, client.get("/api/board").json()
     assert 'class="tasks"' not in html and 'id="h-tasks"' not in html and 'id="tasks-list"' not in html
     assert 'class="agents"' in html and 'data-id="manager"' in html and 'data-sections="1"' in html
@@ -87,10 +87,10 @@ def test_feature_tasks_off():
 
 
 def test_feature_auto_refresh_off():
-    client = make_client(Settings(feature_auto_refresh=False))
+    client = make_client(he_settings(feature_auto_refresh=False))
     html, data = client.get("/").text, client.get("/api/board").json()
     assert 'id="refresh-toggle"' not in html                        # no pause button
-    assert '<span id="refresh-state">' + strings.t("refresh_off") + "</span>" in html
+    assert '<span id="refresh-state">' + he("refresh_off") + "</span>" in html
     assert 'id="refresh-now"' in html                               # the script shows it; it reloads once
     assert 'class="agents"' in html and 'class="tasks"' in html
     assert data["refresh_seconds"] == 0 and data["features"]["auto_refresh"] is False
@@ -98,7 +98,7 @@ def test_feature_auto_refresh_off():
 
 
 def test_all_features_off_still_answers():
-    client = make_client(Settings(feature_agents=False, feature_tasks=False, feature_auto_refresh=False))
+    client = make_client(he_settings(feature_agents=False, feature_tasks=False, feature_auto_refresh=False))
     assert client.get("/").status_code == 200 and client.get("/api/board").status_code == 200
     assert client.get("/healthz").status_code == 200
 
@@ -126,13 +126,13 @@ def test_drive_failure_before_any_snapshot_is_a_page_with_a_message():
     drive.error = DriveError("down")
     page = make_client(live_settings(), drive).get("/")
     assert page.status_code == 200 and banners(page.text) == ["stale"]
-    assert strings.t("banner_stale_never").split(":")[1] in page.text.split('data-banner="stale"')[1]
+    assert he("banner_stale_never").split(":")[1] in page.text.split('data-banner="stale"')[1]
 
 
 # --- token gate -----------------------------------------------------------------------------
 
 def gated():
-    return make_client(Settings(view_token=TOKEN))
+    return make_client(he_settings(view_token=TOKEN))
 
 
 def test_without_a_token_the_page_and_api_answer_401_and_reveal_nothing():
@@ -140,8 +140,8 @@ def test_without_a_token_the_page_and_api_answer_401_and_reveal_nothing():
     for path in ("/", "/api/board"):
         response = client.get(path)
         assert response.status_code == 401
-        assert response.headers["content-type"].startswith("text/plain")
-        assert response.text == strings.t("error_unauthorized")
+        assert response.headers["content-type"].startswith("text/plain" if path == "/api/board" else "text/html")
+        assert said(response) == he("error_unauthorized")
         assert "manager" not in response.text and "set-cookie" not in response.headers
 
 
@@ -149,7 +149,7 @@ def test_wrong_token_is_403(caplog):
     client = gated()
     with caplog.at_level(logging.WARNING, logger="agent_team.main"):
         response = client.get("/?token=wrong")
-    assert response.status_code == 403 and response.text == strings.t("error_forbidden")
+    assert response.status_code == 403 and said(response) == he("error_forbidden")
     assert "set-cookie" not in response.headers
     assert "wrong view token" in caplog.text and "token=wrong" not in caplog.text
     assert client.get("/?token=" + TOKEN[:-1]).status_code == 403
@@ -189,7 +189,7 @@ WEAK = "short-token"
 
 
 def test_a_weak_token_is_protected_by_a_lockout_that_lasts_the_whole_window():
-    client = make_client(Settings(view_token=WEAK))
+    client = make_client(he_settings(view_token=WEAK))
     for _ in range(security.AUTH_TRIES):
         assert client.get("/?token=wrong").status_code == 403
     locked = client.get("/?token=wrong")
@@ -209,11 +209,11 @@ def test_wrong_tokens_cannot_lock_the_owner_out_of_a_strong_token():
 
 def test_missing_client_header_with_a_token_is_warned_about_at_start(caplog):
     with caplog.at_level(logging.WARNING, logger="agent_team.main"):
-        make_client(Settings(view_token=TOKEN))
+        make_client(he_settings(view_token=TOKEN))
     assert "CLIENT_IP_HEADER is not" in caplog.text
     caplog.clear()
     with caplog.at_level(logging.WARNING, logger="agent_team.main"):
-        make_client(Settings(view_token=TOKEN, client_ip_header="cf-connecting-ip"))
+        make_client(he_settings(view_token=TOKEN, client_ip_header="cf-connecting-ip"))
     assert "CLIENT_IP_HEADER" not in caplog.text
 
 
@@ -253,12 +253,12 @@ def test_token_and_cookie_are_compared_in_constant_time(monkeypatch):
 # --- rate limit -----------------------------------------------------------------------------
 
 def test_rate_limit_per_client():
-    client = make_client(Settings(rate_per_minute=10, client_ip_header="cf-connecting-ip"))
+    client = make_client(he_settings(rate_per_minute=10, client_ip_header="cf-connecting-ip"))
     one, two = {"cf-connecting-ip": "203.0.113.5"}, {"cf-connecting-ip": "203.0.113.6"}
     for _ in range(10):
         assert client.get("/api/board", headers=one).status_code == 200
     limited = client.get("/api/board", headers=one)
-    assert limited.status_code == 429 and limited.text == strings.t("error_rate_limited")
+    assert limited.status_code == 429 and said(limited) == he("error_rate_limited")
     assert int(limited.headers["retry-after"]) >= 1
     assert client.get("/", headers=one).status_code == 429          # the page shares the allowance
     assert client.get("/api/board", headers=two).status_code == 200  # another client is not affected
@@ -292,7 +292,7 @@ def test_limiter_is_bounded_and_does_not_forgive_a_throttled_client_when_full():
 
 def test_a_flood_writes_one_log_line_per_client_per_window(caplog):
     """D13."""
-    client = make_client(Settings(rate_per_minute=10))
+    client = make_client(he_settings(rate_per_minute=10))
     with caplog.at_level(logging.WARNING, logger="agent_team.main"):
         for _ in range(60):
             client.get("/api/board")
@@ -317,7 +317,7 @@ def test_visitor_address_and_counting_key():
 # --- headers, hosts, errors -----------------------------------------------------------------
 
 def test_security_headers_on_every_kind_of_answer():
-    client = make_client(Settings(view_token=TOKEN))
+    client = make_client(he_settings(view_token=TOKEN))
     answers = [client.get("/healthz"), client.get("/"), client.get("/api/board"), client.get("/nope"),
                client.get("/static/board.css"), client.post("/"), client.get("/?token=" + TOKEN)]
     assert [a.status_code for a in answers] == [200, 401, 401, 401, 200, 405, 303]
@@ -334,21 +334,21 @@ def test_security_headers_on_every_kind_of_answer():
 
 
 def test_allowed_hosts():
-    client = make_client(Settings(allowed_hosts=("board.example.com",)))
+    client = make_client(he_settings(allowed_hosts=("board.example.com",)))
     assert client.get("/", headers={"host": "board.example.com"}).status_code == 200
     assert client.get("/", headers={"host": "board.example.com:443"}).status_code == 200
     refused = client.get("/", headers={"host": "evil.example.org"})
-    assert refused.status_code == 400 and refused.text == strings.t("error_bad_request")
+    assert refused.status_code == 400 and said(refused) == he("error_bad_request")
     assert make_client().get("/", headers={"host": "anything.example"}).status_code == 200  # no list: any host
 
 
 def test_unknown_paths_and_methods_are_plain():
     client = make_client()
     missing = client.get("/admin")
-    assert missing.status_code == 404 and missing.text == strings.t("error_not_found")
+    assert missing.status_code == 404 and said(missing) == he("error_not_found")
     for method in ("post", "put", "delete", "patch"):
         answer = getattr(client, method)("/api/board")
-        assert answer.status_code == 405 and answer.text == strings.t("error_method")
+        assert answer.status_code == 405 and said(answer) == he("error_method")
     assert client.get("/docs").status_code == 404 and client.get("/openapi.json").status_code == 404
 
 
@@ -358,15 +358,15 @@ def test_an_overlong_query_string_is_refused():
 
 def test_a_crash_gives_an_error_id_and_no_stack_trace(caplog):
     class Broken:
-        def snapshot(self):
+        def snapshot(self, lang=None):
             raise RuntimeError("secret detail in the traceback")
 
     from starlette.testclient import TestClient
     from app.main import create_app
-    client = TestClient(create_app(Settings(), Broken()), base_url="https://testserver")
+    client = TestClient(create_app(he_settings(), Broken()), base_url="https://testserver")
     with caplog.at_level(logging.ERROR, logger="agent_team.main"):
         response = client.get("/api/board")
-    assert response.status_code == 500 and response.text.startswith(strings.t("error_server"))
+    assert response.status_code == 500 and response.text.startswith(he("error_server"))
     assert "secret detail" not in response.text and "Traceback" not in response.text
     error_id = response.text.split()[-1]
     assert f"error {error_id}" in caplog.text and "secret detail" in caplog.text  # traceable in the log

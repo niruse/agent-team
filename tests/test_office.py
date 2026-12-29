@@ -8,7 +8,7 @@ import pytest
 
 from app import board, sources, strings
 from app.config import Settings, load_settings
-from tests.conftest import NOW, FakeDrive, agent_file, live_settings, make_client
+from tests.conftest import he, he_settings, said, NOW, FakeDrive, agent_file, live_settings, make_client
 from tests.test_page import Page
 
 ROOT = Path(__file__).parent.parent
@@ -29,33 +29,33 @@ def test_office_page_is_served_with_its_frame():
     response = make_client().get("/office")
     assert response.status_code == 200 and response.headers["content-type"].startswith("text/html")
     p = Page(response.text)
-    assert p.one("title")["text"] == strings.t("office_title") and p.one("h1")["text"] == strings.t("office_title")
+    assert p.one("title")["text"] == he("office_title") and p.one("h1")["text"] == he("office_title")
     canvas = p.one("canvas", id="scene")
-    assert canvas["attrs"]["tabindex"] == "0" and canvas["attrs"]["aria-label"] == strings.t("office_title")
-    assert canvas["attrs"]["aria-describedby"] == "keys" and p.one("p", id="keys")["text"] == strings.t("office_keys")
+    assert canvas["attrs"]["tabindex"] == "0" and canvas["attrs"]["aria-label"] == he("office_title")
+    assert canvas["attrs"]["aria-describedby"] == "keys" and p.one("p", id="keys")["text"] == he("office_keys")
     assert "hidden" in canvas["attrs"]                                   # until its first frame is drawn
-    assert p.one("div", id="skeleton")["text"].strip() == strings.t("office_loading")
-    assert p.one("a", id="nav-list")["attrs"]["href"] == "/" and p.one("a", id="nav-list")["text"] == strings.t("nav_list")
-    assert p.one("button", id="ceo-go")["text"] == strings.t("office_ceo_go")
+    assert p.one("div", id="skeleton")["text"].strip() == he("office_loading")
+    assert p.one("a", id="nav-list")["attrs"]["href"] == "/" and p.one("a", id="nav-list")["text"] == he("nav_list")
+    assert p.one("button", id="ceo-go")["text"] == he("office_ceo_go")
     assert p.one("dialog", id="panel")["attrs"]["aria-labelledby"] == "panel-h"
     assert p.one("dialog", id="card")["attrs"]["aria-labelledby"] == "card-h"
-    assert p.one("h2", id="panel-h")["text"] == strings.t("office_everyone")
+    assert p.one("h2", id="panel-h")["text"] == he("office_everyone")
     no3d = p.one("p", id="no-3d")
-    assert no3d["hidden"] and strings.t("office_no_3d") in no3d["text"] and strings.t("nav_list") in no3d["text"]
-    assert strings.t("office_no_3d") in p.one("noscript")["text"]
+    assert no3d["hidden"] and he("office_no_3d") in no3d["text"] and he("nav_list") in no3d["text"]
+    assert he("office_no_3d") in p.one("noscript")["text"]
     assert [i["attrs"]["value"] for i in p.find("input", name="move")] == ["tap", "stick"]
-    assert p.one("h2", id="settings-h")["text"] == strings.t("move_setting")
-    assert p.one("button", id="move-open")["text"] == strings.t("move_setting") + ": " + strings.t("move_tap")   # on the scene (O8)
-    assert p.one("button", id="view-toggle")["text"] == strings.t("office_view_walk")
+    assert p.one("h2", id="settings-h")["text"] == he("move_setting")
+    assert p.one("button", id="move-open")["text"] == he("move_setting") + ": " + he("move_tap")   # on the scene (O8)
+    assert p.one("button", id="view-toggle")["text"] == he("office_view_walk")
     notices = p.one("details", id="notices")
-    assert "hidden" not in notices["attrs"] and p.one("summary")["text"] == strings.t("banner_demo").split(":")[0]   # one compact line (O5)
+    assert "hidden" not in notices["attrs"] and p.one("summary")["text"] == he("banner_demo").split(":")[0]   # one compact line (O5)
     assert "open" not in notices["attrs"]
     pads = p.one("div", **{"class": "pads"})
     assert "hidden" in pads["attrs"] and pads["attrs"]["dir"] == "ltr"        # the joysticks are not there unless chosen; walking first in every language
     live = p.one("p", id="live")
     assert live["attrs"]["role"] == "status" and live["text"] == ""
     body = p.one("body")
-    assert json.loads(body["attrs"]["data-strings"]) == strings.page_strings()
+    assert json.loads(body["attrs"]["data-strings"]) == strings.page_strings("he")
     assert json.loads(body["attrs"]["data-board"])["features"]["office"] is True
 
 
@@ -81,18 +81,18 @@ def test_office_has_the_same_headers_and_token_gate():
     for name, value in security.HEADERS.items():
         assert open_page.headers[name] == value
     assert open_page.headers["cache-control"] == "no-store"
-    gated = make_client(Settings(view_token=TOKEN, client_ip_header="cf-connecting-ip"))
+    gated = make_client(he_settings(view_token=TOKEN, client_ip_header="cf-connecting-ip"))
     assert gated.get("/office").status_code == 401 and gated.get("/office?token=wrong").status_code == 403
     signed = gated.get(f"/office?token={TOKEN}")
     assert signed.status_code == 303 and signed.headers["location"] == "/office"
     assert gated.get("/office").status_code == 200 and gated.head("/office").status_code == 200
 
 
-@pytest.mark.parametrize("settings", [Settings(feature_office=False), Settings(feature_agents=False)])
+@pytest.mark.parametrize("settings", [he_settings(feature_office=False), he_settings(feature_agents=False)])
 def test_office_off_is_a_404_and_the_rest_works(settings):
     client = make_client(settings)
     gone = client.get("/office")
-    assert gone.status_code == 404 and gone.text == strings.t("error_not_found")
+    assert gone.status_code == 404 and said(gone) == he("error_not_found")
     listing, api = client.get("/"), client.get("/api/board")
     assert listing.status_code == 200 and api.status_code == 200 and client.get("/healthz").status_code == 200
     assert api.json()["features"]["office"] is False
@@ -103,7 +103,7 @@ def test_office_off_is_a_404_and_the_rest_works(settings):
 def test_list_page_links_to_the_office_when_it_is_on():
     p = Page(make_client().get("/").text)
     link = p.one("a", id="nav-office")
-    assert link["attrs"]["href"] == "/office" and link["text"] == strings.t("nav_office")
+    assert link["attrs"]["href"] == "/office" and link["text"] == he("nav_office")
 
 
 def test_feature_office_flag_is_read_from_the_environment():
@@ -192,7 +192,7 @@ def test_demo_data_uses_every_place_in_the_office():
 # --- strings ------------------------------------------------------------------------------------
 
 def test_office_script_and_template_use_only_known_strings():
-    page = strings.page_strings()
+    page = strings.page_strings("he")
     used = set(re.findall(r'\bt\("([a-z_0-9]+)"\)', SCRIPT))
     assert len(used) >= 45
     for key in used:
@@ -210,11 +210,11 @@ def test_office_script_and_template_use_only_known_strings():
 
 def test_every_string_in_the_office_spec_exists_with_its_wording():
     spec = (ROOT / "docs" / "office-spec.md").read_text(encoding="utf-8")
-    rows = re.findall(r"^\| `([a-z_0-9]+)` \| (.+?) \|$", spec.split("## 10. New strings")[1].split("\n## ")[0], flags=re.M)
+    rows = re.findall(r"^\| `([a-z_0-9]+)` \| (.+?) \| (.+?) \|$", spec.split("## 10. New strings")[1].split("\n## ")[0], flags=re.M)
     assert len(rows) >= 30
-    table = strings.lang_strings()
-    for key, wording in rows:
-        assert table.get(key) == wording, key
+    table, english = strings.lang_strings("he"), strings.lang_strings("en")
+    for key, in_english, in_hebrew in rows:
+        assert english.get(key) == in_english and table.get(key) == in_hebrew, key
     assert "\u05f4" in table["office_ceo_go"] and '"' not in table["office_ceo_go"]
 
 

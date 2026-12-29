@@ -76,7 +76,7 @@
   // "Now" is the server's clock at the last answer plus the time that passed here since.
   function now() { return parse(board.generated_at) + (performance.now() - receivedAt); }
 
-  var partsFormat = new Intl.DateTimeFormat("he-IL", {
+  var partsFormat = new Intl.DateTimeFormat("en-GB", { // digits only: how a date is written is in the strings
     timeZone: "Asia/Jerusalem", hourCycle: "h23",
     year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"
   });
@@ -85,15 +85,19 @@
     partsFormat.formatToParts(new Date(ms)).forEach(function (part) { out[part.type] = part.value; });
     return out;
   }
+  function day(name, p) { // a date the way the page's language writes it (date_short, date_full, months)
+    var values = { dd: p.day, d: Number(p.day), mm: p.month, yyyy: p.year, month: t("months").split(" ")[Number(p.month) - 1] };
+    return Object.keys(values).reduce(function (text, key) { return fill(text, key, values[key]); }, name);
+  }
   function clock(ms, nowMs) { // HH:mm in Israel time, with the date in front when it is not today
     if (isNaN(ms)) { return ""; }
     var p = parts(ms), n = parts(nowMs), text = p.hour + ":" + p.minute;
-    return (p.day === n.day && p.month === n.month && p.year === n.year) ? text : p.day + "." + p.month + " " + text;
+    return (p.day === n.day && p.month === n.month && p.year === n.year) ? text : day(t("date_short"), p) + " " + text;
   }
   function absolute(ms) {
     if (isNaN(ms)) { return ""; }
     var p = parts(ms);
-    return p.day + "." + p.month + "." + p.year + " " + p.hour + ":" + p.minute;
+    return day(t("date_full"), p) + " " + p.hour + ":" + p.minute;
   }
   function rel(ms, nowMs) {
     if (isNaN(ms)) { return t("rel_unknown"); }
@@ -191,7 +195,7 @@
   }
   function setFault(card, item) {
     var fields = (!item.invalid && Array.isArray(item.faults)) ? item.faults.map(function (name) {
-      return t("field_" + name) === "field_" + name ? name : t("field_" + name); // the field's Hebrew label
+      return t("field_" + name) === "field_" + name ? name : t("field_" + name); // the field's label
     }).join(", ") : "";
     var text = around(t("card_fault"), "fields");
     setText($(".card__fault .pre", card), text[0]); setText($(".card__fault bdi", card), fields);
@@ -458,7 +462,8 @@
   function load() {
     if (busy) { return Promise.resolve(); }
     busy = true;
-    return fetch("/api/board", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } })
+    // The page says which language it is in, and the sample board and the messages follow it.
+    return fetch("/api/board?lang=" + encodeURIComponent(document.documentElement.lang), { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } })
       .then(function (response) {
         if (response.status === 401 || response.status === 403) {
           stopped = true; setBanner("offline", false); setBanner("auth", true);

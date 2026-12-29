@@ -12,6 +12,8 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from . import strings
+
 log = logging.getLogger("agent_team.config")
 
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{10,100}$")           # a Drive file or folder id
@@ -41,6 +43,8 @@ class Settings:
     feature_tasks: bool = True
     feature_auto_refresh: bool = True
     feature_office: bool = True          # the 3D office page, /office
+    feature_lang_switch: bool = True     # the language switch; off: only default_lang
+    default_lang: str = strings.DEFAULT_LANG
     notes: tuple[str, ...] = field(default=(), compare=False)  # what was wrong in the environment
 
     @property
@@ -139,6 +143,11 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         notes.append("CLIENT_IP_HEADER is not a header name; clients are counted by their peer address")
         header = ""
 
+    lang = env.get("DEFAULT_LANG", "").strip().lower()
+    if lang and lang not in strings.STRINGS:
+        notes.append(f"DEFAULT_LANG is not one of {', '.join(strings.STRINGS)}; using {strings.DEFAULT_LANG}")
+        lang = ""
+
     settings = Settings(
         service_account=account,
         board_folder_id=folder,
@@ -152,6 +161,8 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         feature_tasks=_flag(env, "FEATURE_TASKS", True, notes),
         feature_auto_refresh=_flag(env, "FEATURE_AUTO_REFRESH", True, notes),
         feature_office=_flag(env, "FEATURE_OFFICE", True, notes),
+        feature_lang_switch=_flag(env, "FEATURE_LANG_SWITCH", True, notes),
+        default_lang=lang or strings.DEFAULT_LANG,
         notes=tuple(notes),
     )
     for note in notes:

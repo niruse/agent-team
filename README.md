@@ -11,7 +11,8 @@ deadline. A task that is past its deadline is the one loud thing on the page.
   runs no agents and uses no AI tokens.
 - The page asks the server for fresh data every few seconds; the server asks the source at most
   once per `CACHE_SECONDS`.
-- The page is Hebrew, right to left, phone first, light and dark, with no front-end libraries.
+- The pages speak English (the default) and Hebrew, with a switch on every page; phone first, light
+  and dark, with no front-end libraries on the list page. See "Languages".
 
 Demo (sample data only): https://agent-team-demo.onrender.com
 
@@ -26,14 +27,16 @@ led to the current look), `docs/review.md` (the reviewer's findings on the first
 | `GET /healthz` | `{"status":"ok"}`. No token, no rate limit, any host name: for the host's health check. |
 | `GET /` | The page. The server prints the first snapshot into the HTML (readable without JavaScript); `app/static/board.js` then updates it in place. |
 | `GET /office` | The 3D office: the same data as a model office you walk through (see "The 3D office"). 404 when `FEATURE_OFFICE` or `FEATURE_AGENTS` is off. |
-| `GET /api/board` | The board as JSON (below). |
+| `GET /api/board` | The board as JSON (below). `?lang=en` or `?lang=he`: the language of the service's own words in it (`problems[].message`) and of the sample board in demo mode. |
+| `GET /lang` | The language switch: `?to=en` or `?to=he` remembers the choice in a cookie and goes back to `next` (`/` or `/office`; anything else becomes `/`). Another language: 400. 404 when `FEATURE_LANG_SWITCH` is off. It needs no token, so the switch also works on the sign-in page. |
 | `GET /static/...` | The stylesheets and scripts (`board.css`, `board.js`, `office.css`, `office.js`) and the one vendored library (`vendor/three.module.min.js`, loaded by the office page only). |
 
-The four routes also answer `HEAD`. Any other path or method answers with a short plain-text error
-(400, 401, 403, 404, 405, 429, or 500 with an error id that can be looked up in the log). The only
-redirect the service ever sends is the one after a correct `?token=`, and it goes to `/`, `/office` or
-`/api/board`, never to an address taken from the request: there is no trailing-slash redirect
-(`/api/board/` is a 404). There are no interactive API docs.
+The five routes also answer `HEAD`. Any other path or method answers with a short error in the
+visitor's language, a small page with the language switch (plain text for the API and static files)
+(400, 401, 403, 404, 405, 429, or 500 with an error id that can be looked up in the log). The
+service redirects in two cases only: after a correct `?token=`, to `/`, `/office` or `/api/board`, and
+after the language switch, to `/` or `/office`; never to an address taken from the request. There is no trailing-slash
+redirect (`/api/board/` is a 404). There are no interactive API docs.
 
 ### `GET /api/board`
 
@@ -106,11 +109,33 @@ States it shows: demo mode; stale data; server unreachable (keeps the last data 
 no permission (401/403: stops and says so); too many requests from this visitor (429: slows down and says so); a fault in the
 page itself (said as such, with details in the browser console, never as "no connection");
 unreadable records; faulty fields; an empty board; a section switched off; auto refresh off or paused
-("refresh now" button). The pause choice is remembered in the browser's `localStorage`; nothing else
-is stored in the browser except the sign-in cookie when `VIEW_TOKEN` is set.
+("refresh now" button).
+
+**What is stored in the browser**, all of it: in `localStorage` the refresh pause and, in the office,
+the way of moving and the drag direction; the cookie `board-lang`, which holds `en` or `he` and
+nothing else, set only when the visitor uses the language switch (HttpOnly, SameSite=Lax, Secure over
+HTTPS, one year); and the sign-in cookie when `VIEW_TOKEN` is set.
 
 Every piece of text comes from `app/strings.py`; the script receives the same table from the page.
-To add a language, add one dictionary there with the same keys (a test checks none is missing).
+
+### Languages
+
+English and Hebrew. Which one a page is in, in this order:
+
+1. the visitor's own choice, made with the switch and remembered on the device (the cookie);
+2. `?lang=en` or `?lang=he` in the address, for a link that opens in one language;
+3. `DEFAULT_LANG`.
+
+The browser's own language is deliberately not used: the same link would open differently for two
+people, in a language nobody here chose. The switch shows each language by its own name ("English",
+"עברית") on every page, the error pages included. The direction of the whole page follows the
+language: the sheets, the lists, the bubbles and the CEO room are mirrored; the two joysticks keep
+their sides. What is written on the board (names, roles, "doing" sentences) is content and is shown
+as it was written, in any language; only the demo's sample board exists in both.
+
+To add a language: one dictionary in `STRINGS` with the same keys, its direction and its name (all in
+`app/strings.py`), and its sample board in `app/sources.py`. Tests fail when a key is missing in one
+language, when a placeholder differs, or when a template or script holds a text of its own.
 
 ## The 3D office
 
@@ -170,6 +195,8 @@ the office does.
 | `FEATURE_TASKS` | `on` | Feature flag. `off`: the tasks section is not rendered and that part of the source is not read. |
 | `FEATURE_AUTO_REFRESH` | `on` | Feature flag. `off`: the page does not poll; it shows a "refresh now" button. |
 | `FEATURE_OFFICE` | `on` | Feature flag. `off`: `/office` answers 404 and the list page has no link to it. The office also needs `FEATURE_AGENTS`. |
+| `FEATURE_LANG_SWITCH` | `on` | Feature flag. `off`: every page is in `DEFAULT_LANG`, there is no switch, `/lang` answers 404, and the cookie and `?lang=` are ignored. |
+| `DEFAULT_LANG` | `en` | The language before a visitor chooses one: `en` or `he`. |
 | `PYTHON_VERSION` | set in `render.yaml` | Read by Render only, to pick the Python version. The app does not read it. |
 
 Flags accept `on/off`, `true/false`, `yes/no`, `1/0`. A bad value in any variable never stops the
@@ -255,7 +282,7 @@ The free plan sleeps after a while without visits; the first load after that is 
 - **A bad release:** in the host's dashboard, pick the last good deploy and press **Rollback**
   (Render: the service > Events > Rollback). No data to migrate: the service keeps nothing on disk.
 - **One part misbehaves:** set its flag to `off` (`FEATURE_AGENTS`, `FEATURE_TASKS`,
-  `FEATURE_AUTO_REFRESH`, `FEATURE_OFFICE`) and save. The rest keeps working.
+  `FEATURE_AUTO_REFRESH`, `FEATURE_OFFICE`, `FEATURE_LANG_SWITCH`) and save. The rest keeps working.
 - **The source misbehaves:** set `BOARD_SOURCE=demo`; the page shows sample data and says so.
 - **In git:** `git revert <commit>` undoes one change with a new commit.
 
@@ -333,10 +360,12 @@ app/board.py      records -> board model, defensive parsing, overdue
 app/store.py      cached snapshot, stale fallback
 app/view.py       the first render of the page (sorting, relative times, durations)
 app/security.py   rate limit, headers, hosts, token gate helpers
-app/strings.py    every user-facing string
+app/strings.py    every user-facing string, in every language
+app/language.py   which language a request is answered in, and the cookie that remembers it
 app/main.py       the routes
 app/templates/board.html   app/static/board.css   app/static/board.js     the list page
 app/templates/office.html  app/static/office.css  app/static/office.js    the 3D office
+app/templates/lang.html    app/templates/error.html                       the language switch, the error page
 app/static/vendor/         three.js 0.170.0 (one file) and its licence
 tests/            pytest tests (tests/browser/run.js and office.js drive Chromium)
 team/             the team itself: rules, design rules, board format, decisions, runbook, role files

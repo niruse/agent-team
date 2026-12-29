@@ -68,24 +68,36 @@ function el(tag, className, attrs, ...children) {
 const parse = (iso) => (typeof iso === "string" ? Date.parse(iso) : NaN);
 let receivedAt = performance.now();
 const now = () => parse(board.generated_at) + (performance.now() - receivedAt);
-const partsFormat = new Intl.DateTimeFormat("he-IL", {
+const partsFormat = new Intl.DateTimeFormat("en-GB", {       // digits only: how a date is written is in the strings
   timeZone: "Asia/Jerusalem", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
 });
-const numberFormat = new Intl.NumberFormat("he-IL");
+const numberFormat = new Intl.NumberFormat(document.documentElement.lang);
+// The page's direction. What is drawn on a canvas follows it like the page itself: a line starts at
+// the right in Hebrew and at the left in English. A text from the board keeps its own direction.
+const RTL = document.documentElement.dir === "rtl";
+function directionOf(text) {       // by its first letter; a text with none follows the page
+  const letter = /[A-Za-z\u00C0-\u024F\u0590-\u08FF]/.exec(text);
+  return letter ? (/[\u0590-\u08FF]/.test(letter[0]) ? "rtl" : "ltr") : (RTL ? "rtl" : "ltr");
+}
+const isolated = (text) => "\u2068" + text + "\u2069";       // a name inside a sentence of the page keeps its own direction
 function parts(ms) {
   const out = {};
   partsFormat.formatToParts(new Date(ms)).forEach((part) => { out[part.type] = part.value; });
   return out;
 }
+function day(name, p) {       // a date the way the page's language writes it (date_short, date_full, months)
+  const values = { dd: p.day, d: Number(p.day), mm: p.month, yyyy: p.year, month: t("months").split(" ")[Number(p.month) - 1] };
+  return Object.entries(values).reduce((text, [key, value]) => fill(text, key, value), name);
+}
 function clock(ms, nowMs) {
   if (isNaN(ms)) { return ""; }
   const p = parts(ms), n = parts(nowMs), text = p.hour + ":" + p.minute;
-  return (p.day === n.day && p.month === n.month && p.year === n.year) ? text : p.day + "." + p.month + " " + text;
+  return (p.day === n.day && p.month === n.month && p.year === n.year) ? text : day(t("date_short"), p) + " " + text;
 }
 function absolute(ms) {
   if (isNaN(ms)) { return ""; }
   const p = parts(ms);
-  return p.day + "." + p.month + "." + p.year + " " + p.hour + ":" + p.minute;
+  return day(t("date_full"), p) + " " + p.hour + ":" + p.minute;
 }
 function rel(ms, nowMs) {
   if (isNaN(ms)) { return t("rel_unknown"); }
@@ -457,7 +469,8 @@ function render() {
 function load() {
   if (busy) { return Promise.resolve(); }
   busy = true;
-  return fetch("/api/board", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } })
+  // The page says which language it is in, and the sample board and the messages follow it.
+  return fetch("/api/board?lang=" + encodeURIComponent(document.documentElement.lang), { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } })
     .then((response) => {
       if (response.status === 401 || response.status === 403) { stopped = true; setBanner("offline", false); setBanner("auth", true); return undefined; }
       if (response.status === 429) { slowed = true; interval = Math.min(interval * 2, MAX_INTERVAL_MS); return undefined; }
@@ -775,10 +788,10 @@ function buildWorld(THREE) {
     texture.minFilter = THREE.LinearFilter; texture.magFilter = THREE.LinearFilter;
     return { picture, texture, ctx: picture.getContext("2d") };
   }
-  function drawLine(ctx, text, rightEdge, y) {
-    ctx.direction = /^[A-Za-z]/.test(text) ? "ltr" : "rtl";
-    ctx.textAlign = "right";
-    ctx.fillText(text, rightEdge, y);
+  function drawLine(ctx, text, edge, y) {       // `edge`: where a line of the page starts, its right edge in Hebrew, its left in English
+    ctx.direction = directionOf(text);
+    ctx.textAlign = RTL ? "right" : "left";
+    ctx.fillText(text, edge, y);
   }
   // A room's or a department's name on an upright sign that always faces the visitor, so it reads
   // from eye height and from above alike.
@@ -787,7 +800,7 @@ function buildWorld(THREE) {
     ctx.beginPath(); ctx.roundRect(5, 5, 502, 118, 14);       // a border wide enough to stay whole when the sign is 18 px high
     ctx.fillStyle = colors.surface.css; ctx.fill(); ctx.lineWidth = 9; ctx.strokeStyle = colors.line.css; ctx.stroke();
     ctx.fillStyle = colors.text.css; ctx.font = "600 60px " + TEXT_FONT(); ctx.textBaseline = "middle"; ctx.textAlign = "center";
-    ctx.direction = /^[A-Za-z]/.test(text) ? "ltr" : "rtl";
+    ctx.direction = directionOf(text);
     ctx.fillText(text, 256, 68, 480);
     const mesh = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
     mesh.center.set(0.5, 0); mesh.scale.set(2.6, 0.65, 1); mesh.position.set(x, 1.3, z); mesh.home = mesh.position.clone(); mesh.renderOrder = 5; mesh.text = text;       // 1.3: just over the walls (1.2 m), not in the air above them
@@ -880,15 +893,15 @@ function buildWorld(THREE) {
     const ctx = wall.ctx, W = 2048 / 7, H = 614 / 6, font = TEXT_FONT();
     ctx.fillStyle = colors.surface.css; ctx.fillRect(0, 0, 2048, 614);
     shown.forEach((p, i) => {
-      const x = 2048 - (i % 7 + 1) * W, y = Math.floor(i / 7) * H, late = p.late >= 0, blocked = p.state === "blocked";
+      const x = RTL ? 2048 - (i % 7 + 1) * W : (i % 7) * W, start = RTL ? x + W - 28 : x + 28, y = Math.floor(i / 7) * H, late = p.late >= 0, blocked = p.state === "blocked";
       ctx.fillStyle = late ? colors.late.css : (blocked ? colors["block-bg"].css : colors.surface.css);
       ctx.fillRect(x + 14, y + 6, W - 28, H - 12);       // 8 cm between tiles, so a screen edge can fall between two of them (review U4)
       ctx.strokeStyle = colors.hair.css; ctx.lineWidth = 2; ctx.strokeRect(x + 14, y + 6, W - 28, H - 12);
       ctx.fillStyle = late ? colors.surface.css : (blocked ? colors.block.css : colors.text.css);
       ctx.textBaseline = "middle"; ctx.font = "700 34px " + font;
-      drawLine(ctx, p.name, x + W - 28, y + 36);
+      drawLine(ctx, p.name, start, y + 36);
       ctx.font = "26px " + font;
-      drawLine(ctx, late ? lateText(p.late) : stateWord(p), x + W - 28, y + 72);
+      drawLine(ctx, late ? lateText(p.late) : stateWord(p), start, y + 72);
     });
     wall.texture.needsUpdate = true;
   }
@@ -1108,7 +1121,7 @@ function buildWorld(THREE) {
     figure.text = key;
     const ctx = figure.bubble.ctx, font = TEXT_FONT(), line = highlighted ? 8 : 2, top = text.strip ? 44 : 0;
     // The bubble is as large as its text (the operator's phone, 2026-12-29: a wide, half-empty box):
-    // measured first, drawn against the canvas's right edge, and only that part is shown.
+    // measured first, drawn against the edge where a line starts, and only that part is shown.
     ctx.font = "28px " + font;
     const lines = text.strip ? wrap(ctx, text.second, 468).slice(0, 2) : wrap(ctx, text.second, 468);
     let widest = Math.max(0, ...lines.map((piece) => ctx.measureText(piece).width));
@@ -1116,7 +1129,7 @@ function buildWorld(THREE) {
     if (text.strip) { ctx.font = "700 28px " + font; widest = Math.max(widest, ctx.measureText(text.strip).width); }
     const w = Math.round(Math.min(512, Math.max(170, widest + 48)));
     const h = Math.min(192, text.strip ? top + (lines.length ? 70 + (lines.length - 1) * 34 + 26 : 60) : (lines.length ? 88 + (lines.length - 1) * 40 + 30 : 68));
-    const x0 = 512 - w;
+    const x0 = RTL ? 512 - w : 0, start = RTL ? 490 : 22;
     figure.bubble.w = w; figure.bubble.h = h;
     figure.bubble.texture.repeat.set(w / 512, h / 192); figure.bubble.texture.offset.set(x0 / 512, 1 - h / 192);
     ctx.clearRect(0, 0, 512, 192);
@@ -1126,21 +1139,21 @@ function buildWorld(THREE) {
     if (text.strip) {
       ctx.fillStyle = text.late ? colors.late.css : colors["block-bg"].css; ctx.fillRect(x0, 0, w, 46);
       ctx.fillStyle = text.late ? colors.surface.css : colors.block.css; ctx.font = "700 28px " + font; ctx.textBaseline = "middle";
-      drawLine(ctx, text.strip, 490, 24);
+      drawLine(ctx, text.strip, start, 24);
     }
     ctx.restore();
     ctx.lineWidth = line; ctx.strokeStyle = highlighted ? colors.accent.css : colors.line.css; ctx.stroke();
     ctx.fillStyle = colors.text.css; ctx.textBaseline = "middle";
-    ctx.font = "600 36px " + font; drawLine(ctx, text.name, 490, top + (text.strip ? 30 : 38));
+    ctx.font = "600 36px " + font; drawLine(ctx, text.name, start, top + (text.strip ? 30 : 38));
     ctx.font = "28px " + font;
-    lines.forEach((piece, i) => drawLine(ctx, piece, 490, top + (text.strip ? 70 : 88) + i * (text.strip ? 34 : 40)));
+    lines.forEach((piece, i) => drawLine(ctx, piece, start, top + (text.strip ? 70 : 88) + i * (text.strip ? 34 : 40)));
     figure.bubble.texture.needsUpdate = true;
   }
   // A short name tag for a figure that is too far for its bubble: the role, and for a late or blocked
   // agent the word for it, on that colour. It keeps the same size on the screen at any distance.
   function drawTag(figure, p) {
     const late = p.late >= 0, blocked = p.state === "blocked";
-    const text = p.name + (late ? " · " + t("tag_late") : (blocked ? " · " + t("state_blocked") : ""));
+    const text = isolated(p.name) + (late ? " · " + t("tag_late") : (blocked ? " · " + t("state_blocked") : ""));
     const key = text + colors.bg.css;
     if (!figure.tag) {
       const made = canvasTexture(384, 72);
@@ -1159,7 +1172,7 @@ function buildWorld(THREE) {
     ctx.fillStyle = late ? colors.late.css : (blocked ? colors["block-bg"].css : colors.surface.css); ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = colors.line.css; ctx.stroke();
     ctx.fillStyle = late ? colors.surface.css : (blocked ? colors.block.css : colors.text.css);
-    ctx.font = font; ctx.textBaseline = "middle"; ctx.textAlign = "center"; ctx.direction = /^[A-Za-z]/.test(text) ? "ltr" : "rtl";
+    ctx.font = font; ctx.textBaseline = "middle"; ctx.textAlign = "center"; ctx.direction = late || blocked ? (RTL ? "rtl" : "ltr") : directionOf(p.name);
     ctx.fillText(text, 192, 38, 360);
     figure.tag.texture.needsUpdate = true;
   }
@@ -1673,6 +1686,10 @@ function buildWorld(THREE) {
       // band above the sheet. Side column: turn until the whole wall is clear of the column.
       const bottomSheet = window.innerWidth < 900 && window.innerHeight >= 460;
       const probe = camera.clone();
+      // Worked out for a page that reads from the right: the first tiles at the wall's east end, the side
+      // column in the west. The room is the same on both sides of its middle (x = 4), and the wall is
+      // drawn from the other end in English, so there the visitor stands and looks the mirror image.
+      const facing = (pose) => jump(RTL ? pose : { ...pose, x: 8 - pose.x, yaw: -pose.yaw });
       if (bottomSheet) {
         // Review U4: no tile is cut by a screen edge. Stand in front of the first two tiles of each
         // row and as far back as keeps exactly those two, whole, inside the width of the screen.
@@ -1691,7 +1708,7 @@ function buildWorld(THREE) {
           probe.position.set(near.x, EYE, near.z); probe.rotation.set(near.pitch, 0, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
           if ((1 - new THREE.Vector3(near.x, 2.4, 0.16).project(probe).y) / 2 * H >= clear) { break; }
         }
-        jump(near); return;
+        facing(near); return;
       }
       const pose = { x: 4.4, y: EYE, z: 5.5, yaw: 0, pitch: 3 * Math.PI / 180 };
       const column = (window.innerHeight < 460 ? 320 : 380) + 16, width = canvas.clientWidth || window.innerWidth;
@@ -1701,7 +1718,7 @@ function buildWorld(THREE) {
         pose.yaw = yaw;
         if ((west.x + 1) / 2 * width >= column) { break; }
       }
-      jump(pose);
+      facing(pose);
     },
     leaveCeoRoom() { jump(remembered || overviewPose()); remembered = null; },
     gliding: () => Boolean(glide) || performance.now() - glideEnded < 450, above, toOverview, enter() { jump({ ...START }); },       // at the entrance, facing into the office
@@ -1724,9 +1741,13 @@ function buildWorld(THREE) {
       return { x: v.x, y: v.y, px, text: label.text, rect: label.visible ? label.rect : null, shown: label.visible && depth > 0 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
     }),
     planCorners: () => { updateCamera(); camera.updateMatrixWorld(); return [[0, 0], [30, 0], [0, 24], [30, 24]].map(([x, z]) => { const v = new THREE.Vector3(x, 0, z).project(camera); return { x: v.x, y: v.y }; }); },
-    wall: () => {       // where the screen wall's first tile and its far corners are on the screen, in pixels
-      const edges = [2.4, 1.5].map((y) => ({ second: toScreen(7 - 12 / 7 + 0.041, y, 0.16).x, third: toScreen(7 - 12 / 7 - 0.041, y, 0.16).x, east: toScreen(7 - 0.041, y, 0.16).x }));
-      const tile = toScreen(7 - 6 / 14, 2.4 - 0.9 / 6, 0.16), west = toScreen(1, 1.5, 0.16), east = toScreen(7, 1.5, 0.16), height = Math.abs(toScreen(7, 2.4, 0.16).y - toScreen(7, 2.4 - 1.8 / 6, 0.16).y);
+    // Where the screen wall's first tile and its far corners are on the screen, in pixels, counted from
+    // the side where the page starts reading being on the right: in English x is measured from the
+    // other side of the screen and of the wall, so the same numbers mean the same thing in both.
+    wall: () => {
+      const spot = (x, y) => { const at = toScreen(RTL ? x : 8 - x, y, 0.16); return RTL ? at : { ...at, x: window.innerWidth - at.x }; };
+      const edges = [2.4, 1.5].map((y) => ({ second: spot(7 - 12 / 7 + 0.041, y).x, third: spot(7 - 12 / 7 - 0.041, y).x, east: spot(7 - 0.041, y).x }));
+      const tile = spot(7 - 6 / 14, 2.4 - 0.9 / 6), west = spot(1, 1.5), east = spot(7, 1.5), height = Math.abs(spot(7, 2.4).y - spot(7, 2.4 - 1.8 / 6).y);
       return { tile, west, east, tileHeight: height, edges, shown: Boolean(wall && wall.mesh.visible) };
     },
     floorTone: () => [colors["scene-floor"].css, colors["scene-wall"].css, colors["scene-desk"].css],

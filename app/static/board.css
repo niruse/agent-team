@@ -68,6 +68,18 @@ body[data-sections="0"] .top, body[data-sections="0"] #banners, body[data-sectio
   font: inherit; cursor: pointer;
 }
 
+/* the language switch: every language by its own name; the current one is marked by more than colour */
+.lang { display: inline-flex; gap: 0; }
+.lang__option { justify-content: center; border-radius: 0; color: var(--text); padding-inline: var(--s3); }
+.lang__option:first-child { border-start-start-radius: var(--r-sm); border-end-start-radius: var(--r-sm); }
+.lang__option:last-child { border-start-end-radius: var(--r-sm); border-end-end-radius: var(--r-sm); }
+.lang__option + .lang__option { margin-inline-start: -1px; }
+.lang__option[aria-current] { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.lang__option:focus-visible { position: relative; z-index: 1; }
+
+/* the error page */
+.error__text { font-size: var(--fs-md); overflow-wrap: anywhere; }
+
 /* banners */
 #banners { display: grid; gap: var(--s2); margin-block-end: var(--s4); }
 #banners:not(:has(.banner:not([hidden]))) { display: none; }

@@ -19,11 +19,11 @@
 <h1 class="sr-only">{{ s.office_title }}</h1>
 <div id="stage">
 <div id="skeleton"><p>{{ s.office_loading }}</p></div>
-<p id="no-3d" hidden>{{ s.office_no_3d }} <a href="/">{{ s.nav_list }}</a></p>
+<p id="no-3d" hidden>{{ s.office_no_3d }} <a href="/{{ carried }}">{{ s.nav_list }}</a></p>
 <canvas id="scene" tabindex="0" aria-label="{{ s.office_title }}" aria-describedby="keys" hidden></canvas>
 <p id="keys" class="sr-only">{{ s.office_keys }}</p>
 </div>
-<noscript><p class="noscript">{{ s.office_no_3d }} <a href="/">{{ s.nav_list }}</a></p></noscript>
+<noscript><p class="noscript">{{ s.office_no_3d }} <a href="/{{ carried }}">{{ s.nav_list }}</a></p></noscript>
 <div class="hud hud--top">
 <details id="notices"{% if not (view.banners.stale.show or view.banners.demo.show or view.banners.problems.show or view.banners.faults.show or not view.agents) %} hidden{% endif %}>
 <summary>{% set words = [] %}{% for b in (view.banners.stale, view.banners.demo, view.banners.problems, view.banners.faults) %}{% if b.show %}{% set _ = words.append(b.label.rstrip(":")) %}{% endif %}{% endfor %}{% if not view.agents %}{% set _ = words.append(s.empty_agents) %}{% endif %}{% if words | length > 1 %}{{ s.notices_count.replace("{n}", words | length | string) }}{% else %}{{ words | join("") }}{% endif %}</summary>
@@ -39,7 +39,8 @@
 </div>
 </details>
 <button class="btn" id="move-open" type="button">{{ s.move_setting }}: <span id="move-now">{{ s.move_tap }}</span></button>
-<a class="btn btn--link" id="nav-list" href="/">{{ s.nav_list }}</a>
+<a class="btn btn--link" id="nav-list" href="/{{ carried }}">{{ s.nav_list }}</a>
+{% include "lang.html" %}
 </div>
 <div class="hud hud--bottom">
 <p class="ask" id="move-ask" hidden><span>{{ s.move_ask }}</span> <button class="btn" type="button" data-move="tap">{{ s.move_tap }}</button> <button class="btn" type="button" data-move="stick">{{ s.move_stick }}</button></p>

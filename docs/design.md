@@ -220,6 +220,8 @@ Not checked and so not allowed: `--muted` on any `-bg` other than `--late-bg`; `
 
 ## 10. Right to left
 
+(Since 2026-12-29 the page speaks English and Hebrew and its direction follows the language: `dir="ltr"` or `dir="rtl"` on the document. What this section says holds in both, because only logical properties are used. The rules for choosing the language are in the README, "Languages"; the switch is in the header's row of buttons.)
+
 - `<html lang="he" dir="rtl">`. Only logical properties: `margin-inline`, `padding-inline`, `border-inline-start`, `inset-inline`, `text-align: start`. No `left`/`right` anywhere in the CSS.
 - Task ids, agent ids and file names: `<bdi dir="ltr">T-002</bdi>` (file names of invalid cards: plain `<bdi>`, direction auto). Without isolation the hyphen can reorder to `002-T`.
 - Clock times and dates: `<time dir="ltr" datetime="ISO">07:20</time>`, with `time { unicode-bidi: isolate; }`.
@@ -241,95 +243,95 @@ Not checked and so not allowed: `--muted` on any `-bg` other than `--late-bg`; `
 
 ## 12. Strings (one module, `app/strings.py`; `{n}`, `{id}`, `{time}`, `{rel}`, `{dur}`, `{fields}`, `{status}` are placeholders)
 
-| id | Hebrew |
-|---|---|
-| `app_title` | לוח הצוות |
-| `title_late_prefix` | ({n} באיחור) |
-| `skip_to_content` | דילוג לתוכן |
-| `updated_at` | עודכן {rel} |
-| `updated_stale` | נתונים מ-{time} |
-| `refresh_off` | רענון אוטומטי כבוי |
-| `refresh_slow` | יותר מדי בקשות מכאן, הרענון מואט |
-| `refresh_pause` | השהיית רענון |
-| `refresh_resume` | המשך רענון |
-| `refresh_now` | רענון עכשיו |
-| `h_agents` | הצוות |
-| `h_tasks` | משימות |
-| `summary_late` | {n} משימות באיחור |
-| `summary_late_one` | משימה אחת באיחור |
-| `state_idle` | פנוי |
-| `state_working` | עובד |
-| `state_blocked` | תקוע |
-| `state_off` | לא פעיל |
-| `status_todo` | ממתינה |
-| `status_doing` | בעבודה |
-| `status_review` | בבדיקה |
-| `status_done` | הושלמה |
-| `status_blocked` | חסומה |
-| `chip_invalid` | לא קריא |
-| `agent_task` | משימה {id} |
-| `agent_quiet` | אין עדכון זמן רב |
-| `label_status` | מצב |
-| `label_owner` | אחראי |
-| `label_reviewer` | בודק |
-| `label_estimate` | הערכה |
-| `label_deadline` | דדליין |
-| `label_actual` | בפועל |
-| `value_missing` | — |
-| `dur_min_one` | דקה אחת |
-| `dur_min` | {n} דקות |
-| `dur_hour_one` | שעה |
-| `dur_hour_two` | שעתיים |
-| `dur_hours` | {n} שעות |
-| `task_late` | באיחור של {dur} |
-| `task_late_soon` | באיחור של פחות מדקה |
-| `tasks_more_done` | עוד {n} משימות שהושלמו |
-| `tasks_more_done_one` | עוד משימה אחת שהושלמה |
-| `card_fault` | שדה לא תקין: {fields} |
-| `field_role` | תפקיד |
-| `field_dept` | מחלקה |
-| `field_state` | מצב |
-| `field_task` | משימה |
-| `field_doing` | תיאור העבודה |
-| `field_updated` | זמן העדכון |
-| `field_status` | מצב |
-| `field_owner` | אחראי |
-| `field_reviewer` | בודק |
-| `field_estimate_min` | הערכה |
-| `field_deadline` | דדליין |
-| `field_started` | זמן ההתחלה |
-| `field_finished` | זמן הסיום |
-| `field_actual_min` | בפועל |
-| `field_id` | מזהה |
-| `task_over_estimate` | (מעל ההערכה) |
-| `rel_now` | עכשיו |
-| `rel_min_one` | לפני דקה |
-| `rel_min` | לפני {n} דקות |
-| `rel_hour_one` | לפני שעה |
-| `rel_hour_two` | לפני שעתיים |
-| `rel_hours` | לפני {n} שעות |
-| `rel_yesterday` | אתמול |
-| `rel_days` | לפני {n} ימים |
-| `rel_unknown` | זמן לא ידוע |
-| `empty_board` | הלוח ריק |
-| `empty_agents` | אין סוכנים בלוח. |
-| `empty_tasks` | אין משימות בלוח. |
-| `empty_sections_off` | כל חלקי הלוח כבויים. |
-| `banner_demo` | מצב הדגמה: הנתונים כאן לדוגמה בלבד, לא מהלוח האמיתי. |
-| `banner_stale` | נתונים ישנים: אין חיבור למקור הלוח. מוצג המצב האחרון שנקרא, משעה {time}. |
-| `banner_stale_never` | נתונים ישנים: אין חיבור למקור הלוח, ועדיין לא נקרא ממנו דבר. |
-| `banner_offline` | אין חיבור לשרת: מוצג המצב האחרון שנטען. מנסה שוב. |
-| `banner_auth` | אין הרשאה: צריך לפתוח את הדף מחדש מהקישור המלא. |
-| `banner_problems` | שים לב: {n} קבצים בלוח לא קריאים. |
-| `banner_problems_one` | שים לב: קובץ אחד בלוח לא קריא. |
-| `banner_faults` | שים לב: שדה לא תקין ב-{n} קבצים. |
-| `banner_faults_one` | שים לב: שדה לא תקין בקובץ אחד. |
-| `banner_script` | תקלה בדף: הנתונים לא הוצגו כמו שצריך. הפרטים במסוף הדפדפן. |
-| `live_task_status` | משימה {id} עברה למצב {status} |
-| `live_task_late` | משימה {id} באיחור |
-| `live_stale` | הנתונים ישנים, אין חיבור למקור הלוח |
-| `live_fresh` | החיבור חזר, הנתונים מעודכנים |
-| `live_more` | ועוד {n} שינויים |
+| id | English | Hebrew |
+|---|---|---|
+| `app_title` | Team board | לוח הצוות |
+| `title_late_prefix` | ({n} late) | ({n} באיחור) |
+| `skip_to_content` | Skip to content | דילוג לתוכן |
+| `updated_at` | Updated {rel} | עודכן {rel} |
+| `updated_stale` | Data from {time} | נתונים מ-{time} |
+| `refresh_off` | Auto refresh is off | רענון אוטומטי כבוי |
+| `refresh_slow` | Too many requests from here, refreshing more slowly | יותר מדי בקשות מכאן, הרענון מואט |
+| `refresh_pause` | Pause refresh | השהיית רענון |
+| `refresh_resume` | Resume refresh | המשך רענון |
+| `refresh_now` | Refresh now | רענון עכשיו |
+| `h_agents` | The team | הצוות |
+| `h_tasks` | Tasks | משימות |
+| `summary_late` | {n} tasks late | {n} משימות באיחור |
+| `summary_late_one` | 1 task late | משימה אחת באיחור |
+| `state_idle` | Free | פנוי |
+| `state_working` | Working | עובד |
+| `state_blocked` | Stuck | תקוע |
+| `state_off` | Off | לא פעיל |
+| `status_todo` | To do | ממתינה |
+| `status_doing` | In progress | בעבודה |
+| `status_review` | In review | בבדיקה |
+| `status_done` | Done | הושלמה |
+| `status_blocked` | Blocked | חסומה |
+| `chip_invalid` | Unreadable | לא קריא |
+| `agent_task` | Task {id} | משימה {id} |
+| `agent_quiet` | No update for a long time | אין עדכון זמן רב |
+| `label_status` | Status | מצב |
+| `label_owner` | Owner | אחראי |
+| `label_reviewer` | Reviewer | בודק |
+| `label_estimate` | Estimate | הערכה |
+| `label_deadline` | Deadline | דדליין |
+| `label_actual` | Actual | בפועל |
+| `value_missing` | — | — |
+| `dur_min_one` | 1 minute | דקה אחת |
+| `dur_min` | {n} minutes | {n} דקות |
+| `dur_hour_one` | 1 hour | שעה |
+| `dur_hour_two` | 2 hours | שעתיים |
+| `dur_hours` | {n} hours | {n} שעות |
+| `task_late` | {dur} late | באיחור של {dur} |
+| `task_late_soon` | Less than a minute late | באיחור של פחות מדקה |
+| `tasks_more_done` | {n} more finished tasks | עוד {n} משימות שהושלמו |
+| `tasks_more_done_one` | 1 more finished task | עוד משימה אחת שהושלמה |
+| `card_fault` | Invalid field: {fields} | שדה לא תקין: {fields} |
+| `field_role` | role | תפקיד |
+| `field_dept` | department | מחלקה |
+| `field_state` | state | מצב |
+| `field_task` | task | משימה |
+| `field_doing` | what it is doing | תיאור העבודה |
+| `field_updated` | update time | זמן העדכון |
+| `field_status` | status | מצב |
+| `field_owner` | owner | אחראי |
+| `field_reviewer` | reviewer | בודק |
+| `field_estimate_min` | estimate | הערכה |
+| `field_deadline` | deadline | דדליין |
+| `field_started` | start time | זמן ההתחלה |
+| `field_finished` | finish time | זמן הסיום |
+| `field_actual_min` | actual time | בפועל |
+| `field_id` | id | מזהה |
+| `task_over_estimate` | (over the estimate) | (מעל ההערכה) |
+| `rel_now` | just now | עכשיו |
+| `rel_min_one` | 1 minute ago | לפני דקה |
+| `rel_min` | {n} minutes ago | לפני {n} דקות |
+| `rel_hour_one` | 1 hour ago | לפני שעה |
+| `rel_hour_two` | 2 hours ago | לפני שעתיים |
+| `rel_hours` | {n} hours ago | לפני {n} שעות |
+| `rel_yesterday` | yesterday | אתמול |
+| `rel_days` | {n} days ago | לפני {n} ימים |
+| `rel_unknown` | at an unknown time | זמן לא ידוע |
+| `empty_board` | The board is empty | הלוח ריק |
+| `empty_agents` | No agents on the board. | אין סוכנים בלוח. |
+| `empty_tasks` | No tasks on the board. | אין משימות בלוח. |
+| `empty_sections_off` | All parts of the board are switched off. | כל חלקי הלוח כבויים. |
+| `banner_demo` | Demo mode: the data here is sample data only, not from the real board. | מצב הדגמה: הנתונים כאן לדוגמה בלבד, לא מהלוח האמיתי. |
+| `banner_stale` | Old data: no connection to the board source. Showing the last state that was read, from {time}. | נתונים ישנים: אין חיבור למקור הלוח. מוצג המצב האחרון שנקרא, משעה {time}. |
+| `banner_stale_never` | Old data: no connection to the board source, and nothing has been read from it yet. | נתונים ישנים: אין חיבור למקור הלוח, ועדיין לא נקרא ממנו דבר. |
+| `banner_offline` | No connection to the server: showing the last state that was loaded. Trying again. | אין חיבור לשרת: מוצג המצב האחרון שנטען. מנסה שוב. |
+| `banner_auth` | No access: the page has to be opened again from the full link. | אין הרשאה: צריך לפתוח את הדף מחדש מהקישור המלא. |
+| `banner_problems` | Note: {n} files on the board are unreadable. | שים לב: {n} קבצים בלוח לא קריאים. |
+| `banner_problems_one` | Note: 1 file on the board is unreadable. | שים לב: קובץ אחד בלוח לא קריא. |
+| `banner_faults` | Note: an invalid field in {n} files. | שים לב: שדה לא תקין ב-{n} קבצים. |
+| `banner_faults_one` | Note: an invalid field in 1 file. | שים לב: שדה לא תקין בקובץ אחד. |
+| `banner_script` | A fault in the page: the data was not shown properly. Details are in the browser console. | תקלה בדף: הנתונים לא הוצגו כמו שצריך. הפרטים במסוף הדפדפן. |
+| `live_task_status` | Task {id} is now: {status} | משימה {id} עברה למצב {status} |
+| `live_task_late` | Task {id} is late | משימה {id} באיחור |
+| `live_stale` | The data is old, no connection to the board source | הנתונים ישנים, אין חיבור למקור הלוח |
+| `live_fresh` | The connection is back, the data is up to date | החיבור חזר, הנתונים מעודכנים |
+| `live_more` | and {n} more changes | ועוד {n} שינויים |
 
 Rules for the helpers:
 - **Relative time** (`rel_*`), from seconds since the timestamp: under 60s `rel_now`; 1 min `rel_min_one`; 2 to 59 min `rel_min`; 60 to 119 min `rel_hour_one`; 120 to 179 min `rel_hour_two`; 3 to 23 h `rel_hours`; 24 to 47 h `rel_yesterday`; then `rel_days`. Missing or unparseable timestamp, or one in the future by more than a minute: `rel_unknown`. Always inside `<time datetime>` with the absolute time in the `title` attribute.

@@ -241,9 +241,9 @@ def _task(file: dict) -> tuple[dict, list[tuple[str, str]]]:
     return task, r.issues
 
 
-def problem(kind: str, item_id: str, code: str, field: str = "") -> dict:
+def problem(kind: str, item_id: str, code: str, field: str = "", lang: str = strings.DEFAULT_LANG) -> dict:
     return {"kind": kind, "id": item_id, "code": code, "field": field,
-            "message": strings.t(f"problem_{code}")}
+            "message": strings.t(f"problem_{code}", lang)}
 
 
 RECORD_FIELDS = ("description", "name")  # a fault here means the record itself cannot be read

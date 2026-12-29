@@ -1,4 +1,5 @@
-"""The web service: GET /healthz, GET / (the page), GET /api/board (JSON). Read-only."""
+"""The web service: GET / and /office (the pages), GET /api/board (JSON), GET /lang (the language
+choice), GET /healthz. Read-only."""
 from __future__ import annotations
 
 import json
@@ -14,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import security, strings, view
+from . import language, security, strings, view
 from .config import Settings, load_settings
 from .store import BoardStore
 
@@ -23,14 +24,9 @@ HERE = Path(__file__).parent
 NO_STORE = "no-store"
 API_PATH = "/api/board"
 OFFICE_PATH = "/office"
+PAGES = ("/", OFFICE_PATH)      # the only addresses the service ever redirects to, besides API_PATH
 STATUS_STRINGS = {400: "error_bad_request", 401: "error_unauthorized", 403: "error_forbidden",
                   404: "error_not_found", 405: "error_method", 429: "error_rate_limited"}
-
-
-def plain(status: int, headers: dict | None = None) -> PlainTextResponse:
-    """A plain page that says what happened and nothing else."""
-    return PlainTextResponse(strings.t(STATUS_STRINGS.get(status, "error_bad_request")),
-                             status_code=status, headers=headers)
 
 
 def create_app(settings: Settings | None = None, store: BoardStore | None = None) -> FastAPI:
@@ -57,6 +53,18 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
              settings.feature_agents, settings.feature_tasks, settings.feature_auto_refresh, settings.feature_office,
              settings.cache_seconds, len(settings.allowed_hosts) or "any")
 
+    def refuse(request: Request, status: int, headers: dict | None = None, extra: str = "") -> Response:
+        """Says what happened and nothing else, in the visitor's language: a small page with the
+        language switch for a person, a line of text for the API and the static files."""
+        lang = language.of_page(request, settings)
+        message = strings.t(STATUS_STRINGS.get(status, "error_bad_request") if status != 500 else "error_server", lang) + extra
+        path = request.url.path
+        if path == API_PATH or path.startswith("/static/") or path in security.EXEMPT_PATHS:
+            return PlainTextResponse(message, status_code=status, headers=headers)
+        context = {"s": strings.lang_strings(lang), "lang": lang, "direction": strings.DIRECTION[lang], "message": message,
+                   "languages": language.options(lang, settings, path if path in PAGES else "/")}
+        return templates.TemplateResponse(request, "error.html", context, status_code=status, headers=headers)
+
     def gate(request: Request, key: str) -> Response | None:
         """The VIEW_TOKEN gate. None: let the request through. Otherwise the response to send."""
         token = settings.view_token
@@ -69,33 +77,34 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
             strong = len(token) >= security.STRONG_TOKEN
             wait = 0.0 if strong else wrong_tokens.wait(key)
             if wait:
-                return plain(429, {"Retry-After": str(math.ceil(wait))})
+                return refuse(request, 429, {"Retry-After": str(math.ceil(wait))})
             if len(offered) == 1 and security.token_ok(token, offered[0]):
                 # Only ever to one of our own two addresses, never to anything taken from the request.
+                # A known `?lang=` goes along, so a full link can also say the language.
                 target = request.url.path if request.url.path in (API_PATH, OFFICE_PATH) else "/"
-                response = RedirectResponse(target, status_code=303)
+                response = RedirectResponse(target + language.carried(request, settings), status_code=303)
                 response.set_cookie(security.COOKIE, security.cookie_value(token), max_age=security.COOKIE_MAX_AGE,
                                     path="/", secure=True, httponly=True, samesite="lax")
                 return response
             verdict = wrong_tokens.hit(key)
             if verdict.wait == 0 or verdict.first_refusal:  # one line per try while counted, then one per window
                 log.warning("auth: wrong view token from %s", key)
-            return plain(403)
+            return refuse(request, 403)
         if security.cookie_ok(token, request.cookies.get(security.COOKIE)):
             return None
-        return plain(401)
+        return refuse(request, 401)
 
     def check(request: Request, path: str) -> Response | None:
         """Everything that is decided before a route runs. None: go on to the route."""
         if path in security.EXEMPT_PATHS:
             return None
         if request.method not in ("GET", "HEAD"):
-            return plain(405, {"Allow": "GET, HEAD"})
+            return refuse(request, 405, {"Allow": "GET, HEAD"})
         if not security.host_allowed(request.headers.get("host", ""), settings.allowed_hosts):
             log.warning("host: refused a request for an unexpected host")
-            return plain(400)
+            return refuse(request, 400)
         if len(request.url.query) > security.MAX_QUERY:
-            return plain(400)
+            return refuse(request, 400)
         peer = request.client.host if request.client else None
         key = security.counting_key(security.visitor_address(request.headers, peer, settings.client_ip_header))
         is_static = path.startswith("/static/")
@@ -103,13 +112,15 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
         if verdict.wait:
             if verdict.first_refusal:  # one line per client per window, however many requests follow
                 log.warning("rate: %s is over the limit", key)
-            return plain(429, {"Retry-After": str(math.ceil(verdict.wait))})
+            return refuse(request, 429, {"Retry-After": str(math.ceil(verdict.wait))})
         if is_static:
             return None  # the stylesheet and the script hold nothing private
+        if path == language.PATH:
+            return None  # it only sets the language, also for a visitor who is not signed in
         try:
             return gate(request, key)
         except ValueError:  # a query string that cannot be parsed
-            return plain(400)
+            return refuse(request, 400)
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -119,7 +130,7 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
         except Exception:  # nothing of the error reaches the client but an id to look up in the log
             error_id = secrets.token_hex(4)
             log.exception("error %s: %s %s", error_id, request.method, path)
-            response = PlainTextResponse(f"{strings.t('error_server')} {error_id}", status_code=500)
+            response = refuse(request, 500, extra=f" {error_id}")
         for name, value in security.HEADERS.items():
             response.headers[name] = value
         if not path.startswith("/static/") or response.status_code >= 400:
@@ -128,23 +139,36 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException):
-        return plain(exc.status_code if exc.status_code in STATUS_STRINGS else 400)
+        return refuse(request, exc.status_code if exc.status_code in STATUS_STRINGS else 400)
 
     @app.api_route("/healthz", methods=["GET", "HEAD"])
     def healthz():
         return JSONResponse({"status": "ok"})
 
     @app.api_route(API_PATH, methods=["GET", "HEAD"])
-    def api_board():
-        return JSONResponse(store.snapshot())
+    def api_board(request: Request):
+        return JSONResponse(store.snapshot(language.of_data(request, settings)))
 
-    def page_context(board: dict) -> dict:
+    @app.api_route(language.PATH, methods=["GET", "HEAD"])
+    def choose_language(request: Request, to: str = "", next: str = "/"):
+        """Remembers the visitor's language and goes back to the page they were on. Only the known
+        languages and only this service's own pages: anything else is refused or becomes `/`."""
+        lang = language.known(to)
+        if not settings.feature_lang_switch:
+            return refuse(request, 404)
+        if lang is None:
+            return refuse(request, 400)
+        return language.remember(request, lang, next if next in PAGES else "/")
+
+    def page_context(request: Request) -> dict:
+        lang = language.of_page(request, settings)
+        board = store.snapshot(lang)
         return {
-            "s": strings.lang_strings(), "lang": strings.DEFAULT_LANG,
-            "direction": strings.DIRECTION[strings.DEFAULT_LANG],
-            "features": board["features"], "view": view.build(board),
+            "s": strings.lang_strings(lang), "lang": lang, "direction": strings.DIRECTION[lang],
+            "languages": language.options(lang, settings, request.url.path), "carried": language.carried(request, settings),
+            "features": board["features"], "view": view.build(board, lang),
             # For the page script, as data attributes (escaped by the template; nothing inline runs).
-            "strings_json": json.dumps(strings.page_strings(), ensure_ascii=False),
+            "strings_json": json.dumps(strings.page_strings(lang), ensure_ascii=False),
             "board_json": json.dumps(board, ensure_ascii=False),
         }
 
@@ -152,12 +176,12 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
     def office(request: Request):
         """The 3D office. It shows agents, so it is off when either its own flag or the agents flag is."""
         if not (settings.feature_office and settings.feature_agents):
-            return plain(404)
-        return templates.TemplateResponse(request, "office.html", page_context(store.snapshot()))
+            return refuse(request, 404)
+        return templates.TemplateResponse(request, "office.html", page_context(request))
 
     @app.api_route("/", methods=["GET", "HEAD"])
     def page(request: Request):
-        return templates.TemplateResponse(request, "board.html", page_context(store.snapshot()))
+        return templates.TemplateResponse(request, "board.html", page_context(request))
 
     return app
 

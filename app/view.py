@@ -84,17 +84,24 @@ def dur(s: dict, minutes) -> str:
     return s["dur_hour_two"] if hours == 2 else fill(s["dur_hours"], n=hours)
 
 
-def clock(then: datetime | None, now: datetime) -> str:
+def day(s: dict, name: str, local: datetime) -> str:
+    """A date in the way the page's language writes it (strings `date_short`, `date_full`, `months`)."""
+    return fill(s[name], dd=f"{local.day:02d}", d=local.day, mm=f"{local.month:02d}", yyyy=local.year,
+                month=s["months"].split()[local.month - 1])
+
+
+def clock(s: dict, then: datetime | None, now: datetime) -> str:
     """HH:mm in Israel time; with the date in front when it is not today."""
     if then is None:
         return ""
     local, today = then.astimezone(ZONE), now.astimezone(ZONE)
     text = local.strftime("%H:%M")
-    return text if local.date() == today.date() else local.strftime("%d.%m ") + text
+    return text if local.date() == today.date() else day(s, "date_short", local) + " " + text
 
 
-def absolute(then: datetime | None) -> str:
-    return then.astimezone(ZONE).strftime("%d.%m.%Y %H:%M") if then else ""
+def absolute(s: dict, then: datetime | None) -> str:
+    local = then.astimezone(ZONE) if then else None
+    return day(s, "date_full", local) + local.strftime(" %H:%M") if local else ""
 
 
 def keyed(items: list[dict]) -> list[tuple[str, dict]]:
@@ -112,7 +119,7 @@ DONE_SHOWN = 5  # finished tasks shown before "show more"; live work is never ca
 
 def _fault(s: dict, item: dict) -> dict:
     """The line that names an item's faulty fields: text before, the field names, text after."""
-    fields = ", ".join(s.get(f"field_{name}", name) for name in item.get("faults") or [])  # Hebrew labels
+    fields = ", ".join(s.get(f"field_{name}", name) for name in item.get("faults") or [])
     return {"show": bool(fields) and not item.get("invalid"), "fields": fields, **around(s["card_fault"], "fields")}
 
 
@@ -131,7 +138,7 @@ def _agent(s: dict, key: str, a: dict, now: datetime) -> dict:
         "doing": "" if invalid or state == "off" else (a.get("doing") or ""),
         "dept": a.get("dept") or "", "task": a.get("task") or "",
         "updated": a.get("updated") or "", "updated_rel": rel(s, updated, now),
-        "updated_abs": absolute(updated), "quiet": quiet, "fault": _fault(s, a),
+        "updated_abs": absolute(s, updated), "quiet": quiet, "fault": _fault(s, a),
     }
 
 
@@ -157,8 +164,8 @@ def _task(s: dict, key: str, t: dict, roles: dict, now: datetime) -> dict:
         "owner": roles.get(t.get("owner")) or t.get("owner") or s["value_missing"],
         "reviewer": roles.get(t.get("reviewer")) or t.get("reviewer") or s["value_missing"],
         "estimate": dur(s, estimate),
-        "deadline": t.get("deadline") or "", "deadline_text": clock(deadline, now) or s["value_missing"],
-        "deadline_abs": absolute(deadline),
+        "deadline": t.get("deadline") or "", "deadline_text": clock(s, deadline, now) or s["value_missing"],
+        "deadline_abs": absolute(s, deadline),
         "done": status == "done" and not invalid, "actual": dur(s, actual),
         "over": status == "done" and isinstance(actual, int) and isinstance(estimate, int) and actual > estimate,
         "fault": _fault(s, t), "capped": False,
@@ -231,18 +238,18 @@ def build(board: dict, lang: str = strings.DEFAULT_LANG) -> dict:
     sections = int(features["agents"]) + int(features["tasks"])
 
     if stale and snapshot:
-        updated = {**around(s["updated_stale"], "time"), "text": clock(snapshot, now), "ltr": True}
+        updated = {**around(s["updated_stale"], "time"), "text": clock(s, snapshot, now), "ltr": True}
     else:
         updated = {**around(s["updated_at"], "rel"), "text": rel(s, snapshot, now), "ltr": False}
     stale_parts = label_rest(s["banner_stale"] if snapshot else s["banner_stale_never"])
 
     return {
         "title": (fill(s["title_late_prefix"], n=late) + " " if late else "") + s["app_title"],
-        "updated": {**updated, "iso": board.get("snapshot_at") or "", "abs": absolute(snapshot)},
+        "updated": {**updated, "iso": board.get("snapshot_at") or "", "abs": absolute(s, snapshot)},
         "refresh_text": "" if features["auto_refresh"] else s["refresh_off"],
         "banners": {
             "stale": {"show": stale, "label": stale_parts["label"], **around(stale_parts["rest"], "time"),
-                      "time": clock(snapshot, now), "iso": board.get("snapshot_at") or ""},
+                      "time": clock(s, snapshot, now), "iso": board.get("snapshot_at") or ""},
             "demo": {"show": board.get("mode") == "demo", **label_rest(s["banner_demo"])},
             "problems": {"show": unreadable > 0, **label_rest(
                 count_text(s, "banner_problems", unreadable) if unreadable else s["banner_problems"])},

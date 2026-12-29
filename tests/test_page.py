@@ -7,7 +7,7 @@ from pathlib import Path
 from app import strings
 from app.config import Settings
 from app.drive import DriveError
-from tests.conftest import Clock, FakeDrive, agent_file, banners, live_settings, make_client, task_file
+from tests.conftest import he, he_settings, said, Clock, FakeDrive, agent_file, banners, live_settings, make_client, task_file
 
 APP = Path(__file__).parent.parent / "app"
 CSS = (APP / "static" / "board.css").read_text(encoding="utf-8")
@@ -75,11 +75,11 @@ def test_structure_matches_the_spec():
     p = page()
     html = p.one("html")
     assert html["attrs"]["lang"] == "he" and html["attrs"]["dir"] == "rtl"
-    assert len(p.find("h1")) == 1 and p.one("h1")["text"] == strings.t("app_title")
+    assert len(p.find("h1")) == 1 and p.one("h1")["text"] == he("app_title")
     assert p.one("a", cls="skip")["attrs"]["href"] == "#main" and p.one("main")["attrs"]["id"] == "main"
     assert p.one("section", cls="agents")["attrs"]["aria-labelledby"] == "h-agents"
     assert p.one("section", cls="tasks")["attrs"]["aria-labelledby"] == "h-tasks"
-    assert p.one("h2", id="h-agents")["text"] == strings.t("h_agents")
+    assert p.one("h2", id="h-agents")["text"] == he("h_agents")
     live_region = p.one("p", id="live")
     assert live_region["attrs"]["role"] == "status" and live_region["attrs"]["aria-live"] == "polite"
     assert live_region["text"] == ""                       # nothing is announced on the first load
@@ -88,7 +88,7 @@ def test_structure_matches_the_spec():
 
 
 def test_no_inline_script_or_style_anywhere():
-    for settings in (Settings(), Settings(feature_auto_refresh=False), Settings(feature_agents=False)):
+    for settings in (he_settings(), he_settings(feature_auto_refresh=False), he_settings(feature_agents=False)):
         p = page(settings)
         scripts = p.find("script")
         assert len(scripts) == 1 and scripts[0]["attrs"]["src"] == "/static/board.js" and scripts[0]["text"] == ""
@@ -104,7 +104,7 @@ def test_no_inline_script_or_style_anywhere():
 
 def test_script_data_is_in_data_attributes():
     body = page().one("body")
-    assert json.loads(body["attrs"]["data-strings"]) == strings.page_strings()
+    assert json.loads(body["attrs"]["data-strings"]) == strings.page_strings("he")
     board = json.loads(body["attrs"]["data-board"])
     assert board["mode"] == "demo" and len(board["agents"]) == 4 and len(board["tasks"]) == 4
     assert body["attrs"]["data-sections"] == "2"
@@ -135,8 +135,8 @@ def test_c2_chips_are_gone_and_badges_are_for_exceptions_only():
     p = page()
     badges = [(b["attrs"].get("data-kind"), b["text"]) for b in p.shown("span", cls="badge")]
     # demo board: one late task, one blocked agent, one blocked task; nothing else is badged
-    assert badges == [("blocked", strings.t("state_blocked")), (None, "באיחור של 7 דקות"),
-                      ("blocked", strings.t("status_blocked"))]
+    assert badges == [("blocked", he("state_blocked")), (None, "באיחור של 7 דקות"),
+                      ("blocked", he("status_blocked"))]
 
 
 def test_c2_a_healthy_board_has_no_badge_at_all():
@@ -151,11 +151,11 @@ def test_c3_agent_state_is_plain_text_first_in_the_meta_line():
     p = live(agents=[agent_file(), agent_file(name="designer", state="idle"), agent_file(name="tester", state="blocked"),
                      agent_file(name="manager", state="off")])
     states = {card["attrs"]["data-id"]: state for card, state in zip(p.find("li", cls="agent"), p.find("span", cls="meta__state"))}
-    assert states["developer"]["text"] == strings.t("state_working") and not states["developer"]["hidden"]
-    assert states["designer"]["text"] == strings.t("state_idle") and states["manager"]["text"] == strings.t("state_off")
+    assert states["developer"]["text"] == he("state_working") and not states["developer"]["hidden"]
+    assert states["designer"]["text"] == he("state_idle") and states["manager"]["text"] == he("state_off")
     assert states["tester"]["hidden"] and states["tester"]["text"] == ""      # blocked: the badge says it, once
     meta = p.find("p", cls="card__meta")[0]
-    assert meta["text"].startswith(strings.t("state_working"))
+    assert meta["text"].startswith(he("state_working"))
     assert '.meta__state::after, .meta__dept::after, .meta__task::after { content: " · "; font-weight: 400; }' in CSS
 
 
@@ -164,7 +164,7 @@ def test_c4_task_status_is_a_plain_first_fact_followed_by_the_deadline():
     facts = [e["attrs"]["class"].split()[1] for e in p.find("div", cls="fact")][:6]
     assert facts == ["fact--status", "fact--deadline", "fact--owner", "fact--reviewer", "fact--estimate", "fact--actual"]
     by_id = dict(zip([c["attrs"]["data-id"] for c in p.find("li", cls="task")], p.find("div", cls="fact--status")))
-    assert by_id["T-002"]["text"] == strings.t("label_status") + strings.t("status_doing") and not by_id["T-002"]["hidden"]
+    assert by_id["T-002"]["text"] == he("label_status") + he("status_doing") and not by_id["T-002"]["hidden"]
     assert by_id["T-009"]["hidden"]                                            # blocked: the badge says it
 
 
@@ -172,56 +172,56 @@ def test_c5_late_is_a_badge_not_a_line():
     assert 'class="late"' not in TEMPLATE and ".late__mark" not in CSS and '"late"' not in SCRIPT
     p = live(tasks=[task_file(name="T-007 מאחרת", status="blocked", deadline="2026-12-29T06:48:00+02:00")])
     shown = [(b["attrs"]["class"], b["text"]) for b in p.shown("span", cls="badge")]
-    assert shown == [("badge badge--late", "באיחור של 12 דקות"), ("badge badge--state", strings.t("status_blocked"))]
+    assert shown == [("badge badge--late", "באיחור של 12 דקות"), ("badge badge--state", he("status_blocked"))]
 
 
 def test_c6_invalid_card_has_only_the_badge():
     assert "card__invalid" not in TEMPLATE + CSS + SCRIPT and "dashed" not in CSS
-    assert "card_invalid" not in strings.lang_strings()
+    assert "card_invalid" not in strings.lang_strings("he")
     p = live(agents=[{"name": "tester", "description": "not json"}], tasks=[{"name": "T-001 שבור", "description": ""}])
     for card in p.find("li", cls="card"):
         assert card["attrs"]["data-invalid"] == "true"
-    assert [(b["attrs"]["data-kind"], b["text"]) for b in p.shown("span", cls="badge")] == [("invalid", strings.t("chip_invalid"))] * 2
+    assert [(b["attrs"]["data-kind"], b["text"]) for b in p.shown("span", cls="badge")] == [("invalid", he("chip_invalid"))] * 2
     assert p.one("dl", cls="facts")["hidden"] and p.one("p", cls="card__meta")["hidden"]
 
 
 def test_c7_header_says_nothing_while_polling_and_says_off_when_off():
-    assert "refresh_on" not in strings.lang_strings()
+    assert "refresh_on" not in strings.lang_strings("he")
     on = page()
     assert on.one("span", id="refresh-state")["hidden"] and on.one("span", id="refresh-state")["text"] == ""
     assert on.one("button", id="refresh-toggle")["attrs"]["aria-pressed"] == "false"
-    off = page(Settings(feature_auto_refresh=False))
+    off = page(he_settings(feature_auto_refresh=False))
     state = off.one("span", id="refresh-state")
-    assert not state["hidden"] and state["text"] == strings.t("refresh_off")
-    assert off.find("button", id="refresh-toggle") == [] and off.one("button", id="refresh-now")["text"] == strings.t("refresh_now")
+    assert not state["hidden"] and state["text"] == he("refresh_off")
+    assert off.find("button", id="refresh-toggle") == [] and off.one("button", id="refresh-now")["text"] == he("refresh_now")
     assert '#refresh-state::before { content: " · "; }' in CSS
 
 
 def test_c8_no_footer():
-    assert page().find("footer") == [] and ".foot" not in CSS and "foot_note" not in strings.lang_strings()
+    assert page().find("footer") == [] and ".foot" not in CSS and "foot_note" not in strings.lang_strings("he")
 
 
 def test_c9_summary_shows_only_the_late_count():
-    table = strings.lang_strings()
+    table = strings.lang_strings("he")
     assert not [k for k in table if k.startswith(("summary_working", "summary_open"))]
     p = page()
     summary = p.one("p", cls="summary")
     assert not summary["hidden"] and summary["text"] == "משימה אחת באיחור"
     assert p.one("a", cls="summary__late")["attrs"]["href"] == "#h-tasks"
-    assert p.one("title")["text"] == "(1 באיחור) " + strings.t("app_title")
+    assert p.one("title")["text"] == "(1 באיחור) " + he("app_title")
     two = live(tasks=[task_file(name="T-001 א", deadline="2026-12-29T06:00:00+02:00"),
                       task_file(name="T-002 ב", deadline="2026-12-29T06:30:00+02:00")])
     assert two.one("p", cls="summary")["text"] == "2 משימות באיחור"
-    assert page(Settings(feature_tasks=False)).find("p", cls="summary") == []
+    assert page(he_settings(feature_tasks=False)).find("p", cls="summary") == []
 
 
 def test_c10_empty_board_has_no_hint():
     for key in ("empty_board_hint", "state_loading", "state_load_failed"):
-        assert key not in strings.lang_strings()
+        assert key not in strings.lang_strings("he")
     response = make_client(live_settings(), FakeDrive(agents=[], tasks=[])).get("/")
     p = Page(response.text)
     empty = p.one("div", id="empty-board")
-    assert not empty["hidden"] and empty["text"].strip() == strings.t("empty_board")
+    assert not empty["hidden"] and empty["text"].strip() == he("empty_board")
     assert p.one("section", cls="agents")["hidden"] and p.one("section", cls="tasks")["hidden"]
     assert banners(response.text) == []
 
@@ -240,7 +240,7 @@ def test_c12_finished_tasks_are_capped_at_five_newest_first():
     more = p.one("button", id="done-more")
     assert not more["hidden"] and more["text"] == "עוד 3 משימות שהושלמו"
     six = live(tasks=[done_task(n, f"2026-12-29T06:{n:02d}:00+02:00") for n in range(10, 16)])
-    assert six.one("button", id="done-more")["text"] == strings.t("tasks_more_done_one")
+    assert six.one("button", id="done-more")["text"] == he("tasks_more_done_one")
     five = live(tasks=[done_task(n, f"2026-12-29T06:{n:02d}:00+02:00") for n in range(10, 15)])
     assert five.one("button", id="done-more")["hidden"] and not any(c["hidden"] for c in five.find("li", cls="task"))
 
@@ -256,7 +256,7 @@ def test_c12_open_late_blocked_and_invalid_tasks_are_never_capped():
 def test_demo_banner():
     response = make_client().get("/")
     assert banners(response.text) == ["demo"]
-    assert Page(response.text).one("p", data_banner="demo")["text"] == strings.t("banner_demo")
+    assert Page(response.text).one("p", data_banner="demo")["text"] == he("banner_demo")
 
 
 def test_sorting_agents_and_tasks():
@@ -271,7 +271,7 @@ def test_overdue_card():
     card = p.one("li", cls="task")
     assert card["attrs"]["data-overdue"] == "true" and card["attrs"]["data-status"] == "doing"
     assert p.one("span", cls="badge--late")["text"] == "באיחור של 12 דקות"
-    assert p.one("div", cls="fact--status")["text"].endswith(strings.t("status_doing"))   # late is an extra fact
+    assert p.one("div", cls="fact--status")["text"].endswith(he("status_doing"))   # late is an extra fact
     deadline = [e for e in p.find("time") if e["attrs"].get("dir") == "ltr" and e["text"] == "06:48"]
     assert len(deadline) == 1 and deadline[0]["attrs"]["datetime"] == "2026-12-29T06:48:00+02:00"
 
@@ -279,7 +279,7 @@ def test_overdue_card():
 def test_late_in_the_first_minute_does_not_say_zero_minutes():
     """D16."""
     p = live(tasks=[task_file(deadline="2026-12-29T06:59:30+02:00")])
-    assert p.one("span", cls="badge--late")["text"] == strings.t("task_late_soon")
+    assert p.one("span", cls="badge--late")["text"] == he("task_late_soon")
     assert not any(b["text"].startswith("באיחור של 0") for b in p.find("span", cls="badge"))
 
 
@@ -288,7 +288,7 @@ def test_task_that_is_not_overdue_has_no_late_badge():
     assert p.one("li", cls="task")["attrs"]["data-overdue"] == "false"
     assert p.one("span", cls="badge--late")["hidden"] and p.one("p", cls="summary")["hidden"]
     assert [e["text"] for e in p.find("time") if e["attrs"].get("title") == "30.12.2026 07:20"] == ["30.12 07:20"]
-    assert p.one("title")["text"] == strings.t("app_title")
+    assert p.one("title")["text"] == he("app_title")
 
 
 def test_done_task_shows_actual_and_over_estimate():
@@ -318,7 +318,7 @@ def test_unreadable_cards_are_last_and_counted_in_the_banner():
     assert [f["hidden"] for f in p.find("dl", cls="facts")] == [False, True]
     assert "drive-file-id" not in response.text
     one = live(agents=[{"name": "tester", "description": "x"}])
-    assert one.one("p", data_banner="problems")["text"] == strings.t("banner_problems_one")
+    assert one.one("p", data_banner="problems")["text"] == he("banner_problems_one")
 
 
 def test_stale_page_keeps_the_data_and_changes_the_header():
@@ -330,7 +330,7 @@ def test_stale_page_keeps_the_data_and_changes_the_header():
     response = client.get("/")
     p = Page(response.text)
     assert banners(response.text) == ["stale"]
-    assert p.one("p", data_banner="stale")["text"] == strings.t("banner_stale").replace("{time}", "07:00")
+    assert p.one("p", data_banner="stale")["text"] == he("banner_stale").replace("{time}", "07:00")
     assert p.one("span", id="updated")["text"] == "נתונים מ-07:00"
     assert len(p.find("li", cls="agent")) == 1 and len(p.find("li", cls="task")) == 1
 
@@ -339,28 +339,28 @@ def test_one_empty_list_says_so_under_its_heading():
     p = live(tasks=[])
     assert p.one("div", id="empty-board")["hidden"]
     notes = p.find("p", cls="empty")
-    assert [(n["text"], n["hidden"]) for n in notes] == [(strings.t("empty_agents"), True), (strings.t("empty_tasks"), False)]
+    assert [(n["text"], n["hidden"]) for n in notes] == [(he("empty_agents"), True), (he("empty_tasks"), False)]
 
 
 def test_agents_flag_off_renders_no_agents_section():
-    p = page(Settings(feature_agents=False))
+    p = page(he_settings(feature_agents=False))
     assert p.find("section", cls="agents") == [] and p.find("li", cls="agent") == [] and p.find("h2", id="h-agents") == []
     assert len(p.find("li", cls="task")) == 4 and p.one("body")["attrs"]["data-sections"] == "1"
     assert not p.one("p", cls="summary")["hidden"]
 
 
 def test_tasks_flag_off_renders_no_tasks_section():
-    p = page(Settings(feature_tasks=False))
+    p = page(he_settings(feature_tasks=False))
     assert p.find("section", cls="tasks") == [] and p.find("li", cls="task") == [] and p.find("h2", id="h-tasks") == []
     assert len(p.find("li", cls="agent")) == 4 and p.one("body")["attrs"]["data-sections"] == "1"
-    assert p.find("a", cls="summary__late") == [] and p.one("title")["text"] == strings.t("app_title")
+    assert p.find("a", cls="summary__late") == [] and p.one("title")["text"] == he("app_title")
     assert p.find("button", id="done-more") == []
 
 
 def test_both_sections_off():
-    p = page(Settings(feature_agents=False, feature_tasks=False))
+    p = page(he_settings(feature_agents=False, feature_tasks=False))
     assert p.find("section") == [] and p.find("p", cls="summary") == []
-    assert p.one("p", cls="empty--board")["text"] == strings.t("empty_sections_off")
+    assert p.one("p", cls="empty--board")["text"] == he("empty_sections_off")
 
 
 # --- guards the second review asked for (S4, S5) -------------------------------------------------
@@ -407,7 +407,7 @@ def test_s5_an_unreadable_task_is_never_late():
             assert task["overdue"] is False and task["late_min"] == 0, task["id"]
     assert sum(t["invalid"] for t in data["tasks"]) == 2
     p = Page(client.get("/").text)
-    assert p.one("p", cls="summary")["hidden"] and p.one("title")["text"] == strings.t("app_title")
+    assert p.one("p", cls="summary")["hidden"] and p.one("title")["text"] == he("app_title")
     assert p.shown("span", cls="badge--late") == [] and 'data-overdue="true"' not in client.get("/").text
 
 
@@ -422,7 +422,7 @@ def test_s5_timing_itself_refuses_an_unreadable_task():
 
 def test_s4_the_fault_line_uses_hebrew_field_labels():
     from app import board
-    table = strings.lang_strings()
+    table = strings.lang_strings("he")
     for field in board.AGENT_FIELDS + board.TASK_FIELDS + ("id",):
         assert re.search("[\u0590-\u05ff]", table[f"field_{field}"]), field
     p = live(agents=[], tasks=[task_file(doing="x" * 300, updated="yesterday", owner=5)])
@@ -432,6 +432,6 @@ def test_s4_the_fault_line_uses_hebrew_field_labels():
 
 def test_s4_the_faults_banner_says_its_point_once():
     for key in ("banner_faults", "banner_faults_one"):
-        assert strings.t(key).count("לא תקין") == 1
+        assert he(key).count("לא תקין") == 1
     p = live(agents=[], tasks=[task_file(doing="x" * 300), task_file(name="T-009 עוד", updated="?")])
     assert p.one("p", data_banner="faults")["text"] == "שים לב: שדה לא תקין ב-2 קבצים."

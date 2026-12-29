@@ -3,6 +3,8 @@
 - The source fails: the last good snapshot is served, marked stale, with the time it was taken.
 - The source fails and there never was a good snapshot: an empty board, stale, with snapshot_at null.
 - Which source (Drive, demo, or another) is decided in sources.py; this module does not know.
+- A source whose own data exists in several languages (the demo) has a snapshot per language; any other
+  source has one, and its data is shown as it was written, whatever language the page is in.
 """
 from __future__ import annotations
 
@@ -11,7 +13,7 @@ import threading
 import time
 from datetime import datetime
 
-from . import board
+from . import board, strings
 from .clock import Clock, system_clock
 from .config import Settings
 from .sources import BoardSource, SourceError, make_source
@@ -36,6 +38,8 @@ class BoardStore:
         self._failed = False                   # the last attempt failed
         self._checked: float | None = None     # monotonic time of the last attempt
         self._logged: frozenset = frozenset()  # problems already written to the log
+        speaks = getattr(self._source, "in_language", None)
+        self._by_lang = {lang: BoardStore(settings, speaks(lang), monotonic, now) for lang in strings.STRINGS} if speaks else {}
 
     def _read(self) -> dict:
         s = self.settings
@@ -68,9 +72,12 @@ class BoardStore:
         self._good, self._good_at = fresh, self._now()
         self._log_problems(fresh["problems"])
 
-    def snapshot(self) -> dict:
-        """The board as the API returns it. Never raises."""
+    def snapshot(self, lang: str | None = None) -> dict:
+        """The board as the API returns it, with this service's own words in `lang`. Never raises."""
         s = self.settings
+        lang = lang if lang in strings.STRINGS else s.default_lang
+        if self._by_lang:
+            return self._by_lang[lang].snapshot(lang)
         with self._lock:
             if self._checked is None or self._monotonic() - self._checked >= s.cache_seconds:
                 self._refresh()
@@ -98,5 +105,5 @@ class BoardStore:
             "refresh_seconds": s.cache_seconds if s.feature_auto_refresh else 0,
             "agents": agents,
             "tasks": tasks,
-            "problems": problems,
+            "problems": [{**p, "message": strings.t(f"problem_{p['code']}", lang)} for p in problems],
         }

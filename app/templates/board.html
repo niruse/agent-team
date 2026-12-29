@@ -27,9 +27,10 @@
 <h1>{{ s.app_title }}</h1>
 <p class="top__meta"><span id="updated"><span class="pre">{{ view.updated.pre }}</span><time datetime="{{ view.updated.iso }}" title="{{ view.updated.abs }}"{% if view.updated.ltr %} dir="ltr"{% endif %}>{{ view.updated.text }}</time><span class="post">{{ view.updated.post }}</span></span><span id="refresh-state"{% if not view.refresh_text %} hidden{% endif %}>{{ view.refresh_text }}</span></p>
 <div class="top__actions">
-{% if features.office %}<a class="btn btn--link" id="nav-office" href="/office">{{ s.nav_office }}</a>{% endif %}
+{% if features.office %}<a class="btn btn--link" id="nav-office" href="/office{{ carried }}">{{ s.nav_office }}</a>{% endif %}
 {% if features.auto_refresh %}<button class="btn" id="refresh-toggle" type="button" aria-pressed="false" hidden>{{ s.refresh_pause }}</button>{% endif %}
 <button class="btn" id="refresh-now" type="button" hidden>{{ s.refresh_now }}</button>
+{% include "lang.html" %}
 </div>
 </header>
 <div id="banners">

@@ -24,7 +24,7 @@ import uvicorn
 from app import strings
 from app.main import create_app
 from app.store import BoardStore
-from tests.conftest import FakeDrive, agent_file, live_settings, task_file
+from tests.conftest import he, FakeDrive, agent_file, live_settings, task_file
 
 ROOT = Path(__file__).parent.parent
 RUNNER = ROOT / "tests" / "browser" / "run.js"
@@ -156,7 +156,7 @@ def test_the_page_over_time_in_chromium():
     # the script and the stylesheet really loaded and ran (a broken one fails here)
     start = snaps["start"]
     assert result["failed"] == []
-    assert start["toggle"] == {"visible": True, "pressed": "false", "text": strings.t("refresh_pause")}
+    assert start["toggle"] == {"visible": True, "pressed": "false", "text": he("refresh_pause")}
     assert start["css"]["bodyBackground"] == "rgb(246, 243, 236)" and start["css"]["cardRadius"] == "10px"
     assert start["css"]["cardBorders"] == ["1px", "1px"]                       # C1: no stripe
     assert start["css"]["lateCardBackground"] == "rgb(251, 227, 223)"          # the late tint stays
@@ -167,20 +167,20 @@ def test_the_page_over_time_in_chromium():
     # D3: the late task with a faulty field is late, first, counted and flagged
     assert [t["id"] for t in start["tasks"]] == ["T-003", "T-001", "T-002"]
     late = task(start, "T-003")
-    assert late["overdue"] == "true" and late["late"] == "באיחור של 10 דקות" and late["fault"] == "שדה לא תקין: " + strings.t("field_doing")
+    assert late["overdue"] == "true" and late["late"] == "באיחור של 10 דקות" and late["fault"] == "שדה לא תקין: " + he("field_doing")
     assert start["summary"] == "משימה אחת באיחור" and start["title"].startswith("(1 באיחור)")
 
     # a refresh patches the page and announces the change
     changed = snaps["changed"]
-    assert task(changed, "T-001")["statusText"] == strings.t("status_review")
-    assert changed["live"] == "משימה T-001 עברה למצב " + strings.t("status_review")
+    assert task(changed, "T-001")["statusText"] == he("status_review")
+    assert changed["live"] == "משימה T-001 עברה למצב " + he("status_review")
 
     # paused: no more requests, and lateness still advances on the page's own clock (D9)
     paused, paused_late = snaps["paused"], snaps["paused_late"]
-    assert paused["toggle"]["pressed"] == "true" and paused["refreshNow"] and paused["refreshState"] == strings.t("refresh_off")
+    assert paused["toggle"]["pressed"] == "true" and paused["refreshNow"] and paused["refreshState"] == he("refresh_off")
     assert task(paused, "T-002")["overdue"] == "false"
     assert paused_late["apiCalls"] == paused["apiCalls"]
-    assert task(paused_late, "T-002")["overdue"] == "true" and task(paused_late, "T-002")["late"] == strings.t("task_late_soon")
+    assert task(paused_late, "T-002")["overdue"] == "true" and task(paused_late, "T-002")["late"] == he("task_late_soon")
     assert paused_late["summary"] == "2 משימות באיחור" and paused_late["title"].startswith("(2 באיחור)")
     assert "משימה T-002 באיחור" in paused_late["live"]
 
@@ -196,7 +196,7 @@ def test_the_page_over_time_in_chromium():
     assert "script" not in snaps["recovered"]["banners"]      # S3: a later good answer clears the fault banner
 
     # 429: the page says it slowed down (D16); 401: polling stops and the pause button goes (D16)
-    assert snaps["slow"]["refreshState"] == strings.t("refresh_slow")
+    assert snaps["slow"]["refreshState"] == he("refresh_slow")
     auth = snaps["auth"]
     assert "auth" in auth["banners"] and auth["toggle"]["visible"] is False and auth["refreshNow"] is True
 
@@ -213,7 +213,7 @@ def test_auto_refresh_off_and_the_done_cap_in_chromium():
         result = server.run([{"goto": "/", "snap": "start"}, {"wait": 7000, "snap": "later"},
                              {"click": "#done-more", "snap": "all"}, {"click": "#refresh-now", "wait": 800, "snap": "manual"}])
     start, later, everything, manual = (result["snaps"][k] for k in ("start", "later", "all", "manual"))
-    assert start["toggle"] is None and start["refreshNow"] and start["refreshState"] == strings.t("refresh_off")
+    assert start["toggle"] is None and start["refreshNow"] and start["refreshState"] == he("refresh_off")
     assert later["apiCalls"] == 0                                              # the flag really stops polling
     assert [t["hidden"] for t in start["tasks"]] == [False] * 5 + [True] * 3 and start["doneMore"] == "עוד 3 משימות שהושלמו"
     assert not any(t["hidden"] for t in everything["tasks"]) and everything["doneMore"] == ""
@@ -242,5 +242,5 @@ def test_no_sideways_scroll_with_text_at_200_percent_on_a_board_with_late_tasks(
     normal, large = result["snaps"]["normal"], result["snaps"]["large"]
     assert normal["overflow"] == 0 and large["overflow"] == 0, (width, normal["overflow"], large["overflow"])
     assert [t["late"] != "" for t in large["tasks"]] == [True, True, True, False]     # the late badges are still shown
-    assert large["tasks"][1]["badge"] == strings.t("status_blocked") and large["tasks"][3]["badge"] == strings.t("chip_invalid")
+    assert large["tasks"][1]["badge"] == he("status_blocked") and large["tasks"][3]["badge"] == he("chip_invalid")
     assert result["console"] == []

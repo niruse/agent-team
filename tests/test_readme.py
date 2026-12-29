@@ -24,9 +24,9 @@ def test_every_environment_variable_in_render_yaml_is_in_the_readme():
 
 def test_every_route_is_in_the_readme():
     main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
-    found = re.findall(r'@app\.api_route\(("[^"]+"|API_PATH|OFFICE_PATH), methods=\["GET", "HEAD"\]\)', main)
-    routes = [{"API_PATH": "/api/board", "OFFICE_PATH": "/office"}.get(path, path.strip('"')) for path in found]
-    assert sorted(routes) == ["/", "/api/board", "/healthz", "/office"]
+    found = re.findall(r'@app\.api_route\(("[^"]+"|API_PATH|OFFICE_PATH|language\.PATH), methods=\["GET", "HEAD"\]\)', main)
+    routes = [{"API_PATH": "/api/board", "OFFICE_PATH": "/office", "language.PATH": "/lang"}.get(path, path.strip('"')) for path in found]
+    assert sorted(routes) == ["/", "/api/board", "/healthz", "/lang", "/office"]
     for route in routes:
         assert f"`GET {route}`" in README, route
 
@@ -60,8 +60,9 @@ def test_defaults_in_the_readme_are_the_real_defaults():
     rows = dict(re.findall(r"^\| `([A-Z_]+)` \| ([^|]+) \|", README, flags=re.MULTILINE))
     assert rows["CACHE_SECONDS"].strip() == f"`{config.CACHE_DEFAULT}`"
     assert rows["RATE_LIMIT_PER_MINUTE"].strip() == f"`{config.RATE_DEFAULT}`"
-    for flag in ("FEATURE_AGENTS", "FEATURE_TASKS", "FEATURE_AUTO_REFRESH", "FEATURE_OFFICE"):
+    for flag in ("FEATURE_AGENTS", "FEATURE_TASKS", "FEATURE_AUTO_REFRESH", "FEATURE_OFFICE", "FEATURE_LANG_SWITCH"):
         assert rows[flag].strip() == "`on`" and getattr(config.Settings(), flag.lower()) is True
+    assert rows["DEFAULT_LANG"].strip() == f"`{config.Settings().default_lang}`" == "`en`"
     assert f"Minimum {config.CACHE_MIN}, maximum {config.CACHE_MAX}" in README
     assert f"({config.RATE_MIN} to {config.RATE_MAX})" in README and f"Static files: {security.STATIC_PER_MINUTE}" in README
     assert f"{security.STRONG_TOKEN} characters or more" in README

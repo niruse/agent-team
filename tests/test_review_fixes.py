@@ -12,7 +12,7 @@ from starlette.testclient import TestClient
 from app import board, security, sources, strings, view
 from app.config import Settings
 from app.main import create_app
-from tests.conftest import Clock, FakeDrive, NOW, agent_file, desc, live_settings, make_client, task_file
+from tests.conftest import he, he_settings, said, Clock, FakeDrive, NOW, agent_file, desc, live_settings, make_client, task_file
 from tests.test_page import Page
 
 ROOT = Path(__file__).parent.parent
@@ -34,7 +34,7 @@ def test_d1_the_default_app_is_the_same_at_any_time_of_day(monkeypatch, moment):
     """No injected clock at all: only the system clock is faked, in the one place it is read."""
     fixed = datetime.fromisoformat(moment)
     monkeypatch.setattr("app.clock.utc_now", lambda: fixed)
-    client = TestClient(create_app(Settings()), base_url="https://testserver")
+    client = TestClient(create_app(he_settings()), base_url="https://testserver")
     data = client.get("/api/board").json()
     assert data["generated_at"] == fixed.isoformat(timespec="seconds")
     assert {t["id"]: (t["overdue"], t["late_min"]) for t in data["tasks"]} == {
@@ -56,7 +56,7 @@ def test_d1_the_system_clock_is_read_in_exactly_one_place():
 def test_d1_the_demo_source_uses_the_clock_it_is_given():
     clock = Clock()
     clock.tick(86400 * 3)
-    first = sources.make_source(Settings(), clock.now).read()
+    first = sources.make_source(he_settings(), clock.now).read()
     assert json.loads(first["tasks"][2]["description"])["deadline"] == (clock.now() - timedelta(minutes=7)).isoformat(timespec="seconds")
 
 
@@ -191,7 +191,7 @@ def test_d3_a_late_task_with_a_faulty_field_is_still_late_everywhere(fault, fiel
     assert page.one("p", cls="summary")["text"] == "משימה אחת באיחור"                       # counted
     assert page.one("title")["text"].startswith("(1 באיחור)")
     fault_lines = page.find("p", cls="card__fault")
-    label = strings.t(f"field_{field}")
+    label = he(f"field_{field}")
     assert not fault_lines[0]["hidden"] and fault_lines[1]["hidden"]                         # flagged
     assert fault_lines[0]["text"] == "שדה לא תקין: " + label and field not in fault_lines[0]["text"]
     assert not page.one("p", data_banner="faults")["hidden"] and page.one("p", data_banner="problems")["hidden"]
@@ -223,7 +223,7 @@ def test_d8_no_redirect_is_ever_built_from_the_host_header():
 @pytest.mark.parametrize("path", ["/%2F%2Fevil.example", "//evil.example", "/\\evil.example", "/x/..//evil.example",
                                   "/https:%2F%2Fevil.example", "/api/board/../../evil.example"])
 def test_d10_the_sign_in_redirect_only_goes_to_our_own_pages(path):
-    response = make_client(Settings(view_token=TOKEN)).get(f"{path}?token={TOKEN}")
+    response = make_client(he_settings(view_token=TOKEN)).get(f"{path}?token={TOKEN}")
     if response.status_code == 303:
         assert response.headers["location"] in ("/", "/api/board")
     else:
@@ -232,7 +232,7 @@ def test_d10_the_sign_in_redirect_only_goes_to_our_own_pages(path):
 
 
 def test_d10_the_two_real_pages_still_redirect_to_themselves():
-    client = make_client(Settings(view_token=TOKEN))
+    client = make_client(he_settings(view_token=TOKEN))
     assert client.get(f"/?token={TOKEN}").headers["location"] == "/"
     assert client.get(f"/api/board?token={TOKEN}&x=1").headers["location"] == "/api/board"
 
@@ -259,18 +259,18 @@ def test_d16_head_requests_are_answered():
     for path in ("/", "/api/board", "/healthz"):
         response = client.head(path)
         assert response.status_code == 200 and response.content == b"", path
-    assert make_client(Settings(view_token=TOKEN)).head("/").status_code == 401
+    assert make_client(he_settings(view_token=TOKEN)).head("/").status_code == 401
 
 
 def test_d16_the_script_handles_the_401_and_429_details():
     script = (ROOT / "app" / "static" / "board.js").read_text(encoding="utf-8")
     assert "features.auto_refresh && !stopped" in script                 # no pause button after a 401
     assert 't("refresh_slow")' in script                                 # the back-off is shown
-    assert "שרת" not in strings.t("refresh_slow")                        # S4: it is this visitor, not the server
+    assert "שרת" not in he("refresh_slow")                        # S4: it is this visitor, not the server
 
 
 def test_d17_demo_data_is_invented_and_unlike_a_real_board():
-    files = sources.DemoSource(lambda: NOW).read()
+    files = sources.DemoSource(lambda: NOW).in_language("he").read()
     names = [f["name"] for f in files["tasks"]]
     assert names == ["T-101 עמוד הבית של המאפייה", "T-102 טופס הזמנת עוגות", "T-103 תפריט החגים", "T-104 בדיקת נגישות לטופס"]
     text = json.dumps(files, ensure_ascii=False)

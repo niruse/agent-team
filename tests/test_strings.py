@@ -16,7 +16,7 @@ def test_every_language_has_every_key():
 
 
 def test_every_state_status_and_problem_has_a_string():
-    table = strings.lang_strings()
+    table = strings.lang_strings("he")
     for state in board.STATES:
         assert f"state_{state}" in table
     for status in board.STATUSES:
@@ -30,7 +30,7 @@ def test_every_state_status_and_problem_has_a_string():
 
 def test_template_uses_only_known_strings():
     template = (APP / "templates" / "board.html").read_text(encoding="utf-8")
-    table = strings.lang_strings()
+    table = strings.lang_strings("he")
     used = set(re.findall(r"\bs\.([a-z_]+)", template))
     assert len(used) >= 15
     for key in used:
@@ -39,7 +39,7 @@ def test_template_uses_only_known_strings():
 
 def test_script_uses_only_known_strings_and_gets_them_from_the_page():
     script = (APP / "static" / "board.js").read_text(encoding="utf-8")
-    page = strings.page_strings()
+    page = strings.page_strings("he")
     used = set(re.findall(r'\bt\("([a-z_]+)"\)', script))
     assert len(used) >= 40
     for key in used:
@@ -57,7 +57,7 @@ def test_every_string_in_the_design_spec_exists():
     spec = (APP.parent / "docs" / "design.md").read_text(encoding="utf-8")
     ids = re.findall(r"^\| `([a-z_]+)` \| ", spec.split("## 12. Strings")[1], flags=re.MULTILINE)
     assert len(ids) >= 70
-    table = strings.lang_strings()
+    table = strings.lang_strings("he")
     for key in ids:
         assert key in table, key
 

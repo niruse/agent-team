@@ -26,6 +26,11 @@ services:
         value: "on"
       - key: FEATURE_OFFICE
         value: "on"
+      - key: FEATURE_LANG_SWITCH
+        value: "on"
+      # The language before a visitor chooses one: en or he.
+      - key: DEFAULT_LANG
+        value: en
 
   # 2. The real, private board: reads the board folder and is closed behind VIEW_TOKEN.
   - type: web
@@ -68,3 +73,8 @@ services:
         value: "on"
       - key: FEATURE_OFFICE
         value: "on"
+      - key: FEATURE_LANG_SWITCH
+        value: "on"
+      # The language before a visitor chooses one: en or he.
+      - key: DEFAULT_LANG
+        value: en

@@ -35,6 +35,7 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 .hud--top { inset-block-start: var(--s2); justify-content: flex-end; }
 .hud--bottom { inset-block-end: var(--s4); justify-content: center; }
 .hud .btn { white-space: nowrap; }
+.hud .lang { flex: 0 0 auto; }
 /* Notices: one compact line; the full text opens on demand, so it does not sit on the scene. */
 #notices {
   /* as wide as its words; when the row has no room for them it takes a row of its own, whole */
@@ -80,8 +81,8 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 .sheet__rest {
   position: sticky; inset-block-end: calc(-1 * var(--s4)); block-size: calc(var(--target) + 2 * var(--s4)); margin-block-end: calc(-1 * var(--s4));
   background: var(--surface); display: grid; place-items: center; color: var(--muted); font-size: var(--fs-sm); font-weight: 600;
-  border-block-start: 1px solid var(--hair);
 }
+.sheet__rest:not(:empty) { border-block-start: 1px solid var(--hair); }
 /* A sheet that does not take a press yet shows it: its rows and buttons are dimmed. */
 .sheet--quiet .rows, .sheet--quiet .btn, .sheet--quiet .setting, .sheet--quiet .card__tasks { opacity: 0.45; }
 .sheet__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-block-end: var(--s2); }

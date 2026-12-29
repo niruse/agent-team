@@ -132,7 +132,7 @@ If a spot number is beyond the room's spots, or the entrance spots are full, the
 **Bubble.** A camera-facing sprite 2.0 wide x 0.75 high, its bottom edge 1.85 above the figure's feet (1.55 when sitting). Its picture is a 512 x 192 canvas drawn by the script, redrawn only when its text changes:
 - Background `--surface`, one 2px outline `--line`, corner radius 16px, text `--text`, font `--font`.
 - Line 1: `role`, weight 600, 36px. Lines 2 and 3: the `doing` sentence, 28px, wrapped by measured width to at most two lines, the second ending in "…" when cut. When `doing` is empty: the state word (`state_idle`, `state_meeting`, `state_working`).
-- Hebrew: `ctx.direction = "rtl"` and `ctx.textAlign = "right"`, drawn from the right padding. A line whose first letter is Latin is drawn with `direction = "ltr"`, still right aligned. Task ids are not put in the bubble.
+- Lines start at the right padding on a Hebrew page and at the left padding on an English one (`ctx.textAlign`). `ctx.direction` follows the text's own first letter, whichever the page's language. (Until 2026-12-29 the page was Hebrew only.) Task ids are not put in the bubble.
 - **Exception strip:** a late agent's bubble has a solid strip across its top, 44px high, `--surface` text on `--late`, with the late text ("באיחור של 7 דקות"). A blocked agent's has the same strip in `--block` on `--block-bg` with "תקוע". Late and blocked together: the late strip, and "תקוע" becomes line 2.
 - **Close up** (added in the build): nearer than about 3 m on a narrow screen a full-size bubble is wider than the view, so the sprite is scaled down to at most 82% of the view's width at its distance (never below 30% of its size).
 - **When it hides:** a bubble is drawn only between 1.2 m and 16 m from the visitor (closer than 1.2 m it would fill the screen), and only for the 12 nearest figures. A late or blocked agent farther than 16 m shows the strip alone, as a sprite 2.0 x 0.2, at any distance, so trouble is visible across the office. No bubble for `off`.
@@ -276,55 +276,56 @@ For page tests: the script exposes one read-only handle, `window.__office`, with
 
 ## 10. New strings
 
-| id | Hebrew |
-|---|---|
-| `office_title` | המשרד |
-| `nav_office` | המשרד בתלת ממד |
-| `nav_list` | תצוגת רשימה |
-| `office_keys` | חצים: הליכה וסיבוב. Enter: כרטיס העובד שמולך. |
-| `office_ceo_go` | חדר המנכ״ל |
-| `office_ceo_back` | חזרה למשרד |
-| `office_everyone` | כל העובדים |
-| `office_more_off` | עוד {n} לא פעילים |
-| `office_more_off_one` | עוד אחד לא פעיל |
-| `office_not_shown` | {n} עובדים לא מוצגים במשרד |
-| `office_not_shown_one` | עובד אחד לא מוצג במשרד |
-| `office_room_meeting` | אולם ישיבות |
-| `office_room_break` | פינת קפה |
-| `office_dept_none` | ללא מחלקה |
-| `office_loading` | טוען את המשרד… |
-| `office_no_3d` | אי אפשר להציג כאן את המשרד בתלת ממד. |
-| `state_meeting` | בישיבה |
-| `card_close` | סגירה |
-| `label_tokens` | טוקנים |
-| `label_actions` | פעולות |
-| `label_returns` | החזרות |
-| `returns_none` | לא הוחזר |
-| `returns_one` | הוחזר פעם אחת |
-| `returns_many` | הוחזר {n} פעמים |
-| `h_lessons` | לשיפור |
-| `live_agent_state` | {role}: {state} |
-| `field_tokens` | טוקנים |
-| `field_actions` | פעולות |
-| `field_returns` | החזרות |
-| `field_lessons` | לשיפור |
-| `field_rank` | דרג |
-| `rank_manager` | דרג מנהל |
-| `rank_worker` | דרג עובד |
-| `move_setting` | תנועה |
-| `move_tap` | נגיעה במקום |
-| `move_stick` | ג'ויסטיקים |
-| `move_ask` | איך לזוז? |
-| `stick_walk` | ג'ויסטיק הליכה |
-| `stick_look` | ג'ויסטיק מבט |
-| `stick_walk_word` | הליכה |
-| `stick_look_word` | מבט |
-| `drag_invert` | להפוך את כיוון הגרירה |
-| `tag_late` | באיחור |
-| `notices_count` | {n} הודעות |
-| `panel_below` | עוד {n} בהמשך הרשימה ↓ |
-| `office_view_over` | מבט מלמעלה |
-| `office_view_walk` | כניסה למשרד |
+| id | English | Hebrew |
+|---|---|---|
+| `office_title` | The office | המשרד |
+| `nav_office` | The office in 3D | המשרד בתלת ממד |
+| `nav_list` | List view | תצוגת רשימה |
+| `office_keys` | Arrows: walk and turn. Enter: the card of the employee in front of you. | חצים: הליכה וסיבוב. Enter: כרטיס העובד שמולך. |
+| `office_ceo_go` | CEO room | חדר המנכ״ל |
+| `office_ceo_back` | Back to the office | חזרה למשרד |
+| `office_everyone` | All employees | כל העובדים |
+| `office_more_off` | {n} more are off | עוד {n} לא פעילים |
+| `office_more_off_one` | 1 more is off | עוד אחד לא פעיל |
+| `office_not_shown` | {n} employees are not shown in the office | {n} עובדים לא מוצגים במשרד |
+| `office_not_shown_one` | 1 employee is not shown in the office | עובד אחד לא מוצג במשרד |
+| `office_room_meeting` | Meeting hall | אולם ישיבות |
+| `office_room_break` | Coffee corner | פינת קפה |
+| `office_dept_none` | No department | ללא מחלקה |
+| `office_loading` | Loading the office… | טוען את המשרד… |
+| `office_no_3d` | The 3D office cannot be shown here. | אי אפשר להציג כאן את המשרד בתלת ממד. |
+| `state_meeting` | In a meeting | בישיבה |
+| `card_close` | Close | סגירה |
+| `label_tokens` | Tokens | טוקנים |
+| `label_actions` | Actions | פעולות |
+| `label_returns` | Returns | החזרות |
+| `returns_none` | Never returned | לא הוחזר |
+| `returns_one` | Returned once | הוחזר פעם אחת |
+| `returns_many` | Returned {n} times | הוחזר {n} פעמים |
+| `h_lessons` | To improve | לשיפור |
+| `live_agent_state` | {role}: {state} | {role}: {state} |
+| `field_tokens` | tokens | טוקנים |
+| `field_actions` | actions | פעולות |
+| `field_returns` | returns | החזרות |
+| `field_lessons` | to improve | לשיפור |
+| `field_rank` | rank | דרג |
+| `rank_manager` | Manager rank | דרג מנהל |
+| `rank_worker` | Worker rank | דרג עובד |
+| `move_setting` | Movement | תנועה |
+| `move_tap` | Tap to walk | נגיעה במקום |
+| `move_stick` | Joysticks | ג'ויסטיקים |
+| `move_ask` | How to move? | איך לזוז? |
+| `stick_walk` | Walking joystick | ג'ויסטיק הליכה |
+| `stick_look` | Looking joystick | ג'ויסטיק מבט |
+| `stick_walk_word` | Walk | הליכה |
+| `stick_look_word` | Look | מבט |
+| `drag_invert` | Invert the drag direction | להפוך את כיוון הגרירה |
+| `tag_late` | Late | באיחור |
+| `notices_count` | {n} notices | {n} הודעות |
+| `panel_below` | {n} more below ↓ | עוד {n} בהמשך הרשימה ↓ |
+| `lang_label` | Language | שפה |
+| `office_view_over` | View from above | מבט מלמעלה |
+| `office_view_walk` | Enter the office | כניסה למשרד |
 
 Reused as they are: `state_*`, `chip_invalid`, `task_late`, `task_late_soon`, `agent_task`, `agent_quiet`, `label_deadline`, `h_tasks`, `card_fault`, `empty_agents`, `value_missing`, `title_late_prefix`, every `banner_*`, `refresh_*`, `updated_*`, `rel_*`, `dur_*`, `live_*`. The CEO room's floor label uses `office_ceo_go`. "מנכ״ל" is written with the Hebrew gershayim (U+05F4), not a straight quote.
 
@@ -654,3 +655,12 @@ The operator has already reported places he could not pass. The rule for everyth
 ### 16.11 Not in this look
 
 No ceiling, ceiling lamps or roof; no rugs, pictures, clocks, whiteboard writing or logos; no real shadows, reflections, bloom or fog; no day-and-night clock (the scheme follows the device's light or dark setting only); no animated doors, steam, screens with moving content or swaying plants; no faces beyond the eyes; no per-person looks beyond the picks above.
+
+## 17. Two languages (T-018)
+
+- **Which language:** the visitor's own choice, then `?lang=`, then `DEFAULT_LANG` (English). The rules are in the README, "Languages". Section 10 lists every string in both.
+- **The switch** is the last item of the top row: the two languages by their own names, side by side, the current one bold and underlined and marked `aria-current`. They are links, 44px high, so they work by mouse, touch and keyboard and without the script. Choosing one reloads the page; the office opens from above again.
+- **Mirrored with the direction:** the rows of buttons, the notices, the side column (at the end of the line: left in Hebrew, right in English), the rows of the list and the card, the bubble's lines, and the CEO room. On the screen wall the first tiles (late, then blocked) are where reading starts: the east end in Hebrew, the west end in English; the visitor stands and looks the mirror image, so the review findings about tiles and sheets (O4, U4, Y1) hold in both.
+- **Not mirrored:** the plan itself, the way the scene is dragged, and the joysticks (walking left, looking right: it is the hands that matter).
+- **Mixed text:** a role from the board inside a sentence of the page is isolated, so "מפתחת · Late" and "Developer · באיחור" read in the page's order. Ids, numbers and times stay left to right.
+- **Dates** that are not today: "29.12" in Hebrew, "29 Dec" in English.

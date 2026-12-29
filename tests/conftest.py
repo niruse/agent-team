@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 import pytest
 from starlette.testclient import TestClient
 
+from app import strings
 from app.config import Settings
 from app.main import create_app
 from app.store import BoardStore
@@ -16,6 +17,27 @@ NOW = datetime(2026, 12, 29, 5, 0, 0, tzinfo=timezone.utc)   # 07:00 in Israel
 FOLDER_ID = "board-folder-id-0001"
 ACCOUNT = {"client_email": "board-reader@users.noreply.github.com", "private_key": "not-a-real-key",
            "token_uri": "https://oauth2.googleapis.com/token"}
+
+
+# The suite was written when the service spoke Hebrew only. Those tests still run on Hebrew pages, so what
+# they check has not moved; the tests in test_language*.py are about both languages and the default.
+HE = "he"
+
+
+def he(key: str) -> str:
+    return strings.t(key, HE)
+
+
+def he_settings(**over) -> Settings:
+    return Settings(**{"default_lang": HE, **over})
+
+
+def said(response) -> str:
+    """What an error answer says: the line of the small page, or the whole plain text."""
+    if response.headers["content-type"].startswith("text/plain"):
+        return response.text
+    found = re.search(r'<p class="error__text">(.*?)</p>', response.text)
+    return found.group(1) if found else ""
 
 
 def desc(**fields) -> str:
@@ -76,13 +98,13 @@ class FakeDrive:
 
 
 def live_settings(**over) -> Settings:
-    base = {"service_account": ACCOUNT, "board_folder_id": FOLDER_ID, "board_source": "drive"}
+    base = {"service_account": ACCOUNT, "board_folder_id": FOLDER_ID, "board_source": "drive", "default_lang": HE}
     base.update(over)
     return Settings(**base)
 
 
 def make_client(settings: Settings | None = None, drive: FakeDrive | None = None, clock: Clock | None = None):
-    settings = settings or Settings()
+    settings = settings or Settings(default_lang=HE)
     clock = clock or Clock()
     store = BoardStore(settings, source=drive, monotonic=clock.monotonic, now=clock.now)
     app = create_app(settings, store)
@@ -116,7 +138,7 @@ import os
 import subprocess
 
 ENGINES = ("chromium", "webkit")       # webkit is the engine of every browser on an iPhone
-BROWSER_MODULES = ("test_browser", "test_office_browser")
+BROWSER_MODULES = ("test_browser", "test_office_browser", "test_language_browser")
 _installed: dict[str, bool] = {}
 
 
