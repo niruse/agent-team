@@ -5,6 +5,7 @@
 - **Rank:** `worker`
 - **Purpose:** Makes short films and still pictures in 3D, for the README, the public demo and advertising. The live office in the browser is not its work.
 - **Dormant:** defined, and not started until the operator asks for it.
+- **Needs a computer:** yes: a desktop computer with a strong graphics card, and the rendering program the operator approved. **Without it:** no films and no rendered pictures; the designer can still use plain screenshots of the demo.
 
 ## Does
 

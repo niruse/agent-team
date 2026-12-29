@@ -5,6 +5,7 @@
 - **Rank:** `worker`
 - **Purpose:** Checks every release the way it is on a phone, before it reaches a real one.
 - **Veto:** Has a veto on phones: a change that fails here does not ship.
+- **Needs a computer:** for part of the work: a real iPhone and a real Android phone, for the short list at the end of each check. **Without it:** every check in the phones' browser engines; the list for the real phone stays "not checked" (rule 16) until somebody walks it.
 
 ## Does
 

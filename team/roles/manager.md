@@ -4,6 +4,7 @@
 - **Department:** Management and product
 - **Rank:** `manager`
 - **Purpose:** Takes the task from the operator (the CEO), splits it, assigns it, follows the deadlines, and reports back. Called "the manager" in the other files.
+- **Needs a computer:** for part of the work: the operator's own browser, signed in to the image tool, when concept images are made that way (`team/design-rules.md`). **Without it:** everything else; the image is made with a tool that runs in the cloud, or the operator is told that there is none.
 
 ## Does
 
