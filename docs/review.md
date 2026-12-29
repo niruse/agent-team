@@ -948,3 +948,65 @@ English in WebKit (dark), Hebrew in Chromium (light). All pass except 5 (A1). Jo
 10. **Frame rate, heat and battery with 36 people**, and coming back from the background.
 11. **Screen readers in both languages**, and contrast.
 12. **The Hebrew and English wording**, by somebody who reads both every day.
+
+# Eleventh review (T-036): the tap fix, `d760e95`
+
+- Date: 2026-12-29. Reviewer: `tester`. The one commit after `a8a5970`, against the tenth review.
+- Engines: Chromium build 1243 and WebKit build 2359 (Playwright 1.63.0), iPhone 13 profile, the browser's own taps. No real phone.
+
+## Verdict
+
+- **Chromium: PASS WITH LOWS.**
+- **WebKit: PASS WITH LOWS.**
+
+A1 is fixed, and `main` can go out once the operator accepts the rule 16 list. The developer's full run on this commit: 933 passed, 0 failed, 2 skipped (reported by the manager, not repeated); the two skipped comparisons were run here and pass.
+
+## A1: fixed
+
+| Check | Chromium | WebKit |
+|---|---|---|
+| Visit each of the 36, tap the middle of the body (it was 18 of 36) | 36 of 36 | 36 of 36 |
+| The same on the head, and on the legs | 36 and 36 | 36 and 36 |
+| Tap a sign at eye level: walks to it, opens no card | 4 of 4 | 4 of 4 |
+| Tap each of the 12 signs from above: lands there | 12 of 12 | 12 of 12 |
+| Tap open floor, at eye level and from above | walks or goes down | walks or goes down |
+| Somebody alone, 12 m away: on them, 15 px to each side | opens the card | opens the card |
+| The same, 60 px to the side | walks | walks |
+
+Where a label or a sign lies over the floor, the tap goes to it: what is seen is what is pressed.
+
+## The lows of the tenth review
+
+- **A3 fixed**: all 36 are in view from head to feet after a visit, named, 1.4 to 2.9 m away.
+- **A4 and A5 fixed.** A2 and A6 are unchanged, and still low.
+
+## Journeys 4 and 5
+
+- **5 passes** in both engines: the card opens and stays, closes by its button, opens again, and closes by a tap outside.
+- **4**: walking to a desk works. When the visitor heads for the employee they are named on arrival in 10 of 12 walks. In the other two the way led round something, the view stayed turned to the last step, and the employee was outside it (**B1**).
+
+## Lows
+
+- **B1.** After a walk that ends beside a desk the view keeps the direction of the last step, so the employee can be out of view until the visitor looks round. Not new. Journey 4 promises otherwise: turn the view to the nearest person at the desk on arrival, or say in the journey that the visitor looks round.
+- **B2.** From above, on a phone, most of the crowd cannot be pressed one by one: name tags cover them, and the tap opens the tag's person. Of all 36, 24 opened their own card in Chromium (Hebrew) and 12 in WebKit (English, longer names); in every other case the finger was on somebody's tag or on a sign. This follows section 19. Zooming in or the list reaches everybody.
+
+## Rule 17
+
+The new tests on the app code of `a8a5970`. As written most would fail there only because the old page lacks the new test handle `point`, so that one read-only line was added to it first. Then:
+
+- the tap on everybody just visited (Chromium, phone, head and chest) and the real touch in the crowd (WebKit, both languages) fail by their own assertion, with the wrong people's cards;
+- the narrow places (Chromium, both sizes) fail by their own assertion, on the architect;
+- "somebody alone" passes on the old code: a guard for what must not break, as its name says.
+
+The other variants of these tests were not run on the old code.
+
+## Documents and private data
+
+The spec's rule for a tap matches the code. The tenth review is in the commit exactly as written. The 11 objects of the commit and its message: nothing private. The repository has nothing unreachable.
+
+## Changes to the rule 16 list
+
+- **Item 7, journey 4: checked**, with B1.
+- **Item 8, tapping from above in the crowd: checked**, with B2.
+- **Item 1, a real iPhone: add** pressing people in the break corner with a real finger.
+- The rest is unchanged.
