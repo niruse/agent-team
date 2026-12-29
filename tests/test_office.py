@@ -50,7 +50,8 @@ def test_office_page_is_served_with_its_frame():
     notices = p.one("details", id="notices")
     assert "hidden" not in notices["attrs"] and p.one("summary")["text"] == strings.t("banner_demo").split(":")[0]   # one compact line (O5)
     assert "open" not in notices["attrs"]
-    assert "hidden" in p.one("canvas", id="stick")["attrs"]             # the joystick is not there unless chosen
+    pads = p.one("div", **{"class": "pads"})
+    assert "hidden" in pads["attrs"] and pads["attrs"]["dir"] == "ltr"        # the joysticks are not there unless chosen; walking first in every language
     live = p.one("p", id="live")
     assert live["attrs"]["role"] == "status" and live["text"] == ""
     body = p.one("body")

@@ -149,8 +149,8 @@ the office does.
   (`app/static/vendor/three.module.min.js`); nothing is loaded from another host. Its source,
   checksum and licence are recorded in `docs/packages.md`, and a test checks the file's hash.
 - **Limits.** At most 40 figures and 9 departments are drawn; the rest are listed in the panel with
-  a note. It is tested in headless Chromium at phone and desktop sizes, with emulated touch. It is
-  **not** tested in WebKit, the iPhone's engine: see "Run the tests".
+  a note. It is tested in headless Chromium and WebKit at phone and desktop sizes, with emulated
+  touch; not on a real phone by a test (see "Run the tests").
 
 ## Environment variables
 
@@ -196,13 +196,16 @@ Open http://127.0.0.1:8000/ for the page. To read a real board, set `GOOGLE_SERV
 The tests use no network: the source is a fake, and Drive's HTTP calls are a fake session.
 
 - **Browser tests** (`tests/test_browser.py` and `tests/test_office_browser.py`) load the pages in
-  a headless browser and take several minutes. The engine is Chromium; `ENGINE=webkit` runs the
-  same tests in WebKit, the iPhone's engine, where Playwright's WebKit is installed. The team's rule
-  is that both run before a release; where WebKit is not installed, say so in the report instead
-  of calling the release tested. (The steps that send raw touch drags and pinches use Chromium's
-  own protocol and have not been ported to WebKit.) They need `node` and the `playwright` package for Node, **version 1.63.0** (the version
+  a headless browser and take a long time. **Every browser test runs in two engines**, Chromium and
+  WebKit (the engine of every browser on an iPhone): each test appears twice, as `[chromium]` and
+  `[webkit]`. `ENGINE=chromium` or `ENGINE=webkit` limits a run to one of them. Taps go through
+  each browser's own touch input. Finger drags and pinches go through Chromium's own input in
+  Chromium; Playwright has no such door into WebKit, so there they are pointer events dispatched
+  in the page, which test the page's handlers but not what the browser itself does with a drag.
+  Playwright's WebKit is the engine built for Linux, not Safari on a phone (`docs/packages.md`).
+  They need `node` and the `playwright` package for Node, **version 1.63.0** (the version
   is pinned in `tests/test_browser.py` and checked before anything runs; install exactly that version of the
-  `playwright` npm package, then `npx playwright install chromium`). Set `PLAYWRIGHT_PATH` to its
+  `playwright` npm package, then `npx playwright install chromium webkit`). Set `PLAYWRIGHT_PATH` to its
   folder if Node cannot find it. Without Node, without the package, or with another version, these
   tests are skipped; set `REQUIRE_BROWSER_TESTS=1` (in CI) to make that a failure. They are the tests that fail when `board.js` or `board.css` is broken.
 - **Time of day.** No test depends on the real clock: the service reads the time in one place

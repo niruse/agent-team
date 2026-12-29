@@ -26,7 +26,8 @@ async function snapshot(page, requests) {
       no3dLink: q('#no-3d a').getAttribute('href'),
       ceo: visible(q('#ceo-go')) ? q('#ceo-go').textContent : null,
       navList: q('#nav-list').getAttribute('href'),
-      stick: visible(q('#stick')), lookStick: visible(q('#look-stick')), ask: visible(q('#move-ask')),
+      stick: visible(q('#stick')), lookStick: visible(q('#look-stick')), padWords: all('.pad span').filter(visible).map((w) => w.textContent),
+      screens: office ? Object.fromEntries(office.figures().map((f) => [f.id, office.screen(f.id)])) : null, ask: visible(q('#move-ask')),
       hud: { top: q('.hud--top').getBoundingClientRect().bottom, bottom: q('.hud--bottom').getBoundingClientRect().top },
       sticks: ['#stick', '#look-stick'].map((s) => (q(s) ? (({ left, right, top, bottom }) => ({ left, right, top, bottom }))(q(s).getBoundingClientRect()) : null)),
       buttons: all('.hud .btn').filter(visible).map((b) => (({ left, right, top, bottom }) => ({ left, right, top, bottom }))(b.getBoundingClientRect())),
@@ -84,7 +85,9 @@ async function snapshot(page, requests) {
   }
   const ready = () => page.waitForFunction(() => window.__office || !document.querySelector('#no-3d') || !document.querySelector('#no-3d').hidden, null, { timeout: 20000 });
   const still = (timeout) => page.waitForFunction(() => window.__office.figures().every((f) => f.phase === 'still') && !window.__office.stats().drawing, null, { timeout: timeout || 40000, polling: 200 });
+  const openSheet = () => page.evaluate(() => { const d = document.querySelector('dialog[open]'); return d ? d.id : ''; }).catch(() => '');
   for (const step of steps) {
+    const sheetBefore = step.raw ? null : await openSheet();
     if (step.goto !== undefined) { await page.goto(base + step.goto, { waitUntil: 'load' }); await ready(); await page.waitForTimeout(500); }
     if (step.control) { const r = await context.request.get(base + '/__control?do=' + step.control); if (!r.ok()) throw new Error('control ' + step.control); }
     if (step.waitPoll) { await page.waitForResponse((r) => new URL(r.url()).pathname === '/api/board', { timeout: 30000 }); await page.waitForTimeout(300); }
@@ -103,22 +106,38 @@ async function snapshot(page, requests) {
       const x = box.x + box.width / 2, y = box.y + box.height / 2;
       await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 5 }); await page.waitForTimeout(hold); await page.mouse.up(); await page.waitForTimeout(200);
     }
-    if (step.touchDrag || step.pinch) {       // real touch events, through the browser's own input pipeline
-      const cdp = await context.newCDPSession(page);
-      const send = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    if (step.touchDrag || step.pinch) {
+      // Chromium: real touch events through the browser's own input pipeline (its protocol), so that
+      // what the browser itself does after a drag (a fling, a swallowed click) is part of the test.
+      // WebKit has no such door in Playwright: there the same fingers are sent as pointer events
+      // dispatched in the page, which exercise the page's handlers but not the browser's gestures.
+      const real = (process.env.ENGINE || 'chromium') === 'chromium';
+      const cdp = real ? await context.newCDPSession(page) : null;
+      const send = real
+        ? (type, points) => cdp.send('Input.dispatchTouchEvent', { type: { down: 'touchStart', move: 'touchMove', up: 'touchEnd' }[type], touchPoints: type === 'up' ? [] : points.map(([x, y], id) => ({ x, y, id })) })
+        : (type, points) => page.evaluate(({ type, points }) => {
+          window.__fingers = window.__fingers || {};
+          points.forEach(([x, y], id) => {
+            if (type === 'down') { window.__fingers[id] = document.elementFromPoint(x, y); }
+            const target = window.__fingers[id];
+            if (target) { target.dispatchEvent(new PointerEvent('pointer' + type, { pointerId: 900 + id, pointerType: 'touch', isPrimary: id === 0, clientX: x, clientY: y, bubbles: true, cancelable: true, buttons: type === 'up' ? 0 : 1 })); }
+            if (type === 'up') { delete window.__fingers[id]; }
+          });
+        }, { type, points });
       const frames = 8;
       if (step.touchDrag) {
         const [x, y, dx, dy] = step.touchDrag;
-        await send('touchStart', [[x, y]]);
-        for (let i = 1; i <= frames; i++) { await send('touchMove', [[x + dx * i / frames, y + dy * i / frames]]); await page.waitForTimeout(20); }
-        await send('touchEnd', []);
+        await send('down', [[x, y]]);
+        for (let i = 1; i <= frames; i++) { await send('move', [[x + dx * i / frames, y + dy * i / frames]]); await page.waitForTimeout(20); }
+        await send('up', [[x + dx, y + dy]]);
       } else {
         const [x, y, from, to] = step.pinch;       // two fingers on one line through (x, y), from `from` px apart to `to`
-        await send('touchStart', [[x - from / 2, y], [x + from / 2, y]]);
-        for (let i = 1; i <= frames; i++) { const half = (from + (to - from) * i / frames) / 2; await send('touchMove', [[x - half, y], [x + half, y]]); await page.waitForTimeout(20); }
-        await send('touchEnd', []);
+        await send('down', [[x - from / 2, y], [x + from / 2, y]]);
+        for (let i = 1; i <= frames; i++) { const half = (from + (to - from) * i / frames) / 2; await send('move', [[x - half, y], [x + half, y]]); await page.waitForTimeout(20); }
+        await send('up', [[x - to / 2, y], [x + to / 2, y]]);
       }
-      await cdp.detach(); await page.waitForTimeout(200);
+      if (cdp) { await cdp.detach(); }
+      await page.waitForTimeout(200);
     }
     if (step.mouseDrag) { const [x, y, dx, dy] = step.mouseDrag; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(200); }
     if (step.wheel) { await page.mouse.move(step.wheel[0], step.wheel[1]); await page.mouse.wheel(0, step.wheel[2]); await page.waitForTimeout(200); }
@@ -136,6 +155,18 @@ async function snapshot(page, requests) {
       }, step.loseContext);
     }
     if (step.wait && !step.drag) { await page.waitForTimeout(step.wait); }
+    if (step.doubleTouch) {       // the same place tapped twice, `gap` ms apart: a person who is not sure the first tap worked
+      const [selector, gap] = step.doubleTouch; const box = await page.locator(selector).boundingBox();
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      await page.touchscreen.tap(x, y); await page.waitForTimeout(gap); await page.touchscreen.tap(x, y); await page.waitForTimeout(300);
+    }
+    if (step.touchElIf) {         // a control that only some versions of the page have, or that shows only sometimes
+      const box = await page.locator(step.touchElIf).boundingBox().catch(() => null);
+      if (box) { await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); await page.waitForTimeout(500); }
+    }
+    if (step.turnTo !== undefined) { await page.evaluate((yaw) => window.__office.turnTo(yaw), step.turnTo); await page.waitForTimeout(150); }
+    // a sheet that has just opened takes no press for 0.6 s: a test's next step waits as a person's would
+    if (sheetBefore !== null && !step.doubleTouch) { const now = await openSheet(); if (now && now !== sheetBefore) { await page.waitForTimeout(700); } }
     if (step.waitStill) { await still(step.waitStill === true ? 0 : step.waitStill); }
     if (step.frameTime) { out.frameTime = await page.evaluate((n) => window.__office.frameTime(n), step.frameTime); }
     if (step.shot) { await page.screenshot({ path: step.shot }); }

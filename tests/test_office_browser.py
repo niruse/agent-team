@@ -218,7 +218,7 @@ def test_both_ways_of_moving_work_and_the_choice_is_remembered():
         result = office.run([
             {"goto": "/office", "snap": "start"},
             {"tapFloor": [15, 14], "wait": 1000, "snap": "down"},                # from above, a tap goes down to that spot
-            {"focus": "#scene"}, {"hold": ["ArrowRight", 1000]},                  # on a phone the plan is seen from the east: turn to face north
+            {"turnTo": 0},                                                        # face north
             {"tapFloor": [15, 3], "waitStill": 20000, "snap": "tapped"},         # at eye level, a tap walks there (through the door)
             {"click": "#move-open", "snap": "sheet"}, {"click": 'input[name="move"][value="stick"]', "snap": "chosen"},
             {"press": "Escape", "snap": "closed"},
@@ -232,7 +232,7 @@ def test_both_ways_of_moving_work_and_the_choice_is_remembered():
     assert snaps["start"]["moveButton"] == strings.t("move_setting") + ": " + strings.t("move_tap")      # on the scene, saying what is chosen (O8)
     down = snaps["down"]["visitor"]
     assert down["above"] is False and near(down["x"], 15, 0.1) and near(down["z"], 14, 0.1) and near(down["y"], 1.6)
-    assert near(down["yaw"], snaps["start"]["visitor"]["yaw"])                 # still facing the way the plan was seen: the office does not spin
+    assert sum(f["inView"] for f in snaps["down"]["figures"]) >= 1             # facing into the office, at people (review X4)
     assert near(snaps["tapped"]["visitor"]["z"], 3, 0.1) and near(snaps["tapped"]["visitor"]["x"], 15, 0.1)
     assert snaps["sheet"]["settings"] is True and snaps["sheet"]["panel"] is None and snaps["sheet"]["focus"] == "settings-h"
     assert not snaps["sheet"]["visitor"]["inCeoRoom"]                          # reached without going through the CEO room
@@ -549,23 +549,35 @@ def turn(before, after):
 
 
 @pytest.mark.parametrize("how, viewport", [("touchDrag", "390x844"), ("mouseDrag", "1280x800")])
-def test_at_eye_level_the_view_turns_toward_the_drag_and_the_setting_inverts_it(how, viewport):
+def test_at_eye_level_the_view_turns_toward_the_drag(how, viewport):
+    """The operator's report: "the movement of the screen is inverted". Fails on 5d8f8e9 by its first assertion for
+    the finger (the view turned right). The mouse case passes there: the mouse already turned this way, and the
+    report was about a finger; it is here so that the two stay the same."""
     with Office() as office:
-        result = office.run([
-            {"goto": "/office"}, {"click": "#view-toggle", "wait": 1200, "snap": "start"},
-            {how: [195, 300, -120, 0], "snap": "left"}, {how: [195, 300, 0, 100], "snap": "down"},
-            {"click": "#move-open"}, {"click": "#drag-invert", "snap": "set"}, {"press": "Escape"},
-            {how: [195, 300, -120, 0], "snap": "left_inverted"}, {how: [195, 300, 0, 100], "snap": "down_inverted"},
-            {"goto": "/office"}, {"click": "#view-toggle", "wait": 1200, "snap": "reloaded"},
-            {how: [195, 300, -120, 0], "snap": "left_after_reload"},
-        ], viewport=viewport, TOUCH="1" if how == "touchDrag" else "0")
+        result = office.run([{"goto": "/office"}, {"click": "#view-toggle", "wait": 1300, "snap": "start"},
+                             {how: [195, 300, -120, 0], "snap": "left"}, {how: [195, 300, 0, 100], "snap": "down"}],
+                            viewport=viewport, TOUCH="1" if how == "touchDrag" else "0")
     s = result["snaps"]
-    assert s["start"]["dragInvert"] is False and s["start"]["stats"]["invert"] is False
     # a positive yaw is a turn to the left (the left arrow key does the same): 120 px at a quarter of a degree a pixel
     assert near(turn(s["start"], s["left"]), math.radians(30), 0.05)                     # drag left: the visitor looks left
     assert s["down"]["visitor"]["pitch"] < s["left"]["visitor"]["pitch"] - 0.2           # drag down: the visitor looks down
-    assert s["set"]["dragInvert"] is True
-    assert near(turn(s["down"], s["left_inverted"]), -math.radians(30), 0.05)            # inverted: the scene goes with the finger
+    assert clean(result) == []
+
+
+@pytest.mark.parametrize("how, viewport", [("touchDrag", "390x844"), ("mouseDrag", "1280x800")])
+def test_the_invert_setting_flips_the_drag_and_is_remembered(how, viewport):
+    """The setting did not exist in 5d8f8e9, so this cannot fail there by its own assertion: it stops at the missing checkbox."""
+    with Office() as office:
+        result = office.run([
+            {"goto": "/office"}, {"click": "#view-toggle", "wait": 1300, "snap": "start"},
+            {"click": "#move-open"}, {"click": "#drag-invert", "snap": "set"}, {"press": "Escape"},
+            {how: [195, 300, -120, 0], "snap": "left_inverted"}, {how: [195, 300, 0, 100], "snap": "down_inverted"},
+            {"goto": "/office"}, {"click": "#view-toggle", "wait": 1300, "snap": "reloaded"},
+            {how: [195, 300, -120, 0], "snap": "left_after_reload"},
+        ], viewport=viewport, TOUCH="1" if how == "touchDrag" else "0")
+    s = result["snaps"]
+    assert s["start"]["dragInvert"] is False and s["start"]["stats"]["invert"] is False and s["set"]["dragInvert"] is True
+    assert near(turn(s["set"], s["left_inverted"]), -math.radians(30), 0.05)             # inverted: the scene goes with the finger
     assert s["down_inverted"]["visitor"]["pitch"] > s["left_inverted"]["visitor"]["pitch"] + 0.2
     assert s["reloaded"]["dragInvert"] is True and s["reloaded"]["stats"]["invert"] is True       # remembered on the device
     assert near(turn(s["reloaded"], s["left_after_reload"]), -math.radians(30), 0.05)
@@ -625,15 +637,60 @@ def px(rect, screen):
             "top": (1 - rect["y"] - rect["halfHeight"]) / 2 * h, "bottom": (1 - rect["y"] + rect["halfHeight"]) / 2 * h}
 
 
+ASK_TAP = {"touchElIf": '#move-ask [data-move="tap"]'}       # the question exists only since the phone fix; answered when it is there
+
+
+def desk_route():
+    """Where the operator stood: at eye level south of the developer's desk, looking north at the CEO room's door.
+    Rule 17: built only from what the page of 5d8f8e9 already had (the view button, a tap on the floor, the arrow
+    keys for turning), so that a test using it fails on that code by its own assertion and not on the way there."""
+    return [{"goto": "/office"}, {"touchEl": "#view-toggle", "wait": 1300}, ASK_TAP,
+            {"touchFloor": [13, 14.5], "waitStill": 20000}, {"focus": "#scene"}, {"hold": ["ArrowLeft", 1000]},
+            {"touchFloor": [4.6, 14.5], "waitStill": 20000}, {"focus": "#scene"}, {"hold": ["ArrowRight", 1000]}]
+
+
 def at_the_desk():
-    """Where the operator stood: at eye level south of the developer's desk, looking north at the CEO room's door."""
+    """The same place, reached by touch alone (for the journeys)."""
     return [{"goto": "/office"}, {"touchEl": "#view-toggle", "wait": 1300}, {"touchEl": '#move-ask [data-move="tap"]'},
             {"touchFloor": [13, 14.5], "waitStill": 20000}, {"touchDrag": [370, 400, -330, 0]},
             {"touchFloor": [4.6, 14.5], "waitStill": 20000}, {"touchDrag": [30, 400, 330, 0]}]
 
 
+@pytest.mark.parametrize("gap", [450, 700, 1000])
+def test_two_taps_on_the_ceo_room_button_still_end_in_the_room_with_the_list(gap):
+    """The seventh review's X1, and very likely what the operator did: the button, and the same place again a moment
+    later because nothing seemed to happen. The second tap chose the row that had risen under the finger, opened
+    that employee's card and took the visitor out of the room. Fails on 5d8f8e9 and on 87a2401 by its own assertion."""
+    with Office(agents=big_board(12, 4)) as office:       # twelve employees, as in the review: the list reaches down to where the button is
+        result = office.run([{"goto": "/office"}, {"doubleTouch": ["#ceo-go", gap], "wait": 900, "waitStill": 20000, "snap": "after"}], TOUCH="1")
+    after = result["snaps"]["after"]
+    assert after["card"] is None and after["hash"] == ""
+    assert after["visitor"]["inCeoRoom"] is True and after["panel"] is not None and len(after["panel"]["rows"]) >= 4
+    assert clean(result) == []
+
+
+def test_nothing_of_the_list_can_be_pressed_where_the_button_that_opened_it_was():
+    with Office(agents=big_board(12, 4)) as office:
+        result = office.run([{"goto": "/office"}, {"touchEl": "#ceo-go", "wait": 1500, "snap": "list"},
+                             {"probe": "(() => { const b = document.querySelector('#ceo-go').getBoundingClientRect(); const hit = []; for (let x = b.left + 4; x < b.right; x += 12) { for (let y = b.top + 4; y < b.bottom; y += 8) { const el = document.elementFromPoint(x, y); if (el && el.closest('a, button, input, summary, label')) { hit.push(el.tagName); } } } return hit; })()"},
+                             {"touchEl": "#ceo-go", "raw": True, "wait": 900, "snap": "again"}], TOUCH="1")
+    assert result["probes"][0] == []                                           # only the sheet's empty strip is over the button
+    assert result["snaps"]["again"]["panel"] is not None and result["snaps"]["again"]["card"] is None and result["snaps"]["again"]["visitor"]["inCeoRoom"]
+
+
+@pytest.mark.parametrize("gap", [200, 450])
+def test_two_taps_on_the_view_button_go_down_once(gap):
+    """Review X6: the second tap came while the visitor was still gliding down, and took them straight back up."""
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, {"doubleTouch": ["#view-toggle", gap], "wait": 700, "waitStill": 20000, "snap": "after"}], TOUCH="1")
+    assert result["snaps"]["after"]["visitor"]["above"] is False
+
+
 @pytest.mark.parametrize("where", ["above", "eye"])
 def test_the_ceo_room_button_pressed_by_touch_takes_the_visitor_there_and_opens_the_list(where):
+    """A guard, not a reproduction: in Chromium a plain touch press of this button worked before the phone fix too
+    (it passes on 5d8f8e9). What the operator hit is reproduced by the two-taps test above, the quick-drag test
+    below and the walk through the door; whether any of them is what Safari did is not known."""
     enter = [] if where == "above" else [{"touchEl": "#view-toggle", "wait": 1300}]
     with Office() as office:
         result = office.run([{"goto": "/office"}, *enter, {"snap": "before"}, {"touchEl": "#ceo-go", "wait": 1300, "snap": "there"},
@@ -652,7 +709,7 @@ def test_the_ceo_room_button_pressed_by_touch_takes_the_visitor_there_and_opens_
 def test_a_button_pressed_right_after_a_quick_drag_still_acts(button, check):
     """Looking around with a flick and then pressing a button: the browser swallowed that tap's click, and nothing happened."""
     with Office() as office:
-        result = office.run([{"goto": "/office"}, {"touchEl": "#view-toggle", "wait": 1300}, {"touchEl": '#move-ask [data-move="tap"]'},
+        result = office.run([{"goto": "/office"}, {"touchEl": "#view-toggle", "wait": 1300}, ASK_TAP,
                              {"touchDrag": [100, 400, 200, 40]}, {"touchEl": button, "wait": 1300, "snap": "pressed"}], TOUCH="1")
     assert check(result["snaps"]["pressed"])
     assert clean(result) == []
@@ -669,9 +726,9 @@ def test_two_clicks_for_one_press_do_not_throw_the_visitor_out_of_the_ceo_room()
 def test_a_tap_on_the_floor_of_the_ceo_room_walks_in_through_the_door():
     """The default way of moving. The walk used to be a straight line, which stopped at the first wall."""
     with Office() as office:
-        result = office.run([{"goto": "/office"}, {"touchEl": "#view-toggle", "wait": 1300}, {"touchEl": '#move-ask [data-move="tap"]'},
-                             {"touchFloor": [15, 16], "waitStill": 20000}, {"touchDrag": [350, 400, -300, 0]},
-                             {"touchFloor": [7, 14.5], "waitStill": 20000}, {"touchDrag": [40, 400, 300, 0], "snap": "outside"},
+        result = office.run([{"goto": "/office"}, {"touchEl": "#view-toggle", "wait": 1300}, ASK_TAP,
+                             {"touchFloor": [15, 16], "waitStill": 20000}, {"focus": "#scene"}, {"hold": ["ArrowLeft", 850]},
+                             {"touchFloor": [7, 14.5], "waitStill": 20000}, {"focus": "#scene"}, {"hold": ["ArrowRight", 850], "snap": "outside"},
                              {"touchFloor": [4, 3], "waitStill": 30000, "snap": "in"}], TOUCH="1")
     s = result["snaps"]
     assert s["outside"]["visitor"]["inCeoRoom"] is False and near(s["outside"]["visitor"]["x"], 7, 0.3) and near(s["outside"]["visitor"]["z"], 14.5, 0.3)
@@ -681,7 +738,7 @@ def test_a_tap_on_the_floor_of_the_ceo_room_walks_in_through_the_door():
 
 @pytest.mark.parametrize("where", ["above", "eye"])
 def test_a_tap_on_a_rooms_sign_goes_into_that_room(where):
-    start = [{"goto": "/office"}] if where == "above" else at_the_desk()
+    start = [{"goto": "/office"}] if where == "above" else desk_route()
     with Office() as office:
         result = office.run([*start, {"snap": "before"}, {"touchSign": strings.t("office_ceo_go"), "wait": 1300, "waitStill": 30000, "snap": "in"}], TOUCH="1")
     s = result["snaps"]
@@ -694,7 +751,7 @@ def test_a_tap_on_a_rooms_sign_goes_into_that_room(where):
 def test_signs_and_labels_stay_clear_of_the_pages_own_buttons(viewport):
     with Office() as office:
         office.source.mode = "demo"                    # with the demo notice, as the operator saw it
-        result = office.run([*at_the_desk(), {"snap": "desk"}, {"touchFloor": [4.6, 11], "waitStill": 20000, "snap": "closer"},
+        result = office.run([*desk_route(), {"snap": "desk"}, {"touchFloor": [4.6, 11], "waitStill": 20000, "snap": "closer"},
                              {"touchDrag": [195, 400, 0, 120], "snap": "looking_up"}], viewport=viewport, TOUCH="1")
     seen = 0
     for name, snap in result["snaps"].items():
@@ -708,16 +765,17 @@ def test_signs_and_labels_stay_clear_of_the_pages_own_buttons(viewport):
 
 
 def test_a_bubble_is_as_large_as_its_text_and_sits_over_its_figure():
+    """The operator's screenshot: a bubble almost as wide as the screen, half empty, far from its figure."""
     with Office() as office:
-        result = office.run([*at_the_desk(), {"touchFloor": [4.6, 12.3], "waitStill": 20000, "snap": "near"}], TOUCH="1")
+        result = office.run([*desk_route(), {"touchFloor": [4.6, 12.3], "waitStill": 20000, "snap": "near"}], TOUCH="1")
     snap = result["snaps"]["near"]
     developer = figure(snap, "developer")
-    assert developer["bubble"] and developer["box"]
-    assert developer["box"]["w"] <= 300 and developer["box"]["h"] <= 150           # "מפתחת" / "בונה טופס" and the late strip: not 512 x 192
-    box = px(developer["rect"], snap["screen"])
+    assert developer["bubble"] and developer["rect"]
+    box, body = px(developer["rect"], snap["screen"]), snap["screens"]["developer"]
     assert box["right"] - box["left"] <= 0.62 * snap["screen"]["width"]             # not almost the whole width of the screen
-    assert abs((box["left"] + box["right"]) / 2 - developer["at2"]["x"]) <= 0.5 * (box["right"] - box["left"]) + 1      # over the figure, not beside it
-    assert 0 <= developer["at2"]["y"] - box["bottom"] <= 30                         # and right above its head
+    assert (box["right"] - box["left"]) / (box["bottom"] - box["top"]) <= 2.3       # "מפתחת" / "בונה טופס" and the late strip: no empty half
+    assert abs((box["left"] + box["right"]) / 2 - body["x"]) <= 0.5 * (box["right"] - box["left"]) + 1      # over the figure, not beside it
+    assert developer["box"]["w"] <= 300 and developer["box"]["h"] <= 150           # (the drawn size, known only since the fix)
 
 
 @pytest.mark.parametrize("viewport", ["390x844", "430x932", "1280x800"])
@@ -734,11 +792,13 @@ def test_the_demo_notice_is_a_short_whole_label(viewport):
 
 def test_the_screen_wall_is_not_drawn_from_where_it_cannot_be_read():
     with Office() as office:
-        result = office.run([*at_the_desk(), {"snap": "far"}, {"touchEl": "#ceo-go", "wait": 1300, "snap": "in"}], TOUCH="1")
-    assert result["snaps"]["far"]["wall"]["shown"] is False and result["snaps"]["in"]["wall"]["shown"] is True
+        result = office.run([*desk_route(), {"snap": "far"}, {"touchEl": "#ceo-go", "wait": 1300, "snap": "in"}], TOUCH="1")
+    assert result["snaps"]["far"]["wall"].get("shown") is False and result["snaps"]["in"]["wall"].get("shown") is True
 
 
 def test_the_looking_joystick_turns_the_view_and_the_walking_one_follows_it():
+    """The operator's report: "a joystick for moving the screen is missing". It did not exist in 5d8f8e9, so this
+    cannot fail there by its own assertion: it stops at the question that offers the joysticks."""
     with Office() as office:
         result = office.run([
             {"goto": "/office"}, {"touchEl": "#view-toggle", "wait": 1300, "snap": "asked"},
@@ -756,7 +816,8 @@ def test_the_looking_joystick_turns_the_view_and_the_walking_one_follows_it():
     assert first["left"] >= 0 and first["right"] <= 160 and second["left"] >= 230 and second["right"] <= 390   # one in each bottom corner
     for pad in (walk, look):                                                                                   # clear of every button
         assert all(pad["right"] <= b["left"] or pad["left"] >= b["right"] or pad["bottom"] <= b["top"] or pad["top"] >= b["bottom"] for b in s["chosen"]["buttons"])
-    assert (walk["left"] > look["left"]) is (s["chosen"]["dir"] == "rtl")                                      # walking where the line starts
+    assert walk["right"] <= look["left"]                                                                        # walking on the left, looking on the right (review X5)
+    assert s["chosen"]["padWords"] == [strings.t("stick_walk_word"), strings.t("stick_look_word")]
     assert -1.2 < turn(s["chosen"], s["right"]) < -0.6          # right for 0.6 s at a quarter turn a second: about 0.94 to the right
     assert 0.9 < turn(s["right"], s["left"]) < 3.0              # and back past the start to the left
     assert near(s["up"]["visitor"]["pitch"], math.radians(20), 0.01) and near(s["down"]["visitor"]["pitch"], math.radians(-35), 0.01)   # held: stops at the limits
@@ -810,10 +871,8 @@ def test_journey_3_entering_at_eye_level_and_looking_around():
 
 
 def test_journey_4_walking_to_a_desk_round_whatever_is_in_the_way():
-    s = journey([{"goto": "/office"}, {"touchEl": "#view-toggle", "wait": 1300}, {"touchEl": '#move-ask [data-move="tap"]'},
-                 {"touchFloor": [13, 14.5], "waitStill": 20000, "snap": "aisle"}, {"touchDrag": [370, 400, -330, 0]},
-                 {"touchFloor": [4.6, 12.3], "waitStill": 20000}, {"touchDrag": [30, 400, 300, 0], "snap": "desk"}])
-    assert near(s["aisle"]["visitor"]["x"], 13, 0.3) and near(s["aisle"]["visitor"]["z"], 14.5, 0.3)
+    s = journey([*at_the_desk(), {"snap": "aisle"}, {"touchFloor": [4.6, 12.3], "waitStill": 20000, "snap": "desk"}])
+    assert near(s["aisle"]["visitor"]["x"], 4.6, 0.3) and near(s["aisle"]["visitor"]["z"], 14.5, 0.3)      # along the aisle, two taps and a look to each side
     v = s["desk"]["visitor"]
     assert near(v["x"], 4.6, 0.4) and near(v["z"], 12.3, 0.4)                       # beside the developer's desk
     assert figure(s["desk"], "developer")["rect"] is not None                        # and the developer is in view, labelled
@@ -867,3 +926,45 @@ def test_journey_9_changing_how_to_move_and_using_both_joysticks():
 def test_journey_10_back_to_the_list_page():
     s = journey([{"goto": "/office"}, {"touchEl": "#view-toggle", "wait": 1300}, {"touchEl": "#nav-list", "wait": 800, "snap": "list"}])["list"]
     assert s["path"] == "/" and s["title"].endswith(strings.t("app_title"))
+
+
+# ---- the seventh review ----
+
+@pytest.mark.parametrize("spot", [[7, 10.5], [13, 10.5], [27, 10.5], [4, 1.6], [24, 0.8]])
+def test_from_above_a_tap_on_a_desk_goes_down_beside_it(spot):
+    """Review X2: a desk block, the CEO desk, the counter. The tap did nothing."""
+    with Office() as office:
+        result = office.run([{"goto": "/office", "snap": "start"}, {"tapFloor": spot, "wait": 1300, "snap": "down"}], TOUCH="1")
+    start, down = result["snaps"]["start"]["visitor"], result["snaps"]["down"]["visitor"]
+    assert start["above"] is True and down["above"] is False and near(down["y"], 1.6)
+    assert math.hypot(down["x"] - spot[0], down["z"] - spot[1]) <= 3.2         # beside it (a tap that lands on the department's sign goes to its aisle)
+
+
+@pytest.mark.parametrize("viewport", ["390x844", "1280x800"])
+def test_after_going_down_from_above_someone_is_in_view(viewport):
+    """Review X4: the view kept the direction the plan was seen from, which on an upright phone is a blank outer wall."""
+    for spot in ([15, 14], [25, 20], [5, 20]):
+        with Office() as office:
+            result = office.run([{"goto": "/office"}, {"tapFloor": spot, "wait": 1300, "snap": "down"}], viewport=viewport)
+        down = result["snaps"]["down"]
+        assert down["visitor"]["above"] is False and sum(f["inView"] for f in down["figures"]) >= 1, spot
+
+
+def test_the_wheel_zooms_from_above_at_least_two_and_a_half_times():
+    """Review X7."""
+    with Office() as office:
+        result = office.run([{"goto": "/office", "snap": "start"}, *[{"wheel": [640, 400, -100]}] * 8, {"snap": "in"}, *[{"wheel": [640, 400, 100]}] * 10, {"snap": "out"}], viewport="1280x800")
+    s = result["snaps"]
+    assert s["in"]["visitor"]["above"] and s["in"]["visitor"]["y"] <= s["start"]["visitor"]["y"] / 2.5
+    assert s["start"]["visitor"]["y"] * 0.95 <= s["out"]["visitor"]["y"] <= s["start"]["visitor"]["y"] * 1.11
+
+
+def test_a_card_opened_by_a_tap_stays_open_when_its_close_button_comes_up_under_the_finger():
+    """Standing by the developer's desk on a phone, the figure is where the card's close button will be. The tap
+    opened the card and the click that the same touch sends closed it at once. Built from what 5d8f8e9 had."""
+    with Office() as office:
+        result = office.run([*desk_route(), {"touchFloor": [4.6, 12.3], "waitStill": 20000, "snap": "near"},
+                             {"touchFigure": "developer", "wait": 800, "snap": "card"}], TOUCH="1")
+    s = result["snaps"]
+    assert s["near"]["card"] is None and near(s["near"]["visitor"]["z"], 12.3, 0.4)
+    assert s["card"]["card"] is not None and s["card"]["card"]["id"] == "developer" and s["card"]["hash"] == "#a-developer"

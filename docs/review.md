@@ -574,3 +574,112 @@ All commits have the neutral author and committer.
 - Screen readers; contrast of the department colours and name tags.
 - Context loss was not repeated in this round (it worked in the fifth).
 - The README line by line; real Google Drive; a real deployment.
+
+---
+
+# Seventh review (T-020): the phone fix after the operator used a real iPhone
+
+Reviewer: tester, also acting as usability tester. 2026-12-29. Commit `87a2401` on top of `5d8f8e9`.
+
+**Verdict for Chromium: FAIL.** One usability defect blocks (X1: a second tap on the CEO room button
+lands on the list that has just risen under the finger, opens somebody's card and takes the visitor
+out of the room), and two of the new rules are answered "no": rule 14 (no WebKit here, so the
+iPhone's engine was not tested at all) and rule 17 (most of the new tests do not fail on the old
+code for the reason they were written). Everything else the operator reported behaves correctly
+in Chromium with emulated touch.
+
+**Why three reviews passed something that failed on a real phone.** My part in it: I tested touch
+in one engine, emulated; I measured the drag direction and compared it with the spec, which said the
+scene follows the finger, instead of asking whether a person would call that inverted; and I only
+ever sent single, clean taps, never a tap straight after a drag or two taps in a row. A pass from
+me was a pass for Chromium's emulation and for the spec, and I did not say that loudly enough.
+
+Method: raw touch events (finger down, moves, up, with real timing) at 390x844, light and dark,
+on my own twelve-agent board; headless Chromium with software rendering.
+
+## The ten journeys, walked by touch
+
+| # | Journey | Tap mode | Joystick mode | Notes |
+|---|---|---|---|---|
+| 1 | Arriving | yes | yes | 10 of 10 figures in view and named, light and dark. |
+| 2 | Looking around from above | yes | yes | Finger moved 80 right and 60 up: the plan moved 76 and 57 with it. Two fingers apart and together: the plan grew from 1.57 to 3.98 and shrank to 1.38. Dragged hard, the plan stayed in view. A tap on a figure opened its card; the close button closed it. See X2. |
+| 3 | Entering at eye level | yes | yes | The view button lands at the entrance facing in. The question "איך לזוז?" is asked once, sits above the bottom buttons, and does not return after an answer or a reload. |
+| 4 | Walking to a desk | partly | yes | Walked by tapping the floor and by tapping room signs; no sample of the walk was inside a wall or a desk. Not walked exactly as written: I did not tap beside a desk with its employee coming into view. |
+| 5 | Opening a figure's card | yes | yes | Opens, stays through a refresh, closes by the button and by a tap outside. |
+| 6 | Going to the CEO room | yes, with X1 | yes, with X1 | One tap works from the entrance, from beside a desk, 150 ms after closing a card and straight after a quick drag. Closing the list leaves the visitor in the room; the same button returns to where the visitor stood. A tap on the room's sign walked in through the door in 8 seconds. |
+| 7 | The list | yes | yes | Trouble first; the first wall tiles are above the sheet. |
+| 8 | A card from the list | yes | yes | Lands 2.5 m in front of the employee with the card open; the button then leads back to the room and the list. |
+| 9 | Changing how to move | yes | yes | Both joysticks work: looking right for a second turned 102 degrees, up for half a second 25 degrees; walking forward for 1.5 s covered 4.8 m, relative to the view; eight more seconds of pushing slid along walls and ended on free floor. From above the looking stick moved the plan. Not tried: both sticks at once. |
+| 10 | Back to the list page | yes | yes | |
+
+## Drag direction, in numbers
+
+- Eye level, finger 100 px to the left: the view turned 25.0 degrees to the left (a point straight ahead moved 253 px to the right on the screen). Finger 80 px down: the view tipped 14.4 degrees down.
+- With "להפוך את כיוון הגרירה" on: the same drag turned 25.0 degrees the other way. The choice is remembered; turned off, it is off after a reload.
+- From above: the plan follows the finger (above); with the setting on it moves against it.
+- A mouse drag behaves like a finger: 100 px left, 25 degrees left.
+
+## Path finding
+
+Sixteen start and target pairs across the entrance, the three rooms, the far corners, both sides of
+the room wall and spots inside desk blocks. For the eleven where I could stand at the start, every
+path ended on the target and no leg crossed a wall, a desk block, the CEO desk or the counter; rooms
+were entered through their door gaps. Two targets inside a desk block were replaced by free spots
+0.7 and 1.7 m away. Of the other five starts, four were spots that cannot be stood on (see X2) and
+one tap hit a figure and opened its card instead.
+
+## Defects
+
+### Blocking
+
+**X1. Two taps on the CEO room button end somewhere else.** Reproduce at 390x844 with touch, from the
+opening view: tap "חדר המנכ״ל", and tap the same place again between about 0.45 and 1 second later
+(tried at 450, 700 and 1000 ms). Expected: the visitor is in the CEO room with the list. Got, all
+three times: the second tap landed on the sheet that had risen over the button, chose the row under
+the finger, opened that employee's card and moved the visitor to them, out of the room. The 0.4
+second guard covers only a faster double tap (two taps 120 ms apart acted once, correctly). A person
+who is not sure the first tap worked does exactly this, and the operator's report was that he could
+not get into the room. Fix idea: a sheet takes no taps for a moment after it opens, or does not put
+rows where the button was. `app/static/office.js`, the sheet opening and the row links.
+
+### Medium
+
+- **X2. From above, a tap on a desk area does nothing.** Four of four spots inside a desk block, the CEO desk or the counter: no walk, no descent, no message. On a phone the desk blocks are a large part of the plan, so a tap "on a department" often does nothing. The spec says such a spot is replaced by the nearest free one; that happens for walking at eye level, not for going down from above.
+- **X3. Rule 17 is not shown for most of the new tests.** With the app code of `5d8f8e9` and the tests of this commit, I ran eight tests (thirteen cases). Eleven failed, but ten of those by a time-out waiting for something that did not exist yet (the movement question, the invert setting), before reaching what they assert. One failed by its real assertion (`test_two_clicks_for_one_press…`). Both cases of `test_the_ceo_room_button_pressed_by_touch…` passed on the old code, so that test does not reproduce what the operator saw. What does follow: in Chromium a plain touch press of that button already worked before this fix, so the cause of the failure on the iPhone is not established, and the fix for it is unproven until it is tried there.
+- **X4. Landing after going down from above faces the way the plan was seen from,** which on an upright phone is a blank outer wall: after tapping the middle aisle, nobody was in view. The visitor has to turn round before seeing anyone.
+
+### Low
+
+- **X5.** The two joysticks look the same and carry no word or mark; the walking one is on the right and the looking one on the left, the reverse of what most phone games do. They are 132 px, clear of the bottom buttons by 12 px and of each other.
+- **X6.** A finger that slides off a button does not press it (correct), and one tap sends exactly one click. Two taps on the view button 600 ms apart go down and straight back up; harmless, but the guard is shorter than the glide it protects.
+- **X7.** The mouse wheel zooms from above only a little (1.72 to 1.92) and does nothing at eye level; the page does not scroll.
+
+## The seventeen rules
+
+Rules 1 to 13: yes, as in the sixth review. The full suite with every check required and my own deny
+list: 433 passed. Flags, token gate and list page unchanged. All 320 objects are reachable, nothing
+unreachable, no stash; every object searched again: only the scanner's own samples, this project's
+demo address and a comment naming the hosting network. Authors and committers are neutral.
+
+| # | Rule | Answer | Evidence |
+|---|---|---|---|
+| 14 | Two browser engines, one of them WebKit | **no** | Only Chromium exists here. The tests accept `ENGINE=webkit`, but nothing was run in it, and the raw-touch steps are not ported to it. |
+| 15 | Journeys written in advance and walked by touch by a test | yes | Ten journeys in section 15 of the spec, ten `test_journey_*` tests, all passing; I walked them myself as above, journey 4 only partly. |
+| 16 | "Not checked" on anything the user touches blocks | **not met** | See the list below; it needs the operator's decision. |
+| 17 | Every reported defect becomes a test that fails on the old code | **no** | X3. |
+
+`team/`: `rules.md` has seventeen rules, each with a check and a checker; there are 29 role files,
+the new one being the usability tester; the README's counts match. Nothing private in any of them.
+
+## Not checked, and the user touches it (rule 16)
+
+1. **Everything on WebKit or a real iPhone.** Drag direction, presses straight after a drag, the CEO room button, the two joysticks, pinch, the question at first entry: all confirmed in Chromium's touch emulation only.
+2. **The browser's own bars and gestures on a phone:** whether the bottom buttons and the joysticks sit clear of the bottom toolbar and the home indicator, whether a pinch or a double tap zooms the page instead of the plan, whether the page bounces when dragged.
+3. **Both joysticks at the same time**, with two thumbs.
+4. **Journey 4 as written:** tapping beside a desk and seeing its employee come into view.
+5. **A phone on its side**, and screens narrower than 390 px.
+6. **Frame rate, heat and battery** on a real phone; the pixel-ratio step-down.
+7. **Coming back from the background** on a real phone (the context-loss path was last tested in the fifth review, in Chromium).
+8. **Screen readers**, and colour contrast of name tags and joysticks.
+
+Also not checked, not touched by the user: the README line by line; real Google Drive; a real deployment.

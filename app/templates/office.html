@@ -46,8 +46,10 @@
 <button class="btn" id="view-toggle" type="button">{{ s.office_view_walk }}</button>
 <button class="btn btn--primary" id="ceo-go" type="button">{{ s.office_ceo_go }}</button>
 </div>
-<canvas id="stick" width="132" height="132" role="img" aria-label="{{ s.stick_walk }}" hidden></canvas>
-<canvas id="look-stick" width="132" height="132" role="img" aria-label="{{ s.stick_look }}" hidden></canvas>
+<div class="pads" dir="ltr" hidden>
+<div class="pad"><canvas id="stick" width="132" height="132" role="img" aria-label="{{ s.stick_walk }}"></canvas><span dir="auto" aria-hidden="true">{{ s.stick_walk_word }}</span></div>
+<div class="pad"><canvas id="look-stick" width="132" height="132" role="img" aria-label="{{ s.stick_look }}"></canvas><span dir="auto" aria-hidden="true">{{ s.stick_look_word }}</span></div>
+</div>
 
 <dialog id="panel" class="sheet" aria-labelledby="panel-h">
 <div class="sheet__head"><h2 id="panel-h" tabindex="-1">{{ s.office_everyone }}</h2><button class="btn" type="button" data-close>{{ s.card_close }}</button></div>
@@ -58,6 +60,7 @@
 <p class="sheet__foot"><span id="updated"><span class="pre">{{ view.updated.pre }}</span><time datetime="{{ view.updated.iso }}" title="{{ view.updated.abs }}"{% if view.updated.ltr %} dir="ltr"{% endif %}>{{ view.updated.text }}</time><span class="post">{{ view.updated.post }}</span></span><span id="refresh-state"{% if not view.refresh_text %} hidden{% endif %}>{{ view.refresh_text }}</span>
 {% if features.auto_refresh %}<button class="btn" id="refresh-toggle" type="button" aria-pressed="false">{{ s.refresh_pause }}</button>{% endif %}
 <button class="btn" id="refresh-now" type="button" hidden>{{ s.refresh_now }}</button></p>
+<div class="sheet__rest" aria-hidden="true"></div>
 </dialog>
 
 <dialog id="settings" class="sheet" aria-labelledby="settings-h">

@@ -62,6 +62,18 @@ Checks done by the developer (2026-12-29), to be repeated by the reviewer:
 The browser tests do not add a Python package: they call the `playwright` package for Node that is
 already on the machine (`tests/browser/run.js`), and are skipped where it is missing.
 
+### Test-only browsers (never shipped, not a dependency of the service)
+
+| Tool | Version | Why it is needed | Source |
+|---|---|---|---|
+| Playwright for Node | 1.63.0 (pinned in `tests/test_browser.py`) | Drives the browsers in the browser tests. | npm `playwright` (github.com/microsoft/playwright) |
+| Chromium (Playwright's build) | the build that Playwright 1.63.0 installs | First engine of the browser tests. | Playwright's own download host, by `npx playwright install chromium` |
+| WebKit (Playwright's build) | build 2359, the one that Playwright 1.63.0 installs | Second engine of the browser tests: WebKit is the engine of every browser on an iPhone, and the office was first tried by its operator on one (rule 14). Approved by the operator and installed by the manager on 2026-12-29. | Playwright's own download host, by `npx playwright install webkit` |
+
+Both browsers are tools on the test machine. Nothing of them is in this repository, in the service's
+requirements or on the server. Playwright's WebKit is a build of the WebKit engine for Linux; it is
+not Safari and not iOS, so it is evidence about the engine, not about a particular phone.
+
 ## Checks done by the developer (2026-12-29), to be repeated by the reviewer
 
 - Names: each name was copied from an already reviewed pinned list, not typed from memory (typosquatting).

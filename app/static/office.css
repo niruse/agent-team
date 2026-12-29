@@ -44,9 +44,14 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; }
 .btn--primary { background: var(--accent); color: var(--surface); border-color: var(--accent); font-weight: 600; min-inline-size: 9rem; }
 
 /* The joystick: only there when the visitor chose it in the panel. */
-#stick, #look-stick { position: fixed; z-index: 2; inset-block-end: calc(var(--s4) + var(--target) + var(--s3)); inline-size: 132px; block-size: 132px; touch-action: none; }
-#stick { inset-inline-start: var(--s4); }       /* walks: the corner where the line starts */
-#look-stick { inset-inline-end: var(--s4); }    /* looks: the other corner */
+/* Walking is on one side and looking on the other, the same sides in every language: it is the
+   hands that matter here, not the direction of the writing. So the row that holds the two is always
+   laid out in the same direction (dir on the element), walking first. Each has its word under it. */
+.pads { position: fixed; z-index: 2; inset-inline: var(--s4); inset-block-end: calc(var(--s4) + var(--target) + var(--s3)); display: flex; justify-content: space-between; pointer-events: none; }
+.pads[hidden] { display: none; }
+.pad { display: grid; justify-items: center; gap: 2px; pointer-events: auto; }
+.pad canvas { display: block; inline-size: 132px; block-size: 132px; touch-action: none; }
+.pad span { background: var(--surface); color: var(--text); border-radius: var(--r-sm); padding: 0 var(--s2); font-size: var(--fs-sm); font-weight: 600; }
 /* The one-line question about how to move: a row of its own above the bottom buttons. */
 .ask { flex: 0 0 100%; margin: 0; display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: center; }
 .ask > span { background: var(--surface); color: var(--text); border-radius: var(--r-sm); padding: var(--s1) var(--s2); font-weight: 600; }
@@ -62,6 +67,9 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; }
   border-start-start-radius: var(--r-md); border-start-end-radius: var(--r-md);
 }
 .sheet::backdrop { background: transparent; }
+/* The list rises over the button that opened it. The strip at its foot keeps every row and button
+   of the sheet away from that spot: a second tap where the button was presses nothing. */
+.sheet__rest { position: sticky; inset-block-end: calc(-1 * var(--s4)); block-size: calc(var(--target) + 2 * var(--s4)); margin-block-end: calc(-1 * var(--s4)); background: var(--surface); }
 .sheet__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-block-end: var(--s2); }
 .sheet__head h2 { flex: 1 1 auto; font-size: var(--fs-lg); border: 0; margin: 0; padding: 0; }
 .sheet h3 { font-size: var(--fs-base); margin-block: var(--s3) var(--s1); }
@@ -90,6 +98,7 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; }
     inset-block: 0; inset-inline: auto 0; inline-size: 380px; max-block-size: none; block-size: 100dvh;
     border-block-start: 0; border-inline-start: 1px solid var(--line); border-radius: 0;
   }
+  .sheet__rest { display: none; }       /* the column is beside the buttons, not over them */
 }
 @media (max-height: 459px) {
   .sheet { inline-size: 320px; }

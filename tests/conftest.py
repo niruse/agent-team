@@ -109,3 +109,48 @@ def _faked_system_clock(monkeypatch, request):
 def banners(html: str) -> list[str]:
     """The banners that are shown (not hidden) in a rendered page, in page order."""
     return [name for name, hidden in re.findall(r'data-banner="([a-z]+)"( hidden)?>', html) if not hidden]
+
+
+# ---- the browser tests run in two engines (rule 14) ----------------------------------------------------
+import os
+import subprocess
+
+ENGINES = ("chromium", "webkit")       # webkit is the engine of every browser on an iPhone
+BROWSER_MODULES = ("test_browser", "test_office_browser")
+_installed: dict[str, bool] = {}
+
+
+def engine_installed(name: str) -> bool:
+    """Whether Playwright's build of this engine is on the machine (asked once per engine)."""
+    if name not in _installed:
+        from tests.test_browser import PLAYWRIGHT       # the same package the runners use (found once, version checked there)
+        script = f"const fs = require('fs'); process.exit(fs.existsSync(require({json.dumps(PLAYWRIGHT or 'playwright')})[{json.dumps(name)}].executablePath()) ? 0 : 1)"
+        try:
+            _installed[name] = subprocess.run(["node", "-e", script], capture_output=True, timeout=60).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            _installed[name] = False
+    return _installed[name]
+
+
+def pytest_generate_tests(metafunc):
+    if metafunc.module.__name__.rsplit(".", 1)[-1] in BROWSER_MODULES:
+        only = os.environ.get("ENGINE")
+        metafunc.parametrize("_engine", [only] if only else list(ENGINES), indirect=True)
+
+
+@pytest.fixture(autouse=True)
+def _engine(request, monkeypatch):
+    """Each browser test runs once per engine; the runner reads ENGINE. With REQUIRE_BROWSER_TESTS=1 a missing
+    engine is a failure, otherwise that engine's tests are skipped."""
+    name = getattr(request, "param", None)
+    if name is None:
+        yield None
+        return
+    if name not in ENGINES:
+        pytest.fail(f"ENGINE must be one of {ENGINES}, not {name!r}")
+    if not engine_installed(name):
+        if os.environ.get("REQUIRE_BROWSER_TESTS") == "1":
+            pytest.fail(f"REQUIRE_BROWSER_TESTS=1 but Playwright's {name} is not installed")
+        pytest.skip(f"Playwright's {name} is not installed")
+    monkeypatch.setenv("ENGINE", name)
+    yield name

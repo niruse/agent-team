@@ -86,6 +86,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "move_ask": "איך לזוז?",
         "stick_walk": "ג'ויסטיק הליכה",
         "stick_look": "ג'ויסטיק מבט",
+        "stick_walk_word": "הליכה",
+        "stick_look_word": "מבט",
         "drag_invert": "להפוך את כיוון הגרירה",
         "tag_late": "באיחור",
         "notices_count": "{n} הודעות",

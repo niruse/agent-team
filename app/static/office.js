@@ -473,11 +473,25 @@ function tick() {
 
 // ---- the sheets: only one is ever open; closing gives the focus back and clears the address ----------
 const SHEETS = [panel, card, settings];
+// A sheet rises under the finger that opened it. It takes no press until it is up, that finger has
+// lifted and 0.6 s have passed: a press counts only if the finger went down after that moment.
+// (Review X1: a second tap where the button was chose the row that had come up under it.)
+const QUIET = 600;
+let sheetReady = 0, lastDown = 0, lastKey = 0;
+document.addEventListener("pointerdown", () => { lastDown = performance.now(); }, true);
+document.addEventListener("pointerup", () => { if (sheetReady > performance.now()) { sheetReady = performance.now() + QUIET; } }, true);       // the quiet time starts when the finger lifts
+document.addEventListener("keydown", () => { lastKey = performance.now(); }, true);
+document.addEventListener("click", (event) => {
+  const sheet = event.target.closest ? event.target.closest(".sheet") : null;
+  if (!sheet || !sheet.open) { return; }
+  const byKey = performance.now() - lastKey < 300 && lastKey > lastDown;
+  if (!byKey && lastDown < sheetReady) { event.preventDefault(); event.stopPropagation(); }
+}, true);
 function closeSheets() { SHEETS.forEach((sheet) => { if (sheet.open) { sheet.close(); } }); }
 function openSheet(sheet, from) {
   SHEETS.forEach((other) => { if (other !== sheet && other.open) { other.setAttribute("data-quiet", "1"); other.close(); } });
   openedFrom = from || openedFrom || canvas;
-  if (!sheet.open) { sheet.showModal(); }
+  if (!sheet.open) { sheet.showModal(); sheetReady = performance.now() + QUIET; }
   $("h2", sheet).focus();
 }
 function openCard(id, from) {
@@ -542,7 +556,7 @@ document.addEventListener("visibilitychange", () => {
 // walks and one that turns the view (the operator's phone, 2026-12-29). Chosen in the settings sheet
 // or, the first time at eye level on a touch screen, in a one-line question; remembered on the device.
 const stickPad = $("#stick"), lookPad = $("#look-stick"), moveAsk = $("#move-ask");
-function makeStick(pad, push) {
+function makeStick(pad, push, glyph) {
   const ctx = pad.getContext("2d");
   let pointer = null;
   const drawIt = () => {
@@ -553,6 +567,17 @@ function makeStick(pad, push) {
     ctx.lineWidth = 2; ctx.strokeStyle = tone("--line"); ctx.stroke();
     ctx.beginPath(); ctx.arc(66 + push.x * 36, 66 + push.y * 36, 24, 0, Math.PI * 2);
     ctx.fillStyle = tone("--accent"); ctx.fill();
+    // what it does, drawn on the knob: four arrows for walking, an eye for looking
+    const x = 66 + push.x * 36, y = 66 + push.y * 36;
+    ctx.fillStyle = ctx.strokeStyle = tone("--surface"); ctx.lineWidth = 2.5;
+    if (glyph === "walk") {
+      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        ctx.beginPath(); ctx.moveTo(x + dx * 17, y + dy * 17); ctx.lineTo(x + dx * 8 + dy * 6, y + dy * 8 + dx * 6); ctx.lineTo(x + dx * 8 - dy * 6, y + dy * 8 - dx * 6); ctx.closePath(); ctx.fill();
+      }
+    } else {
+      ctx.beginPath(); ctx.ellipse(x, y, 15, 9, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
   };
   const set = (event) => {
     const box = pad.getBoundingClientRect();
@@ -568,11 +593,11 @@ function makeStick(pad, push) {
   pad.addEventListener("pointerup", release); pad.addEventListener("pointercancel", release);
   return drawIt;
 }
-const drawStick = makeStick(stickPad, stick), drawLook = makeStick(lookPad, look);
+const drawStick = makeStick(stickPad, stick, "walk"), drawLook = makeStick(lookPad, look, "look");
 function setMove(mode, remember) {
   stick.on = mode === "stick"; stick.x = stick.y = look.x = look.y = 0;
   document.querySelectorAll('input[name="move"]').forEach((input) => { input.checked = input.value === (stick.on ? "stick" : "tap"); });
-  show(stickPad, stick.on && Boolean(world)); show(lookPad, stick.on && Boolean(world));
+  show(stickPad.closest(".pads"), stick.on && Boolean(world));
   setText($("#move-now"), stick.on ? t("move_stick") : t("move_tap"));
   if (stick.on) { drawStick(); drawLook(); }
   if (world) { world.stop(); }
@@ -631,7 +656,7 @@ document.addEventListener("click", (event) => {
 // A press acts once. A second click that a touch screen may send for the same press (within 0.4 s)
 // would toggle straight back: out of the room again, or up again.
 let lastPress = 0;
-const once = (act) => (event) => { if (lastPress && event.timeStamp - lastPress < 400) { return; } lastPress = event.timeStamp; act(event); };
+const once = (act) => (event) => { if ((lastPress && event.timeStamp - lastPress < 400) || (world && world.gliding())) { return; } lastPress = event.timeStamp; act(event); };
 moveButton.addEventListener("click", () => openSheet(settings, moveButton));
 viewButton.addEventListener("click", once(() => { if (world) { if (world.above()) { world.enter(); } else { closeSheets(); world.toOverview(false); } } }));
 ceoButton.addEventListener("click", once(() => {
@@ -644,7 +669,7 @@ ceoButton.addEventListener("click", once(() => {
 function no3d(why, error) {
   if (error) { console.error("office: " + why, error); }
   show($("#skeleton"), false); show(canvas, false); show($("#no-3d"), true); show(ceoButton, false);
-  show(viewButton, false); show(moveButton, false); show(stickPad, false); show(lookPad, false); show(moveAsk, false);
+  show(viewButton, false); show(moveButton, false); show(stickPad.closest(".pads"), false); show(moveAsk, false);
   world = null;
 }
 
@@ -1258,7 +1283,7 @@ function buildWorld(THREE) {
     }
     if (above()) {                  // from above, a tap on the floor goes down to that spot
       const spot = found.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
-      if (spot && spot.x > 0.3 && spot.x < 29.7 && spot.z > 0.3 && spot.z < 23.7 && !blocked(spot.x, spot.z)) { toFloor(spot.x, spot.z); }
+      if (spot && spot.x > -1 && spot.x < 31 && spot.z > -1 && spot.z < 25) { toFloor(spot.x, spot.z); }
       return;
     }
     if (stick.on) { return; }       // with the joystick chosen, a tap on the floor does not walk
@@ -1358,7 +1383,8 @@ function buildWorld(THREE) {
   }
   function zoomAbove(factor) {    // factor above 1 moves away, below 1 moves closer, the middle of the view stays put
     const centre = groundCentre(), far = overviewPose();
-    const distance = Math.min(far.y / Math.sin(-far.pitch) * 1.15, Math.max(4 / lookDown(), visitor.y / lookDown() * factor));
+    const whole = far.y / Math.sin(-far.pitch);       // from the whole plan in view down to a quarter of that distance
+    const distance = Math.min(whole * 1.1, Math.max(whole / 4, 4 / lookDown(), visitor.y / lookDown() * factor));
     visitor.y = distance * lookDown();
     const reach = visitor.y / Math.tan(Math.max(0.2, -visitor.pitch));
     visitor.x = centre.x + Math.sin(visitor.yaw) * reach; visitor.z = centre.z + Math.cos(visitor.yaw) * reach;
@@ -1374,7 +1400,7 @@ function buildWorld(THREE) {
       if (pointer) { pointer.dragged = true; }       // two fingers are never a tap
       apartBefore = fingersApart();
     }
-    canvas.setPointerCapture(event.pointerId);
+    try { canvas.setPointerCapture(event.pointerId); } catch (error) { /* the drag still works while the finger stays on the scene */ }
   });
   canvas.addEventListener("pointermove", (event) => {
     if (!touches.has(event.pointerId)) { return; }
@@ -1400,7 +1426,7 @@ function buildWorld(THREE) {
     }
     pointer.lastX = event.clientX; pointer.lastY = event.clientY;
   });
-  canvas.addEventListener("wheel", (event) => { if (above()) { event.preventDefault(); zoomAbove(event.deltaY > 0 ? 1.1 : 1 / 1.1); } }, { passive: false });
+  canvas.addEventListener("wheel", (event) => { if (above()) { event.preventDefault(); zoomAbove(Math.exp(Math.max(-300, Math.min(300, event.deltaY)) * 0.003)); } }, { passive: false });
   const endPointer = (event) => {
     touches.delete(event.pointerId);
     if (!pointer || event.pointerId !== pointer.id) { return; }
@@ -1521,7 +1547,15 @@ function buildWorld(THREE) {
     return { x: best.x, y: Math.max(best.y, EYE + 1), z: best.z, yaw: best.yaw, pitch: best.pitch };
   }
   function toOverview(instant) { walkTo = null; const pose = overviewPose(); if (instant) { Object.assign(visitor, pose); glide = null; invalidate(); } else { jump(pose); } }
-  function toFloor(x, z) { jump({ x, y: EYE, z, yaw: visitor.yaw, pitch: START.pitch }); }       // facing the way the plan was seen, so it does not spin
+  // Going down from above: to the nearest spot that can be stood on (review X2), facing into the
+  // office: toward the three nearest people, or the middle of the plan when nobody is there (X4).
+  function toFloor(x, z) {
+    let spot = { x: Math.min(29.7, Math.max(0.3, x)), z: Math.min(23.7, Math.max(0.3, z)) };
+    if (blocked(spot.x, spot.z)) { const free = spread(cellOf(spot.x, spot.z), standable).found; if (free < 0) { return; } spot = middle(free); }
+    const near = [...figures.values()].map((f) => ({ x: f.x, z: f.z, d: Math.hypot(f.x - spot.x, f.z - spot.z) })).filter((f) => f.d > 1).sort((a, b) => a.d - b.d).slice(0, 3);
+    const toward = near.length ? { x: near.reduce((sum, f) => sum + f.x, 0) / near.length, z: near.reduce((sum, f) => sum + f.z, 0) / near.length } : { x: 15, z: 12 };
+    jump({ x: spot.x, y: EYE, z: spot.z, yaw: Math.atan2(-(toward.x - spot.x), -(toward.z - spot.z)), pitch: START.pitch });
+  }
 
   // ---- keeping the scene in step with the data ----
   function sync() {
@@ -1607,7 +1641,7 @@ function buildWorld(THREE) {
       jump(pose);
     },
     leaveCeoRoom() { jump(remembered || overviewPose()); remembered = null; },
-    above, toOverview, enter() { jump({ ...START }); },       // at the entrance, facing into the office
+    gliding: () => Boolean(glide), above, toOverview, enter() { jump({ ...START }); },       // at the entrance, facing into the office
     visit(id) {
       const place = plan.places[id];
       if (!place) { return; }
@@ -1635,6 +1669,7 @@ function buildWorld(THREE) {
     floorTone: () => [colors["scene-floor"].css, colors["scene-wall"].css, colors["scene-desk"].css],
     visitor: () => ({ ...visitor, inCeoRoom: inCeoRoom(), above: above() }),
     way: (x, z) => findWay(visitor, { x, z }),
+    turnTo: (yaw) => { visitor.yaw = yaw; invalidate(); },
     stats: () => ({ ...lastInfo, pixelRatio, lost, restored, mode: stick.on ? "stick" : "tap", invert: drag.invert, walking: Boolean(walkTo), figures: figures.size, desks: plan.desks.length, zones: plan.zones.map((zone) => zone.name), notShown: plan.notShown, drawing: Boolean(frame) }),
     screen: (id) => { const f = figures.get(id); updateCamera(); camera.updateMatrixWorld(); return f ? toScreen(f.x, f.sit >= 0.5 ? 0.9 : 1.0, f.z) : null; },
     floor: (x, z) => { updateCamera(); camera.updateMatrixWorld(); return toScreen(x, 0, z); },
