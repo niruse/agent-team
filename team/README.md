@@ -71,7 +71,7 @@ Every role has a file in `roles/`; the table lists them all by department. Rank 
 | Support | `documentation-writer`, `support`, `translator` |
 | Legal | `legal-advisor` |
 | Knowledge | `librarian` |
-| Business | `business-analyst`, `finance-officer`, `sales`, `marketing` |
+| Business | `business-analyst`, `finance-officer`, `sales`, `marketing`, `advertising-specialist` |
 
 ## Models
 

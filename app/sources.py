@@ -118,6 +118,7 @@ DEMO_TEAM: dict[str, tuple[str, Text]] = {
     "finance-officer": ("business", ("Finance officer", "כספים")),
     "sales": ("business", ("Sales", "מכירות")),
     "marketing": ("business", ("Marketing", "שיווק")),
+    "advertising-specialist": ("business", ("Advertising specialist", "מומחה פרסום")),
 }
 DEMO_MANAGERS = ("manager", "product-manager", "architect")
 # Who is not on a break: state, task, what they are doing. Everybody else is idle.
