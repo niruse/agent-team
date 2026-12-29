@@ -64,14 +64,20 @@ def demo_files(now: datetime) -> dict[str, list[dict]]:
 
     # Invented for the demo: a small team building a web shop for a made-up bakery.
     agents = [
-        ("manager", desc(role="מנהלת", dept="הנהלה", state="working", task="T-104",
-                         doing="מתעדפת את המשימות של השבוע", updated=at(-2))),
+        ("manager", desc(role="מנהלת", dept="הנהלה", rank="manager", state="meeting", task="T-104",
+                         doing="בישיבת תכנון של השבוע", updated=at(-2),
+                         tokens=48210, actions=12, returns=0, lessons=[])),
         ("designer", desc(role="מעצב", dept="בנייה", state="idle", task=None,
-                          doing="סיים את עמוד הבית", updated=at(-12))),
+                          doing="סיים את עמוד הבית", updated=at(-12),
+                          tokens=91530, actions=17, returns=1,
+                          lessons=["לבדוק את העיצוב בטלפון לפני שמוסרים"])),
         ("developer", desc(role="מפתחת", dept="בנייה", state="working", task="T-102",
-                           doing="בונה את טופס ההזמנה", updated=at(-1))),
+                           doing="בונה את טופס ההזמנה", updated=at(-1),
+                           tokens=200507, actions=18, returns=2,
+                           lessons=["להריץ את כל הבדיקות לפני שמוסרים", "לעדכן את התיעוד באותו שינוי"])),
         ("tester", desc(role="בודק", dept="ביקורת", state="blocked", task="T-104",
-                        doing="מחכה לטופס ההזמנה כדי לבדוק אותו", updated=at(-5))),
+                        doing="מחכה לטופס ההזמנה כדי לבדוק אותו", updated=at(-5),
+                        tokens=64900, actions=9, returns=0, lessons=[])),
     ]
     tasks = [
         ("T-101 עמוד הבית של המאפייה", desc(status="done", owner="designer", reviewer="tester", estimate_min=20,

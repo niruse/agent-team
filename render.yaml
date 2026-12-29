@@ -24,6 +24,8 @@ services:
         value: "on"
       - key: FEATURE_AUTO_REFRESH
         value: "on"
+      - key: FEATURE_OFFICE
+        value: "on"
 
   # 2. The real, private board: reads the board folder and is closed behind VIEW_TOKEN.
   - type: web
@@ -63,4 +65,6 @@ services:
       - key: FEATURE_TASKS
         value: "on"
       - key: FEATURE_AUTO_REFRESH
+        value: "on"
+      - key: FEATURE_OFFICE
         value: "on"

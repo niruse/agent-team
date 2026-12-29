@@ -29,7 +29,7 @@
   }
   if (!board || !board.features) { scriptFault("the page data is incomplete", board); return; }
 
-  var AGENT_ORDER = ["working", "blocked", "idle", "off"];
+  var AGENT_ORDER = ["working", "blocked", "meeting", "idle", "off"];
   var TASK_ORDER = ["blocked", "doing", "review", "todo"];
   var QUIET_MS = 30 * 60 * 1000;
   var MAX_INTERVAL_MS = 5 * 60 * 1000;
@@ -212,7 +212,7 @@
   function patchAgent(card, a, nowMs) {
     var invalid = Boolean(a.invalid), state = invalid ? "" : (a.state || "");
     var updated = parse(a.updated);
-    var plain = state === "working" || state === "idle" || state === "off";
+    var plain = state === "working" || state === "meeting" || state === "idle" || state === "off";
     setAttr(card, "data-state", state);
     setAttr(card, "data-invalid", invalid ? "true" : null);
     setText($(".card__title bdi", card), invalid ? a.id : (a.role || a.id));
@@ -449,7 +449,8 @@
 
   // ---- refresh ---------------------------------------------------------------------------
   function sameFeatures(a, b) {
-    return a && b && a.agents === b.agents && a.tasks === b.tasks && a.auto_refresh === b.auto_refresh;
+    return a && b && a.agents === b.agents && a.tasks === b.tasks && a.auto_refresh === b.auto_refresh &&
+      Boolean(a.office) === Boolean(b.office);
   }
   // Three different things can go wrong and they are told apart: the server cannot be reached or
   // answers with an error (offline banner, keep trying); the answer is not a board (a fault,

@@ -1,0 +1,1253 @@
+// The 3D office (docs/office-spec.md). Read-only: it shows the same /api/board data as the list page.
+// All text comes from the strings table on <body data-strings> and goes in with textContent or onto
+// a canvas. The 3D library is loaded from this server only (static/vendor), never from elsewhere.
+
+const body = document.body;
+const $ = (selector, root) => (root || document).querySelector(selector);
+const show = (node, on) => { if (node && node.hidden === Boolean(on)) { node.hidden = !on; } };
+
+// A fault in this script is shown as one and written to the console with its details.
+function scriptFault(where, error) {
+  console.error("office: " + where, error);
+  show($('[data-banner="script"]'), true);
+}
+window.addEventListener("error", (event) => scriptFault("uncaught error", event.error || event.message));
+window.addEventListener("unhandledrejection", (event) => scriptFault("unhandled rejection", event.reason));
+
+let S = {}, board = null;
+try {
+  S = JSON.parse(body.getAttribute("data-strings") || "{}");
+  board = JSON.parse(body.getAttribute("data-board") || "null");
+} catch (error) {
+  scriptFault("the page data could not be read", error);
+}
+
+// ---- text helpers (the same rules as the list page, docs/design.md section 12) ------------------
+const t = (id) => (Object.prototype.hasOwnProperty.call(S, id) ? S[id] : id);
+const fill = (template, key, value) => template.split("{" + key + "}").join(String(value));
+function around(template, key) {
+  const at = template.indexOf("{" + key + "}");
+  return at < 0 ? [template, ""] : [template.slice(0, at), template.slice(at + key.length + 2)];
+}
+function labelRest(text) {
+  const at = text.indexOf(":");
+  return at < 0 ? ["", text] : [text.slice(0, at + 1), text.slice(at + 1)];
+}
+const setText = (node, text) => { if (node && node.textContent !== text) { node.textContent = text; } };
+function setAttr(node, name, value) {
+  if (!node) { return; }
+  if (value === null || value === undefined) { node.removeAttribute(name); }
+  else if (node.getAttribute(name) !== String(value)) { node.setAttribute(name, String(value)); }
+}
+function el(tag, className, attrs, ...children) {
+  const node = document.createElement(tag);
+  if (className) { node.className = className; }
+  Object.entries(attrs || {}).forEach(([name, value]) => node.setAttribute(name, value));
+  children.forEach((child) => node.appendChild(typeof child === "string" ? document.createTextNode(child) : child));
+  return node;
+}
+const parse = (iso) => (typeof iso === "string" ? Date.parse(iso) : NaN);
+let receivedAt = performance.now();
+const now = () => parse(board.generated_at) + (performance.now() - receivedAt);
+const partsFormat = new Intl.DateTimeFormat("he-IL", {
+  timeZone: "Asia/Jerusalem", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+});
+const numberFormat = new Intl.NumberFormat("he-IL");
+function parts(ms) {
+  const out = {};
+  partsFormat.formatToParts(new Date(ms)).forEach((part) => { out[part.type] = part.value; });
+  return out;
+}
+function clock(ms, nowMs) {
+  if (isNaN(ms)) { return ""; }
+  const p = parts(ms), n = parts(nowMs), text = p.hour + ":" + p.minute;
+  return (p.day === n.day && p.month === n.month && p.year === n.year) ? text : p.day + "." + p.month + " " + text;
+}
+function absolute(ms) {
+  if (isNaN(ms)) { return ""; }
+  const p = parts(ms);
+  return p.day + "." + p.month + "." + p.year + " " + p.hour + ":" + p.minute;
+}
+function rel(ms, nowMs) {
+  if (isNaN(ms)) { return t("rel_unknown"); }
+  const seconds = (nowMs - ms) / 1000;
+  if (seconds < -60) { return t("rel_unknown"); }
+  const minutes = Math.floor(Math.max(0, seconds) / 60);
+  if (minutes < 1) { return t("rel_now"); }
+  if (minutes === 1) { return t("rel_min_one"); }
+  if (minutes < 60) { return fill(t("rel_min"), "n", minutes); }
+  if (minutes < 120) { return t("rel_hour_one"); }
+  if (minutes < 180) { return t("rel_hour_two"); }
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) { return fill(t("rel_hours"), "n", hours); }
+  if (hours < 48) { return t("rel_yesterday"); }
+  return fill(t("rel_days"), "n", Math.floor(hours / 24));
+}
+function dur(minutes) {
+  if (typeof minutes !== "number" || !isFinite(minutes)) { return t("value_missing"); }
+  if (minutes === 1) { return t("dur_min_one"); }
+  if (minutes < 120) { return fill(t("dur_min"), "n", minutes); }
+  const hours = Math.floor(minutes / 60);
+  return hours === 2 ? t("dur_hour_two") : fill(t("dur_hours"), "n", hours);
+}
+const countText = (name, n) => (n === 1 ? t(name + "_one") : fill(t(name), "n", n));
+const lateText = (minutes) => (minutes >= 1 ? fill(t("task_late"), "dur", dur(minutes)) : t("task_late_soon"));
+const byCode = (a, b) => (a < b ? -1 : (a > b ? 1 : 0));
+
+// ---- what the data says (spec section 1.2) ------------------------------------------------------
+// Lateness by the server's rule, on the page's clock, exactly as on the list page.
+function timedTasks(nowMs) {
+  if (!board.features.tasks) { return []; }
+  return (board.tasks || []).map((task) => {
+    const deadline = parse(task.deadline);
+    let overdue = false, late = 0;
+    if (!task.invalid && !isNaN(deadline) && task.status !== "done" && nowMs > deadline) {
+      overdue = true; late = Math.floor((nowMs - deadline) / 60000);
+    }
+    return { ...task, overdue, late_min: late };
+  });
+}
+const QUIET_MS = 30 * 60 * 1000;
+const TROUBLE = ["working", "meeting", "idle", "off"];
+function derive(nowMs) {
+  const tasks = timedTasks(nowMs);
+  const agents = (board.agents || []).slice();
+  const spots = {};
+  agents.map((a) => a.id).sort(byCode).forEach((id, index) => { if (!(id in spots)) { spots[id] = index; } });
+  const people = agents.map((a) => {
+    const own = tasks.filter((task) => task.overdue && task.owner === a.id && !a.invalid);
+    const late = own.length ? Math.max(...own.map((task) => task.late_min)) : -1;
+    const state = a.invalid ? null : (a.state || null);
+    const order = late >= 0 ? 0 : (state === "blocked" ? 1 : (a.invalid ? 2 : 3 + (TROUBLE.includes(state) ? TROUBLE.indexOf(state) : 1.5)));
+    return { ...a, state, late, lateTasks: own, spot: spots[a.id], order, name: a.invalid ? a.id : (a.role || a.id) };
+  });
+  people.sort((a, b) => a.order - b.order || (a.order === 0 ? b.late - a.late : 0) || byCode(a.name, b.name) || byCode(a.id, b.id));
+  return { tasks, people };
+}
+
+// ---- the floor plan (spec section 2), in metres; x east, z south ----------------------------------
+const CELLS = [[1, 0], [0, 0], [2, 0], [1, 1], [0, 1], [2, 1], [1, 2], [0, 2], [2, 2]];
+const DOORS = { ceo: 4, meeting: 15, break: 26 };
+const START = { x: 15, z: 23, yaw: 0, pitch: -8 * Math.PI / 180 };
+const CEO_SPOT = { x: 4, z: 4.6, yaw: 0, pitch: 4 * Math.PI / 180 };
+const EXIT = { x: 15, z: 23.8 };
+const MAX_FIGURES = 40;
+const NORTH = Math.PI, SOUTH = 0;          // a figure's yaw: 0 faces south (+z), PI faces north
+
+function seatOf(cell, k) {
+  const X = cell[0] * 10, Z = 8 + cell[1] * 5, col = k % 4, row = Math.floor(k / 4), x = X + 2 + 2 * col;
+  return row === 0
+    ? { x, desk: Z + 2.15, seat: Z + 1.45, approach: Z + 0.9, anchor: Z, face: SOUTH, row }
+    : { x, desk: Z + 2.85, seat: Z + 3.55, approach: Z + 4.1, anchor: Z + 5, face: NORTH, row };
+}
+// Where everybody is: zones, desks, and one place per agent that is in the office.
+function layout(people) {
+  const readable = people.filter((p) => !p.invalid);
+  const none = t("office_dept_none");
+  const deptOf = (p) => p.dept || none;
+  const names = [...new Set(readable.map(deptOf))].sort((a, b) => (a === none) - (b === none) || byCode(a, b));
+  const zones = [], desks = [], deskOf = {}, deptIndex = {};
+  names.forEach((name, index) => { deptIndex[name] = index % 9; });
+  let free = 0, unplaced = 0;
+  names.forEach((name) => {
+    const members = readable.filter((p) => deptOf(p) === name).sort((a, b) => byCode(a.id, b.id));
+    const need = Math.ceil(members.length / 8), mine = [];
+    for (let i = 0; i < need && free < CELLS.length; i++) { mine.push(CELLS[free]); zones.push({ cell: CELLS[free], name }); free += 1; }
+    members.forEach((p, index) => {
+      const cell = mine[Math.floor(index / 8)];
+      if (!cell) { unplaced += p.state === "off" ? 0 : 1; return; }
+      const desk = { ...seatOf(cell, index % 8), id: p.id, lit: p.state === "working" };
+      desks.push(desk); deskOf[p.id] = desk;
+    });
+  });
+  const places = {};
+  let waiting = 0, shown = 0;
+  const own = (desk, sitting) => ({
+    kind: sitting ? "seat" : "approach", x: desk.x, z: sitting ? desk.seat : desk.approach, face: desk.face, sit: sitting,
+    via: { x: desk.x, z: desk.approach }, anchor: { x: desk.x, z: desk.anchor },
+  });
+  const room = (kind, x, z, face) => ({ kind, x, z, face, sit: false, via: { x: DOORS[kind], z: 5.5 }, anchor: { x: DOORS[kind], z: 8 } });
+  // people are in trouble order, so when the cap bites the ones in trouble stay in the scene
+  people.forEach((p) => {
+    const desk = deskOf[p.id];
+    if (p.invalid || p.state === "off" || !desk) { return; }
+    if (shown >= MAX_FIGURES) { unplaced += 1; return; }
+    shown += 1;
+    const n = p.spot;
+    if (p.state === "working") { places[p.id] = own(desk, true); }
+    else if (p.state === "blocked") { places[p.id] = own(desk, false); }
+    else if (p.state === "idle" && n < 35) { places[p.id] = room("break", 23 + (n % 7), 1.6 + 0.9 * Math.floor(n / 7), SOUTH); }
+    else if (p.state === "meeting" && n < 36) { places[p.id] = room("meeting", 9.5 + (n % 12), 1.6 + 1.2 * Math.floor(n / 12), NORTH); }
+    else if (!p.state && waiting < 8) {
+      const x = 12.2 + 0.8 * waiting; waiting += 1;
+      places[p.id] = { kind: "entrance", x, z: 22.4, face: NORTH, sit: false, via: { x, z: 22.4 }, anchor: { x, z: 23 } };
+    } else { places[p.id] = own(desk, false); }
+  });
+  const look = {};       // what each agent wears: its department's colour and emblem, and a jacket for a manager
+  readable.forEach((p) => { look[p.id] = { dept: deptIndex[deptOf(p)], manager: p.rank === "manager" }; });
+  return { zones, desks, places, look, notShown: unplaced };
+}
+// Straight segments on the aisles only (spec section 3): from a corner that knows its aisle anchor.
+function route(from, to) {
+  const points = [];
+  const add = (x, z, anchor) => {
+    const last = points[points.length - 1];
+    if (!last || Math.abs(last.x - x) > 1e-6 || Math.abs(last.z - z) > 1e-6) { points.push({ x, z, anchor: anchor || { x, z } }); }
+  };
+  const a = from.anchor, b = to.anchor;
+  add(a.x, a.z);
+  if (Math.abs(a.z - b.z) > 1e-6) {
+    const spine = [10, 20].reduce((best, x) => (Math.abs(a.x - x) + Math.abs(b.x - x) < Math.abs(a.x - best) + Math.abs(b.x - best) ? x : best), 10);
+    add(spine, a.z); add(spine, b.z);
+  }
+  add(b.x, b.z);
+  add(to.via.x, to.via.z, b);
+  if (!to.sit) { add(to.x, to.z, b); }
+  return points;
+}
+
+// ---- overlays that do not need the 3D library: polling, banners, panel, card -------------------------
+const PAUSE_KEY = "board-refresh-paused";
+const MAX_INTERVAL_MS = 5 * 60 * 1000;
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let features = board ? board.features : {};
+let baseInterval = board ? Math.max(5, Number(board.refresh_seconds) || 10) * 1000 : 10000;
+let interval = baseInterval, paused = false, stopped = false, slowed = false, busy = false, timer = null;
+let faultSeen = false, goodAnswer = false, shownState = null, showOff = false;
+let world = null;                 // the 3D scene, once it is up
+let model = { tasks: [], people: [] }, plan = { zones: [], desks: [], places: {}, look: {}, notShown: 0 };
+const MOVE_KEY = "office-move";
+const stick = { x: 0, y: 0, on: false };      // the joystick's push, -1..1 each way; `on` when the visitor chose it
+try { stick.on = window.localStorage.getItem(MOVE_KEY) === "stick"; } catch (error) { stick.on = false; }
+let openedFrom = null;            // what to give the focus back to when a sheet closes
+try { paused = window.localStorage.getItem(PAUSE_KEY) === "1"; } catch (error) { paused = false; }
+
+const panel = $("#panel"), card = $("#card"), canvas = $("#scene"), ceoButton = $("#ceo-go");
+const person = (id) => model.people.find((p) => p.id === id);
+const stateWord = (p) => (p.state ? t("state_" + p.state) : t("value_missing"));
+
+function setBanner(name, on, text) {
+  const banner = $('[data-banner="' + name + '"]');
+  if (!banner) { return; }
+  if (text !== undefined) {
+    const split = labelRest(text);
+    setText($(".banner__label", banner), split[0]); setText($(".banner__rest", banner), split[1]);
+  }
+  show(banner, on);
+}
+function badgesFor(p, late, state) {
+  setText(late, p.late >= 0 ? lateText(p.late) : ""); show(late, p.late >= 0);
+  const kind = p.invalid ? "invalid" : (p.state === "blocked" ? "blocked" : "");
+  setAttr(state, "data-kind", kind);
+  setText(state, p.invalid ? t("chip_invalid") : (kind ? t("state_blocked") : "")); show(state, kind);
+}
+function taskOf(p) { return p.task ? model.tasks.find((task) => task.id === p.task && !task.invalid) : null; }
+
+function drawPanel(nowMs) {
+  const list = $("#panel-rows");
+  const off = model.people.filter((p) => p.state === "off");
+  const rows = model.people.filter((p) => showOff || p.state !== "off");
+  const existing = {};
+  [...list.children].forEach((row) => { existing[row.getAttribute("data-id")] = row; });
+  Object.keys(existing).forEach((id) => { if (!rows.some((p) => p.id === id)) { existing[id].remove(); delete existing[id]; } });
+  let cursor = list.firstElementChild;
+  rows.forEach((p) => {
+    let row = existing[p.id];
+    if (!row) {
+      row = el("li", "row", { "data-id": p.id },
+        el("a", "row__link", { href: "#a-" + encodeURIComponent(p.id) }, el("bdi")),
+        el("span", "badges", {}, el("span", "badge badge--late"), el("span", "badge badge--state", { "data-kind": "" })),
+        el("p", "row__meta"));
+    }
+    setText($("bdi", row), p.name);
+    setAttr(row, "data-off", p.state === "off" ? "true" : null);
+    badgesFor(p, $(".badge--late", row), $(".badge--state", row));
+    const meta = [], task = taskOf(p);
+    if (!p.invalid) {
+      if (p.state !== "blocked") { meta.push([stateWord(p)]); }
+      if (p.task) { meta.push([...around(t("agent_task"), "id"), p.task]); }
+      if (task && !isNaN(parse(task.deadline))) { meta.push([t("label_deadline") + " ", "", "", clock(parse(task.deadline), nowMs)]); }
+    }
+    const line = $(".row__meta", row), text = JSON.stringify(meta);
+    if (line.getAttribute("data-text") !== text) {
+      line.setAttribute("data-text", text); line.replaceChildren();
+      meta.forEach(([pre, post, id, time]) => {
+        const span = el("span", "", {}, pre);
+        if (id) { span.appendChild(el("bdi", "", { dir: "ltr" }, id)); }
+        if (time) { span.appendChild(el("time", "", { dir: "ltr" }, time)); }
+        if (post) { span.appendChild(document.createTextNode(post)); }
+        line.appendChild(span);
+      });
+    }
+    show(line, meta.length);
+    if (row === cursor) { cursor = cursor.nextElementSibling; } else { list.insertBefore(row, cursor); }
+  });
+  const more = $("#panel-more");
+  setText(more, off.length && !showOff ? countText("office_more_off", off.length) : ""); show(more, off.length && !showOff);
+  const note = $(".panel__note");
+  setText(note, plan.notShown ? countText("office_not_shown", plan.notShown) : ""); show(note, plan.notShown > 0);
+  show($("#panel-empty"), !model.people.length);
+}
+
+function drawCard(nowMs) {
+  const id = card.getAttribute("data-id"), p = id ? person(id) : null;
+  if (!card.open || !p) { return; }
+  setText($("#card-h bdi"), p.name);
+  badgesFor(p, $(".badge--late", card), $(".badge--state", card));
+  const doing = p.invalid || p.state === "off" ? "" : (p.doing || "");
+  setText($(".card__doing", card), doing); show($(".card__doing", card), doing);
+  const meta = $(".card__meta", card), updated = parse(p.updated);
+  const bits = p.invalid ? [] : [p.state === "blocked" ? "" : stateWord(p), t(p.rank === "manager" ? "rank_manager" : "rank_worker"), p.dept || "", rel(updated, nowMs),
+    (p.state === "working" && !isNaN(updated) && nowMs - updated > QUIET_MS) ? t("agent_quiet") : ""].filter(Boolean);
+  if (meta.getAttribute("data-text") !== bits.join("|")) {
+    meta.setAttribute("data-text", bits.join("|"));
+    meta.replaceChildren(...bits.map((bit) => el("span", "", { dir: "auto" }, bit)));
+  }
+  show(meta, bits.length);
+  // tasks: the current one first, then the agent's other late ones, three at most
+  const current = taskOf(p), lines = [];
+  if (!p.invalid) {
+    if (current) { lines.push(current); }
+    p.lateTasks.forEach((task) => { if (task !== current && lines.length < 3) { lines.push(task); } });
+  }
+  const tasks = $(".card__tasks", card), key = JSON.stringify(lines.map((task) => [task.id, task.title, task.deadline, task.overdue, task.late_min]));
+  if (tasks.getAttribute("data-text") !== key) {
+    tasks.setAttribute("data-text", key);
+    tasks.replaceChildren(...lines.map((task) => {
+      const item = el("li", "", {}, el("span", "", {}, el("bdi", "", { dir: "ltr" }, task.id), " ", el("span", "", { dir: "auto" }, task.title || "")));
+      const deadline = parse(task.deadline);
+      if (!isNaN(deadline)) { item.appendChild(el("span", "", {}, t("label_deadline") + " ", el("time", "", { dir: "ltr", datetime: task.deadline }, clock(deadline, nowMs)))); }
+      if (task.overdue) { item.appendChild(document.createTextNode(" ")); item.appendChild(el("span", "badge badge--late", {}, lateText(task.late_min))); }
+      return item;
+    }));
+  }
+  show(tasks, lines.length); show($("#card-tasks-h"), lines.length);
+  // the three numbers; a missing one is left out
+  const facts = [], number = (value) => typeof value === "number" && isFinite(value);
+  if (!p.invalid) {
+    if (number(p.tokens)) { facts.push(["tokens", t("label_tokens"), numberFormat.format(p.tokens), true]); }
+    if (number(p.actions)) { facts.push(["actions", t("label_actions"), numberFormat.format(p.actions), true]); }
+    if (number(p.returns)) { facts.push(["returns", t("label_returns"), p.returns === 0 ? t("returns_none") : (p.returns === 1 ? t("returns_one") : fill(t("returns_many"), "n", numberFormat.format(p.returns))), false]); }
+  }
+  const dl = $(".facts", card), factsKey = JSON.stringify(facts);
+  if (dl.getAttribute("data-text") !== factsKey) {
+    dl.setAttribute("data-text", factsKey);
+    dl.replaceChildren(...facts.map(([name, label, value, ltr]) => el("div", "fact fact--" + name, {}, el("dt", "", {}, label),
+      el("dd", "", {}, ltr ? el("bdi", "", { dir: "ltr" }, value) : value))));
+  }
+  show(dl, facts.length);
+  const lessons = p.invalid ? [] : (p.lessons || []), ul = $(".card__lessons", card), lessonsKey = JSON.stringify(lessons);
+  if (ul.getAttribute("data-text") !== lessonsKey) {
+    ul.setAttribute("data-text", lessonsKey);
+    ul.replaceChildren(...lessons.map((lesson) => el("li", "", { dir: "auto" }, lesson)));
+  }
+  show(ul, lessons.length); show($("#card-lessons-h"), lessons.length);
+  const fields = (!p.invalid && Array.isArray(p.faults)) ? p.faults.map((name) => (t("field_" + name) === "field_" + name ? name : t("field_" + name))).join(", ") : "";
+  const fault = around(t("card_fault"), "fields");
+  setText($(".card__fault .pre", card), fault[0]); setText($(".card__fault bdi", card), fields);
+  setText($(".card__fault .post", card), fault[1]); show($(".card__fault", card), fields);
+}
+
+// One short sentence for screen readers, only when something changed since the last draw.
+function announce(stale) {
+  const next = { status: {}, late: {}, agent: {}, stale }, changes = [];
+  model.tasks.forEach((task) => {
+    if (task.invalid) { return; }
+    next.status[task.id] = task.status || ""; next.late[task.id] = task.overdue;
+    if (!shownState || !(task.id in shownState.status)) { return; }
+    if (task.status && shownState.status[task.id] !== task.status) { changes.push(fill(fill(t("live_task_status"), "id", task.id), "status", t("status_" + task.status))); }
+    if (task.overdue && !shownState.late[task.id]) { changes.push(fill(t("live_task_late"), "id", task.id)); }
+  });
+  model.people.forEach((p) => {
+    if (p.invalid) { return; }
+    next.agent[p.id] = p.state || "";
+    if (shownState && p.id in shownState.agent && shownState.agent[p.id] !== (p.state || "") && p.state) {
+      changes.push(fill(fill(t("live_agent_state"), "role", p.name), "state", t("state_" + p.state)));
+    }
+  });
+  if (shownState && shownState.stale !== stale) { changes.push(stale ? t("live_stale") : t("live_fresh")); }
+  shownState = next;
+  if (!changes.length) { return; }
+  let text = changes.slice(0, 2).join(". ");
+  if (changes.length > 2) { text += ". " + fill(t("live_more"), "n", changes.length - 2); }
+  setText($("#live"), text);
+}
+
+function drawPage() {
+  const nowMs = now();
+  model = derive(nowMs);
+  plan = layout(model.people);
+  const snapshot = parse(board.snapshot_at), stale = Boolean(board.stale);
+  const updated = $("#updated"), staleClock = stale && !isNaN(snapshot);
+  const template = around(staleClock ? t("updated_stale") : t("updated_at"), staleClock ? "time" : "rel");
+  setText($(".pre", updated), template[0]); setText($(".post", updated), template[1]);
+  setText($("time", updated), staleClock ? clock(snapshot, nowMs) : rel(snapshot, nowMs));
+  setAttr($("time", updated), "datetime", board.snapshot_at || ""); setAttr($("time", updated), "title", absolute(snapshot));
+  const polling = features.auto_refresh && !paused && !stopped;
+  setText($("#refresh-state"), polling ? (slowed ? t("refresh_slow") : "") : t("refresh_off"));
+  show($("#refresh-state"), !polling || slowed);
+  const toggle = $("#refresh-toggle");
+  if (toggle) {
+    show(toggle, features.auto_refresh && !stopped);
+    setText(toggle, paused ? t("refresh_resume") : t("refresh_pause")); setAttr(toggle, "aria-pressed", paused ? "true" : "false");
+  }
+  show($("#refresh-now"), !polling);
+  const staleBanner = $('[data-banner="stale"]');
+  const staleText = labelRest(isNaN(snapshot) ? t("banner_stale_never") : t("banner_stale")), rest = around(staleText[1], "time");
+  setText($(".banner__label", staleBanner), staleText[0]); setText($(".pre", staleBanner), rest[0]);
+  setText($(".post", staleBanner), rest[1]); setText($("time", staleBanner), clock(snapshot, nowMs)); show(staleBanner, stale);
+  setBanner("demo", board.mode === "demo", t("banner_demo"));
+  const items = model.people.concat(model.tasks);
+  const unreadable = items.filter((item) => item.invalid).length;
+  const faulty = items.filter((item) => !item.invalid && item.faults && item.faults.length).length;
+  setBanner("problems", unreadable > 0, unreadable ? countText("banner_problems", unreadable) : undefined);
+  setBanner("faults", faulty > 0, faulty ? countText("banner_faults", faulty) : undefined);
+  show($("#no-agents"), !model.people.length);
+  const late = model.tasks.filter((task) => task.overdue).length;
+  const title = (late ? fill(t("title_late_prefix"), "n", late) + " " : "") + t("office_title");
+  if (document.title !== title) { document.title = title; }
+  drawPanel(nowMs); drawCard(nowMs);
+  if (world) { world.sync(); }
+  announce(stale);
+}
+function render() {
+  const clear = goodAnswer;
+  goodAnswer = false;
+  if (clear) { faultSeen = false; }
+  try { drawPage(); } catch (error) { faultSeen = true; scriptFault("the office could not be shown", error); }
+  if (clear && !faultSeen) { show($('[data-banner="script"]'), false); }
+}
+
+function load() {
+  if (busy) { return Promise.resolve(); }
+  busy = true;
+  return fetch("/api/board", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } })
+    .then((response) => {
+      if (response.status === 401 || response.status === 403) { stopped = true; setBanner("offline", false); setBanner("auth", true); return undefined; }
+      if (response.status === 429) { slowed = true; interval = Math.min(interval * 2, MAX_INTERVAL_MS); return undefined; }
+      if (!response.ok) { setBanner("offline", true); return undefined; }
+      return response.text().then((text) => {
+        let data;
+        try { data = JSON.parse(text); } catch (error) { faultSeen = true; scriptFault("the server's answer was not JSON", error); return; }
+        if (!data || !data.features || !Array.isArray(data.agents) || !Array.isArray(data.tasks)) { faultSeen = true; scriptFault("the server's answer was not a board", data); return; }
+        if (["agents", "tasks", "auto_refresh", "office"].some((name) => Boolean(data.features[name]) !== Boolean(features[name]))) { window.location.reload(); return; }
+        board = data; receivedAt = performance.now(); slowed = false; goodAnswer = true;
+        interval = baseInterval = Math.max(5, Number(data.refresh_seconds) || baseInterval / 1000) * 1000;
+        setBanner("offline", false);
+      });
+    }, () => { setBanner("offline", true); })
+    .then(() => { busy = false; render(); }, (error) => { busy = false; scriptFault("refresh failed", error); render(); });
+}
+function schedule() { window.clearTimeout(timer); timer = window.setTimeout(tick, interval); }
+function tick() {
+  const polling = features.auto_refresh && !paused && !stopped;
+  if (polling && !document.hidden) { load().then(schedule); } else { render(); schedule(); }
+}
+
+// ---- the sheets: only one is ever open; closing gives the focus back and clears the address ----------
+function closeSheets() { [panel, card].forEach((sheet) => { if (sheet.open) { sheet.close(); } }); }
+function openSheet(sheet, from) {
+  const other = sheet === panel ? card : panel;
+  if (other.open) { other.setAttribute("data-quiet", "1"); other.close(); }
+  openedFrom = from || openedFrom || canvas;
+  if (!sheet.open) { sheet.showModal(); }
+  $("h2", sheet).focus();
+}
+function openCard(id, from) {
+  if (!person(id)) { return; }
+  card.setAttribute("data-id", id);
+  openSheet(card, from);
+  if (window.location.hash !== "#a-" + encodeURIComponent(id)) { history.replaceState(null, "", "#a-" + encodeURIComponent(id)); }
+  drawCard(now());
+}
+[panel, card].forEach((sheet) => {
+  sheet.addEventListener("close", () => {
+    if (sheet.getAttribute("data-quiet")) { sheet.removeAttribute("data-quiet"); return; }   // the other sheet is taking over
+    if (window.location.hash) { history.replaceState(null, "", window.location.pathname + window.location.search); }
+    const back = openedFrom && !openedFrom.hidden ? openedFrom : ceoButton;
+    openedFrom = null;
+    if (back && back.focus) { back.focus({ preventScroll: true }); }
+  });
+  sheet.addEventListener("click", (event) => {
+    if (event.target.closest("[data-close]")) { sheet.close(); return; }
+    const box = sheet.getBoundingClientRect();
+    if (event.target === sheet && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom)) { sheet.close(); }
+  });
+});
+function followAddress() {
+  const match = /^#a-(.+)$/.exec(window.location.hash);
+  if (!match) { return; }
+  let id;
+  try { id = decodeURIComponent(match[1]); } catch (error) { return; }
+  const p = person(id);
+  if (!p) { return; }
+  const from = panel.open ? ceoButton : (document.activeElement === canvas ? canvas : openedFrom);
+  if (world && plan.places[id]) { world.visit(id); }
+  openCard(id, from || ceoButton);
+}
+window.addEventListener("hashchange", followAddress);
+$("#panel-more").addEventListener("click", () => { showOff = true; render(); });
+const toggleButton = $("#refresh-toggle");
+if (toggleButton) {
+  toggleButton.addEventListener("click", () => {
+    paused = !paused;
+    try { window.localStorage.setItem(PAUSE_KEY, paused ? "1" : "0"); } catch (error) { /* private mode: not remembered */ }
+    render();
+    if (!paused) { tick(); }
+  });
+}
+$("#refresh-now").addEventListener("click", () => { if (stopped) { window.location.reload(); } else { load().then(schedule); } });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { return; }
+  if (world) { world.settle(); }
+  if (features.auto_refresh && !paused && !stopped) { tick(); }
+});
+// How the visitor walks on a touch screen: tap to walk, or a joystick. Chosen in the panel, remembered on the device.
+const stickPad = $("#stick"), stickCtx = stickPad.getContext("2d");
+function drawStick() {
+  const style = getComputedStyle(document.documentElement), tone = (name) => style.getPropertyValue(name).trim();
+  stickCtx.clearRect(0, 0, 132, 132);
+  stickCtx.beginPath(); stickCtx.arc(66, 66, 60, 0, Math.PI * 2);
+  stickCtx.fillStyle = tone("--surface"); stickCtx.globalAlpha = 0.85; stickCtx.fill(); stickCtx.globalAlpha = 1;
+  stickCtx.lineWidth = 2; stickCtx.strokeStyle = tone("--line"); stickCtx.stroke();
+  stickCtx.beginPath(); stickCtx.arc(66 + stick.x * 36, 66 + stick.y * 36, 24, 0, Math.PI * 2);
+  stickCtx.fillStyle = tone("--accent"); stickCtx.fill();
+}
+function setMove(mode, remember) {
+  stick.on = mode === "stick"; stick.x = stick.y = 0;
+  document.querySelectorAll('input[name="move"]').forEach((input) => { input.checked = input.value === (stick.on ? "stick" : "tap"); });
+  show(stickPad, stick.on && Boolean(world));
+  if (stick.on) { drawStick(); }
+  if (world) { world.stop(); }
+  if (remember) { try { window.localStorage.setItem(MOVE_KEY, stick.on ? "stick" : "tap"); } catch (error) { /* not remembered */ } }
+}
+$("#move-setting").addEventListener("change", (event) => { if (event.target.name === "move") { setMove(event.target.value, true); } });
+let stickPointer = null;
+function pushStick(event) {
+  const box = stickPad.getBoundingClientRect();
+  let x = (event.clientX - (box.left + box.width / 2)) / 36, y = (event.clientY - (box.top + box.height / 2)) / 36;
+  const length = Math.hypot(x, y);
+  if (length > 1) { x /= length; y /= length; }
+  stick.x = x; stick.y = y; drawStick();
+  if (world) { world.wake(); }
+}
+stickPad.addEventListener("pointerdown", (event) => { stickPointer = event.pointerId; stickPad.setPointerCapture(event.pointerId); pushStick(event); });
+stickPad.addEventListener("pointermove", (event) => { if (event.pointerId === stickPointer) { pushStick(event); } });
+const releaseStick = (event) => { if (event.pointerId === stickPointer) { stickPointer = null; stick.x = stick.y = 0; drawStick(); } };
+stickPad.addEventListener("pointerup", releaseStick); stickPad.addEventListener("pointercancel", releaseStick);
+
+ceoButton.addEventListener("click", () => {
+  if (world && world.inCeoRoom()) { closeSheets(); world.leaveCeoRoom(); return; }
+  if (world) { world.goToCeoRoom(); }
+  openSheet(panel, ceoButton);
+});
+
+// ---- the scene ------------------------------------------------------------------------------------
+function no3d(why, error) {
+  if (error) { console.error("office: " + why, error); }
+  show($("#skeleton"), false); show(canvas, false); show($("#no-3d"), true); show(ceoButton, false);
+  world = null;
+}
+
+function buildWorld(THREE) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: window.devicePixelRatio < 2, powerPreference: "low-power" });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 80);
+  camera.rotation.order = "YXZ";
+  const visitor = { ...START };
+  const keys = new Set();
+  let colors = {}, statics = null, furniture = null, wall = null, labels = [];
+  let figures = new Map(), figureMaterial = null, geometries = null;
+  let frame = 0, lastTime = 0, firstFrame = true, glide = null, walkTo = null, remembered = null;
+  let viewWidth = 1, keyboardFocus = false, focusId = null, slowFrames = [], lastInfo = { triangles: 0, calls: 0, ms: 0 };
+  const TEXT_FONT = () => getComputedStyle(document.documentElement).getPropertyValue("--font").trim() || "sans-serif";
+
+  // Colours come from the page's own tokens, as sRGB, so the canvas matches the page.
+  function readColors() {
+    const style = getComputedStyle(document.documentElement);
+    ["bg", "surface", "text", "muted", "hair", "line", "accent", "late", "block", "block-bg", "jacket", "emblem",
+      "dept-0", "dept-1", "dept-2", "dept-3", "dept-4", "dept-5", "dept-6", "dept-7", "dept-8"].forEach((name) => {
+      const css = style.getPropertyValue("--" + name).trim() || "#888888";
+      colors[name] = { css, three: new THREE.Color().setStyle(css) };
+    });
+  }
+
+  // Several simple shapes as one mesh, each with its own flat colour (no add-on is used for this).
+  function merged(pieces) {
+    const position = [], normal = [], color = [];
+    pieces.forEach(([geometry, tint]) => {
+      const flat = geometry.index ? geometry.toNonIndexed() : geometry;
+      position.push(...flat.attributes.position.array); normal.push(...flat.attributes.normal.array);
+      for (let i = 0; i < flat.attributes.position.count; i++) { color.push(tint.r, tint.g, tint.b); }
+      if (flat !== geometry) { flat.dispose(); }
+      geometry.dispose();
+    });
+    const out = new THREE.BufferGeometry();
+    out.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+    out.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
+    out.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
+    return out;
+  }
+  const box = (x0, x1, y0, y1, z0, z1) => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+
+  // Walls with their door gaps; the same rectangles are what the visitor cannot walk through.
+  const WALLS = [
+    [0, 30, -0.1, 0.1], [-0.1, 0.1, 0, 24], [29.9, 30.1, 0, 24], [0, 14.2, 23.9, 24.1], [15.8, 30, 23.9, 24.1],
+    [0, 3.2, 5.9, 6.1], [4.8, 14.2, 5.9, 6.1], [15.8, 25.2, 5.9, 6.1], [26.8, 30, 5.9, 6.1], [7.9, 8.1, 0, 6], [21.9, 22.1, 0, 6],
+  ];
+  const FIXED = [[3.3, 4.7, 2.2, 2.9], [22.5, 29.5, 0.2, 0.8]];     // the CEO desk and the counter
+  let solids = [];
+
+  function canvasTexture(width, height) {
+    const picture = document.createElement("canvas");
+    picture.width = width; picture.height = height;
+    const texture = new THREE.CanvasTexture(picture);
+    texture.colorSpace = THREE.SRGBColorSpace; texture.generateMipmaps = false;
+    texture.minFilter = THREE.LinearFilter; texture.magFilter = THREE.LinearFilter;
+    return { picture, texture, ctx: picture.getContext("2d") };
+  }
+  function drawLine(ctx, text, rightEdge, y) {
+    ctx.direction = /^[A-Za-z]/.test(text) ? "ltr" : "rtl";
+    ctx.textAlign = "right";
+    ctx.fillText(text, rightEdge, y);
+  }
+  function floorLabel(text, x, z) {
+    const { texture, ctx } = canvasTexture(512, 128);
+    ctx.fillStyle = colors.muted.css; ctx.font = "600 64px " + TEXT_FONT(); ctx.textBaseline = "middle"; ctx.textAlign = "center";
+    ctx.direction = /^[A-Za-z]/.test(text) ? "ltr" : "rtl";
+    ctx.fillText(text, 256, 68, 500);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(4, 0.8).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }));
+    mesh.position.set(x, 0.02, z);
+    scene.add(mesh); labels.push(mesh);
+  }
+  function disposeMesh(mesh) {
+    scene.remove(mesh);
+    if (mesh.geometry) { mesh.geometry.dispose(); }
+    if (mesh.material) { if (mesh.material.map) { mesh.material.map.dispose(); } mesh.material.dispose(); }
+  }
+
+  function buildStatics() {
+    if (statics) { statics.forEach(disposeMesh); }
+    scene.background = colors.bg.three;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 24).rotateX(-Math.PI / 2).translate(15, 0, 12),
+      new THREE.MeshBasicMaterial({ color: colors.surface.three }));       // exactly the page's --surface
+    const pieces = WALLS.map(([x0, x1, z0, z1]) => [box(x0, x1, 0, 1.2, z0, z1), colors.hair.three]);
+    pieces.push([box(0, 8, 1.2, 2.6, -0.1, 0.1), colors.hair.three]);                 // the screen wall's upper part
+    pieces.push([box(3.3, 4.7, 0, 0.75, 2.2, 2.9), colors.hair.three]);               // CEO desk
+    pieces.push([box(22.5, 29.5, 0, 0.9, 0.2, 0.8), colors.hair.three]);              // counter
+    pieces.push([box(11, 19, 0.5, 1.15, 0.1, 0.14), colors.line.three]);              // the hall's plain board
+    const shell = new THREE.Mesh(merged(pieces), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    const hemisphere = new THREE.HemisphereLight(0xffffff, 0xcfcfcf, 2.3);
+    const sun = new THREE.DirectionalLight(0xffffff, 0.8);
+    sun.position.set(8, 20, 14);
+    statics = [floor, shell, hemisphere, sun];
+    statics.forEach((item) => scene.add(item));
+  }
+
+  // Desks, monitors, chairs and dividers: one instanced mesh (one draw call) each, rebuilt when the desks change.
+  let furnitureKey = "";
+  function buildFurniture() {
+    const key = JSON.stringify([plan.desks.map((d) => [d.id, d.x, d.seat, d.lit]), plan.zones]);
+    if (key === furnitureKey) { return; }
+    furnitureKey = key;
+    if (furniture) { furniture.forEach(disposeMesh); }
+    labels.forEach(disposeMesh); labels = [];
+    const n = Math.max(1, plan.desks.length), dummy = new THREE.Object3D();
+    const lambert = () => new THREE.MeshLambertMaterial({ flatShading: true });
+    const make = (geometry, count) => { const mesh = new THREE.InstancedMesh(geometry, lambert(), count); mesh.count = 0; return mesh; };
+    const tops = make(new THREE.BoxGeometry(1.4, 0.05, 0.7), n), legs = make(new THREE.BoxGeometry(1.3, 0.72, 0.05), n);
+    const monitors = make(new THREE.BoxGeometry(0.5, 0.32, 0.04), n), seats = make(new THREE.BoxGeometry(0.45, 0.06, 0.45), n);
+    const backs = make(new THREE.BoxGeometry(0.45, 0.45, 0.05), n), dividers = make(new THREE.BoxGeometry(0.1, 0.9, 2.6), Math.max(1, plan.zones.length * 2));
+    const put = (mesh, index, x, y, z, tint) => {
+      dummy.position.set(x, y, z); dummy.updateMatrix(); mesh.setMatrixAt(index, dummy.matrix); mesh.setColorAt(index, tint); mesh.count = index + 1;
+    };
+    plan.desks.forEach((desk, i) => {
+      const away = desk.row === 0 ? -1 : 1;       // from the desk toward the chair
+      put(tops, i, desk.x, 0.75, desk.desk, colors.hair.three);
+      put(legs, i, desk.x, 0.36, desk.desk - away * 0.3, colors.hair.three);
+      put(monitors, i, desk.x, 0.94, desk.desk - away * 0.15, desk.lit ? colors.accent.three : colors.line.three);
+      put(seats, i, desk.x, 0.44, desk.seat, colors.line.three);
+      put(backs, i, desk.x, 0.665, desk.seat + away * 0.2, colors.line.three);
+    });
+    solids = WALLS.concat(FIXED);
+    plan.zones.forEach((zone, i) => {
+      const X = zone.cell[0] * 10, Z = 8 + zone.cell[1] * 5;
+      put(dividers, i * 2, X + 1, 0.45, Z + 2.5, colors.hair.three); put(dividers, i * 2 + 1, X + 9, 0.45, Z + 2.5, colors.hair.three);
+      solids.push([X + 1, X + 9, Z + 1.2, Z + 3.8]);
+      floorLabel(zone.name, X + 5, Z + 0.5);
+    });
+    floorLabel(t("office_ceo_go"), DOORS.ceo, 6.9); floorLabel(t("office_room_meeting"), DOORS.meeting, 6.9); floorLabel(t("office_room_break"), DOORS.break, 6.9);
+    furniture = [tops, legs, monitors, seats, backs, dividers];
+    furniture.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) { mesh.instanceColor.needsUpdate = true; } scene.add(mesh); });
+  }
+
+  // The CEO room's screen wall: one picture, redrawn only when what it shows changes.
+  let wallKey = "";
+  function drawWall() {
+    const shown = model.people.filter((p) => !p.invalid).slice(0, 42);
+    const key = JSON.stringify(shown.map((p) => [p.name, p.state, p.late, p.late >= 0 ? lateText(p.late) : ""])) + colors.bg.css;
+    if (!wall) {
+      const made = canvasTexture(2048, 614);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.8), new THREE.MeshBasicMaterial({ map: made.texture }));
+      mesh.position.set(4, 1.5, 0.16);
+      scene.add(mesh); wall = { ...made, mesh };
+    }
+    if (key === wallKey) { return; }
+    wallKey = key;
+    const ctx = wall.ctx, W = 2048 / 7, H = 614 / 6, font = TEXT_FONT();
+    ctx.fillStyle = colors.surface.css; ctx.fillRect(0, 0, 2048, 614);
+    shown.forEach((p, i) => {
+      const x = 2048 - (i % 7 + 1) * W, y = Math.floor(i / 7) * H, late = p.late >= 0, blocked = p.state === "blocked";
+      ctx.fillStyle = late ? colors.late.css : (blocked ? colors["block-bg"].css : colors.surface.css);
+      ctx.fillRect(x + 6, y + 6, W - 12, H - 12);
+      ctx.strokeStyle = colors.hair.css; ctx.lineWidth = 2; ctx.strokeRect(x + 6, y + 6, W - 12, H - 12);
+      ctx.fillStyle = late ? colors.surface.css : (blocked ? colors.block.css : colors.text.css);
+      ctx.textBaseline = "middle"; ctx.font = "700 34px " + font;
+      drawLine(ctx, p.name, x + W - 20, y + 36);
+      ctx.font = "26px " + font;
+      drawLine(ctx, late ? lateText(p.late) : stateWord(p), x + W - 20, y + 72);
+    });
+    wall.texture.needsUpdate = true;
+  }
+
+  // ---- figures (spec section 4) ----
+  // Clothes: a department is a top colour plus an emblem shape on the chest (never colour alone);
+  // a manager wears a dark open jacket with lapels over the department-coloured shirt.
+  const EMBLEMS = [
+    () => [new THREE.CircleGeometry(0.045, 12)],                                         // disc
+    () => [new THREE.PlaneGeometry(0.08, 0.08)],                                         // square
+    () => [new THREE.CircleGeometry(0.055, 3)],                                          // triangle
+    () => [new THREE.CircleGeometry(0.055, 4)],                                          // diamond
+    () => [new THREE.PlaneGeometry(0.12, 0.035)],                                        // bar across
+    () => [new THREE.PlaneGeometry(0.035, 0.12)],                                        // bar down
+    () => [new THREE.PlaneGeometry(0.11, 0.03), new THREE.PlaneGeometry(0.03, 0.11)],    // cross
+    () => [new THREE.CircleGeometry(0.025, 8).translate(-0.035, 0, 0), new THREE.CircleGeometry(0.025, 8).translate(0.035, 0, 0)],   // two dots
+    () => [new THREE.RingGeometry(0.028, 0.05, 12)],                                     // ring
+  ];
+  function buildGeometries() {
+    if (geometries) { [...geometries.bodies.values(), ...geometries.arms.values(), geometries.leg, geometries.sitting].forEach((g) => g.dispose()); }
+    const skin = colors.muted.three;
+    const limb = (radius, length, tint) => merged([[new THREE.CylinderGeometry(radius, radius, length, 8).translate(0, -length / 2, 0), tint]]);
+    const thigh = (x) => new THREE.CylinderGeometry(0.07, 0.07, 0.42, 8).rotateX(Math.PI / 2).translate(x, 0.5, 0.21);
+    const shin = (x) => new THREE.CylinderGeometry(0.07, 0.07, 0.45, 8).translate(x, 0.275, 0.42);
+    geometries = {
+      bodies: new Map(), arms: new Map(), limb, leg: limb(0.07, 0.8, skin),
+      sitting: merged([[thigh(0.085), skin], [thigh(-0.085), skin], [shin(0.085), skin], [shin(-0.085), skin]]),
+    };
+    if (figureMaterial) { figureMaterial.dispose(); }
+    figureMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  }
+  function bodyGeometry(hair, look) {
+    const key = [hair, look.dept, look.manager].join("/");
+    if (geometries.bodies.has(key)) { return geometries.bodies.get(key); }
+    const skin = colors.muted.three, dark = colors.text.three, top = colors["dept-" + look.dept].three, jacket = colors.jacket.three;
+    const cap = () => new THREE.SphereGeometry(0.15, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2);
+    const hairs = [
+      [cap().translate(0, 1.52, 0)],                                                                  // short
+      [cap().translate(0, 1.52, 0), new THREE.BoxGeometry(0.26, 0.2, 0.06).translate(0, 1.45, -0.13)],   // with a back
+      [cap().rotateZ(0.3).translate(0, 1.52, 0)],                                                     // with a side part
+      [],                                                                                             // none
+    ][hair];
+    const pieces = [
+      [new THREE.CylinderGeometry(0.17, 0.17, 0.55, 8).rotateY(Math.PI / 8).translate(0, 1.075, 0), top],   // a flat face to the front
+      [new THREE.IcosahedronGeometry(0.14, 1).translate(0, 1.52, 0), skin],
+      [new THREE.BoxGeometry(0.03, 0.03, 0.03).translate(0.05, 1.54, 0.135), dark],
+      [new THREE.BoxGeometry(0.03, 0.03, 0.03).translate(-0.05, 1.54, 0.135), dark],
+      ...hairs.map((piece) => [piece, dark]),
+      ...EMBLEMS[look.dept]().map((piece) => [piece.translate(0, 1.17, 0.1605), colors.emblem.three]),
+    ];
+    if (look.manager) {
+      const gap = 70 * Math.PI / 180;       // the jacket is open at the front, so the shirt and its emblem show
+      pieces.push([new THREE.CylinderGeometry(0.2, 0.2, 0.58, 10, 1, true, gap / 2, Math.PI * 2 - gap).translate(0, 1.075, 0), jacket]);
+      pieces.push([new THREE.BoxGeometry(0.06, 0.3, 0.03).rotateZ(-0.3).translate(0.105, 1.2, 0.172), jacket]);    // lapels
+      pieces.push([new THREE.BoxGeometry(0.06, 0.3, 0.03).rotateZ(0.3).translate(-0.105, 1.2, 0.172), jacket]);
+      pieces.push([new THREE.BoxGeometry(0.44, 0.04, 0.3).translate(0, 1.355, -0.01), jacket]);                   // square shoulders
+    }
+    const made = merged(pieces);
+    geometries.bodies.set(key, made);
+    return made;
+  }
+  function armGeometry(look) {
+    const key = look.manager ? "jacket" : "dept-" + look.dept;
+    if (!geometries.arms.has(key)) { geometries.arms.set(key, geometries.limb(look.manager ? 0.058 : 0.05, 0.5, colors[key].three)); }
+    return geometries.arms.get(key);
+  }
+
+  function makeFigure(p, place, at) {
+    const group = new THREE.Group(), part = (geometry) => new THREE.Mesh(geometry, figureMaterial);
+    const upper = new THREE.Group(), look = plan.look[p.id] || { dept: 0, manager: false };
+    const bodyMesh = part(bodyGeometry(p.spot % 4, look));
+    const armL = part(armGeometry(look)), armR = part(armGeometry(look)), legL = part(geometries.leg), legR = part(geometries.leg), sitting = part(geometries.sitting);
+    armL.position.set(0.23, 1.33, 0); armR.position.set(-0.23, 1.33, 0);
+    legL.position.set(0.085, 0.8, 0); legR.position.set(-0.085, 0.8, 0);
+    upper.add(bodyMesh, armL, armR); group.add(upper, legL, legR, sitting);
+    scene.add(group);
+    const figure = {
+      id: p.id, group, upper, bodyMesh, armL, armR, legL, legR, sitting, place, target: place, look: JSON.stringify([p.spot % 4, look]),
+      x: at ? at.x : place.x, z: at ? at.z : place.z, yaw: place.face, sit: !at && place.sit ? 1 : 0,
+      phase: "still", path: [], corner: null, clock: 0, walked: 0, leaving: false, bubble: null, strip: null, text: "", stripText: "",
+    };
+    if (at) { figure.yaw = NORTH; figure.corner = { x: at.x, z: at.z, anchor: { x: 15, z: 23 } }; }
+    pose(figure);
+    return figure;
+  }
+  function dress(figure, p) {       // the rank or department changed: new clothes, same figure
+    const look = plan.look[p.id] || { dept: 0, manager: false }, key = JSON.stringify([p.spot % 4, look]);
+    if (figure.look === key) { return; }
+    figure.look = key; figure.bodyMesh.geometry = bodyGeometry(p.spot % 4, look);
+    figure.armL.geometry = figure.armR.geometry = armGeometry(look);
+  }
+  function removeFigure(figure) {
+    scene.remove(figure.group);
+    [figure.bubble, figure.strip].forEach((sprite) => { if (sprite) { scene.remove(sprite.sprite); sprite.texture.dispose(); sprite.sprite.material.dispose(); } });
+    figures.delete(figure.id);
+  }
+  function pose(figure) {
+    const s = figure.sit, walking = figure.phase === "walk";
+    const swing = walking ? Math.sin(figure.walked / 0.8 * Math.PI * 2) : 0;
+    figure.group.position.set(figure.x, walking ? Math.abs(swing) * 0.02 : 0, figure.z);
+    figure.group.rotation.y = figure.yaw;
+    figure.upper.position.y = -0.33 * s;
+    const forward = -s * Math.PI / 3;
+    figure.armL.rotation.x = forward + swing * 25 * Math.PI / 180; figure.armR.rotation.x = forward - swing * 25 * Math.PI / 180;
+    figure.legL.rotation.x = -swing * 30 * Math.PI / 180; figure.legR.rotation.x = swing * 30 * Math.PI / 180;
+    figure.legL.visible = figure.legR.visible = s < 0.5; figure.sitting.visible = s >= 0.5;   // swapped at the midpoint
+  }
+  function snap(figure) {
+    const place = figure.target;
+    if (figure.leaving) { removeFigure(figure); return; }
+    figure.place = place; figure.x = place.x; figure.z = place.z; figure.yaw = place.face; figure.sit = place.sit ? 1 : 0;
+    figure.phase = "still"; figure.path = []; figure.corner = null; figure.clock = 0;
+    pose(figure);
+  }
+  const samePlace = (a, b) => a.kind === b.kind && Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.z - b.z) < 1e-6;
+  function send(figure, place, leaving) {
+    if (!leaving && samePlace(figure.target, place) && !figure.leaving) { figure.target = place; return; }
+    figure.target = place; figure.leaving = Boolean(leaving);
+    if (reducedMotion.matches) { snap(figure); return; }
+    if (figure.phase === "still") { depart(figure); }       // otherwise it finishes its phase or segment first
+    invalidate();
+  }
+  function depart(figure) {
+    figure.clock = 0; figure.walkClock = 0;
+    if (figure.sit > 0) { figure.phase = "up"; return; }
+    const from = figure.corner || { x: figure.x, z: figure.z, anchor: figure.place.anchor };
+    const start = { anchor: from.anchor };
+    const goal = figure.leaving ? { anchor: { x: 15, z: 23 }, via: EXIT, x: EXIT.x, z: EXIT.z, sit: false } : figure.target;
+    figure.path = route(start, goal).filter((point, index) => index > 0 || Math.hypot(point.x - figure.x, point.z - figure.z) > 1e-3);
+    if (figure.place && (figure.place.kind === "meeting" || figure.place.kind === "break") && !figure.corner) {
+      figure.path.unshift({ x: figure.place.via.x, z: figure.place.via.z, anchor: figure.place.anchor });
+    }
+    figure.goal = goal; figure.phase = "walk";
+  }
+  function stepFigure(figure, dt) {
+    if (figure.phase === "still") { return false; }
+    figure.clock += dt;
+    if (figure.phase === "up") {
+      const k = Math.min(1, figure.clock / 0.4), place = figure.place;
+      figure.sit = 1 - k; figure.z = place.z + (place.via.z - place.z) * k; figure.x = place.x;
+      if (k >= 1) { figure.corner = { x: place.via.x, z: place.via.z, anchor: place.anchor }; depart(figure); }
+    } else if (figure.phase === "walk") {
+      figure.walkClock = (figure.walkClock || 0) + dt; figure.walked += dt;
+      if (figure.walkClock > 45) { snap(figure); return false; }
+      let left = 1.8 * dt;
+      while (left > 0 && figure.path.length) {
+        const next = figure.path[0], dx = next.x - figure.x, dz = next.z - figure.z, distance = Math.hypot(dx, dz);
+        if (distance > 1e-6) {
+          const want = Math.atan2(dx, dz);
+          const diff = ((want - figure.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+          figure.yaw += diff * Math.min(1, dt / 0.15);          // turns to face its way within about 0.15 s
+        }
+        if (distance <= left) {
+          figure.x = next.x; figure.z = next.z; left -= distance; figure.corner = figure.path.shift();
+          // new data arrived while walking: finish this segment, then take a new route from this corner
+          if (figure.path.length && figure.goal !== (figure.leaving ? figure.goal : figure.target)) { depart(figure); }
+        } else { figure.x += dx / distance * left; figure.z += dz / distance * left; left = 0; }
+      }
+      if (!figure.path.length) {
+        if (figure.leaving) { removeFigure(figure); return false; }
+        if (figure.goal !== figure.target) { depart(figure); pose(figure); return true; }
+        figure.place = figure.target; figure.clock = 0;
+        figure.phase = figure.place.sit ? "down" : "turn";
+      }
+    } else if (figure.phase === "down") {
+      const k = Math.min(1, figure.clock / 0.4), place = figure.place;
+      figure.yaw = place.face; figure.sit = k; figure.z = place.via.z + (place.z - place.via.z) * k; figure.x = place.x;
+      if (k >= 1) { arrive(figure); }
+    } else if (figure.phase === "turn") {
+      const k = Math.min(1, figure.clock / 0.15);
+      const diff = ((figure.place.face - figure.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      figure.yaw += diff * k;
+      if (k >= 1) { arrive(figure); }
+    }
+    pose(figure);
+    return figures.has(figure.id) && figure.phase !== "still";
+  }
+  function arrive(figure) {
+    figure.phase = "still"; figure.corner = null; figure.yaw = figure.place.face; figure.sit = figure.place.sit ? 1 : 0;
+    if (!samePlace(figure.place, figure.target) || figure.leaving) { depart(figure); }
+  }
+
+  // ---- bubbles ----
+  function wrap(ctx, text, width) {
+    const words = text.split(/\s+/).filter(Boolean), lines = [];
+    let line = "";
+    for (const word of words) {
+      const tryLine = line ? line + " " + word : word;
+      if (ctx.measureText(tryLine).width <= width || !line) { line = tryLine; continue; }
+      lines.push(line); line = word;
+      if (lines.length === 2) { break; }
+    }
+    if (lines.length < 2 && line) { lines.push(line); line = ""; }
+    const cut = lines.length === 2 && (line || words.join(" ").length > lines.join(" ").length);
+    if (cut) {
+      let last = lines[1];
+      while (last && ctx.measureText(last + "…").width > width) { last = last.slice(0, -1); }
+      lines[1] = last.trimEnd() + "…";
+    }
+    return lines.slice(0, 2);
+  }
+  function bubbleText(p) {
+    const late = p.late >= 0, blocked = p.state === "blocked";
+    const strip = late ? lateText(p.late) : (blocked ? t("state_blocked") : "");
+    const second = (late && blocked) ? t("state_blocked") : (p.doing || stateWord(p));
+    return { name: p.name, second, strip, late };
+  }
+  function drawBubble(figure, p, highlighted) {
+    const text = bubbleText(p), key = JSON.stringify([text, highlighted, colors.bg.css]);
+    if (!figure.bubble) {
+      const made = canvasTexture(512, 192);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: made.texture, transparent: true, depthWrite: false }));
+      sprite.center.set(0.5, 0); sprite.scale.set(2, 0.75, 1); sprite.renderOrder = 2;
+      scene.add(sprite); figure.bubble = { ...made, sprite };
+    }
+    if (figure.text === key) { return; }
+    figure.text = key;
+    const ctx = figure.bubble.ctx, font = TEXT_FONT(), line = highlighted ? 8 : 2, top = text.strip ? 44 : 0;
+    ctx.clearRect(0, 0, 512, 192);
+    ctx.beginPath(); ctx.roundRect(line / 2 + 1, line / 2 + 1, 510 - line, 190 - line, 16);
+    ctx.fillStyle = colors.surface.css; ctx.fill();
+    ctx.save(); ctx.clip();
+    if (text.strip) {
+      ctx.fillStyle = text.late ? colors.late.css : colors["block-bg"].css; ctx.fillRect(0, 0, 512, 46);
+      ctx.fillStyle = text.late ? colors.surface.css : colors.block.css; ctx.font = "700 28px " + font; ctx.textBaseline = "middle";
+      drawLine(ctx, text.strip, 490, 24);
+    }
+    ctx.restore();
+    ctx.lineWidth = line; ctx.strokeStyle = highlighted ? colors.accent.css : colors.line.css; ctx.stroke();
+    ctx.fillStyle = colors.text.css; ctx.textBaseline = "middle";
+    ctx.font = "600 36px " + font; drawLine(ctx, text.name, 490, top + (text.strip ? 30 : 38));
+    ctx.font = "28px " + font;
+    const lines = text.strip ? wrap(ctx, text.second, 468).slice(0, 2) : wrap(ctx, text.second, 468);
+    lines.forEach((piece, i) => drawLine(ctx, piece, 490, top + (text.strip ? 70 : 88) + i * (text.strip ? 34 : 40)));
+    figure.bubble.texture.needsUpdate = true;
+  }
+  function drawStrip(figure, p) {
+    const text = bubbleText(p), key = text.strip + colors.bg.css;
+    if (!figure.strip) {
+      const made = canvasTexture(512, 52);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: made.texture, depthWrite: false }));
+      sprite.center.set(0.5, 0); sprite.scale.set(2, 0.2, 1); sprite.renderOrder = 2;
+      scene.add(sprite); figure.strip = { ...made, sprite };
+    }
+    if (figure.stripText === key) { return; }
+    figure.stripText = key;
+    const ctx = figure.strip.ctx;
+    ctx.fillStyle = text.late ? colors.late.css : colors["block-bg"].css; ctx.fillRect(0, 0, 512, 52);
+    ctx.fillStyle = text.late ? colors.surface.css : colors.block.css; ctx.font = "700 34px " + TEXT_FONT(); ctx.textBaseline = "middle";
+    drawLine(ctx, text.strip, 496, 28);
+    figure.strip.texture.needsUpdate = true;
+  }
+  function placeBubbles() {
+    const all = [...figures.values()].map((figure) => ({ figure, distance: Math.hypot(figure.x - visitor.x, figure.z - visitor.z) }));
+    const near = all.filter((item) => item.distance >= 1.2 && item.distance <= 16).sort((a, b) => a.distance - b.distance).slice(0, 12);
+    focusId = keyboardFocus ? facing() : null;
+    all.forEach((item) => {
+      const figure = item.figure, p = person(figure.id), height = 1.85 - 0.3 * figure.sit;
+      const full = Boolean(p) && p.state !== "off" && near.includes(item), trouble = Boolean(p) && (p.late >= 0 || p.state === "blocked");
+      if (full) {
+        drawBubble(figure, p, figure.id === focusId); figure.bubble.sprite.position.set(figure.x, height, figure.z);
+        // close up, a bubble is drawn smaller so it never spills past the sides of a narrow screen
+        const fits = Math.min(1, Math.max(0.3, item.distance * viewWidth * 0.82 / 2));
+        figure.bubble.sprite.scale.set(2 * fits, 0.75 * fits, 1);
+      }
+      if (figure.bubble) { figure.bubble.sprite.visible = full; }
+      const far = trouble && !full && item.distance > 16;
+      if (far) { drawStrip(figure, p); figure.strip.sprite.position.set(figure.x, height, figure.z); }
+      if (figure.strip) { figure.strip.sprite.visible = far; }
+      figure.bubbleShown = full; figure.stripShown = far;
+    });
+  }
+
+  // ---- the visitor (spec section 5) ----
+  function blocked(x, z) {
+    return solids.some(([x0, x1, z0, z1]) => x > x0 - 0.3 && x < x1 + 0.3 && z > z0 - 0.3 && z < z1 + 0.3);
+  }
+  function moveVisitor(dx, dz) {
+    const nx = Math.min(29.7, Math.max(0.3, visitor.x + dx));
+    if (!blocked(nx, visitor.z)) { visitor.x = nx; }
+    const nz = Math.min(23.7, Math.max(0.3, visitor.z + dz));
+    if (!blocked(visitor.x, nz)) { visitor.z = nz; }
+  }
+  // A jump sets the position directly; it is not a step and collision does not touch it.
+  function jump(to, done) {
+    walkTo = null;
+    if (reducedMotion.matches) { Object.assign(visitor, to); glide = null; if (done) { done(); } invalidate(); return; }
+    glide = { from: { ...visitor }, to, clock: 0, done }; invalidate();
+  }
+  function facing() {       // the figure closest to the centre of the view, within 6 m and 15 degrees
+    let best = null, bestAngle = 15 * Math.PI / 180;
+    figures.forEach((figure) => {
+      const dx = figure.x - visitor.x, dz = figure.z - visitor.z, distance = Math.hypot(dx, dz);
+      if (distance > 6 || distance < 0.2) { return; }
+      const bearing = Math.atan2(-dx, -dz);
+      const angle = Math.abs(((bearing - visitor.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      if (angle < bestAngle) { bestAngle = angle; best = figure.id; }
+    });
+    return best;
+  }
+  function updateCamera() {
+    camera.position.set(visitor.x, 1.6, visitor.z);
+    camera.rotation.set(visitor.pitch, visitor.yaw, 0);
+  }
+  function toScreen(x, y, z) {
+    const v = new THREE.Vector3(x, y, z).project(camera), box = canvas.getBoundingClientRect();
+    return { x: box.left + (v.x + 1) / 2 * box.width, y: box.top + (1 - v.y) / 2 * box.height, behind: v.z > 1 };
+  }
+  function figureAt(clientX, clientY) {       // figure (its box or its bubble) under a tap, nearest first, within 14 m
+    const box = canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2((clientX - box.left) / box.width * 2 - 1, -((clientY - box.top) / box.height * 2 - 1));
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, camera);
+    let best = null, bestDistance = 14;
+    figures.forEach((figure) => {
+      const distance = Math.hypot(figure.x - visitor.x, figure.z - visitor.z);
+      if (distance > bestDistance) { return; }
+      const hit = ray.ray.intersectsBox(new THREE.Box3(new THREE.Vector3(figure.x - 0.4, 0, figure.z - 0.4), new THREE.Vector3(figure.x + 0.4, 1.9, figure.z + 0.4)));
+      let onBubble = false;
+      if (figure.bubbleShown) {
+        const base = 1.85 - 0.3 * figure.sit, centre = toScreen(figure.x, base + 0.375, figure.z);
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+        const edge = toScreen(figure.x + right.x, base + 0.375, figure.z + right.z), topEdge = toScreen(figure.x, base + 0.75, figure.z);
+        onBubble = !centre.behind && Math.abs(clientX - centre.x) <= Math.abs(edge.x - centre.x) && Math.abs(clientY - centre.y) <= Math.abs(topEdge.y - centre.y);
+      }
+      if (hit || onBubble) { best = figure.id; bestDistance = distance; }
+    });
+    return { id: best, ray: ray.ray };
+  }
+  function tap(clientX, clientY) {
+    const found = figureAt(clientX, clientY);
+    if (found.id) { openCard(found.id, canvas); return; }
+    if (stick.on) { return; }       // with the joystick chosen, a tap on the floor does not walk
+    const point = found.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+    if (!point) { return; }
+    walkTo = { x: Math.min(29.7, Math.max(0.3, point.x)), z: Math.min(23.7, Math.max(0.3, point.z)), stuck: 0 };
+    if (reducedMotion.matches) {      // an instant cut, to the nearest free point on the way
+      for (let i = 0; i < 400 && walkTo; i++) { walkStep(0.05); }
+      walkTo = null;
+    }
+    invalidate();
+  }
+  function walkStep(dt) {
+    const dx = walkTo.x - visitor.x, dz = walkTo.z - visitor.z, distance = Math.hypot(dx, dz), step = Math.min(distance, 3 * dt);
+    if (distance < 0.05) { walkTo = null; return; }
+    const before = { x: visitor.x, z: visitor.z };
+    moveVisitor(dx / distance * step, dz / distance * step);
+    walkTo.stuck = Math.hypot(visitor.x - before.x, visitor.z - before.z) < step * 0.2 ? walkTo.stuck + dt : 0;
+    if (walkTo.stuck > 1) { walkTo = null; }
+  }
+  let pointer = null;
+  canvas.addEventListener("pointerdown", (event) => {
+    keyboardFocus = false;
+    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, dragged: false, touch: event.pointerType !== "mouse" };
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!pointer || event.pointerId !== pointer.id) { return; }
+    if (!pointer.dragged && Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 8) { pointer.dragged = true; }
+    if (pointer.dragged) {
+      // a finger drags the scene with it; a mouse turns the view toward the drag
+      const way = pointer.touch ? 1 : -1;
+      visitor.yaw += way * (event.clientX - pointer.lastX) * 0.25 * Math.PI / 180;
+      visitor.pitch = Math.min(20 * Math.PI / 180, Math.max(-35 * Math.PI / 180, visitor.pitch + way * (event.clientY - pointer.lastY) * 0.2 * Math.PI / 180));
+      invalidate();
+    }
+    pointer.lastX = event.clientX; pointer.lastY = event.clientY;
+  });
+  const endPointer = (event) => {
+    if (!pointer || event.pointerId !== pointer.id) { return; }
+    const wasTap = !pointer.dragged && event.type === "pointerup";
+    pointer = null;
+    if (wasTap) { try { tap(event.clientX, event.clientY); } catch (error) { scriptFault("a tap failed", error); } }
+  };
+  canvas.addEventListener("pointerup", endPointer); canvas.addEventListener("pointercancel", endPointer);
+  const MOVE_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD"];
+  canvas.addEventListener("keydown", (event) => {
+    keyboardFocus = true;
+    if (MOVE_KEYS.includes(event.code)) { keys.add(event.code); walkTo = null; event.preventDefault(); invalidate(); }
+    if (event.code === "Enter" || event.code === "Space") {
+      event.preventDefault();
+      const id = facing();
+      if (id) { openCard(id, canvas); }
+    }
+    invalidate();
+  });
+  canvas.addEventListener("keyup", (event) => { keys.delete(event.code); });
+  canvas.addEventListener("blur", () => { keys.clear(); keyboardFocus = false; invalidate(); });
+
+  // ---- frames: drawn only when something changes ----
+  function invalidate() { if (!frame && !document.hidden) { frame = window.requestAnimationFrame(draw); } }
+  function resize() {
+    const width = canvas.clientWidth || window.innerWidth, height = canvas.clientHeight || window.innerHeight;
+    renderer.setPixelRatio(pixelRatio); renderer.setSize(width, height, false);
+    camera.aspect = width / height; camera.fov = height > width ? 75 : 60; camera.updateProjectionMatrix();
+    viewWidth = 2 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect;       // how wide the view is, per metre of distance
+  }
+  function step(dt) {
+    let moving = false;
+    if (glide) {
+      glide.clock += dt;
+      const k = Math.min(1, glide.clock / 0.6), a = glide.from, b = glide.to;
+      const turn = ((b.yaw - a.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      visitor.x = a.x + (b.x - a.x) * k; visitor.z = a.z + (b.z - a.z) * k; visitor.yaw = a.yaw + turn * k; visitor.pitch = a.pitch + (b.pitch - a.pitch) * k;
+      if (k >= 1) { const done = glide.done; glide = null; if (done) { done(); } }
+      moving = true;
+    } else {
+      const ahead = (keys.has("ArrowUp") || keys.has("KeyW") ? 1 : 0) - (keys.has("ArrowDown") || keys.has("KeyS") ? 1 : 0) - (stick.on ? stick.y : 0);
+      const side = (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0) + (stick.on ? stick.x : 0);
+      const turn = (keys.has("ArrowLeft") ? 1 : 0) - (keys.has("ArrowRight") ? 1 : 0);
+      if (turn) { visitor.yaw += turn * Math.PI / 2 * dt; moving = true; }
+      if (ahead || side) {
+        const sin = Math.sin(visitor.yaw), cos = Math.cos(visitor.yaw);
+        moveVisitor((-sin * ahead + cos * side) * 3 * dt, (-cos * ahead - sin * side) * 3 * dt); moving = true;
+      }
+      if (walkTo) { walkStep(dt); moving = moving || Boolean(walkTo); }
+      if (stick.on && (stick.x || stick.y)) { moving = true; }
+    }
+    figures.forEach((figure) => { if (stepFigure(figure, dt)) { moving = true; } });
+    return moving;
+  }
+  function draw(time) {
+    frame = 0;
+    try {
+      const dt = Math.min(0.1, lastTime ? (time - lastTime) / 1000 : 0.016);
+      lastTime = time;
+      const started = performance.now();
+      const moving = step(dt);
+      updateCamera(); placeBubbles();
+      setText(ceoButton, inCeoRoom() ? t("office_ceo_back") : t("office_ceo_go"));
+      renderer.render(scene, camera);
+      lastInfo = { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, ms: performance.now() - started };
+      if (firstFrame) { firstFrame = false; show($("#skeleton"), false); show(canvas, true); resize(); renderer.render(scene, camera); }
+      if (moving) {
+        slowFrames.push(dt * 1000);
+        if (slowFrames.length >= 60) {
+          const average = slowFrames.reduce((a, b) => a + b, 0) / slowFrames.length; slowFrames = [];
+          if (average > 33 && pixelRatio > 1) { pixelRatio = pixelRatio > 1.5 ? 1.5 : 1; resize(); }
+        }
+        invalidate();
+      } else { lastTime = 0; }
+    } catch (error) { scriptFault("a frame failed", error); }
+  }
+  const inCeoRoom = () => visitor.x < 7.9 && visitor.z < 5.9;
+
+  // ---- keeping the scene in step with the data ----
+  function sync() {
+    buildFurniture(); drawWall();
+    const wanted = plan.places;
+    figures.forEach((figure) => {
+      if (!wanted[figure.id]) { if (firstSync || document.hidden) { removeFigure(figure); } else { send(figure, figure.target, true); } }
+    });
+    model.people.forEach((p) => {
+      const place = wanted[p.id];
+      if (!place) { return; }
+      const figure = figures.get(p.id);
+      if (!figure) {
+        // on the first load everybody is already in place; later, a newcomer walks in from the door
+        const walksIn = !firstSync && !reducedMotion.matches && !document.hidden;
+        const made = makeFigure(p, place, walksIn ? EXIT : null);
+        figures.set(p.id, made);
+        if (walksIn) { made.place = { ...place, kind: "door", sit: false, anchor: { x: 15, z: 23 }, via: EXIT }; made.target = made.place; send(made, place, false); }
+      } else { dress(figure, p); send(figure, place, false); }
+    });
+    firstSync = false;
+    invalidate();
+  }
+  let firstSync = true;
+  function settle() { figures.forEach((figure) => { if (figure.phase !== "still" || figure.leaving) { snap(figure); } }); invalidate(); }
+  function recolor() { readColors(); buildStatics(); furnitureKey = ""; wallKey = ""; buildGeometries(); [...figures.values()].forEach(removeFigure); firstSync = true; sync(); }
+
+  readColors(); buildStatics(); buildGeometries(); resize(); updateCamera();
+  window.addEventListener("resize", () => { resize(); invalidate(); });
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { try { recolor(); } catch (error) { scriptFault("the colours could not be changed", error); } });
+  let lostTimer = null;
+  canvas.addEventListener("webglcontextlost", (event) => { event.preventDefault(); lostTimer = window.setTimeout(() => no3d("the 3D context was lost and did not come back"), 3000); });
+  canvas.addEventListener("webglcontextrestored", () => { window.clearTimeout(lostTimer); recolor(); });
+
+  const api = {
+    sync, settle, inCeoRoom, wake: invalidate, stop() { walkTo = null; },
+    goToCeoRoom() {
+      if (!inCeoRoom()) { remembered = { ...visitor }; }
+      // When the panel is a bottom sheet it covers the lower part of the view, so the visitor looks
+      // down enough for the screen wall to sit in the part that stays visible above it.
+      const bottomSheet = window.innerWidth < 900 && window.innerHeight >= 460;
+      jump({ ...CEO_SPOT, pitch: (bottomSheet ? -24 : 4) * Math.PI / 180 });
+    },
+    leaveCeoRoom() { jump(remembered || { ...START }); remembered = null; },
+    visit(id) {
+      const place = plan.places[id];
+      if (!place) { return; }
+      const x = Math.min(29.7, Math.max(0.3, place.x + Math.sin(place.face) * 2.5)), z = Math.min(23.7, Math.max(0.3, place.z + Math.cos(place.face) * 2.5));
+      jump({ x, z, yaw: Math.atan2(x - place.x, z - place.z), pitch: -10 * Math.PI / 180 });
+    },
+  };
+  // For page tests only (spec section 8): where everyone is, without looking at pixels. It changes nothing.
+  window.__office = {
+    figures: () => [...figures.values()].map((f) => ({ id: f.id, look: JSON.parse(f.look)[1], place: f.leaving ? "leaving" : f.target.kind, at: f.place.kind, x: f.x, z: f.z, phase: f.phase,
+      sitting: f.sit >= 0.5, bubble: Boolean(f.bubbleShown), strip: Boolean(f.stripShown), text: person(f.id) ? bubbleText(person(f.id)) : null })),
+    visitor: () => ({ ...visitor, inCeoRoom: inCeoRoom() }),
+    stats: () => ({ ...lastInfo, pixelRatio, mode: stick.on ? "stick" : "tap", walking: Boolean(walkTo), figures: figures.size, desks: plan.desks.length, zones: plan.zones.map((zone) => zone.name), notShown: plan.notShown, drawing: Boolean(frame) }),
+    screen: (id) => { const f = figures.get(id); updateCamera(); camera.updateMatrixWorld(); return f ? toScreen(f.x, f.sit >= 0.5 ? 0.9 : 1.0, f.z) : null; },
+    floor: (x, z) => { updateCamera(); camera.updateMatrixWorld(); return toScreen(x, 0, z); },
+    focused: () => focusId,
+    pixels() {       // draws one frame and reads it back: how many different colours are on the canvas
+      updateCamera(); renderer.render(scene, camera);
+      const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, data = new Uint8Array(w * h * 4), seen = new Set();
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      for (let i = 0; i < data.length; i += 4 * 97) { seen.add(data[i] << 16 | data[i + 1] << 8 | data[i + 2]); }
+      const at = (px, py) => { const i = (Math.floor(py * (h - 1)) * w + Math.floor(px * (w - 1))) * 4; return [data[i], data[i + 1], data[i + 2]]; };
+      return { colours: seen.size, top: at(0.5, 0.98), bottom: at(0.5, 0.03), width: w, height: h };
+    },
+    frameTime(frames) {       // average time of that many full frames, drawn back to back
+      const started = performance.now();
+      for (let i = 0; i < frames; i++) { step(0.016); updateCamera(); placeBubbles(); renderer.render(scene, camera); }
+      renderer.getContext().finish();
+      return (performance.now() - started) / frames;
+    },
+  };
+  return api;
+}
+
+async function start() {
+  if (!board || !board.features) { no3d("the page data is missing"); return; }
+  render();                      // the sheets and banners work even if the scene never comes up
+  schedule();
+  setMove(stick.on ? "stick" : "tap", false);
+  let THREE;
+  try { THREE = await import("./vendor/three.module.min.js"); } catch (error) { no3d("the 3D library did not load", error); followAddress(); return; }
+  try {
+    const probe = document.createElement("canvas");
+    if (!(window.WebGLRenderingContext && (probe.getContext("webgl2") || probe.getContext("webgl")))) { no3d("WebGL is not available"); followAddress(); return; }
+    world = buildWorld(THREE);
+  } catch (error) {
+    if (/webgl|context/i.test(String(error && error.message))) { no3d("the 3D context could not be created", error); } else { scriptFault("the scene could not be built", error); no3d("the scene could not be built"); }
+    followAddress(); return;
+  }
+  try { world.sync(); } catch (error) { scriptFault("the scene could not be filled", error); }
+  setMove(stick.on ? "stick" : "tap", false);
+  followAddress();
+}
+start();

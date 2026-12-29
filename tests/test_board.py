@@ -24,7 +24,8 @@ def test_good_agent_is_parsed():
     assert result["problems"] == []
     assert result["agents"] == [{
         "id": "developer", "role": "מפתח", "dept": "בנייה", "state": "working", "task": "T-002",
-        "doing": "כותב קוד", "updated": "2026-12-29T06:40:00+02:00", "invalid": False, "faults": [],
+        "doing": "כותב קוד", "updated": "2026-12-29T06:40:00+02:00", "rank": "worker", "tokens": None,
+        "actions": None, "returns": None, "lessons": [], "invalid": False, "faults": [],
     }]
 
 

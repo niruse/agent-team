@@ -15,7 +15,7 @@ from .clock import system_clock
 
 log = logging.getLogger("agent_team.view")
 ZONE = ZoneInfo("Asia/Jerusalem")
-AGENT_ORDER = ("working", "blocked", "idle", "off")
+AGENT_ORDER = ("working", "blocked", "meeting", "idle", "off")
 TASK_ORDER = ("blocked", "doing", "review", "todo")
 QUIET_SECONDS = 30 * 60
 
@@ -119,7 +119,7 @@ def _fault(s: dict, item: dict) -> dict:
 def _agent(s: dict, key: str, a: dict, now: datetime) -> dict:
     updated = _parse(a.get("updated"))
     invalid, state = bool(a.get("invalid")), a.get("state")
-    plain = not invalid and state in ("working", "idle", "off")
+    plain = not invalid and state in ("working", "meeting", "idle", "off")
     quiet = (not invalid and state == "working" and updated is not None
              and (now - updated).total_seconds() > QUIET_SECONDS)
     return {

@@ -261,7 +261,7 @@ def test_demo_banner():
 
 def test_sorting_agents_and_tasks():
     p = page()
-    assert [e["attrs"]["data-id"] for e in p.find("li", cls="agent")] == ["manager", "developer", "tester", "designer"]
+    assert [e["attrs"]["data-id"] for e in p.find("li", cls="agent")] == ["developer", "tester", "manager", "designer"]
     # overdue first, then blocked, doing, review, todo, done
     assert [e["attrs"]["data-id"] for e in p.find("li", cls="task")] == ["T-103", "T-104", "T-102", "T-101"]
 

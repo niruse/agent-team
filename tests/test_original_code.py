@@ -26,7 +26,7 @@ def history_code() -> dict[str, str]:
     out = {}
     for commit in git("rev-list", "--all").split():
         for path in git("ls-tree", "-r", "--name-only", commit, "--", "app").splitlines():
-            if path.endswith((".py", ".js")):
+            if path.endswith((".py", ".js")) and "/vendor/" not in path:
                 out[f"{commit[:7]}:{path}"] = git("show", f"{commit}:{path}")
     return out
 
@@ -60,7 +60,7 @@ def test_no_block_of_code_is_shared_with_the_other_project():
     theirs += [line for path in Path(other).rglob("*.js") if "node_modules" not in path.parts for line in code_lines(path)]
     assert len(theirs) > 500
     shared = {}
-    for path in list((ROOT / "app").rglob("*.py")) + list((ROOT / "app").rglob("*.js")):
+    for path in list((ROOT / "app").rglob("*.py")) + [p for p in (ROOT / "app").rglob("*.js") if "vendor" not in p.parts]:
         blocks = shared_blocks(code_lines(path), theirs)
         if blocks:
             shared[path.name] = blocks[:3]

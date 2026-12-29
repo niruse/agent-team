@@ -24,7 +24,8 @@ from . import strings
 
 log = logging.getLogger("agent_team.board")
 
-STATES = ("idle", "working", "blocked", "off")
+STATES = ("idle", "working", "blocked", "meeting", "off")
+RANKS = ("manager", "worker")
 STATUSES = ("todo", "doing", "review", "done", "blocked")
 AGENT_ORDER = ("manager", "designer", "developer", "tester")  # then any others, by id
 
@@ -34,6 +35,8 @@ MAX_SHORT = 40      # role, dept, owner, reviewer, task id
 MAX_DOING = 200
 MAX_MINUTES = 60 * 24 * 365
 MAX_ITEMS = 500     # per list
+MAX_COUNT = 10 ** 12   # tokens, actions, returns
+MAX_LESSONS, MAX_LESSON = 5, 200
 
 AGENT_ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 TASK_NAME_RE = re.compile(r"^(T-\d{1,6})(?:\s+(.*))?$", re.DOTALL)
@@ -116,6 +119,50 @@ class _Reader:
             return None
         return parsed.isoformat(timespec="seconds")
 
+    def rank(self) -> str:
+        """`manager` or `worker`; missing means worker; anything else is a fault and worker."""
+        value = self.data.get("rank")
+        if value is None:
+            return "worker"
+        if not isinstance(value, str) or value not in RANKS:
+            self.issues.append(("bad_value", "rank"))
+            return "worker"
+        return value
+
+    def count(self, key: str) -> int | None:
+        """A whole number, 0 or more; anything else is a fault and None."""
+        value = self.data.get(key)
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= MAX_COUNT:
+            self.issues.append(("bad_number", key))
+            return None
+        return value
+
+    def texts(self, key: str, most: int, limit: int) -> list[str]:
+        """A short list of short texts. A value that is not a list is a fault and []; an entry that is
+        not a text is dropped, a long one is shortened, extra ones are cut, and each of those is a fault."""
+        value = self.data.get(key)
+        if value is None:
+            return []
+        if not isinstance(value, list):
+            self.issues.append(("bad_type", key))
+            return []
+        out, fault = [], len(value) > most
+        for entry in value[:most]:
+            if not isinstance(entry, str):
+                fault = True
+                continue
+            fault = fault or bool(SURROGATE_RE.search(entry))
+            text = clean(entry)
+            if len(text) > limit:
+                fault, text = True, text[:limit]
+            if text:
+                out.append(text)
+        if fault:
+            self.issues.append(("bad_value", key))
+        return out
+
     def minutes(self, key: str) -> int | None:
         value = self.data.get(key)
         if value is None:
@@ -157,6 +204,11 @@ def _agent(file: dict) -> tuple[dict, list[tuple[str, str]]]:
         "task": r.text("task", MAX_SHORT),
         "doing": r.text("doing", MAX_DOING),
         "updated": r.date("updated"),
+        "rank": r.rank(),
+        "tokens": r.count("tokens"),
+        "actions": r.count("actions"),
+        "returns": r.count("returns"),
+        "lessons": r.texts("lessons", MAX_LESSONS, MAX_LESSON),
     }
     return agent, r.issues
 
@@ -197,7 +249,7 @@ def problem(kind: str, item_id: str, code: str, field: str = "") -> dict:
 RECORD_FIELDS = ("description", "name")  # a fault here means the record itself cannot be read
 
 
-AGENT_FIELDS = ("role", "dept", "state", "task", "doing", "updated")
+AGENT_FIELDS = ("role", "dept", "state", "task", "doing", "updated", "tokens", "actions", "returns")
 TASK_FIELDS = ("status", "owner", "reviewer", "estimate_min", "deadline", "started", "finished",
                "actual_min", "doing", "updated")
 
@@ -209,7 +261,7 @@ def _blank(kind: str, file: object) -> dict:
     except Exception:
         name = ""
     if kind == "agent":
-        return {"id": name, **dict.fromkeys(AGENT_FIELDS)}
+        return {"id": name, **dict.fromkeys(AGENT_FIELDS), "rank": "worker", "lessons": []}
     return {"id": name, "title": "", **dict.fromkeys(TASK_FIELDS), "overdue": False, "late_min": 0}
 
 

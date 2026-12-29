@@ -1,0 +1,54 @@
+# Runbook: how a manager session runs the team
+
+The manager is the main session. It starts the other agents, each as its own session, and they
+report through the board.
+
+## Steps
+
+1. **Read the rules and the board.** `rules.md`, `board-format.md`, every agent file and every open
+   card. Read the lessons below.
+2. **Write the task as cards.** One card per piece of work, each with an owner, a reviewer who is
+   not the owner, an estimate and a deadline. A card without an estimate and a deadline does not
+   start. Put a fix round into every deadline.
+3. **Brief each agent.** The brief names its card, tells it to read `rules.md` and its role file,
+   and says exactly how to report to the board (which two files it may write, and when). It also
+   lists what the agent must not touch.
+4. **Record the numbers when each agent finishes.** Write its `tokens`, `actions` and `returns` to
+   its agent file, and its `lessons`.
+5. **Send the work to an independent reviewer.** The reviewer did not write the work and did not see
+   it being made. Give it the result and the rules, not the builder's reasoning.
+6. **Run fix rounds until the reviewer passes it.** Returned work goes back to its owner with what
+   failed. The reviewer checks again. The manager does not overrule the reviewer.
+7. **Stop for the operator** before a deploy to production (unless the project is on the permit
+   list), a push to the public repository, a deletion or any spending.
+8. **Report at the end:** what was done, what was not checked, and what is still open. Say plainly
+   what was not run.
+
+## Lessons from the first project
+
+- **Automated tests must never depend on the real time of day.** Read the clock in one place and
+  inject it; run the suite with the clock faked to another moment to prove it.
+- **One bad record must never take the whole page down.** List it, mark it, report it, and show the
+  rest.
+- **A faulty field must never hide that a task is late.** Drop the faulty field, keep everything
+  else, and still show the task as late.
+- **Write code from scratch.** Never copy from another project. History is public too: what was
+  committed once stays visible after it is deleted.
+- **A review report is itself published.** It must not describe weaknesses of other systems.
+- **Documentation screenshots go stale.** Retake them when wording changes.
+- **Add a fix round to the deadline up front.** Review usually finds something.
+- **A reviewer's "pass with conditions" is carried out exactly**, with nothing else changed.
+
+## External components being considered
+
+None of these is installed yet. Each must pass rule 9 first (source and maintainers, known
+vulnerabilities, install-time scripts, look-alike names, version locked).
+
+| Name | What it is | Where it would be used | Condition |
+|---|---|---|---|
+| ECC, "Everything Claude Code" | A collection of agents, skills and hooks. MIT licence. | Ready role definitions, and hooks that enforce the rules. | Every hook is read before it is enabled. The whole pack is not installed. |
+| Strix | Autonomous penetration-testing agents. | The penetration tester's tool. | Only on the team's own systems. |
+| Impeccable | A design skill with a deterministic detector of AI-looking patterns. | The designer and the tester. | The free part only. Its mode that writes to code is not used. |
+| Spec Kit | GitHub's spec-driven workflow: principles, spec, plan, tasks, build, converge. MIT licence. | The working method of the management department. | Community extensions are not installed without our own check. |
+| Hallmark | A design skill with fifty themes and a browser check. | The designer, for choosing a direction; the tester, for audit only. | The tester uses it for audit only. Where it disagrees with `design-rules.md`, the design rules win. |
+| Arena | A tournament of competing solutions with a judge (see `decisions.md`). | Decisions. | Planned, not built yet. |

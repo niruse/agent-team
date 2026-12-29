@@ -30,9 +30,12 @@ ID_LIKE = re.compile(r"(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{25,}(?![A-Za-z0-9_-])")
 PHONE = re.compile(r"(?<![\w.#-])(?:\+\d{1,3}[ -]?\d{1,3}[ -]?\d{3}[ -]?\d{4}|0\d{1,2}[ -]?\d{3}[ -]?\d{4})(?![\w-])")
 HOST = re.compile(r"(?<![\w@.-])((?:[a-z0-9-]+\.)+(?:com|org|net|io|xyz|il|co\.uk))(?![\w-])", re.IGNORECASE)
 ALLOWED_HOSTS = ("pypi.org", "github.com", "users.noreply.github.com", "googleapis.com", "drive.google.com",
-                 "example.com", "example.org", "example.net", "render.com")
+                 "example.com", "example.org", "example.net", "render.com",
+                 "registry.npmjs.org",        # public: where the vendored browser library was taken from
+                 "news.sulat.com")            # public: the article the team's design rules are taken from
 BARE_ONLY = ("onrender.com",)   # the hosting domain may be named; a service's own host name under it may not
 FAKE_ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345"   # the made-up id this file's own examples use
+VENDORED = {"app/static/vendor/three.module.min.js", "app/static/vendor/LICENSE.three.txt"}   # third-party, pinned by hash
 BINARY = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".woff", ".woff2", ".pdf"}
 PNG_TEXT_CHUNKS = {b"tEXt", b"zTXt", b"iTXt", b"eXIf", b"tIME"}
 
@@ -103,8 +106,8 @@ def test_no_private_data_in_any_file_git_would_publish():
     bad = {}
     for path in files:
         relative = str(path.relative_to(ROOT))
-        if path.suffix.lower() in BINARY or relative == SELF or path.suffix == ".lock":
-            continue
+        if path.suffix.lower() in BINARY or relative == SELF or path.suffix == ".lock" or relative in VENDORED:
+            continue      # a vendored file is checked by its hash instead (tests/test_office.py)
         found = findings(path.read_text(encoding="utf-8", errors="replace"))
         if found:
             bad[relative] = found
@@ -129,8 +132,11 @@ def test_history_holds_no_private_data_either():
     added = history_added_lines()
     own = (ROOT / SELF).read_text(encoding="utf-8")
     lock_line = re.compile(r"^\s*--hash=sha256:[0-9a-f]{64}")
+    vendored = set()
+    for name in VENDORED:
+        vendored.update((ROOT / name).read_text(encoding="utf-8", errors="replace").splitlines())
     lines = [line for line in added.splitlines()
-             if line not in own.splitlines() and not lock_line.match(line) and FAKE_ID not in line]
+             if line not in own.splitlines() and not lock_line.match(line) and FAKE_ID not in line and line not in vendored]
     assert findings("\n".join(lines)) == []
     for address in EMAIL.findall(git("log", "--all", "--format=%an <%ae> %cn <%ce>")):
         assert NOREPLY.search(address), address

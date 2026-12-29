@@ -25,12 +25,13 @@ led to the current look), `docs/review.md` (the reviewer's findings on the first
 |---|---|
 | `GET /healthz` | `{"status":"ok"}`. No token, no rate limit, any host name: for the host's health check. |
 | `GET /` | The page. The server prints the first snapshot into the HTML (readable without JavaScript); `app/static/board.js` then updates it in place. |
+| `GET /office` | The 3D office: the same data as a model office you walk through (see "The 3D office"). 404 when `FEATURE_OFFICE` or `FEATURE_AGENTS` is off. |
 | `GET /api/board` | The board as JSON (below). |
-| `GET /static/board.css`, `GET /static/board.js` | The stylesheet and the script. |
+| `GET /static/...` | The stylesheets and scripts (`board.css`, `board.js`, `office.css`, `office.js`) and the one vendored library (`vendor/three.module.min.js`, loaded by the office page only). |
 
-The three routes also answer `HEAD`. Any other path or method answers with a short plain-text error
+The four routes also answer `HEAD`. Any other path or method answers with a short plain-text error
 (400, 401, 403, 404, 405, 429, or 500 with an error id that can be looked up in the log). The only
-redirect the service ever sends is the one after a correct `?token=`, and it goes to `/` or
+redirect the service ever sends is the one after a correct `?token=`, and it goes to `/`, `/office` or
 `/api/board`, never to an address taken from the request: there is no trailing-slash redirect
 (`/api/board/` is a 404). There are no interactive API docs.
 
@@ -42,10 +43,11 @@ redirect the service ever sends is the one after a correct `?token=`, and it goe
   "mode": "live",
   "stale": false,
   "snapshot_at": "2026-12-29T04:59:55+00:00",
-  "features": {"agents": true, "tasks": true, "auto_refresh": true},
+  "features": {"agents": true, "tasks": true, "auto_refresh": true, "office": true},
   "refresh_seconds": 10,
   "agents": [{"id": "developer", "role": "...", "dept": "...", "state": "working", "task": "T-002",
-              "doing": "...", "updated": "2026-12-29T06:40:00+02:00", "invalid": false, "faults": []}],
+              "doing": "...", "updated": "2026-12-29T06:40:00+02:00", "rank": "worker", "tokens": 200507,
+              "actions": 18, "returns": 2, "lessons": ["..."], "invalid": false, "faults": []}],
   "tasks": [{"id": "T-002", "title": "...", "status": "doing", "owner": "developer", "reviewer": "tester",
              "estimate_min": 30, "deadline": "...", "started": "...", "finished": null, "actual_min": null,
              "doing": "...", "updated": "...", "overdue": false, "late_min": 0, "invalid": false, "faults": []}],
@@ -56,7 +58,7 @@ redirect the service ever sends is the one after a correct `?token=`, and it goe
 - `generated_at`: the server's clock when it answered. `overdue` and `late_min` are worked out for it.
 - `snapshot_at`: when the board was last read from the source without an error (`null` if never).
 - `mode`: `live` or `demo`. `stale: true`: the source could not be read and the last good snapshot is shown.
-- Agent `state`: `idle`, `working`, `blocked`, `off`. Task `status`: `todo`, `doing`, `review`, `done`, `blocked`.
+- Agent `state`: `idle`, `working`, `blocked`, `meeting`, `off`. Task `status`: `todo`, `doing`, `review`, `done`, `blocked`.
 - `overdue`: the deadline has passed and the status is not `done`. `late_min`: whole minutes past the
   deadline (for a `done` task: how late it finished, 0 if on time).
 - `refresh_seconds`: how often the page asks again; 0 when auto refresh is off.
@@ -70,6 +72,24 @@ redirect the service ever sends is the one after a correct `?token=`, and it goe
 - No record, whatever it holds, takes the page or the API down. Control characters, characters that
   change text direction and broken characters are removed from every text before it is sent.
 - With a feature off, its list is empty and its problems are left out. Storage ids never appear.
+
+## The board format: what an agent record may hold
+
+An agent's record is a name (the agent id) and a one-line JSON description. Fields:
+
+| Field | Value |
+|---|---|
+| `role`, `dept`, `doing` | short texts |
+| `state` | `idle`, `working`, `blocked`, `meeting` or `off` |
+| `task` | the id of the task it is on, or `null` |
+| `updated` | ISO time with an offset |
+| `rank` | `manager` or `worker`; missing means `worker` |
+| `tokens`, `actions`, `returns` | whole numbers, 0 or more, or missing: tokens used, actions taken, and how many times the reviewer sent its work back |
+| `lessons` | a list of at most 5 texts of at most 200 characters each: what this agent should do better, written by the manager |
+
+A task's record is unchanged. A wrong value in any field is never a crash: that field becomes `null`
+(`rank` becomes `worker`, `lessons` is cleaned or emptied) and its name is listed in `faults`.
+The team's own description of the format is in `team/board-format.md`.
 
 ## The page
 
@@ -92,6 +112,35 @@ is stored in the browser except the sign-in cookie when `VIEW_TOKEN` is set.
 Every piece of text comes from `app/strings.py`; the script receives the same table from the page.
 To add a language, add one dictionary there with the same keys (a test checks none is missing).
 
+## The 3D office
+
+`/office` shows the same board as a paper model of an office that the visitor walks through at eye
+level (`docs/office-spec.md`). It is read-only and uses the same data, polling, token gate, strict
+CSP and strings as the list page; the two pages link to each other, and the list page says everything
+the office does.
+
+- **Where people are.** Working: sitting at their own desk, monitor lit. Blocked: standing beside
+  their chair. Idle: in the break corner. In a meeting: in the meeting hall. Off: not there, desk
+  empty. A state the data does not give: waiting at the entrance. When a state changes the figure
+  stands up, walks along the aisles and sits down; nothing snaps.
+- **Who is who.** The bubble above a figure gives its role and what it is doing; a late or blocked
+  agent has a strip with the words. Each department has its own top colour **and** its own chest
+  emblem shape; a manager (`rank`) wears a dark open jacket with lapels over the shirt.
+- **The operator's room.** One button jumps to the CEO room, where a screen wall shows everyone and
+  a panel lists every employee, the ones in trouble first. A row, a tap on a figure, or Enter on the
+  canvas opens that employee's card: what they are doing, rank and department, their tasks, tokens,
+  actions, how often their work was returned, and what to improve.
+- **Moving.** Mouse: click to walk, drag to look. Keyboard: arrows or WASD, Enter for the card of
+  the figure in front. Touch: the panel has one setting, "תנועה", with two options: tap to walk
+  (default) or an on-screen joystick. The choice is remembered in the browser's `localStorage`.
+- **When 3D is not available** (no WebGL, or the library fails to load) the page shows one plain
+  line and a link to the list page.
+- **The library.** three.js 0.170.0, one file, served from this service
+  (`app/static/vendor/three.module.min.js`); nothing is loaded from another host. Its source,
+  checksum and licence are recorded in `docs/packages.md`, and a test checks the file's hash.
+- **Limits.** At most 40 figures and 9 departments are drawn; the rest are listed in the panel with
+  a note. It was checked in headless desktop Chromium at phone and desktop sizes, not on a real phone.
+
 ## Environment variables
 
 | Variable | Default | Meaning |
@@ -99,7 +148,7 @@ To add a language, add one dictionary there with the same keys (a test checks no
 | `BOARD_SOURCE` | `drive` when the key and the folder id are both set, otherwise `demo` | Which board source to read: `drive`, `demo`, or a name you registered. With `demo` the Drive code is never loaded and any key that was set is dropped. An unknown name falls back to `demo`. |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | none | For `drive`: the service account key (JSON). Missing or unreadable: demo mode, and the page says so. |
 | `BOARD_FOLDER_ID` | none | For `drive`: the board's root folder id. It must contain folders named `agents` and `tasks`. |
-| `VIEW_TOKEN` | none (page is open) | When set, the page and the API need it. Open `/?token=...` once: the server sets a cookie (HttpOnly, Secure, SameSite=Lax, 30 days) and redirects to the clean address. No token: 401. Wrong: 403. A token of 32 characters or more is always checked, so wrong tries by others can never lock the owner out. A shorter token is protected by a lockout instead: after ten wrong tries from one client, every `?token=` from that client (even the right one) answers 429 until 15 minutes have passed since the first of those tries. **Known limit:** that lockout counts by address, so everyone behind the same address (a shared office or mobile network, or all visitors when `CLIENT_IP_HEADER` is not set) is locked out together for those 15 minutes. Use a long random token, which has no lockout. |
+| `VIEW_TOKEN` | none (page is open) | When set, the page and the API need it. Open `/?token=...` once: the server sets a cookie (HttpOnly, Secure, SameSite=Lax, 30 days) and redirects to the clean address. No token: 401. Wrong: 403. A token of 32 characters or more is always checked, so wrong tries by others can never lock the operator out. A shorter token is protected by a lockout instead: after ten wrong tries from one client, every `?token=` from that client (even the right one) answers 429 until 15 minutes have passed since the first of those tries. **Known limit:** that lockout counts by address, so everyone behind the same address (a shared office or mobile network, or all visitors when `CLIENT_IP_HEADER` is not set) is locked out together for those 15 minutes. Use a long random token, which has no lockout. |
 | `CACHE_SECONDS` | `10` | How long a snapshot is kept before the source is read again. Minimum 5, maximum 3600. |
 | `ALLOWED_HOSTS` | any host | Comma-separated host names the service answers to. |
 | `CLIENT_IP_HEADER` | none (peer address) | The request header that carries the visitor's address when the service is behind a proxy. Without it, behind a proxy, all visitors share one address and therefore one rate limit and one wrong-token count; the server logs a warning at start when `VIEW_TOKEN` is set and this is not. |
@@ -107,6 +156,7 @@ To add a language, add one dictionary there with the same keys (a test checks no
 | `FEATURE_AGENTS` | `on` | Feature flag. `off`: the team section is not rendered and that part of the source is not read. |
 | `FEATURE_TASKS` | `on` | Feature flag. `off`: the tasks section is not rendered and that part of the source is not read. |
 | `FEATURE_AUTO_REFRESH` | `on` | Feature flag. `off`: the page does not poll; it shows a "refresh now" button. |
+| `FEATURE_OFFICE` | `on` | Feature flag. `off`: `/office` answers 404 and the list page has no link to it. The office also needs `FEATURE_AGENTS`. |
 | `PYTHON_VERSION` | set in `render.yaml` | Read by Render only, to pick the Python version. The app does not read it. |
 
 Flags accept `on/off`, `true/false`, `yes/no`, `1/0`. A bad value in any variable never stops the
@@ -134,8 +184,8 @@ Open http://127.0.0.1:8000/ for the page. To read a real board, set `GOOGLE_SERV
 
 The tests use no network: the source is a fake, and Drive's HTTP calls are a fake session.
 
-- **Browser tests** (`tests/test_browser.py`) load the page in headless Chromium and take about a
-  minute. They need `node` and the `playwright` package for Node, **version 1.63.0** (the version
+- **Browser tests** (`tests/test_browser.py` and `tests/test_office_browser.py`) load the pages in
+  headless Chromium and take a few minutes. They need `node` and the `playwright` package for Node, **version 1.63.0** (the version
   is pinned in `tests/test_browser.py` and checked before anything runs; install exactly that version of the
   `playwright` npm package, then `npx playwright install chromium`). Set `PLAYWRIGHT_PATH` to its
   folder if Node cannot find it. Without Node, without the package, or with another version, these
@@ -155,7 +205,7 @@ The tests use no network: the source is a fake, and Drive's HTTP calls are a fak
 
 ## Deploy
 
-Nothing here deploys by itself. Deploying, creating services and spending money need the owner's approval.
+Nothing here deploys by itself. Deploying, creating services and spending money need the operator's approval.
 
 `render.yaml` describes two services from this one repository, both on Render's free plan:
 
@@ -181,7 +231,7 @@ The free plan sleeps after a while without visits; the first load after that is 
 - **A bad release:** in the host's dashboard, pick the last good deploy and press **Rollback**
   (Render: the service > Events > Rollback). No data to migrate: the service keeps nothing on disk.
 - **One part misbehaves:** set its flag to `off` (`FEATURE_AGENTS`, `FEATURE_TASKS`,
-  `FEATURE_AUTO_REFRESH`) and save. The rest keeps working.
+  `FEATURE_AUTO_REFRESH`, `FEATURE_OFFICE`) and save. The rest keeps working.
 - **The source misbehaves:** set `BOARD_SOURCE=demo`; the page shows sample data and says so.
 - **In git:** `git revert <commit>` undoes one change with a new commit.
 
@@ -261,14 +311,23 @@ app/view.py       the first render of the page (sorting, relative times, duratio
 app/security.py   rate limit, headers, hosts, token gate helpers
 app/strings.py    every user-facing string
 app/main.py       the routes
-app/templates/board.html   app/static/board.css   app/static/board.js
-tests/            pytest tests (tests/browser/run.js drives Chromium)
+app/templates/board.html   app/static/board.css   app/static/board.js     the list page
+app/templates/office.html  app/static/office.css  app/static/office.js    the 3D office
+app/static/vendor/         three.js 0.170.0 (one file) and its licence
+tests/            pytest tests (tests/browser/run.js and office.js drive Chromium)
+team/             the team itself: rules, design rules, board format, decisions, runbook, role files
 tools/lock.py     regenerates the hashed lock files
-docs/             design spec and its change list, review, packages, screenshots
+docs/             design spec and its change list, the office spec, review, packages, screenshots
 requirements.txt, requirements-dev.txt     the direct packages, pinned
 requirements.lock, requirements-dev.lock   every package, pinned with hashes (what gets installed)
 render.yaml       the two Render services
 ```
+
+## The team
+
+This repository is built by a team of AI agents working for one human operator. How the team works
+(its rules, its design rules, the board format, the decisions taken so far, a runbook, and one file
+per role) is in `team/`; start at `team/README.md`.
 
 ## Rules for contributors
 

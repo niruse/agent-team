@@ -24,9 +24,9 @@ def test_every_environment_variable_in_render_yaml_is_in_the_readme():
 
 def test_every_route_is_in_the_readme():
     main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
-    found = re.findall(r'@app\.api_route\(("[^"]+"|API_PATH), methods=\["GET", "HEAD"\]\)', main)
-    routes = ["/api/board" if path == "API_PATH" else path.strip('"') for path in found]
-    assert sorted(routes) == ["/", "/api/board", "/healthz"]
+    found = re.findall(r'@app\.api_route\(("[^"]+"|API_PATH|OFFICE_PATH), methods=\["GET", "HEAD"\]\)', main)
+    routes = [{"API_PATH": "/api/board", "OFFICE_PATH": "/office"}.get(path, path.strip('"')) for path in found]
+    assert sorted(routes) == ["/", "/api/board", "/healthz", "/office"]
     for route in routes:
         assert f"`GET {route}`" in README, route
 
@@ -49,7 +49,7 @@ def test_secrets_in_render_yaml_are_never_values():
 
 def test_nothing_render_specific_in_the_app():
     for path in (ROOT / "app").rglob("*"):
-        if path.suffix in (".py", ".html", ".js", ".css"):
+        if path.suffix in (".py", ".html", ".js", ".css") and "vendor" not in path.parts:
             assert "render.com" not in path.read_text(encoding="utf-8").lower(), path.name
             assert "onrender" not in path.read_text(encoding="utf-8").lower(), path.name
 
@@ -60,7 +60,7 @@ def test_defaults_in_the_readme_are_the_real_defaults():
     rows = dict(re.findall(r"^\| `([A-Z_]+)` \| ([^|]+) \|", README, flags=re.MULTILINE))
     assert rows["CACHE_SECONDS"].strip() == f"`{config.CACHE_DEFAULT}`"
     assert rows["RATE_LIMIT_PER_MINUTE"].strip() == f"`{config.RATE_DEFAULT}`"
-    for flag in ("FEATURE_AGENTS", "FEATURE_TASKS", "FEATURE_AUTO_REFRESH"):
+    for flag in ("FEATURE_AGENTS", "FEATURE_TASKS", "FEATURE_AUTO_REFRESH", "FEATURE_OFFICE"):
         assert rows[flag].strip() == "`on`" and getattr(config.Settings(), flag.lower()) is True
     assert f"Minimum {config.CACHE_MIN}, maximum {config.CACHE_MAX}" in README
     assert f"({config.RATE_MIN} to {config.RATE_MAX})" in README and f"Static files: {security.STATIC_PER_MINUTE}" in README

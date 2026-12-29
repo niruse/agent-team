@@ -1,0 +1,80 @@
+/* The 3D office page (docs/office-spec.md). Tokens, banners, badges and buttons come from board.css. */
+/* Clothes in the scene: one top colour per department (always with an emblem shape, never colour alone)
+   and a manager's jacket. Mid tones, so they read on the light floor and on the dark one. */
+:root {
+  --dept-0: #3E7CB1; --dept-1: #C7522A; --dept-2: #4E9F6D; --dept-3: #8E6BBF; --dept-4: #C99A2E;
+  --dept-5: #2A9D9D; --dept-6: #B8527A; --dept-7: #6B7A2A; --dept-8: #8A6A55;
+  --jacket: #2F3A4A; --emblem: #FFFDF8;
+}
+@media (prefers-color-scheme: dark) { :root { --jacket: #56657F; } }
+body.office { padding: 0; overflow: hidden; block-size: 100dvh; }
+#stage { position: fixed; inset: 0; }
+#scene { display: block; inline-size: 100%; block-size: 100%; touch-action: none; outline-offset: -3px; }
+/* One skeleton, shaped like the scene to come: a horizon. */
+#skeleton { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); background: var(--surface); }
+#skeleton::before { content: ""; position: absolute; inset-block: 0 55%; inset-inline: 0; background: var(--bg); }
+#skeleton p { position: relative; }
+#no-3d, .noscript { position: absolute; inset-block-start: 40%; inset-inline: var(--s4); text-align: center; }
+.noscript { position: fixed; z-index: 3; }
+
+.office #banners {
+  position: fixed; inset-block-start: var(--s2); inset-inline: var(--s2); z-index: 2;
+  margin: 0; padding-inline-end: 9.5rem; max-inline-size: none; pointer-events: none;
+}
+.office #banners .banner { pointer-events: auto; }
+.banner--empty { color: var(--text); background: var(--surface); border-color: var(--line); }
+
+#nav-list { position: fixed; z-index: 2; inset-block-start: var(--s2); inset-inline-end: var(--s2); }
+#ceo-go {
+  position: fixed; z-index: 2; inset-block-end: var(--s4); inset-inline-start: 50%;
+  transform: translateX(50%); min-inline-size: 10rem;
+}
+/* The joystick: only there when the visitor chose it in the panel. */
+#stick { position: fixed; z-index: 2; inset-block-end: var(--s4); inset-inline-start: var(--s4); inline-size: 132px; block-size: 132px; touch-action: none; }
+.setting { border: 0; padding: 0; margin-block-start: var(--s3); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
+.setting legend { float: inline-start; padding: 0; margin-inline-end: var(--s4); font-weight: 600; }
+.setting label { display: inline-flex; align-items: center; gap: var(--s2); min-block-size: var(--target); }
+.setting input { inline-size: 1.25rem; block-size: 1.25rem; accent-color: var(--accent); }
+.btn--primary { background: var(--accent); color: var(--surface); border-color: var(--accent); font-weight: 600; }
+
+/* The two sheets: a bottom sheet on a phone, a column at the inline end on a wide or a low screen. */
+.sheet {
+  position: fixed; inset: auto 0 0 0; margin: 0; inline-size: 100%; max-inline-size: none;
+  max-block-size: 70dvh; overflow-y: auto; padding: var(--s3) var(--s4) var(--s4);
+  background: var(--surface); color: var(--text); border: 0; border-block-start: 1px solid var(--line);
+  border-start-start-radius: var(--r-md); border-start-end-radius: var(--r-md);
+}
+.sheet::backdrop { background: transparent; }
+.sheet__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-block-end: var(--s2); }
+.sheet__head h2 { flex: 1 1 auto; font-size: var(--fs-lg); border: 0; margin: 0; padding: 0; }
+.sheet h3 { font-size: var(--fs-base); margin-block: var(--s3) var(--s1); }
+.sheet__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-block-start: var(--s3); color: var(--muted); font-size: var(--fs-sm); }
+.rows { display: block; }
+.row { position: relative; padding-block: var(--s2); border-block-end: 1px solid var(--hair); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+.row__link { font-weight: 600; font-size: var(--fs-md); color: var(--text); text-decoration: none; flex: 1 1 auto; min-block-size: var(--target); display: flex; align-items: center; }
+.row__link::after { content: ""; position: absolute; inset: 0; }
+.row:has(.row__link:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.row__link:focus-visible { outline: none; }
+.row__meta { flex: 1 0 100%; color: var(--muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.row__meta > span + span::before { content: " · "; }
+.row[data-off="true"] { color: var(--muted); }
+.panel__note { color: var(--muted); font-size: var(--fs-sm); margin-block-start: var(--s2); }
+#panel-more { margin-block-start: var(--s2); }
+.sheet .card__meta > span + span::before { content: " · "; }
+.card__tasks li, .card__lessons li { padding-block: var(--s1); overflow-wrap: anywhere; }
+.card__tasks li > * + *::before { content: " · "; }
+.card__tasks .badge::before { content: none; }
+.card__tasks .badge { display: inline-block; }
+.card__lessons { list-style: disc; padding-inline-start: var(--s5); }
+.sheet .facts { grid-template-columns: repeat(3, 1fr); }
+
+@media (min-width: 900px), (max-height: 459px) {
+  .sheet {
+    inset-block: 0; inset-inline: auto 0; inline-size: 380px; max-block-size: none; block-size: 100dvh;
+    border-block-start: 0; border-inline-start: 1px solid var(--line); border-radius: 0;
+  }
+}
+@media (max-height: 459px) {
+  .sheet { inline-size: 320px; }
+  #ceo-go { inset-inline-start: var(--s4); transform: none; }
+}

@@ -22,6 +22,7 @@ log = logging.getLogger("agent_team.main")
 HERE = Path(__file__).parent
 NO_STORE = "no-store"
 API_PATH = "/api/board"
+OFFICE_PATH = "/office"
 STATUS_STRINGS = {400: "error_bad_request", 401: "error_unauthorized", 403: "error_forbidden",
                   404: "error_not_found", 405: "error_method", 429: "error_rate_limited"}
 
@@ -51,9 +52,9 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
         log.warning("start: VIEW_TOKEN is set but CLIENT_IP_HEADER is not; behind a proxy every visitor "
                     "then shares one address for the rate limit and for the wrong-token count")
 
-    log.info("start: source=%s token_gate=%s agents=%s tasks=%s auto_refresh=%s cache=%ss hosts=%s",
+    log.info("start: source=%s token_gate=%s agents=%s tasks=%s auto_refresh=%s office=%s cache=%ss hosts=%s",
              settings.board_source, "on" if settings.view_token else "off",
-             settings.feature_agents, settings.feature_tasks, settings.feature_auto_refresh,
+             settings.feature_agents, settings.feature_tasks, settings.feature_auto_refresh, settings.feature_office,
              settings.cache_seconds, len(settings.allowed_hosts) or "any")
 
     def gate(request: Request, key: str) -> Response | None:
@@ -71,7 +72,7 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
                 return plain(429, {"Retry-After": str(math.ceil(wait))})
             if len(offered) == 1 and security.token_ok(token, offered[0]):
                 # Only ever to one of our own two addresses, never to anything taken from the request.
-                target = API_PATH if request.url.path == API_PATH else "/"
+                target = request.url.path if request.url.path in (API_PATH, OFFICE_PATH) else "/"
                 response = RedirectResponse(target, status_code=303)
                 response.set_cookie(security.COOKIE, security.cookie_value(token), max_age=security.COOKIE_MAX_AGE,
                                     path="/", secure=True, httponly=True, samesite="lax")
@@ -137,17 +138,26 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
     def api_board():
         return JSONResponse(store.snapshot())
 
-    @app.api_route("/", methods=["GET", "HEAD"])
-    def page(request: Request):
-        board = store.snapshot()
-        return templates.TemplateResponse(request, "board.html", {
+    def page_context(board: dict) -> dict:
+        return {
             "s": strings.lang_strings(), "lang": strings.DEFAULT_LANG,
             "direction": strings.DIRECTION[strings.DEFAULT_LANG],
             "features": board["features"], "view": view.build(board),
             # For the page script, as data attributes (escaped by the template; nothing inline runs).
             "strings_json": json.dumps(strings.page_strings(), ensure_ascii=False),
             "board_json": json.dumps(board, ensure_ascii=False),
-        })
+        }
+
+    @app.api_route(OFFICE_PATH, methods=["GET", "HEAD"])
+    def office(request: Request):
+        """The 3D office. It shows agents, so it is off when either its own flag or the agents flag is."""
+        if not (settings.feature_office and settings.feature_agents):
+            return plain(404)
+        return templates.TemplateResponse(request, "office.html", page_context(store.snapshot()))
+
+    @app.api_route("/", methods=["GET", "HEAD"])
+    def page(request: Request):
+        return templates.TemplateResponse(request, "board.html", page_context(store.snapshot()))
 
     return app
 

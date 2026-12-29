@@ -1,0 +1,70 @@
+<!doctype html>
+{# The 3D office (docs/office-spec.md). The server prints the frame, the banners and the two sheets;
+   static/office.js draws the scene and fills the sheets. No inline script or style. #}
+{%- macro banner(name, b, show) -%}
+<p class="banner banner--{{ name }}" data-banner="{{ name }}"{% if not show %} hidden{% endif %}><strong class="banner__label">{{ b.label }}</strong><span class="banner__rest">{{ b.rest }}</span></p>
+{%- endmacro -%}
+<html lang="{{ lang }}" dir="{{ direction }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<title>{{ s.office_title }}</title>
+<link rel="stylesheet" href="/static/board.css">
+<link rel="stylesheet" href="/static/office.css">
+<script type="module" src="/static/office.js"></script>
+</head>
+<body class="office" data-strings="{{ strings_json }}" data-board="{{ board_json }}">
+<h1 class="sr-only">{{ s.office_title }}</h1>
+<div id="stage">
+<div id="skeleton"><p>{{ s.office_loading }}</p></div>
+<p id="no-3d" hidden>{{ s.office_no_3d }} <a href="/">{{ s.nav_list }}</a></p>
+<canvas id="scene" tabindex="0" aria-label="{{ s.office_title }}" aria-describedby="keys" hidden></canvas>
+<p id="keys" class="sr-only">{{ s.office_keys }}</p>
+</div>
+<noscript><p class="noscript">{{ s.office_no_3d }} <a href="/">{{ s.nav_list }}</a></p></noscript>
+<div id="banners">
+{{ banner("script", view.banners.script, false) }}
+{{ banner("offline", view.banners.offline, false) }}
+{{ banner("auth", view.banners.auth, false) }}
+<p class="banner banner--stale" data-banner="stale"{% if not view.banners.stale.show %} hidden{% endif %}><strong class="banner__label">{{ view.banners.stale.label }}</strong><span class="banner__rest"><span class="pre">{{ view.banners.stale.pre }}</span><time dir="ltr" datetime="{{ view.banners.stale.iso }}">{{ view.banners.stale.time }}</time><span class="post">{{ view.banners.stale.post }}</span></span></p>
+{{ banner("demo", view.banners.demo, view.banners.demo.show) }}
+{{ banner("problems", view.banners.problems, view.banners.problems.show) }}
+{{ banner("faults", view.banners.faults, view.banners.faults.show) }}
+<p class="banner banner--empty" id="no-agents"{% if view.agents %} hidden{% endif %}>{{ s.empty_agents }}</p>
+</div>
+<a class="btn btn--link" id="nav-list" href="/">{{ s.nav_list }}</a>
+<button class="btn btn--primary" id="ceo-go" type="button">{{ s.office_ceo_go }}</button>
+<canvas id="stick" width="132" height="132" role="img" aria-label="{{ s.move_stick }}" hidden></canvas>
+
+<dialog id="panel" class="sheet" aria-labelledby="panel-h">
+<div class="sheet__head"><h2 id="panel-h" tabindex="-1">{{ s.office_everyone }}</h2><button class="btn" type="button" data-close>{{ s.card_close }}</button></div>
+<p class="empty" id="panel-empty" hidden>{{ s.empty_agents }}</p>
+<ul class="rows" id="panel-rows"></ul>
+<button class="btn" id="panel-more" type="button" hidden></button>
+<p class="panel__note" hidden></p>
+<fieldset class="setting" id="move-setting"><legend>{{ s.move_setting }}</legend>
+<label><input type="radio" name="move" value="tap" checked> {{ s.move_tap }}</label>
+<label><input type="radio" name="move" value="stick"> {{ s.move_stick }}</label>
+</fieldset>
+<p class="sheet__foot"><span id="updated"><span class="pre">{{ view.updated.pre }}</span><time datetime="{{ view.updated.iso }}" title="{{ view.updated.abs }}"{% if view.updated.ltr %} dir="ltr"{% endif %}>{{ view.updated.text }}</time><span class="post">{{ view.updated.post }}</span></span><span id="refresh-state"{% if not view.refresh_text %} hidden{% endif %}>{{ view.refresh_text }}</span>
+{% if features.auto_refresh %}<button class="btn" id="refresh-toggle" type="button" aria-pressed="false">{{ s.refresh_pause }}</button>{% endif %}
+<button class="btn" id="refresh-now" type="button" hidden>{{ s.refresh_now }}</button></p>
+</dialog>
+
+<dialog id="card" class="sheet" aria-labelledby="card-h">
+<div class="sheet__head"><h2 id="card-h" tabindex="-1"><bdi></bdi></h2><span class="badges"><span class="badge badge--late" hidden></span><span class="badge badge--state" data-kind="" hidden></span></span><button class="btn" type="button" data-close>{{ s.card_close }}</button></div>
+<p class="card__doing" dir="auto" hidden></p>
+<p class="card__meta" hidden></p>
+<h3 id="card-tasks-h" hidden>{{ s.h_tasks }}</h3>
+<ul class="card__tasks" hidden></ul>
+<dl class="facts" hidden></dl>
+<h3 id="card-lessons-h" hidden>{{ s.h_lessons }}</h3>
+<ul class="card__lessons" hidden></ul>
+<p class="card__fault" hidden><span class="pre"></span><bdi></bdi><span class="post"></span></p>
+</dialog>
+
+<p id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+</body>
+</html>

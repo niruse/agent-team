@@ -23,6 +23,35 @@ opentelemetry-api, typing-extensions, typing-inspection, annotated-types, annota
 pinned, with the sha256 of every file, in `requirements.lock`, which is what the build installs
 (`pip install --require-hashes -r requirements.lock`). No front-end libraries are used at all.
 
+## Vendored for the browser (`app/static/vendor/`)
+
+One library is served to the browser, by this service only, for the `/office` page. It is not
+installed by any package manager: one file was taken out of the published package and committed.
+
+| | |
+|---|---|
+| Package | `three` (three.js), version **0.170.0**, licence MIT (`app/static/vendor/LICENSE.three.txt`) |
+| Why | Draws the 3D office with WebGL. Only the core is used: no add-ons, loaders, controls or fonts. |
+| Source | The npm registry, https://registry.npmjs.org/three/-/three-0.170.0.tgz (repository: github.com/mrdoob/three.js) |
+| File kept | `build/three.module.min.js` from that package, unchanged, as `app/static/vendor/three.module.min.js` (691,648 bytes) |
+| sha256 of the file | `08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7` (checked by `tests/test_office.py`) |
+| sha256 of the licence | `4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454` |
+
+Why 0.170.0 and not the newest: from 0.171 the module build is split into two files; 0.170.0 is the
+last release whose `three.module.min.js` is one self-contained file, which is what the spec asks for.
+
+Checks done by the developer (2026-12-29), to be repeated by the reviewer:
+- Integrity: the downloaded package's sha512 was computed locally and equals the `dist.integrity`
+  value the registry publishes for 0.170.0.
+- Name and maintainers: the exact name `three`; the registry lists its maintainers as the project's
+  own two (`mrdoob`, `mugen87`), and the repository is the project's.
+- Known vulnerabilities: the registry's advisory query for `three` 0.170.0 returned none.
+- Install scripts: none are run, because nothing is installed; the package's scripts are build and
+  test commands only and it has no dependencies.
+- The file has no `import` of anything else, and the page's CSP (`script-src 'self'`) would block
+  any load from another host.
+- Not done: reading the library's source.
+
 ## Development only (`requirements-dev.txt`)
 
 | Package | Version | Why it is needed | Source |
