@@ -13,6 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import language, security, strings, view
@@ -33,6 +34,8 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
     settings = load_settings() if settings is None else settings
     store = BoardStore(settings) if store is None else store
     templates = Jinja2Templates(directory=str(HERE / "templates"))  # autoescape is on for .html
+    # {{ text | tongue(lang) }}: a lang attribute for the element that holds a text in another language than the page
+    templates.env.filters["tongue"] = lambda text, lang: Markup(f' lang="{other}"') if (other := strings.other_language(text, lang)) else ""
     page_limit = security.WindowLimiter(settings.rate_per_minute, 60.0)
     static_limit = security.WindowLimiter(security.STATIC_PER_MINUTE, 60.0)
     wrong_tokens = security.WindowLimiter(security.AUTH_TRIES, security.AUTH_WINDOW)

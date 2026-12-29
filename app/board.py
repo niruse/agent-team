@@ -200,6 +200,8 @@ def _agent(file: dict) -> tuple[dict, list[tuple[str, str]]]:
         "id": name,
         "role": r.text("role", MAX_SHORT),
         "dept": r.text("dept", MAX_SHORT),
+        # the same two in a language of the page, for an id that team.py does not know
+        "names": {key: r.text(key, MAX_SHORT) for key in NAME_FIELDS},
         "state": r.choice("state", STATES),
         "task": r.text("task", MAX_SHORT),
         "doing": r.text("doing", MAX_DOING),
@@ -249,6 +251,7 @@ def problem(kind: str, item_id: str, code: str, field: str = "", lang: str = str
 RECORD_FIELDS = ("description", "name")  # a fault here means the record itself cannot be read
 
 
+NAME_FIELDS = tuple(f"{field}_{lang}" for field in ("role", "dept") for lang in strings.STRINGS)
 AGENT_FIELDS = ("role", "dept", "state", "task", "doing", "updated", "tokens", "actions", "returns")
 TASK_FIELDS = ("status", "owner", "reviewer", "estimate_min", "deadline", "started", "finished",
                "actual_min", "doing", "updated")

@@ -65,6 +65,12 @@
       node.setAttribute(name, String(value));
     }
   }
+  // The language of a text that people wrote, by its first letter, when it is not the page's own (as strings.py does).
+  function tongue(text) {
+    var first = /[A-Za-z\u00C0-\u024F\u0590-\u05FF]/.exec(text || ""), code = first ? (first[0] >= "\u0590" ? "he" : "en") : "";
+    return code && code !== document.documentElement.lang ? code : null;
+  }
+  function setSaid(node, text) { setText(node, text); setAttr(node, "lang", tongue(text)); }
   function el(tag, className, attrs) {
     var node = document.createElement(tag);
     if (className) { node.className = className; }
@@ -220,14 +226,14 @@
     setAttr(card, "data-state", state);
     show(card, !capped);
     setAttr(card, "data-invalid", invalid ? "true" : null);
-    setText($(".card__title bdi", card), invalid ? a.id : (a.role || a.id));
+    setSaid($(".card__title bdi", card), invalid ? a.id : (a.role || a.id));
     setBadge(card, invalid ? "invalid" : (state === "blocked" ? "blocked" : ""),
       invalid ? t("chip_invalid") : (state === "blocked" ? t("state_blocked") : ""));
     var doing = invalid || state === "off" ? "" : (a.doing || "");
-    setText($(".card__doing", card), doing); show($(".card__doing", card), doing);
+    setSaid($(".card__doing", card), doing); show($(".card__doing", card), doing);
     show($(".card__meta", card), !invalid);
     setText($(".meta__state", card), plain ? t("state_" + state) : ""); show($(".meta__state", card), plain);
-    setText($(".meta__dept", card), a.dept || ""); show($(".meta__dept", card), a.dept);
+    setSaid($(".meta__dept", card), a.dept || ""); show($(".meta__dept", card), a.dept);
     var task = around(t("agent_task"), "id");
     setText($(".meta__task .pre", card), task[0]); setText($(".meta__task bdi", card), a.task || "");
     setText($(".meta__task .post", card), task[1]); show($(".meta__task", card), a.task);
@@ -268,12 +274,12 @@
     show(card, !capped);
     setText($(".card__title .id", card), task.id);
     setAttr($(".card__title .id", card), "dir", invalid ? null : "ltr");
-    setText($(".title__text", card), task.title || "");
+    setSaid($(".title__text", card), task.title || "");
     setText($(".badge--late", card), overdue ? lateText(task.late_min) : ""); show($(".badge--late", card), overdue);
     setBadge(card, invalid ? "invalid" : (status === "blocked" ? "blocked" : ""),
       invalid ? t("chip_invalid") : (status === "blocked" ? t("status_blocked") : ""));
     var doing = invalid ? "" : (task.doing || "");
-    setText($(".card__doing", card), doing); show($(".card__doing", card), doing);
+    setSaid($(".card__doing", card), doing); show($(".card__doing", card), doing);
     show($(".facts", card), !invalid);
     setText($(".fact--status dt", card), t("label_status"));
     setText($(".fact--status dd", card), plain ? t("status_" + status) : ""); show($(".fact--status", card), plain);
@@ -282,9 +288,9 @@
     setAttr(time, "datetime", task.deadline || ""); setAttr(time, "title", absolute(deadline));
     setText(time, clock(deadline, nowMs) || t("value_missing"));
     setText($(".fact--owner dt", card), t("label_owner"));
-    setText($(".fact--owner bdi", card), roles[task.owner] || task.owner || t("value_missing"));
+    setSaid($(".fact--owner bdi", card), roles[task.owner] || task.owner || t("value_missing"));
     setText($(".fact--reviewer dt", card), t("label_reviewer"));
-    setText($(".fact--reviewer bdi", card), roles[task.reviewer] || task.reviewer || t("value_missing"));
+    setSaid($(".fact--reviewer bdi", card), roles[task.reviewer] || task.reviewer || t("value_missing"));
     setText($(".fact--estimate dt", card), t("label_estimate"));
     setText($(".fact--estimate dd", card), dur(task.estimate_min));
     setText($(".fact--actual dt", card), t("label_actual"));

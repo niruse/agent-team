@@ -1,0 +1,96 @@
+"""The names of the team's roles and departments, in every language: the one table for the real board and
+for the demo.
+
+A board file says `role` and `dept` in whatever language its writer used. Somebody who reads the page in
+another language would see those names untranslated (the operator, 2026-12-29: the whole team in Hebrew on the
+English page). So for an id of the team the names come from here; for any other id from the file's own
+`role_<language>` and `dept_<language>`, and without those the text stands as it was written.
+"""
+from __future__ import annotations
+
+LANGS = ("en", "he")         # the order of the two texts in each pair below
+Text = tuple[str, str]
+
+# In the order in which the departments' blocks stand in the office: the same in every language.
+DEPARTMENTS: dict[str, Text] = {
+    "security": ("Security", "אבטחה"),
+    "review": ("Review", "ביקורת"),
+    "build": ("Build", "בנייה"),
+    "management": ("Management", "הנהלה"),
+    "knowledge": ("Knowledge", "ידע"),
+    "legal": ("Legal", "משפטים"),
+    "business": ("Business", "עסקים"),
+    "support": ("Support", "תמיכה"),
+    "infrastructure": ("Infrastructure", "תשתיות"),
+}
+# One line for every file in team/roles/ (tests/test_demo_team.py compares the two): id, department, name.
+ROLES: dict[str, tuple[str, Text]] = {
+    "manager": ("management", ("VP", "סמנכ״ל")),
+    "product-manager": ("management", ("Product manager", "ניהול מוצר")),
+    "architect": ("management", ("Architect", "ארכיטקטורה")),
+    "hr-manager": ("management", ("HR manager", "משאבי אנוש")),
+    "expert-advisor": ("management", ("Expert advisor", "ייעוץ מומחה")),
+    "backend-developer": ("build", ("Backend developer", "פיתוח מערכת")),
+    "frontend-developer": ("build", ("Frontend developer", "פיתוח מסכים")),
+    "ui-ux-designer": ("build", ("UI/UX designer", "עיצוב מסכים")),
+    "game-designer": ("build", ("Game designer", "עיצוב משחקים")),
+    "database-specialist": ("build", ("Database specialist", "מסדי נתונים")),
+    "mobile-developer": ("build", ("Mobile developer", "פיתוח לנייד")),
+    "integrations-specialist": ("build", ("Integrations specialist", "חיבור מערכות")),
+    "reverse-engineer": ("build", ("Reverse engineering", "הנדסה לאחור")),
+    "infrastructure-specialist": ("infrastructure", ("Infrastructure specialist", "תשתיות")),
+    "devops": ("infrastructure", ("DevOps", "תפעול ופריסה")),
+    "sysadmin": ("infrastructure", ("System administrator", "ניהול מערכות")),
+    "cloud-specialist": ("infrastructure", ("Cloud specialist", "שירותי ענן")),
+    "network-specialist": ("infrastructure", ("Network specialist", "רשתות")),
+    "storage-specialist": ("infrastructure", ("Storage specialist", "אחסון")),
+    "qa-tester": ("review", ("QA tester", "בדיקות איכות")),
+    "code-reviewers": ("review", ("Code reviewers", "ביקורת קוד")),
+    "usability-tester": ("review", ("Usability tester", "בדיקות שימושיות")),
+    "performance-tester": ("review", ("Performance tester", "בדיקות ביצועים")),
+    "mobile-tester": ("review", ("Mobile tester", "בודק מובייל")),
+    "accessibility-and-privacy": ("review", ("Accessibility and privacy", "נגישות ופרטיות")),
+    "security-defender": ("security", ("Security defender", "הגנת מידע")),
+    "penetration-tester": ("security", ("Penetration tester", "בדיקות חדירה")),
+    "vulnerability-researcher": ("security", ("Vulnerability researcher", "חקר חולשות")),
+    "documentation-writer": ("support", ("Documentation writer", "כתיבת תיעוד")),
+    "support": ("support", ("Support", "תמיכה במשתמשים")),
+    "translator": ("support", ("Translator", "תרגום")),
+    "legal-advisor": ("legal", ("Legal advisor", "ייעוץ משפטי")),
+    "librarian": ("knowledge", ("Librarian", "ספרנות")),
+    "business-analyst": ("business", ("Business analyst", "ניתוח עסקי")),
+    "finance-officer": ("business", ("Finance officer", "כספים")),
+    "sales": ("business", ("Sales", "מכירות")),
+    "marketing": ("business", ("Marketing", "שיווק")),
+    "advertising-specialist": ("business", ("Advertising specialist", "מומחה פרסום")),
+}
+# The short ids that a small team uses on its board (team/README.md, "What exists today").
+SHORT_IDS: dict[str, tuple[str, Text]] = {
+    "developer": ("build", ("Developer", "מפתח")),
+    "designer": ("build", ("Designer", "מעצב")),
+    "tester": ("review", ("Tester", "בודק")),
+    "writer": ("support", ("Writer", "כותב תיעוד")),
+}
+KNOWN = {**ROLES, **SHORT_IDS}
+_DEPARTMENT_OF = {name.casefold(): key for key, pair in DEPARTMENTS.items() for name in (key, *pair)}
+
+
+def spoken(agent: dict, lang: str) -> dict:
+    """An agent as the page in `lang` shows it. `dept_key` is the department's own key, the same in every
+    language: agents are grouped by it, and the departments stand in its order."""
+    out = {name: value for name, value in agent.items() if name != "names"}
+    if agent.get("invalid"):
+        return {**out, "dept_key": ""}
+    own, column, known = agent.get("names") or {}, LANGS.index(lang), KNOWN.get(agent["id"])
+    if known:
+        key = known[0]
+        out["role"] = known[1][column]
+    else:
+        key = _DEPARTMENT_OF.get((agent.get("dept") or "").casefold(), "")
+        out["role"] = own.get(f"role_{lang}") or agent.get("role")
+    if key:
+        out["dept"], out["dept_key"] = DEPARTMENTS[key][column], f"{list(DEPARTMENTS).index(key):02d} {key}"
+    else:
+        first = agent.get("dept") or next((own[f"dept_{code}"] for code in LANGS if own.get(f"dept_{code}")), None)
+        out["dept"], out["dept_key"] = own.get(f"dept_{lang}") or first, f"99 {first}" if first else ""
+    return out

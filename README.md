@@ -50,7 +50,7 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
   "refresh_seconds": 10,
   "agents": [{"id": "developer", "role": "...", "dept": "...", "state": "working", "task": "T-002",
               "doing": "...", "updated": "2026-12-29T06:40:00+02:00", "rank": "worker", "tokens": 200507,
-              "actions": 18, "returns": 2, "lessons": ["..."], "invalid": false, "faults": []}],
+              "actions": 18, "returns": 2, "lessons": ["..."], "invalid": false, "faults": [], "dept_key": "02 build"}],
   "tasks": [{"id": "T-002", "title": "...", "status": "doing", "owner": "developer", "reviewer": "tester",
              "estimate_min": 30, "deadline": "...", "started": "...", "finished": null, "actual_min": null,
              "doing": "...", "updated": "...", "overdue": false, "late_min": 0, "invalid": false, "faults": []}],
@@ -61,6 +61,8 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
 - `generated_at`: the server's clock when it answered. `overdue` and `late_min` are worked out for it.
 - `snapshot_at`: when the board was last read from the source without an error (`null` if never).
 - `mode`: `live` or `demo`. `stale: true`: the source could not be read and the last good snapshot is shown.
+- Agent `role` and `dept` are in the language asked for (see "Languages"). `dept_key`: the department's key, the
+  same in every language; sorting by it gives the order in which the departments stand in the office.
 - Agent `state`: `idle`, `working`, `blocked`, `meeting`, `off`. Task `status`: `todo`, `doing`, `review`, `done`, `blocked`.
 - `overdue`: the deadline has passed and the status is not `done`. `late_min`: whole minutes past the
   deadline (for a `done` task: how late it finished, 0 if on time).
@@ -104,8 +106,8 @@ in the browser tab's title. Finished tasks are last, newest first, and only five
 everybody else always is.
 
 In demo mode the board is made-up sample data: the whole team of `team/roles/`, building a web shop
-for a bakery. A test compares the two, so a new role file needs its line in `DEMO_TEAM`
-(`app/sources.py`), with its department and its name in every language.
+for a bakery. A test compares the two, so a new role file needs its line in `ROLES`
+(`app/team.py`), with its department and its name in every language.
 
 Lateness follows the server's rule (the deadline has passed and the task is not done) on the page's
 own clock, so a task turns late on time even while refresh is paused, switched off or failing.
@@ -135,8 +137,15 @@ The browser's own language is deliberately not used: the same link would open di
 people, in a language nobody here chose. The switch shows each language by its own name ("English",
 "עברית") on every page, the error pages included. The direction of the whole page follows the
 language: the sheets, the lists, the bubbles and the CEO room are mirrored; the two joysticks keep
-their sides. What is written on the board (names, roles, "doing" sentences) is content and is shown
-as it was written, in any language; only the demo's sample board exists in both.
+their sides.
+
+The names of people and departments follow the page's language too, whatever language the board file is
+in: for an id of the team (a file in `team/roles/`, or a short id such as `developer`) from the table in
+`app/team.py`, which goes before the file's own text; for any other id from the optional fields `role_en`,
+`role_he`, `dept_en` and `dept_he` of the file, and without them its `role` and `dept` as written. The
+order of people and departments does not depend on the language. What people write (task titles, "doing"
+sentences, lessons) stays as it was written and is marked with its own language; only the demo's sample
+board has it in both.
 
 To add a language: one dictionary in `STRINGS` with the same keys, its direction and its name (all in
 `app/strings.py`), and its sample board in `app/sources.py`. Tests fail when a key is missing in one
@@ -362,6 +371,7 @@ visitor sees only the id). The page script writes its own faults to the browser 
 ```
 app/clock.py      the one place the system clock is read
 app/config.py     settings from the environment
+app/team.py       the names of roles and departments in every language, for the real board and the demo
 app/sources.py    the board source interface, the demo source, the registry
 app/drive.py      the Drive source (metadata only)
 app/board.py      records -> board model, defensive parsing, overdue

@@ -63,9 +63,10 @@ def test_every_string_in_the_design_spec_exists():
 
 
 def test_no_hebrew_outside_the_strings_module():
-    """Rule 12: user-facing text lives in app/strings.py only (sources.py holds demo data, not UI text)."""
+    """Rule 12: user-facing text lives in app/strings.py only (team.py is the table of names, in every
+    language; sources.py holds demo data, not UI text)."""
     for path in list(APP.rglob("*.py")) + list(APP.rglob("*.html")) + list(APP.rglob("*.js")):
-        if path.name in ("strings.py", "sources.py"):
+        if path.name in ("strings.py", "team.py", "sources.py"):
             continue
         assert not HEBREW.search(path.read_text(encoding="utf-8")), path.name
 

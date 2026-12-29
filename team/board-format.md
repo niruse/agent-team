@@ -33,6 +33,7 @@ File name = the agent id, for example `developer`.
 |---|---|
 | `role` | The role's name, as the operator reads it. |
 | `dept` | The department. |
+| `role_en`, `role_he`, `dept_en`, `dept_he` | Optional. The same two in English and in Hebrew. Needed only for an id that has no file in `roles/`: for the team's own ids the page takes both names from its own table, in the visitor's language. |
 | `rank` | `manager` or `worker`. |
 | `state` | `idle`, `working`, `blocked`, `meeting` or `off`. |
 | `task` | The id of the card it is working on, or `null`. |

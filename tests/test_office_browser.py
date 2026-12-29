@@ -27,11 +27,11 @@ BG = [246, 243, 236]          # --bg in the light scheme
 def people(**change):
     """Four agents in three departments, one in each kind of place."""
     base = {
-        "developer": dict(role="מפתחת", dept="בנייה", state="working", task="T-001", doing="בונה טופס", tokens=200507, actions=18, returns=2,
+        "developer": dict(role="מפתח", dept="בנייה", state="working", task="T-001", doing="בונה טופס", tokens=200507, actions=18, returns=2,
                           lessons=["להריץ את כל הבדיקות", "לעדכן את התיעוד"]),
         "designer": dict(role="מעצב", dept="בנייה", state="idle", task=None, doing="", tokens=91530, actions=17, returns=1, lessons=[]),
         "tester": dict(role="בודק", dept="ביקורת", state="blocked", task="T-002", doing="מחכה לטופס", tokens=64900, actions=9, returns=0, lessons=[]),
-        "manager": dict(role="מנהלת", dept="הנהלה", rank="manager", state="meeting", task=None, doing="בישיבה", tokens=48210, actions=12, returns=0, lessons=[]),
+        "manager": dict(role="סמנכ״ל", dept="הנהלה", rank="manager", state="meeting", task=None, doing="בישיבה", tokens=48210, actions=12, returns=0, lessons=[]),
     }
     for name, fields in change.items():
         base[name].update(fields)
@@ -118,7 +118,7 @@ def test_the_scene_draws_and_everyone_is_where_the_data_says():
     # the developer owns a late task and the tester is blocked: both show their strip from across the office
     assert developer["text"]["strip"] == "באיחור של 10 דקות" and developer["text"]["late"] is True
     assert tester["text"]["strip"] == he("state_blocked")
-    assert manager["text"] == {"name": "מנהלת", "second": "בישיבה", "strip": "", "late": False}
+    assert manager["text"] == {"name": "סמנכ״ל", "second": "בישיבה", "strip": "", "late": False}
     assert designer["text"]["second"] == he("state_idle")              # no doing sentence: the state word
     assert start["visitor"]["above"] is True                                    # the opening view is from above
     assert all(f["inView"] and f["tag"] for f in start["figures"])             # everyone in view, each with a name tag
@@ -142,7 +142,7 @@ def test_a_state_change_makes_a_figure_walk_and_arrive():
     assert walker["phase"] in ("up", "walk") and walker["place"] == "break" and walker["at"] == "seat"
     assert not near(walker["z"], 9.45, 0.2) or not near(walker["x"], 4, 0.2)   # it has left the chair and is on its way
     assert moving["stats"]["drawing"] is True
-    assert "מפתחת: " + he("state_idle") in moving["live"]               # announced for screen readers
+    assert "מפתח: " + he("state_idle") in moving["live"]               # announced for screen readers
     there = figure(arrived, "developer")
     assert there["phase"] == "still" and there["at"] == "break" and not there["sitting"]
     assert near(there["x"], 23.45) and near(there["z"], 1.6)                      # break spot number 1
@@ -801,7 +801,7 @@ def test_a_bubble_is_as_large_as_its_text_and_sits_over_its_figure(_spoken):
     assert developer["bubble"] and developer["rect"]
     box, body = px(developer["rect"], snap["screen"]), snap["screens"]["developer"]
     assert box["right"] - box["left"] <= 0.62 * snap["screen"]["width"]             # not almost the whole width of the screen
-    assert (box["right"] - box["left"]) / (box["bottom"] - box["top"]) <= 2.3       # "מפתחת" / "בונה טופס" and the late strip: no empty half
+    assert (box["right"] - box["left"]) / (box["bottom"] - box["top"]) <= 2.3       # "מפתח" / "בונה טופס" and the late strip: no empty half
     assert abs((box["left"] + box["right"]) / 2 - body["x"]) <= 0.5 * (box["right"] - box["left"]) + 1      # over the figure, not beside it
     assert developer["box"]["w"] <= 300 and developer["box"]["h"] <= 150           # (the drawn size, known only since the fix)
 
@@ -916,7 +916,7 @@ def test_journey_5_opening_a_figures_card_and_closing_it(_spoken):
     s = journey([*at_the_desk(), {"touchFloor": [4.6, 12.3], "waitStill": 20000}, {"touchFigure": "developer", "wait": 700, "snap": "card"},
                  {"touchEl": "#card [data-close]", "snap": "closed"}, {"touchFigure": "developer", "wait": 700}, {"touch": [195, 90], "snap": "outside"}])
     card = s["card"]["card"]
-    assert card["id"] == "developer" and card["name"] == "מפתחת" and card["facts"]["tokens"] == "200,507" and len(card["lessons"]) == 2
+    assert card["id"] == "developer" and card["name"] == "מפתח" and card["facts"]["tokens"] == "200,507" and len(card["lessons"]) == 2
     assert s["card"]["hash"] == "#a-developer" and s["closed"]["card"] is None and s["closed"]["hash"] == "" and s["outside"]["card"] is None
 
 

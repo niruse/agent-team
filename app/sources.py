@@ -16,7 +16,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Protocol
 
-from . import strings
+from . import strings, team
 from .clock import Clock, system_clock
 from .config import Settings
 
@@ -72,54 +72,9 @@ class _DemoIn:
 # Invented for the demo: the whole team, building a web shop for a made-up bakery. This is board data
 # (what a team would write on its board), not text of the service, so it is here and not in strings.py.
 # Every text is a pair, in the order of DEMO_LANGS.
-DEMO_LANGS = ("en", "he")
-Text = tuple[str, str]
-DEMO_DEPARTMENTS: dict[str, Text] = {
-    "management": ("Management", "הנהלה"), "build": ("Build", "בנייה"), "infrastructure": ("Infrastructure", "תשתיות"),
-    "review": ("Review", "ביקורת"), "security": ("Security", "אבטחה"), "support": ("Support", "תמיכה"),
-    "legal": ("Legal", "משפטים"), "knowledge": ("Knowledge", "ידע"), "business": ("Business", "עסקים"),
-}
-# One line for every file in team/roles/ (tests/test_demo_team.py compares the two): id, department, name.
-DEMO_TEAM: dict[str, tuple[str, Text]] = {
-    "manager": ("management", ("VP", "סמנכ״ל")),
-    "product-manager": ("management", ("Product manager", "ניהול מוצר")),
-    "architect": ("management", ("Architect", "ארכיטקטורה")),
-    "hr-manager": ("management", ("HR manager", "משאבי אנוש")),
-    "expert-advisor": ("management", ("Expert advisor", "ייעוץ מומחה")),
-    "backend-developer": ("build", ("Backend developer", "פיתוח מערכת")),
-    "frontend-developer": ("build", ("Frontend developer", "פיתוח מסכים")),
-    "ui-ux-designer": ("build", ("UI/UX designer", "עיצוב מסכים")),
-    "game-designer": ("build", ("Game designer", "עיצוב משחקים")),
-    "database-specialist": ("build", ("Database specialist", "מסדי נתונים")),
-    "mobile-developer": ("build", ("Mobile developer", "פיתוח לנייד")),
-    "integrations-specialist": ("build", ("Integrations specialist", "חיבור מערכות")),
-    "reverse-engineer": ("build", ("Reverse engineering", "הנדסה לאחור")),
-    "infrastructure-specialist": ("infrastructure", ("Infrastructure specialist", "תשתיות")),
-    "devops": ("infrastructure", ("DevOps", "תפעול ופריסה")),
-    "sysadmin": ("infrastructure", ("System administrator", "ניהול מערכות")),
-    "cloud-specialist": ("infrastructure", ("Cloud specialist", "שירותי ענן")),
-    "network-specialist": ("infrastructure", ("Network specialist", "רשתות")),
-    "storage-specialist": ("infrastructure", ("Storage specialist", "אחסון")),
-    "qa-tester": ("review", ("QA tester", "בדיקות איכות")),
-    "code-reviewers": ("review", ("Code reviewers", "ביקורת קוד")),
-    "usability-tester": ("review", ("Usability tester", "בדיקות שימושיות")),
-    "performance-tester": ("review", ("Performance tester", "בדיקות ביצועים")),
-    "mobile-tester": ("review", ("Mobile tester", "בודק מובייל")),
-    "accessibility-and-privacy": ("review", ("Accessibility and privacy", "נגישות ופרטיות")),
-    "security-defender": ("security", ("Security defender", "הגנת מידע")),
-    "penetration-tester": ("security", ("Penetration tester", "בדיקות חדירה")),
-    "vulnerability-researcher": ("security", ("Vulnerability researcher", "חקר חולשות")),
-    "documentation-writer": ("support", ("Documentation writer", "כתיבת תיעוד")),
-    "support": ("support", ("Support", "תמיכה במשתמשים")),
-    "translator": ("support", ("Translator", "תרגום")),
-    "legal-advisor": ("legal", ("Legal advisor", "ייעוץ משפטי")),
-    "librarian": ("knowledge", ("Librarian", "ספרנות")),
-    "business-analyst": ("business", ("Business analyst", "ניתוח עסקי")),
-    "finance-officer": ("business", ("Finance officer", "כספים")),
-    "sales": ("business", ("Sales", "מכירות")),
-    "marketing": ("business", ("Marketing", "שיווק")),
-    "advertising-specialist": ("business", ("Advertising specialist", "מומחה פרסום")),
-}
+DEMO_LANGS = team.LANGS
+Text = team.Text
+DEMO_TEAM = team.ROLES       # names and departments: the same table that names the people of a real board
 DEMO_MANAGERS = ("manager", "product-manager", "architect")
 # Who is not on a break: state, task, what they are doing. Everybody else is idle.
 DEMO_AT_WORK: dict[str, tuple[str, str, Text]] = {
@@ -158,7 +113,7 @@ def demo_files(now: datetime, lang: str = strings.DEFAULT_LANG) -> dict[str, lis
     for index, (agent, (dept, name)) in enumerate(DEMO_TEAM.items()):
         state, task, doing = DEMO_AT_WORK.get(agent, ("idle", None, ("", "")))
         agents.append(record(
-            agent, role=name[column], dept=DEMO_DEPARTMENTS[dept][column],
+            agent, role=name[column], dept=team.DEPARTMENTS[dept][column],
             rank="manager" if agent in DEMO_MANAGERS else "worker", state=state, task=task, doing=doing[column],
             updated=at(-1 - index % 5 if state != "idle" else -8 - 3 * index),
             tokens=200507 if agent == "backend-developer" else 20110 + 3907 * index, actions=6 + index % 13,

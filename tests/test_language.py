@@ -67,7 +67,7 @@ SINKS = re.compile(r"(?:setText|drawLine|fillText|sign|createTextNode|strokeText
 
 
 MARKUP = {"600 36px ", "h3", "{n}", "actual", "actual__over", "actual__value", "aria-pressed", "auto", "badge badge--late", "bdi", "card__title",
-          "data-kind", "datetime", "dd", "false", "id", "office_room_", "span", "state_", "status_", "string", "time", "title", "title__text", "true"}
+          "data-kind", "datetime", "dd", "false", "id", "lang", "office_room_", "span", "state_", "status_", "string", "time", "title", "title__text", "true"}
 
 
 def script_literals(text: str) -> list[str]:

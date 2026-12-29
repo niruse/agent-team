@@ -39,7 +39,7 @@ def test_api_board_in_demo_mode():
     assert data["mode"] == "demo" and data["stale"] is False
     assert {"generated_at", "mode", "stale", "snapshot_at", "features", "agents", "tasks", "problems"} <= set(data)
     assert set(data["agents"][0]) == {"id", "role", "dept", "state", "task", "doing", "updated", "rank", "tokens", "actions", "returns",
-                                      "lessons", "invalid", "faults"}
+                                      "lessons", "invalid", "faults", "dept_key"}
     assert set(data["tasks"][0]) == {"id", "title", "status", "owner", "reviewer", "estimate_min", "deadline",
                                      "started", "finished", "actual_min", "doing", "updated", "overdue",
                                      "late_min", "invalid", "faults"}

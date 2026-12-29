@@ -9,6 +9,8 @@ To add a language: add one more dictionary to STRINGS with the same keys
 """
 from __future__ import annotations
 
+import re
+
 DEFAULT_LANG = "en"        # what the service speaks unless DEFAULT_LANG or the visitor says otherwise
 DIRECTION = {"en": "ltr", "he": "rtl"}
 NAMES = {"en": "English", "he": "עברית"}   # each language's name in itself, for the switch; the same in every language
@@ -62,6 +64,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "tasks_more_done_one": "1 more finished task",
         "card_fault": "Invalid field: {fields}",
         "field_role": "role",
+        "field_role_en": "name in English",
+        "field_role_he": "name in Hebrew",
+        "field_dept_en": "department in English",
+        "field_dept_he": "department in Hebrew",
         "field_dept": "department",
         "field_state": "state",
         "field_task": "task",
@@ -235,6 +241,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "tasks_more_done_one": "עוד משימה אחת שהושלמה",
         "card_fault": "שדה לא תקין: {fields}",
         "field_role": "תפקיד",
+        "field_role_en": "שם באנגלית",
+        "field_role_he": "שם בעברית",
+        "field_dept_en": "מחלקה באנגלית",
+        "field_dept_he": "מחלקה בעברית",
         "field_dept": "מחלקה",
         "field_state": "מצב",
         "field_task": "משימה",
@@ -363,6 +373,16 @@ STRINGS: dict[str, dict[str, str]] = {
 }
 
 SERVER_ONLY = ("problem_", "error_")  # never sent to the page script
+
+
+HEBREW, LATIN = re.compile("[\u0590-\u05ff]"), re.compile("[A-Za-z\u00c0-\u024f]")
+
+
+def other_language(text: str | None, lang: str) -> str:
+    """The language of a text that people wrote, by its first letter, when it is not the page's own; else ''.
+    For the `lang` of the element that holds it, so that a screen reader pronounces it right."""
+    found = [(match.start(), code) for code, letters in (("he", HEBREW), ("en", LATIN)) if (match := letters.search(text or ""))]
+    return min(found)[1] if found and min(found)[1] != lang else ""
 
 
 def lang_strings(lang: str = DEFAULT_LANG) -> dict[str, str]:

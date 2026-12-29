@@ -58,6 +58,13 @@ function setAttr(node, name, value) {
   if (value === null || value === undefined) { node.removeAttribute(name); }
   else if (node.getAttribute(name) !== String(value)) { node.setAttribute(name, String(value)); }
 }
+// The language of a text that people wrote, by its first letter, when it is not the page's own (as strings.py does).
+function tongue(text) {
+  const first = /[A-Za-z\u00C0-\u024F\u0590-\u05FF]/.exec(text || ""), code = first ? (first[0] >= "\u0590" ? "he" : "en") : "";
+  return code && code !== document.documentElement.lang ? code : null;
+}
+const setSaid = (node, text) => { setText(node, text); setAttr(node, "lang", tongue(text)); };
+const said = (tag, text) => { const node = el(tag, "", { dir: "auto" }, text); setAttr(node, "lang", tongue(text)); return node; };
 function el(tag, className, attrs, ...children) {
   const node = document.createElement(tag);
   if (className) { node.className = className; }
@@ -152,7 +159,7 @@ function derive(nowMs) {
     const order = late >= 0 ? 0 : (state === "blocked" ? 1 : (a.invalid ? 2 : 3 + (TROUBLE.includes(state) ? TROUBLE.indexOf(state) : 1.5)));
     return { ...a, state, late, lateTasks: own, spot: spots[a.id], order, name: a.invalid ? a.id : (a.role || a.id) };
   });
-  people.sort((a, b) => a.order - b.order || (a.order === 0 ? b.late - a.late : 0) || byCode(a.name, b.name) || byCode(a.id, b.id));
+  people.sort((a, b) => a.order - b.order || (a.order === 0 ? b.late - a.late : 0) || byCode(a.id, b.id));       // by id and not by name, so the order is the same in every language
   return { tasks, people };
 }
 
@@ -183,15 +190,17 @@ function seatOf(cell, k) {
 function layout(people) {
   const readable = people.filter((p) => !p.invalid);
   const none = t("office_dept_none");
-  const deptOf = (p) => p.dept || none;
-  const names = [...new Set(readable.map(deptOf))].sort((a, b) => (a === none) - (b === none) || byCode(a, b));
+  // by the department's key, which is the same in every language: so are the blocks, their order and the colours
+  const deptOf = (p) => p.dept_key || "";
+  const names = [...new Set(readable.map(deptOf))].sort((a, b) => (a === "") - (b === "") || byCode(a, b));
+  const called = (key) => (readable.find((p) => deptOf(p) === key && p.dept) || { dept: none }).dept;
   const zones = [], desks = [], deskOf = {}, deptIndex = {}, homeless = new Set();
   names.forEach((name, index) => { deptIndex[name] = index % 9; });
   let free = 0;
   names.forEach((name) => {
     const members = readable.filter((p) => deptOf(p) === name).sort((a, b) => byCode(a.id, b.id));
     const need = Math.ceil(members.length / 8), mine = [];
-    for (let i = 0; i < need && free < CELLS.length; i++) { mine.push(CELLS[free]); zones.push({ cell: CELLS[free], name }); free += 1; }
+    for (let i = 0; i < need && free < CELLS.length; i++) { mine.push(CELLS[free]); zones.push({ cell: CELLS[free], name: called(name) }); free += 1; }
     members.forEach((p, index) => {
       const cell = mine[Math.floor(index / 8)];
       if (!cell) { homeless.add(p.id); return; }
@@ -333,7 +342,7 @@ function drawPanel(nowMs) {
         el("span", "badges", {}, el("span", "badge badge--late"), el("span", "badge badge--state", { "data-kind": "" })),
         el("p", "row__meta"));
     }
-    setText($("bdi", row), p.name);
+    setSaid($("bdi", row), p.name);
     setAttr(row, "data-off", p.state === "off" ? "true" : null);
     badgesFor(p, $(".badge--late", row), $(".badge--state", row));
     const meta = [], task = taskOf(p);
@@ -366,16 +375,16 @@ function drawPanel(nowMs) {
 function drawCard(nowMs) {
   const id = card.getAttribute("data-id"), p = id ? person(id) : null;
   if (!card.open || !p) { return; }
-  setText($("#card-h bdi"), p.name);
+  setSaid($("#card-h bdi"), p.name);
   badgesFor(p, $(".badge--late", card), $(".badge--state", card));
   const doing = p.invalid || p.state === "off" ? "" : (p.doing || "");
-  setText($(".card__doing", card), doing); show($(".card__doing", card), doing);
+  setSaid($(".card__doing", card), doing); show($(".card__doing", card), doing);
   const meta = $(".card__meta", card), updated = parse(p.updated);
   const bits = p.invalid ? [] : [p.state === "blocked" ? "" : stateWord(p), t(p.rank === "manager" ? "rank_manager" : "rank_worker"), p.dept || "", rel(updated, nowMs),
     (p.state === "working" && !isNaN(updated) && nowMs - updated > QUIET_MS) ? t("agent_quiet") : ""].filter(Boolean);
   if (meta.getAttribute("data-text") !== bits.join("|")) {
     meta.setAttribute("data-text", bits.join("|"));
-    meta.replaceChildren(...bits.map((bit) => el("span", "", { dir: "auto" }, bit)));
+    meta.replaceChildren(...bits.map((bit) => said("span", bit)));
   }
   show(meta, bits.length);
   // tasks: the current one first, then the agent's other late ones, three at most
@@ -388,7 +397,7 @@ function drawCard(nowMs) {
   if (tasks.getAttribute("data-text") !== key) {
     tasks.setAttribute("data-text", key);
     tasks.replaceChildren(...lines.map((task) => {
-      const item = el("li", "", {}, el("span", "", {}, el("bdi", "", { dir: "ltr" }, task.id), " ", el("span", "", { dir: "auto" }, task.title || "")));
+      const item = el("li", "", {}, el("span", "", {}, el("bdi", "", { dir: "ltr" }, task.id), " ", said("span", task.title || "")));
       const deadline = parse(task.deadline);
       if (!isNaN(deadline)) { item.appendChild(el("span", "", {}, t("label_deadline") + " ", el("time", "", { dir: "ltr", datetime: task.deadline }, clock(deadline, nowMs)))); }
       if (task.overdue) { item.appendChild(document.createTextNode(" ")); item.appendChild(el("span", "badge badge--late", {}, lateText(task.late_min))); }
@@ -413,7 +422,7 @@ function drawCard(nowMs) {
   const lessons = p.invalid ? [] : (p.lessons || []), ul = $(".card__lessons", card), lessonsKey = JSON.stringify(lessons);
   if (ul.getAttribute("data-text") !== lessonsKey) {
     ul.setAttribute("data-text", lessonsKey);
-    ul.replaceChildren(...lessons.map((lesson) => el("li", "", { dir: "auto" }, lesson)));
+    ul.replaceChildren(...lessons.map((lesson) => said("li", lesson)));
   }
   show(ul, lessons.length); show($("#card-lessons-h"), lessons.length);
   const fields = (!p.invalid && Array.isArray(p.faults)) ? p.faults.map((name) => (t("field_" + name) === "field_" + name ? name : t("field_" + name))).join(", ") : "";
@@ -932,7 +941,7 @@ function buildWorld(THREE) {
       scene.add(mesh); wall = { ...made, mesh };
     }
     if (key === wallKey) { return; }
-    wallKey = key; wall.people = shown.length; wall.besides = rest;
+    wallKey = key; wall.people = shown.length; wall.names = shown.map((p) => p.name); wall.besides = rest;
     const ctx = wall.ctx, W = 2048 / 7, H = 614 / 6, font = TEXT_FONT();
     ctx.fillStyle = colors.surface.css; ctx.fillRect(0, 0, 2048, 614);
     const placeOf = (i) => { const x = RTL ? 2048 - (i % 7 + 1) * W : (i % 7) * W; return { x, start: RTL ? x + W - 28 : x + 28, y: Math.floor(i / 7) * H }; };
@@ -1921,7 +1930,7 @@ function buildWorld(THREE) {
       const spot = (x, y) => { const at = toScreen(RTL ? x : 8 - x, y, 0.16); return RTL ? at : { ...at, x: window.innerWidth - at.x }; };
       const edges = [2.4, 1.5].map((y) => ({ second: spot(7 - 12 / 7 + 0.041, y).x, third: spot(7 - 12 / 7 - 0.041, y).x, east: spot(7 - 0.041, y).x }));
       const tile = spot(7 - 6 / 14, 2.4 - 0.9 / 6), west = spot(1, 1.5), east = spot(7, 1.5), height = Math.abs(spot(7, 2.4).y - spot(7, 2.4 - 1.8 / 6).y);
-      return { people: wall ? wall.people : 0, besides: wall ? wall.besides : 0, tile, west, east, tileHeight: height, edges, shown: Boolean(wall && wall.mesh.visible) };
+      return { people: wall ? wall.people : 0, names: wall ? wall.names : [], besides: wall ? wall.besides : 0, tile, west, east, tileHeight: height, edges, shown: Boolean(wall && wall.mesh.visible) };
     },
     floorTone: () => [colors["scene-floor"].css, colors["scene-wall"].css, colors["scene-desk"].css],
     visitor: () => ({ ...visitor, inCeoRoom: inCeoRoom(), above: above() }),
