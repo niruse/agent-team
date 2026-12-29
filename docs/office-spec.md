@@ -250,7 +250,7 @@ An unreadable agent's card has only the head with its badge: the name the team's
 | Zero agents | The rooms and aisles are drawn, no desks; the line `empty_agents` at the top. The panel shows the same line. |
 | More agents than the cap | See section 9. |
 
-Links between the two pages: the list page's header gets the link `nav_office` to `/office` when `features.office` is true; the office has `nav_list` to `/`. The list page is the accessible equivalent and says everything the office does.
+Links between the two pages: the list page's header gets the link `nav_office` to `/office` when `features.office` is true; the office has `nav_list` to `/`. The list page is meant to be the accessible equivalent of the office. It does not yet show an employee's rank, tokens, actions, returns and what to improve; that is completed in the next version.
 
 Screen readers: the same `#live` region and rules as the list page, plus `live_agent_state` when an agent's state changes. Page title: `office_title`, with `title_late_prefix` when a task is late.
 

@@ -169,3 +169,16 @@ def test_a_renamed_department_has_one_sign_and_one_block(opened):
     name = {"en": "Development", "he": "פיתוח"}[opened]
     assert snap["stats"]["zones"] == [name] and [s["text"] for s in snap["signs"]].count(name) == 1
     assert len({f["look"]["dept"] for f in snap["figures"]}) == 1
+
+
+def test_the_scripts_tell_the_language_of_a_text_as_the_server_does(opened):
+    from tests.conftest import agent_file
+    from tests.test_browser import iso
+    texts = {"QA של הטופס החדש": "he", "The טופס form": "en", "12:30": ""}
+    board = {"agents": [agent_file(name=f"p{n}", role=f"r{n}", doing=text, updated=iso(-60)) for n, text in enumerate(texts)], "tasks": []}
+    marks = "[...document.querySelectorAll('.agent .card__doing bdi')].map((e) => e.lang)"
+    with Office(**board) as office:
+        result = office.run([{"goto": "/office"}, {"probe": "(() => { window.location.hash = '#a-p0'; })()", "wait": 900}, {"probe": "document.querySelector('#card .card__doing bdi').lang"},
+                             {"probe": f"(() => {{ window.location.href = '/?lang={opened}'; }})()", "wait": 1500}, {"probe": marks}, {"waitPoll": True}, {"probe": marks}])
+    wanted = ["" if code == opened else code for code in texts.values()]
+    assert result["probes"][3] == result["probes"][4] == wanted and result["probes"][1] == wanted[0]

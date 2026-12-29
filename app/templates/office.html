@@ -24,6 +24,7 @@
 <p id="keys" class="sr-only">{{ s.office_keys }}</p>
 </div>
 <noscript><p class="noscript">{{ s.office_no_3d }} <a href="/{{ carried }}">{{ s.nav_list }}</a></p></noscript>
+<div class="huds">
 <div class="hud hud--top">
 <details id="notices"{% if not (view.banners.stale.show or view.banners.demo.show or view.banners.problems.show or view.banners.faults.show or not view.agents) %} hidden{% endif %}>
 <summary>{% set words = [] %}{% for b in (view.banners.stale, view.banners.demo, view.banners.problems, view.banners.faults) %}{% if b.show %}{% set _ = words.append(b.label.rstrip(":")) %}{% endif %}{% endfor %}{% if not view.agents %}{% set _ = words.append(s.empty_agents) %}{% endif %}{% if words | length > 1 %}{{ s.notices_count.replace("{n}", words | length | string) }}{% else %}{{ words | join("") }}{% endif %}</summary>
@@ -47,6 +48,7 @@
 <button class="btn" id="view-toggle" type="button">{{ s.office_view_walk }}</button>
 <button class="btn btn--primary" id="ceo-go" type="button">{{ s.office_ceo_go }}</button>
 </div>
+</div>
 <div class="pads" dir="ltr" hidden>
 <div class="pad"><canvas id="stick" width="132" height="132" role="img" aria-label="{{ s.stick_walk }}"></canvas><span dir="auto" aria-hidden="true">{{ s.stick_walk_word }}</span></div>
 <div class="pad"><canvas id="look-stick" width="132" height="132" role="img" aria-label="{{ s.stick_look }}"></canvas><span dir="auto" aria-hidden="true">{{ s.stick_look_word }}</span></div>
@@ -62,6 +64,7 @@
 {% if features.auto_refresh %}<button class="btn" id="refresh-toggle" type="button" aria-pressed="false">{{ s.refresh_pause }}</button>{% endif %}
 <button class="btn" id="refresh-now" type="button" hidden>{{ s.refresh_now }}</button></p>
 <div class="sheet__rest" aria-hidden="true"></div>
+<p class="sr-only sheet__live" role="status" aria-live="polite" aria-atomic="true"></p>
 </dialog>
 
 <dialog id="settings" class="sheet" aria-labelledby="settings-h">
@@ -71,6 +74,7 @@
 <label><input type="radio" name="move" value="stick"> {{ s.move_stick }}</label>
 </fieldset>
 <p class="setting"><label><input type="checkbox" id="drag-invert"> {{ s.drag_invert }}</label></p>
+<p class="sr-only sheet__live" role="status" aria-live="polite" aria-atomic="true"></p>
 </dialog>
 
 <dialog id="card" class="sheet" aria-labelledby="card-h">
@@ -83,6 +87,7 @@
 <h3 id="card-lessons-h" hidden>{{ s.h_lessons }}</h3>
 <ul class="card__lessons" hidden></ul>
 <p class="card__fault" hidden><span class="pre"></span><bdi></bdi><span class="post"></span></p>
+<p class="sr-only sheet__live" role="status" aria-live="polite" aria-atomic="true"></p>
 </dialog>
 
 <p id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>

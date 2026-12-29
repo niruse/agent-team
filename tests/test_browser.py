@@ -23,6 +23,7 @@ import uvicorn
 
 from app import sources, strings
 from app.main import create_app
+from app.sources import SourceError
 from app.store import BoardStore
 from tests.conftest import he, FakeDrive, agent_file, live_settings, task_file
 
@@ -108,7 +109,9 @@ class Server:
         elif what in ("401", "429", "500"):
             self.force = (int(what), "no")
         elif what == "ok":
-            self.force = None
+            self.force = self.source.error = None
+        elif what == "stale":       # the server answers again, but its own source does not
+            self.force, self.source.error = None, SourceError("down", 503)
         else:
             raise ValueError(what)
 
@@ -267,12 +270,29 @@ def test_no_sideways_scroll_with_text_at_200_percent_on_a_board_with_late_tasks(
 
 # --- the accessibility review's veto on 098020f ---------------------------------------------------------
 
+LISTEN = """(() => { window.__said = []; const live = document.querySelector('#live');
+      new MutationObserver(() => { if (live.textContent) { window.__said.push(live.textContent); } }).observe(live, { childList: true, characterData: true, subtree: true }); return true; })()"""
+
+
+@pytest.mark.parametrize("page", ["/", "/office"])
+def test_the_connection_is_back_is_said_only_when_it_is_and_the_data_is_fresh(page):
+    """The accessibility review of the first H2 fix: it was said when the lost connection turned into a 401 or into old data."""
+    take = {"probe": "window.__said.splice(0)"}
+    with Server() as server:
+        said = server.run([{"goto": page}, {"wait": 1200}, {"probe": LISTEN}, {"control": "500"}, {"wait": 6500}, take, {"control": "stale"}, {"wait": 11500}, take,
+                           {"control": "ok"}, {"wait": 11500}, take, {"control": "500"}, {"wait": 6500}, take, {"control": "401"}, {"wait": 6500}, take])["probes"][1:]
+    lost, old, fresh, again, refused = (" ".join(texts) for texts in said)
+    assert he("banner_offline").rstrip(".") in lost and he("banner_offline").rstrip(".") in again
+    assert he("live_fresh") not in old and he("live_stale") in old
+    assert he("live_fresh") in fresh
+    assert he("live_fresh") not in refused and he("banner_auth").rstrip(".") in refused
+
+
 @pytest.mark.parametrize("page", ["/", "/office"])
 def test_h2_connection_access_and_page_faults_are_said_once_when_they_come_and_when_they_go(page):
     """Each used to change the page without a word to a screen reader."""
-    listen = """(() => { window.__said = []; const live = document.querySelector('#live');
-      new MutationObserver(() => { if (live.textContent) { window.__said.push(live.textContent); } }).observe(live, { childList: true, characterData: true, subtree: true }); return true; })()"""
-    steps = [{"goto": page}, {"wait": 1200}, {"probe": listen}, {"wait": 5500}, {"probe": "window.__said.splice(0)"},
+
+    steps = [{"goto": page}, {"wait": 1200}, {"probe": LISTEN}, {"wait": 5500}, {"probe": "window.__said.splice(0)"},
              {"control": "500"}, {"wait": 6500}, {"probe": "window.__said.splice(0)"}, {"wait": 6000}, {"probe": "window.__said.splice(0)"},
              {"control": "ok"}, {"wait": 6500}, {"probe": "window.__said.splice(0)"},
              {"control": "garbage"}, {"wait": 6500}, {"probe": "window.__said.splice(0)"}, {"control": "ok"}, {"wait": 6500}, {"probe": "window.__said.splice(0)"},

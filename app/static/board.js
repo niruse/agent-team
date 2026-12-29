@@ -25,7 +25,7 @@
     if (telling === null) { telling = window.setTimeout(function () { telling = null; setText($("#live"), news.splice(0).join(". ")); }, 60); }
   }
   // Connection lost, access ended, a fault in the page: said once when the banner appears, and once when it goes.
-  var NEWS = { offline: "live_fresh", auth: "", script: "live_fixed" };       // what is said when it goes; when it appears, its own words
+  var NEWS = { offline: "", auth: "", script: "live_fixed" };       // what is said when it goes; when it appears, its own words
   function turn(name, on) {
     var banner = $('[data-banner="' + name + '"]');
     if (!banner || banner.hidden === !on) { return; }
@@ -82,9 +82,10 @@
       node.setAttribute(name, String(value));
     }
   }
-  // The language of a text that people wrote, by its first letter, when it is not the page's own (as strings.py does).
+  // The language of a text that people wrote, by the majority of its letters, when it is not the page's own (as strings.py does).
   function tongue(text) {
-    var first = /[A-Za-z\u00C0-\u024F\u0590-\u05FF]/.exec(text || ""), code = first ? (first[0] >= "\u0590" ? "he" : "en") : "";
+    var hebrew = (String(text || "").match(/[\u0590-\u05FF]/g) || []).length, latin = (String(text || "").match(/[A-Za-z\u00C0-\u024F]/g) || []).length;
+    var code = hebrew + latin ? (hebrew >= latin ? "he" : "en") : "";
     return code && code !== document.documentElement.lang ? code : null;
   }
   function setSaid(node, text) { setText(node, text); setAttr(node, "lang", tongue(text)); }
@@ -517,6 +518,8 @@
           if (!sameFeatures(data.features, features)) { window.location.reload(); return; } // a switch was flipped
           board = data; receivedAt = performance.now();
           slowed = false; goodAnswer = true;
+          // the connection is back only when a good answer came, and the data is up to date only when it is not old
+          if (!data.stale && !$('[data-banner="offline"]').hidden) { tell(t("live_fresh")); }
           interval = baseInterval = Math.max(5, Number(data.refresh_seconds) || baseInterval / 1000) * 1000;
           setBanner("offline", false);
         });

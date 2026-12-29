@@ -159,8 +159,8 @@ language, when a placeholder differs, or when a template or script holds a text 
 
 `/office` shows the same board as a paper model of an office that the visitor walks through at eye
 level (`docs/office-spec.md`). It is read-only and uses the same data, polling, token gate, strict
-CSP and strings as the list page; the two pages link to each other, and the list page says everything
-the office does.
+CSP and strings as the list page; the two pages link to each other. The list page works without
+3D, but it does not hold everything yet: see "Known limits" below.
 
 - **Where people are.** Working: sitting at their own desk, monitor lit. Blocked: standing beside
   their chair. Idle: in the break corner. In a meeting: in the meeting hall. Off: not there, desk
@@ -195,6 +195,9 @@ the office does.
 - **The library.** three.js 0.170.0, one file, served from this service
   (`app/static/vendor/three.module.min.js`); nothing is loaded from another host. Its source,
   checksum and licence are recorded in `docs/packages.md`, and a test checks the file's hash.
+- **Known limits.** The list page does not show an employee's rank, tokens, actions, returns and what to improve;
+  today they are only on the card in the office, so without 3D there is no way to them. That is completed in the next
+  version.
 - **Limits.** At most 40 figures are drawn. With more people the ones on a break are the first to be
   counted instead of drawn; the panel lists everybody and says how many are not in the scene. There
   are nine blocks of desks; when the departments need more, whoever works sits at a free desk elsewhere. It is tested in headless Chromium and WebKit at phone and desktop sizes, with emulated

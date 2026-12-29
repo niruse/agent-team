@@ -33,14 +33,23 @@ function summarise() {
 // What a screen reader is told. Everything that happens in one refresh is one message: two messages set one
 // after the other would be read as the last one only.
 const news = [];
+// While a sheet is open the rest of the page is out of a screen reader's reach, #live too: so every sheet has a
+// place of its own for the same words.
+function speak(text) {
+  const open = document.querySelector("dialog[open] .sheet__live");
+  [$("#live"), open].filter(Boolean).forEach((node) => {
+    if (node.textContent !== text) { node.textContent = text; return; }
+    node.textContent = ""; window.setTimeout(() => { node.textContent = text; }, 60);       // the same words again are news again
+  });
+}
 let telling = null;
 function tell(text) {
   if (!text || news.includes(text)) { return; }
   news.push(text);
-  if (telling === null) { telling = window.setTimeout(() => { telling = null; setText($("#live"), news.splice(0).join(". ")); }, 60); }
+  if (telling === null) { telling = window.setTimeout(() => { telling = null; speak(news.splice(0).join(". ")); }, 60); }
 }
 // Connection lost, access ended, a fault in the page: said once when the banner appears, and once when it goes.
-const NEWS = { offline: "live_fresh", auth: "", script: "live_fixed" };       // what is said when it goes; when it appears, its own words
+const NEWS = { offline: "", auth: "", script: "live_fixed" };       // what is said when it goes; when it appears, its own words
 function turn(name, on) {
   const banner = $('[data-banner="' + name + '"]');
   if (!banner || banner.hidden === !on) { return; }
@@ -76,9 +85,10 @@ function setAttr(node, name, value) {
   if (value === null || value === undefined) { node.removeAttribute(name); }
   else if (node.getAttribute(name) !== String(value)) { node.setAttribute(name, String(value)); }
 }
-// The language of a text that people wrote, by its first letter, when it is not the page's own (as strings.py does).
+// The language of a text that people wrote, by the majority of its letters, when it is not the page's own (as strings.py does).
 function tongue(text) {
-  const first = /[A-Za-z\u00C0-\u024F\u0590-\u05FF]/.exec(text || ""), code = first ? (first[0] >= "\u0590" ? "he" : "en") : "";
+  const hebrew = (String(text || "").match(/[\u0590-\u05FF]/g) || []).length, latin = (String(text || "").match(/[A-Za-z\u00C0-\u024F]/g) || []).length;
+  const code = hebrew + latin ? (hebrew >= latin ? "he" : "en") : "";
   return code && code !== document.documentElement.lang ? code : null;
 }
 const setSaid = (node, text) => { setText(node, text); setAttr(node, "lang", tongue(text)); };
@@ -541,6 +551,8 @@ function load() {
         if (!data || !data.features || !Array.isArray(data.agents) || !Array.isArray(data.tasks)) { faultSeen = true; scriptFault("the server's answer was not a board", data); return; }
         if (["agents", "tasks", "auto_refresh", "office"].some((name) => Boolean(data.features[name]) !== Boolean(features[name]))) { window.location.reload(); return; }
         board = data; receivedAt = performance.now(); slowed = false; goodAnswer = true;
+        // the connection is back only when a good answer came, and the data is up to date only when it is not old
+        if (!data.stale && !$('[data-banner="offline"]').hidden) { tell(t("live_fresh")); }
         interval = baseInterval = Math.max(5, Number(data.refresh_seconds) || baseInterval / 1000) * 1000;
         setBanner("offline", false);
       });

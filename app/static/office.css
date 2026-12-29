@@ -30,10 +30,13 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 
 /* What is on the scene: one row at the top (notices, the movement setting, the list link) and one at
    the bottom (the view from above, the CEO room). Nothing else. */
-.hud { position: fixed; z-index: 2; inset-inline: var(--s2); display: flex; flex-wrap: wrap; gap: var(--s2); align-items: flex-start; pointer-events: none; }
+/* One flow for both rows, over the whole height: however many lines each takes (a zoom of 400%, large text, a
+   low window), they never take the same place (accessibility review, WCAG 1.4.10). */
+.huds { position: fixed; z-index: 2; inset: 0; padding: var(--s2) var(--s2) var(--s4); display: flex; flex-direction: column; justify-content: space-between; gap: var(--s2); pointer-events: none; }
+.hud { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: flex-start; pointer-events: none; }
 .hud > * { pointer-events: auto; }
-.hud--top { inset-block-start: var(--s2); justify-content: flex-end; }
-.hud--bottom { inset-block-end: var(--s4); justify-content: center; }
+.hud--top { justify-content: flex-end; }
+.hud--bottom { justify-content: center; }
 .hud .btn { white-space: nowrap; }
 .hud .lang { flex: 0 0 auto; }
 /* Notices: one compact line; the full text opens on demand, so it does not sit on the scene. */
@@ -121,4 +124,27 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 @media (max-height: 459px) {
   .sheet { inline-size: 320px; }
   .hud--bottom { justify-content: flex-start; }
+  /* The full notices open under the top row and between the two joysticks, and move nothing (mobile review, M2). */
+  .office #notices #banners {
+    position: fixed; inset-inline: calc(132px + 2 * var(--s4)); inset-block-start: calc(var(--target) + 2 * var(--s2));
+    max-block-size: calc(100dvh - 2 * var(--target) - 3 * var(--s2) - var(--s4)); overflow-y: auto; padding-block-start: var(--s2);
+    background: var(--warn-bg); color: var(--warn); border: 1px solid currentColor; border-radius: var(--r-sm);
+  }
+}
+/* Lower still, as in a window at 400% zoom: every line of buttons has to fit. The question how to move waits; the
+   button that opens the same choice is there. */
+@media (max-height: 259px) {
+  .huds { padding: 4px; gap: 4px; }
+  .hud { gap: 4px; }
+  .ask { display: none; }
+  /* the full notices take the place of the bottom row while they are open */
+  .office #notices #banners { position: static; max-block-size: calc(100dvh - 3 * var(--target) - 24px); border: 0; padding-block-start: 0; }
+  .huds:has(#notices[open]) .hud--bottom { display: none; }
+}
+/* A phone held sideways: the top row stays one line, and the notice's words give way ("..."); a second line would
+   push the language switch under a joystick (mobile review, M2). The whole words are one press away. */
+@media (max-height: 459px) and (min-width: 560px) {
+  .hud--top { flex-wrap: nowrap; }
+  .hud--top > * { flex-shrink: 0; }
+  .hud--top > #notices { flex-shrink: 1; }       /* only the notice gives way, never the words of a button */
 }

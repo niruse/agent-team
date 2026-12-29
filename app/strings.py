@@ -385,10 +385,12 @@ HEBREW, LATIN = re.compile("[\u0590-\u05ff]"), re.compile("[A-Za-z\u00c0-\u024f]
 
 
 def other_language(text: str | None, lang: str) -> str:
-    """The language of a text that people wrote, by its first letter, when it is not the page's own; else ''.
-    For the `lang` of the element that holds it, so that a screen reader pronounces it right."""
-    found = [(match.start(), code) for code, letters in (("he", HEBREW), ("en", LATIN)) if (match := letters.search(text or ""))]
-    return min(found)[1] if found and min(found)[1] != lang else ""
+    """The language of a text that people wrote, by the majority of its letters (a Hebrew sentence often begins with
+    a Latin name or term), when it is not the page's own; else ''. For the `lang` of the element that holds it, so
+    that a screen reader pronounces it right. The page scripts decide in the same way."""
+    hebrew, latin = len(HEBREW.findall(text or "")), len(LATIN.findall(text or ""))
+    code = "" if not hebrew + latin else ("he" if hebrew >= latin else "en")
+    return code if code != lang else ""
 
 
 def lang_strings(lang: str = DEFAULT_LANG) -> dict[str, str]:

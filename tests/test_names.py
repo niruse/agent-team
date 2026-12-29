@@ -97,8 +97,10 @@ def test_a_bad_extra_name_is_named_and_harms_nothing():
     assert all(f"field_{field}" in strings.STRINGS["en"] for field in ("role_en", "role_he", "dept_en", "dept_he"))
 
 
-def test_the_language_of_a_text_is_told_by_its_first_letter():
-    assert strings.other_language("שלום world", "en") == "he" and strings.other_language("Hello עולם", "he") == "en"
+def test_the_language_of_a_text_is_told_by_most_of_its_letters():
+    """The accessibility review: "QA של הטופס" was marked as English, because its first letter is."""
+    assert strings.other_language("QA של הטופס החדש", "en") == "he" and strings.other_language("QA של הטופס החדש", "he") == ""
+    assert strings.other_language("The טופס form", "he") == "en" and strings.other_language("The טופס form", "en") == ""
     assert strings.other_language("שלום", "he") == "" and strings.other_language("12:30", "en") == "" and strings.other_language(None, "en") == ""
 
 

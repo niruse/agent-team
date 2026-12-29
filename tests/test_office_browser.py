@@ -916,7 +916,7 @@ def test_journey_5_opening_a_figures_card_and_closing_it(_spoken):
     s = journey([*at_the_desk(), {"touchFloor": [4.6, 12.3], "waitStill": 20000}, {"touchFigure": "developer", "wait": 700, "snap": "card"},
                  {"touchEl": "#card [data-close]", "snap": "closed"}, {"touchFigure": "developer", "wait": 700}, {"touch": [195, 90], "snap": "outside"}])
     card = s["card"]["card"]
-    assert card["id"] == "developer" and card["name"] == "מפתח" and card["facts"]["tokens"] == "200,507" and len(card["lessons"]) == 2
+    assert card["id"] == "developer" and card["name"] == {"en": "Developer", "he": "מפתח"}[SPOKEN["lang"]] and card["facts"]["tokens"] == "200,507" and len(card["lessons"]) == 2
     assert s["card"]["hash"] == "#a-developer" and s["closed"]["card"] is None and s["closed"]["hash"] == "" and s["outside"]["card"] is None
 
 
@@ -1496,3 +1496,66 @@ def test_h1_the_row_that_has_the_focus_is_never_under_the_strip_at_the_foot_of_t
     with Office(**whole_team()) as office:
         count, hidden = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 1000}, {"probe": walk}], viewport=viewport)["probes"][0]
     assert count == len(sources.DEMO_TEAM) and hidden == []
+
+
+# ---- buttons that share the screen: 400% zoom (accessibility review, WCAG 1.4.10) and a phone held sideways (mobile review, M2) ----
+
+CUT_WORDS = """[...document.querySelectorAll('.hud .btn, .hud .lang a')].filter((e) => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)"""
+BOXES = """(() => {
+  const box = (sel) => { const el = document.querySelector(sel); if (!el || !el.getClientRects().length) { return null; } const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+  return Object.fromEntries(Object.entries({ lang: '.lang', notice: '#banners', summary: '#notices summary', walk: '#stick', look: '#look-stick', walkWord: '.pad span', lookWord: '.pad:last-child span',
+    view: '#view-toggle', ceo: '#ceo-go', list: '#nav-list', move: '#move-open' }).map(([name, sel]) => [name, box(sel)]));
+})()"""
+UNREADABLE, FAULTY = {"name": "Not An Id!", "description": "x"}, agent_file(name="faulty", role="x", dept="בנייה", tokens="many")
+
+
+def lies_on(a, b):
+    return bool(a and b) and a["left"] < b["right"] - 0.5 and b["left"] < a["right"] - 0.5 and a["top"] < b["bottom"] - 0.5 and b["top"] < a["bottom"] - 0.5
+
+
+@pytest.mark.parametrize("touch", ["", "1"], ids=["mouse", "touch"])
+@pytest.mark.parametrize("notices", [1, 2])
+@both_languages
+def test_at_400_percent_zoom_no_button_covers_another(_spoken, notices, touch):
+    """A window of 1280x812 at 400% is 320x203 for the page."""
+    with Office(tasks=[], agents=people() + [UNREADABLE, FAULTY][:notices]) as office:
+        result = office.run([{"goto": "/office"}, {"probe": BOXES}, {"click": "#view-toggle", "wait": 1300}, {"probe": BOXES}, {"click": "#notices summary"}, {"probe": BOXES},
+                             {"click": "#notices summary"}, {"probe": CUT_WORDS}, {"click": "#nav-list", "wait": 500}, {"probe": "location.pathname"}], viewport="320x203", TOUCH=touch)
+    assert result["probes"].pop(3) == []
+    for boxes in result["probes"][:3]:
+        shown = {name: box for name, box in boxes.items() if box and name != "notice"}
+        assert {"lang", "summary", "list", "move"} <= set(shown)
+        for name, box in shown.items():
+            assert box["left"] >= 0 and box["right"] <= 320 and box["top"] >= 0 and box["bottom"] <= 203, (name, box)
+            assert [other for other in shown if other != name and lies_on(box, shown[other])] == [], name
+    assert result["probes"][0]["view"] and result["probes"][1]["ceo"] and result["probes"][2]["notice"]
+    assert result["probes"][3] == "/"                                       # and "List view" really takes the press
+
+
+@pytest.mark.parametrize("viewport", ["750x295", "750x375"])
+@both_languages
+def test_m2_no_notice_pushes_a_button_under_a_joystick(_spoken, viewport):
+    """It took no press at all: a second notice was enough, for example a lost connection on top of a faulty field."""
+    with Office(tasks=[], agents=whole_team()["agents"] + [UNREADABLE]) as office:
+        result = office.run([*STICKS, {"probe": BOXES}, {"control": "500"}, {"waitPoll": True}, {"probe": BOXES}, {"touchEl": "#notices summary"}, {"probe": BOXES}, {"touchEl": "#notices summary"}, {"probe": BOXES}, {"probe": CUT_WORDS}],
+                            viewport=viewport, TOUCH="1")
+    assert result["probes"].pop() == []                                     # no button is squeezed below its own words
+    one, two, opened, closed = result["probes"]
+    assert opened["notice"] and opened["walk"] and opened["look"]
+    for boxes in result["probes"]:
+        for button in ("lang", "list", "move", "summary", "view", "ceo"):
+            for pad in ("walk", "look", "walkWord", "lookWord"):
+                assert not lies_on(boxes[button], boxes[pad]), (button, pad)
+        assert boxes["lang"] == one["lang"]                                 # it stays where it is
+    for name in ("walk", "look", "lang", "list", "view", "ceo"):
+        assert not lies_on(opened["notice"], opened[name]), name
+
+
+@pytest.mark.parametrize("sheet, steps", [("panel", [{"click": "#ceo-go", "wait": 900}]), ("settings", [{"click": "#move-open", "wait": 700}]),
+                                          ("card", [{"probe": "(() => { window.location.hash = '#a-tester'; })()", "wait": 900}])])
+@both_languages
+def test_m5_news_are_heard_while_a_sheet_is_open(_spoken, sheet, steps):
+    """An open sheet puts the rest of the page out of a screen reader's reach, and with it the only place that spoke."""
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, *steps, {"control": "500"}, {"waitPoll": True}, {"wait": 300}, {"probe": "(() => { const open = document.querySelector('dialog[open]'); return [open.id, open.querySelector('.sheet__live').textContent, open.querySelector('.sheet__live').getAttribute('aria-live')]; })()"}])
+    assert result["probes"][-1] == [sheet, say("banner_offline").rstrip("."), "polite"]
