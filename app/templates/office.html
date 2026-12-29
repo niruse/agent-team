@@ -43,15 +43,17 @@
 <a class="btn btn--link" id="nav-list" href="/{{ carried }}">{{ s.nav_list }}</a>
 {% include "lang.html" %}
 </div>
+<div class="dock">
 <div class="hud hud--bottom">
 <p class="ask" id="move-ask" hidden><span>{{ s.move_ask }}</span> <button class="btn" type="button" data-move="tap">{{ s.move_tap }}</button> <button class="btn" type="button" data-move="stick">{{ s.move_stick }}</button></p>
 <button class="btn" id="view-toggle" type="button">{{ s.office_view_walk }}</button>
 <button class="btn btn--primary" id="ceo-go" type="button">{{ s.office_ceo_go }}</button>
 </div>
-</div>
 <div class="pads" dir="ltr" hidden>
 <div class="pad"><canvas id="stick" width="132" height="132" role="img" aria-label="{{ s.stick_walk }}"></canvas><span dir="auto" aria-hidden="true">{{ s.stick_walk_word }}</span></div>
 <div class="pad"><canvas id="look-stick" width="132" height="132" role="img" aria-label="{{ s.stick_look }}"></canvas><span dir="auto" aria-hidden="true">{{ s.stick_look_word }}</span></div>
+</div>
+</div>
 </div>
 
 <dialog id="panel" class="sheet" aria-labelledby="panel-h">

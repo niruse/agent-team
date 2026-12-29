@@ -571,7 +571,7 @@ const SHEETS = [panel, card, settings];
 // lifted and 0.6 s have passed: a press counts only if the finger went down after that moment.
 // (Review X1: a second tap where the button was chose the row that had come up under it.)
 const QUIET = 600;
-let sheetReady = 0, lastDown = 0, lastKey = 0;
+let sheetReady = 0, sheetOpened = 0, lastDown = 0, lastKey = 0;
 // While a sheet takes no press its rows and buttons are dimmed (review Y2), and brighten when it does.
 function wake() {
   if (performance.now() < sheetReady) { window.setTimeout(wake, sheetReady - performance.now() + 20); return; }
@@ -590,7 +590,7 @@ function closeSheets() { SHEETS.forEach((sheet) => { if (sheet.open) { sheet.clo
 function openSheet(sheet, from) {
   SHEETS.forEach((other) => { if (other !== sheet && other.open) { other.setAttribute("data-quiet", "1"); other.close(); } });
   openedFrom = from || openedFrom || canvas;
-  if (!sheet.open) { sheet.showModal(); sheetReady = performance.now() + QUIET; sheet.classList.add("sheet--quiet"); window.setTimeout(wake, QUIET + 20); }
+  if (!sheet.open) { sheet.showModal(); sheetOpened = performance.now(); sheetReady = sheetOpened + QUIET; sheet.classList.add("sheet--quiet"); window.setTimeout(wake, QUIET + 20); }
   $("h2", sheet).focus();
   countBelow();
 }
@@ -615,13 +615,20 @@ SHEETS.forEach((sheet) => {
     const box = sheet.getBoundingClientRect();
     return event.target === sheet && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom);
   };
+  // ... and a slow second tap on the button that opened it is not one either: on a phone held sideways the
+  // button stays in view beside the sheet (the first mobile review, M5).
+  const again = (event) => {
+    if (performance.now() - sheetOpened > 1500 || !openedFrom || openedFrom === canvas) { return false; }
+    const box = openedFrom.getBoundingClientRect();
+    return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+  };
   let pressedOutside = false;
   sheet.addEventListener("pointerdown", (event) => { pressedOutside = outside(event); });
   sheet.addEventListener("close", () => { pressedOutside = false; });
   sheet.addEventListener("click", (event) => {
     if (event.target.closest("[data-close]")) { sheet.close(); return; }
     const began = pressedOutside; pressedOutside = false;
-    if (began && outside(event)) { sheet.close(); }
+    if (began && outside(event) && !again(event)) { sheet.close(); }
   });
 });
 function followAddress() {
@@ -1430,8 +1437,8 @@ function buildWorld(THREE) {
     if (!blocked(visitor.x, nz)) { visitor.z = nz; }
   }
   // A jump sets the position directly; it is not a step and collision does not touch it.
-  function jump(to, done) {
-    walkTo = null;
+  function jump(to, done, framed) {       // `framed`: which framed view this is ("above", "ceo"), so that it can be framed again
+    walkTo = null; frameOf = framed ? { name: framed, pose: { x: to.x, y: to.y, z: to.z, yaw: to.yaw, pitch: to.pitch } } : null;
     if (reducedMotion.matches) { Object.assign(visitor, to); glide = null; if (done) { done(); } invalidate(); return; }
     glide = { from: { ...visitor }, to, clock: 0, done }; invalidate();
   }
@@ -1830,7 +1837,26 @@ function buildWorld(THREE) {
     });
     return { x: best.x, y: Math.max(best.y, EYE + 1), z: best.z, yaw: best.yaw, pitch: best.pitch };
   }
-  function toOverview(instant) { walkTo = null; const pose = overviewPose(); if (instant) { Object.assign(visitor, pose); glide = null; invalidate(); } else { jump(pose); } }
+  function toOverview(instant) {
+    const pose = overviewPose();
+    jump(pose, null, "above");
+    if (instant) { Object.assign(visitor, pose); glide = null; invalidate(); }
+  }
+  // The size of the view changed: a phone was turned, or its browser's bars came or went. A view that was framed
+  // for the old size and not moved since is framed again, and so is any view from above when the phone is turned
+  // (the first mobile review, M4: the plan and the CEO wall stayed framed for the other way of holding it).
+  let frameOf = null, uprightBefore = window.innerHeight > window.innerWidth;
+  const unmoved = () => Boolean(frameOf) && !walkTo && ["x", "y", "z", "yaw", "pitch"].every((name) => {
+    const off = (glide ? glide.to : visitor)[name] - frameOf.pose[name];
+    return Math.abs(name === "yaw" ? Math.sin(off / 2) : off) < 1e-3;       // (a whole turn is the same direction)
+  });
+  function reframe() {
+    const upright = window.innerHeight > window.innerWidth, turned = upright !== uprightBefore;
+    uprightBefore = upright;
+    if (!startedAbove) { return; }
+    const same = unmoved();
+    if (same && frameOf.name === "ceo") { ceoView(true); } else if ((same && frameOf.name === "above") || (turned && above())) { toOverview(true); }
+  }
   // Going down from above: to the nearest spot that can be stood on (review X2), facing into the
   // office: toward the three nearest people, or the middle of the plan when nobody is there (X4).
   function toFloor(x, z) {
@@ -1869,7 +1895,7 @@ function buildWorld(THREE) {
   function recolor() { readColors(); buildStatics(); furnitureKey = ""; wallKey = ""; buildGeometries(); [...figures.values()].forEach(removeFigure); firstSync = true; sync(); }
 
   readColors(); buildStatics(); buildGeometries(); resize(); updateCamera();
-  window.addEventListener("resize", () => { resize(); invalidate(); });
+  window.addEventListener("resize", () => { resize(); reframe(); invalidate(); });
   window.addEventListener("pageshow", () => { resize(); invalidate(); });
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { try { recolor(); } catch (error) { scriptFault("the colours could not be changed", error); } });
   let lostTimer = null;
@@ -1892,50 +1918,58 @@ function buildWorld(THREE) {
     [-0.3, 0.3].forEach((dx) => [0, 1.7 - 0.33 * figure.sit].forEach((y) => points.push(new THREE.Vector3(figure.x + dx, y, figure.z))));
     return points.every((point) => { const v = point.project(camera); return v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1; });
   }
+  // Where the visitor stands in the CEO room to read the screen wall, for this size of screen. `instant`: without the glide.
+  function ceoView(instant) {
+    // Review O4: with the sheet open the wall's first tiles (top right: the late and blocked ones)
+    // must be readable. Bottom sheet: stand close to that corner and look so its rows sit in the
+    // band above the sheet. Side column: turn until the whole wall is clear of the column.
+    const bottomSheet = window.innerWidth < 900 && window.innerHeight >= 460;
+    const probe = camera.clone();
+    // Worked out for a page that reads from the right: the first tiles at the wall's east end, the side
+    // column in the west. The room is the same on both sides of its middle (x = 4), and the wall is
+    // drawn from the other end in English, so there the visitor stands and looks the mirror image.
+    const facing = (pose) => {
+      const to = RTL ? pose : { ...pose, x: 8 - pose.x, yaw: -pose.yaw };
+      jump(to, null, "ceo");
+      if (instant) { Object.assign(visitor, to); glide = null; invalidate(); }
+    };
+    if (bottomSheet) {
+      // Review U4: no tile is cut by a screen edge. Stand in front of the first two tiles of each
+      // row and as far back as keeps exactly those two, whole, inside the width of the screen.
+      const tile = 6 / 7, near = { x: 7 - tile, y: EYE, z: 3.6, yaw: 0, pitch: -9 * Math.PI / 180 };
+      const H = canvas.clientHeight || window.innerHeight, clear = hudTop.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 8;
+      // ... and look up just enough for the first row of tiles to sit below the top row of buttons (review Y1)
+      for (let degrees = -9; degrees <= 20; degrees++) {
+        near.pitch = degrees * Math.PI / 180;
+        let close = 1.2, far = 5.6;
+        for (let i = 0; i < 20; i++) {
+          near.z = (close + far) / 2;
+          probe.position.set(near.x, EYE, near.z); probe.rotation.set(near.pitch, 0, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
+          const edge = Math.max(new THREE.Vector3(7 - 0.04, 2.4, 0.16).project(probe).x, new THREE.Vector3(7 - 0.04, 1.2, 0.16).project(probe).x);
+          if (edge > 0.985) { close = near.z; } else { far = near.z; }
+        }
+        probe.position.set(near.x, EYE, near.z); probe.rotation.set(near.pitch, 0, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
+        if ((1 - new THREE.Vector3(near.x, 2.4, 0.16).project(probe).y) / 2 * H >= clear) { break; }
+      }
+      facing(near); return;
+    }
+    const pose = { x: 4.4, y: EYE, z: 5.5, yaw: 0, pitch: 3 * Math.PI / 180 };
+    const column = (window.innerHeight < 460 ? 320 : 380) + 16, width = canvas.clientWidth || window.innerWidth;
+    for (let yaw = 0; yaw < 0.7; yaw += 0.01) {       // turning left moves the wall to the right, clear of the column
+      probe.position.set(pose.x, EYE, pose.z); probe.rotation.set(pose.pitch, yaw, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
+      const west = new THREE.Vector3(1, 1.5, 0.16).project(probe);
+      pose.yaw = yaw;
+      if ((west.x + 1) / 2 * width >= column) { break; }
+    }
+    facing(pose);
+  }
   const api = {
     sync, settle, inCeoRoom, wake: invalidate, stop() { walkTo = null; },
     goToCeoRoom() {
-      if (!inCeoRoom()) { remembered = { ...visitor }; }
-      // Review O4: with the sheet open the wall's first tiles (top right: the late and blocked ones)
-      // must be readable. Bottom sheet: stand close to that corner and look so its rows sit in the
-      // band above the sheet. Side column: turn until the whole wall is clear of the column.
-      const bottomSheet = window.innerWidth < 900 && window.innerHeight >= 460;
-      const probe = camera.clone();
-      // Worked out for a page that reads from the right: the first tiles at the wall's east end, the side
-      // column in the west. The room is the same on both sides of its middle (x = 4), and the wall is
-      // drawn from the other end in English, so there the visitor stands and looks the mirror image.
-      const facing = (pose) => jump(RTL ? pose : { ...pose, x: 8 - pose.x, yaw: -pose.yaw });
-      if (bottomSheet) {
-        // Review U4: no tile is cut by a screen edge. Stand in front of the first two tiles of each
-        // row and as far back as keeps exactly those two, whole, inside the width of the screen.
-        const tile = 6 / 7, near = { x: 7 - tile, y: EYE, z: 3.6, yaw: 0, pitch: -9 * Math.PI / 180 };
-        const H = canvas.clientHeight || window.innerHeight, clear = hudTop.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 8;
-        // ... and look up just enough for the first row of tiles to sit below the top row of buttons (review Y1)
-        for (let degrees = -9; degrees <= 20; degrees++) {
-          near.pitch = degrees * Math.PI / 180;
-          let close = 1.2, far = 5.6;
-          for (let i = 0; i < 20; i++) {
-            near.z = (close + far) / 2;
-            probe.position.set(near.x, EYE, near.z); probe.rotation.set(near.pitch, 0, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
-            const edge = Math.max(new THREE.Vector3(7 - 0.04, 2.4, 0.16).project(probe).x, new THREE.Vector3(7 - 0.04, 1.2, 0.16).project(probe).x);
-            if (edge > 0.985) { close = near.z; } else { far = near.z; }
-          }
-          probe.position.set(near.x, EYE, near.z); probe.rotation.set(near.pitch, 0, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
-          if ((1 - new THREE.Vector3(near.x, 2.4, 0.16).project(probe).y) / 2 * H >= clear) { break; }
-        }
-        facing(near); return;
-      }
-      const pose = { x: 4.4, y: EYE, z: 5.5, yaw: 0, pitch: 3 * Math.PI / 180 };
-      const column = (window.innerHeight < 460 ? 320 : 380) + 16, width = canvas.clientWidth || window.innerWidth;
-      for (let yaw = 0; yaw < 0.7; yaw += 0.01) {       // turning left moves the wall to the right, clear of the column
-        probe.position.set(pose.x, EYE, pose.z); probe.rotation.set(pose.pitch, yaw, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
-        const west = new THREE.Vector3(1, 1.5, 0.16).project(probe);
-        pose.yaw = yaw;
-        if ((west.x + 1) / 2 * width >= column) { break; }
-      }
-      facing(pose);
+      if (!inCeoRoom()) { remembered = unmoved() && frameOf.name === "above" ? { whole: true } : { ...visitor }; }
+      ceoView();
     },
-    leaveCeoRoom() { jump(remembered || overviewPose()); remembered = null; },
+    leaveCeoRoom() { if (remembered && !remembered.whole) { jump(remembered); } else { toOverview(); } remembered = null; },
     gliding: () => Boolean(glide) || performance.now() - glideEnded < 450, above, toOverview, enter() { jump({ ...START }); },       // at the entrance, facing into the office
     visit(id) {
       const place = plan.places[id];

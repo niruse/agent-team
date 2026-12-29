@@ -36,6 +36,10 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 .hud { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: flex-start; pointer-events: none; }
 .hud > * { pointer-events: auto; }
 .hud--top { justify-content: flex-end; }
+/* What lies at the bottom, in one column: the joysticks and, under them, the row of buttons. However
+   tall the buttons get (a narrow screen, large text), the joysticks and their words stand above them
+   (the first mobile review, M7: they were placed for one row of the usual height and lay on it). */
+.dock { display: flex; flex-direction: column-reverse; gap: var(--s3); pointer-events: none; }
 .hud--bottom { justify-content: center; }
 .hud .btn { white-space: nowrap; }
 .hud .lang { flex: 0 0 auto; }
@@ -58,7 +62,7 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 /* Walking is on one side and looking on the other, the same sides in every language: it is the
    hands that matter here, not the direction of the writing. So the row that holds the two is always
    laid out in the same direction (dir on the element), walking first. Each has its word under it. */
-.pads { position: fixed; z-index: 2; inset-inline: var(--s4); inset-block-end: calc(var(--s4) + var(--target) + var(--s3)); display: flex; justify-content: space-between; pointer-events: none; }
+.pads { margin-inline: var(--s2); display: flex; justify-content: space-between; pointer-events: none; }
 .pads[hidden] { display: none; }
 .pad { display: grid; justify-items: center; gap: 2px; pointer-events: auto; touch-action: none; padding-block-end: var(--s1); }
 .pad span { pointer-events: none; }       /* the word is not a target: a thumb on it drives the stick */
