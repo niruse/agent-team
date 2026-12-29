@@ -1689,7 +1689,7 @@ function buildWorld(THREE) {
   }
   // The browser's own answer to a finger on the scene (an iPhone's magnifier, a late click) is not
   // wanted. Taps and drags here are pointer events, which this does not stop.
-  canvas.addEventListener("touchstart", (event) => event.preventDefault(), { passive: false });
+  canvas.addEventListener("touchstart", (event) => { if (event.cancelable) { event.preventDefault(); } }, { passive: false });       // (a touch on the very edge belongs to the browser)
   canvas.addEventListener("pointerdown", (event) => {
     keyboardFocus = false;
     if (event.isPrimary) { touches.clear(); }       // a first finger: whatever was not reported as lifted is gone
