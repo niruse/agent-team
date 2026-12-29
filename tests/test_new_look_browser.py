@@ -46,6 +46,15 @@ def test_the_flag_really_chooses_the_look():
         assert result["probes"][0] == [look, on] and clean(result) == []
 
 
+def test_the_ceo_view_is_the_same_wherever_the_visitor_comes_from():
+    """It was framed through the longer lens of the view from above, for a visitor who came from there."""
+    stood = []
+    for steps in ([], [{"click": "#view-toggle", "wait": 1300}]):
+        with Office() as office:
+            stood.append(office.run([{"goto": "/office"}, *steps, {"click": "#ceo-go", "wait": 1300, "snap": "ceo"}], viewport="390x844")["snaps"]["ceo"]["visitor"])
+    assert all(office_tests.near(stood[0][name], stood[1][name], 0.05) for name in ("x", "y", "z", "yaw", "pitch")), stood
+
+
 def rgb(token):
     return [int(token[i:i + 2], 16) for i in (1, 3, 5)]
 
@@ -60,7 +69,7 @@ def ratio(one, two):
 
 
 # places in the room: open floor (two spots), the top of the north wall, the same wall's face below it, and outside the plan
-TONES = "window.__office.tonesAt([[18.5, 0, 18.4], [11.5, 0, 13.5], [12, 1.2, 0], [12, 0.8, 0.11]])"
+TONES = "window.__office.tonesAt([[18.5, 0, 18.4], [11.5, 0, 13.5], [9.5, 1.2, 0], [9.5, 0.8, 0.11]])"
 
 
 @pytest.mark.parametrize("viewport", ["390x844", "1280x800"])

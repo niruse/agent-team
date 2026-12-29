@@ -1494,8 +1494,9 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     if (look3d) { setLens(); }
   }
   // The new look sees the plan from above through a longer lens; on the way down it opens to the one at eye level.
+  const eyeLens = () => (camera.aspect < 1 ? 75 : 60);
   function setLens() {
-    const upright = camera.aspect < 1, ground = upright ? 75 : 60, part = Math.min(1, Math.max(0, (visitor.y - EYE) / 6)), fov = ground + (look3d.above(upright).fov - ground) * part;
+    const upright = camera.aspect < 1, ground = eyeLens(), part = Math.min(1, Math.max(0, (visitor.y - EYE) / 6)), fov = ground + (look3d.above(upright).fov - ground) * part;
     if (Math.abs(fov - camera.fov) < 1e-6) { return; }
     camera.fov = fov; camera.updateProjectionMatrix(); viewWidth = 2 * Math.tan(fov * Math.PI / 360) * camera.aspect;
   }
@@ -1778,7 +1779,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   function resize() {
     const width = canvas.clientWidth || window.innerWidth, height = canvas.clientHeight || window.innerHeight;
     renderer.setPixelRatio(pixelRatio); renderer.setSize(width, height, false);
-    camera.aspect = width / height; camera.fov = height > width ? 75 : 60; camera.updateProjectionMatrix();
+    camera.aspect = width / height; camera.fov = eyeLens(); camera.updateProjectionMatrix();
     viewWidth = 2 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect;       // how wide the view is, per metre of distance
     if (look3d) { setLens(); }
   }
@@ -1979,7 +1980,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     // must be readable. Bottom sheet: stand close to that corner and look so its rows sit in the
     // band above the sheet. Side column: turn until the whole wall is clear of the column.
     const bottomSheet = window.innerWidth < 900 && window.innerHeight >= 460;
-    const probe = camera.clone();
+    const probe = camera.clone(); probe.fov = eyeLens(); probe.updateProjectionMatrix();       // not the lens of the view the visitor comes from
     // Worked out for a page that reads from the right: the first tiles at the wall's east end, the side
     // column in the west. The room is the same on both sides of its middle (x = 4), and the wall is
     // drawn from the other end in English, so there the visitor stands and looks the mirror image.
