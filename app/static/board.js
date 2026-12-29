@@ -1,0 +1,525 @@
+// The board page script. It patches the server-rendered page in place on every refresh
+// (docs/design.md). All text comes from the strings table the server put on <body data-strings>;
+// all text goes in with textContent.
+(function () {
+  "use strict";
+
+  var body = document.body;
+
+  function $(selector, root) { return (root || document).querySelector(selector); }
+  function show(node, on) { if (node && node.hidden === Boolean(on)) { node.hidden = !on; } }
+
+  // A fault in this script is shown as a fault in this script (never as "no connection") and is
+  // written to the console with its details.
+  function scriptFault(where, error) {
+    if (window.console && console.error) { console.error("board: " + where, error); }
+    faultSeen = true;
+    show($('[data-banner="script"]'), true);
+  }
+  window.addEventListener("error", function (event) { scriptFault("uncaught error", event.error || event.message); });
+  window.addEventListener("unhandledrejection", function (event) { scriptFault("unhandled rejection", event.reason); });
+
+  var S, board;
+  try {
+    S = JSON.parse(body.getAttribute("data-strings") || "{}");
+    board = JSON.parse(body.getAttribute("data-board") || "null");
+  } catch (error) {
+    scriptFault("the page data could not be read", error);
+    return; // the server-rendered page stays as it is
+  }
+  if (!board || !board.features) { scriptFault("the page data is incomplete", board); return; }
+
+  var AGENT_ORDER = ["working", "blocked", "idle", "off"];
+  var TASK_ORDER = ["blocked", "doing", "review", "todo"];
+  var QUIET_MS = 30 * 60 * 1000;
+  var MAX_INTERVAL_MS = 5 * 60 * 1000;
+  var DONE_SHOWN = 5;
+  var PAUSE_KEY = "board-refresh-paused";
+
+  var features = board.features;
+  var baseInterval = Math.max(5, Number(board.refresh_seconds) || 10) * 1000;
+  var interval = baseInterval;
+  var receivedAt = performance.now();
+  var paused = false, stopped = false, slowed = false, busy = false, timer = null;
+  var showAllDone = false, focusKey = null, faultSeen = false, goodAnswer = false;
+  var shown = null; // what the last render showed, for the live region: {status: {id}, late: {id}, stale}
+  try { paused = window.localStorage.getItem(PAUSE_KEY) === "1"; } catch (error) { paused = false; }
+
+  // ---- small helpers ---------------------------------------------------------------------
+  function t(id) { return Object.prototype.hasOwnProperty.call(S, id) ? S[id] : id; }
+  function fill(template, key, value) { return template.split("{" + key + "}").join(String(value)); }
+  function around(template, key) {
+    var at = template.indexOf("{" + key + "}");
+    return at < 0 ? [template, ""] : [template.slice(0, at), template.slice(at + key.length + 2)];
+  }
+  function labelRest(text) {
+    var at = text.indexOf(":");
+    return at < 0 ? ["", text] : [text.slice(0, at + 1), text.slice(at + 1)];
+  }
+  function setText(node, text) { if (node && node.textContent !== text) { node.textContent = text; } }
+  function setAttr(node, name, value) {
+    if (!node) { return; }
+    if (value === null || value === undefined) {
+      if (node.hasAttribute(name)) { node.removeAttribute(name); }
+    } else if (node.getAttribute(name) !== String(value)) {
+      node.setAttribute(name, String(value));
+    }
+  }
+  function el(tag, className, attrs) {
+    var node = document.createElement(tag);
+    if (className) { node.className = className; }
+    Object.keys(attrs || {}).forEach(function (name) { node.setAttribute(name, attrs[name]); });
+    for (var i = 3; i < arguments.length; i++) { node.appendChild(arguments[i]); }
+    return node;
+  }
+  function parse(iso) { return typeof iso === "string" ? Date.parse(iso) : NaN; }
+  // "Now" is the server's clock at the last answer plus the time that passed here since.
+  function now() { return parse(board.generated_at) + (performance.now() - receivedAt); }
+
+  var partsFormat = new Intl.DateTimeFormat("he-IL", {
+    timeZone: "Asia/Jerusalem", hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"
+  });
+  function parts(ms) {
+    var out = {};
+    partsFormat.formatToParts(new Date(ms)).forEach(function (part) { out[part.type] = part.value; });
+    return out;
+  }
+  function clock(ms, nowMs) { // HH:mm in Israel time, with the date in front when it is not today
+    if (isNaN(ms)) { return ""; }
+    var p = parts(ms), n = parts(nowMs), text = p.hour + ":" + p.minute;
+    return (p.day === n.day && p.month === n.month && p.year === n.year) ? text : p.day + "." + p.month + " " + text;
+  }
+  function absolute(ms) {
+    if (isNaN(ms)) { return ""; }
+    var p = parts(ms);
+    return p.day + "." + p.month + "." + p.year + " " + p.hour + ":" + p.minute;
+  }
+  function rel(ms, nowMs) {
+    if (isNaN(ms)) { return t("rel_unknown"); }
+    var seconds = (nowMs - ms) / 1000;
+    if (seconds < -60) { return t("rel_unknown"); }
+    var minutes = Math.floor(Math.max(0, seconds) / 60);
+    if (minutes < 1) { return t("rel_now"); }
+    if (minutes === 1) { return t("rel_min_one"); }
+    if (minutes < 60) { return fill(t("rel_min"), "n", minutes); }
+    if (minutes < 120) { return t("rel_hour_one"); }
+    if (minutes < 180) { return t("rel_hour_two"); }
+    var hours = Math.floor(minutes / 60);
+    if (hours < 24) { return fill(t("rel_hours"), "n", hours); }
+    if (hours < 48) { return t("rel_yesterday"); }
+    return fill(t("rel_days"), "n", Math.floor(hours / 24));
+  }
+  function dur(minutes) {
+    if (typeof minutes !== "number" || !isFinite(minutes)) { return t("value_missing"); }
+    if (minutes === 1) { return t("dur_min_one"); }
+    if (minutes < 120) { return fill(t("dur_min"), "n", minutes); }
+    var hours = Math.floor(minutes / 60);
+    return hours === 2 ? t("dur_hour_two") : fill(t("dur_hours"), "n", hours);
+  }
+  function countText(name, n) { return n === 1 ? t(name + "_one") : fill(t(name), "n", n); }
+  function keyed(items) { // [key, item]: the id, or id#2 for a repeated id
+    var seen = {};
+    return items.map(function (item) {
+      var count = seen[item.id] = (seen[item.id] || 0) + 1;
+      return [count === 1 ? item.id : item.id + "#" + count, item];
+    });
+  }
+  function rank(order, value) { var at = order.indexOf(value); return at < 0 ? order.length : at; }
+  function stableSort(pairs, compare) {
+    return pairs.map(function (pair, index) { return [pair, index]; })
+      .sort(function (a, b) { return compare(a[0][1], b[0][1]) || a[1] - b[1]; })
+      .map(function (entry) { return entry[0]; });
+  }
+  function compareAgents(a, b) {
+    return (a.invalid ? 1 : 0) - (b.invalid ? 1 : 0) || rank(AGENT_ORDER, a.state) - rank(AGENT_ORDER, b.state);
+  }
+
+  // Lateness by the same rule as the server (overdue: the deadline has passed and the task is not
+  // done), worked out on the page's clock so it keeps moving while the page is paused or offline.
+  // A faulty field does not hide it; only a record that cannot be read at all has no lateness.
+  function withTiming(task, nowMs) {
+    var deadline = parse(task.deadline), overdue = false, late = 0;
+    if (!task.invalid && !isNaN(deadline)) {
+      if (task.status === "done") {
+        var finished = parse(task.finished);
+        if (!isNaN(finished) && finished > deadline) { late = Math.floor((finished - deadline) / 60000); }
+      } else if (nowMs > deadline) {
+        overdue = true; late = Math.floor((nowMs - deadline) / 60000);
+      }
+    }
+    var copy = {};
+    Object.keys(task).forEach(function (name) { copy[name] = task[name]; });
+    copy.overdue = overdue; copy.late_min = late;
+    return copy;
+  }
+  function taskGroup(task) { return task.invalid ? 3 : (task.overdue ? 0 : (task.status === "done" ? 2 : 1)); }
+  function byId(a, b) { return a.id < b.id ? -1 : (a.id > b.id ? 1 : 0); }
+  function compareTasks(a, b) {
+    var group = taskGroup(a) - taskGroup(b);
+    if (group || a.invalid) { return group; }
+    if (a.status === "done" && !a.overdue) { // finished: the newest finish first
+      var fa = parse(a.finished), fb = parse(b.finished);
+      fa = isNaN(fa) ? -Infinity : fa; fb = isNaN(fb) ? -Infinity : fb;
+      return fa !== fb ? (fa > fb ? -1 : 1) : byId(a, b);
+    }
+    if (a.overdue) {
+      var late = (b.late_min || 0) - (a.late_min || 0);
+      if (late) { return late; }
+    } else {
+      var status = rank(TASK_ORDER, a.status) - rank(TASK_ORDER, b.status);
+      if (status) { return status; }
+    }
+    var da = parse(a.deadline), db = parse(b.deadline);
+    da = isNaN(da) ? Infinity : da; db = isNaN(db) ? Infinity : db;
+    return da !== db ? (da < db ? -1 : 1) : byId(a, b);
+  }
+
+  // ---- cards -----------------------------------------------------------------------------
+  function newBadges(withLate) {
+    var badges = el("span", "badges");
+    if (withLate) { badges.appendChild(el("span", "badge badge--late")); }
+    badges.appendChild(el("span", "badge badge--state", { "data-kind": "" }));
+    return badges;
+  }
+  function setBadge(card, kind, text) {
+    var badge = $(".badge--state", card);
+    setAttr(badge, "data-kind", kind); setText(badge, text); show(badge, kind);
+  }
+  function newFault() {
+    return el("p", "card__fault", {}, el("span", "pre"), el("bdi"), el("span", "post"));
+  }
+  function setFault(card, item) {
+    var fields = (!item.invalid && Array.isArray(item.faults)) ? item.faults.map(function (name) {
+      return t("field_" + name) === "field_" + name ? name : t("field_" + name); // the field's Hebrew label
+    }).join(", ") : "";
+    var text = around(t("card_fault"), "fields");
+    setText($(".card__fault .pre", card), text[0]); setText($(".card__fault bdi", card), fields);
+    setText($(".card__fault .post", card), text[1]); show($(".card__fault", card), fields);
+  }
+  function newAgent(key) {
+    return el("li", "card agent", { "data-id": key },
+      el("div", "card__head", {}, el("h3", "card__title", {}, el("bdi")), newBadges(false)),
+      el("p", "card__doing", { dir: "auto" }),
+      el("p", "card__meta", {},
+        el("span", "meta__state"),
+        el("span", "meta__dept", { dir: "auto" }),
+        el("span", "meta__task", {}, el("span", "pre"), el("bdi", "", { dir: "ltr" }), el("span", "post")),
+        el("time", "meta__time"),
+        el("span", "meta__quiet")),
+      newFault());
+  }
+  function patchAgent(card, a, nowMs) {
+    var invalid = Boolean(a.invalid), state = invalid ? "" : (a.state || "");
+    var updated = parse(a.updated);
+    var plain = state === "working" || state === "idle" || state === "off";
+    setAttr(card, "data-state", state);
+    setAttr(card, "data-invalid", invalid ? "true" : null);
+    setText($(".card__title bdi", card), invalid ? a.id : (a.role || a.id));
+    setBadge(card, invalid ? "invalid" : (state === "blocked" ? "blocked" : ""),
+      invalid ? t("chip_invalid") : (state === "blocked" ? t("state_blocked") : ""));
+    var doing = invalid || state === "off" ? "" : (a.doing || "");
+    setText($(".card__doing", card), doing); show($(".card__doing", card), doing);
+    show($(".card__meta", card), !invalid);
+    setText($(".meta__state", card), plain ? t("state_" + state) : ""); show($(".meta__state", card), plain);
+    setText($(".meta__dept", card), a.dept || ""); show($(".meta__dept", card), a.dept);
+    var task = around(t("agent_task"), "id");
+    setText($(".meta__task .pre", card), task[0]); setText($(".meta__task bdi", card), a.task || "");
+    setText($(".meta__task .post", card), task[1]); show($(".meta__task", card), a.task);
+    var time = $(".meta__time", card);
+    setAttr(time, "datetime", a.updated || ""); setAttr(time, "title", absolute(updated));
+    setText(time, rel(updated, nowMs));
+    setText($(".meta__quiet", card), t("agent_quiet"));
+    show($(".meta__quiet", card), !invalid && state === "working" && !isNaN(updated) && nowMs - updated > QUIET_MS);
+    setFault(card, a);
+  }
+  function fact(name, value) { return el("div", "fact fact--" + name, {}, el("dt"), value); }
+  function newTask(key) {
+    return el("li", "card task", { "data-id": key },
+      el("div", "card__head", {},
+        el("h3", "card__title", {}, el("bdi", "id"), document.createTextNode(" "), el("span", "title__text", { dir: "auto" })),
+        newBadges(true)),
+      el("p", "card__doing", { dir: "auto" }),
+      el("dl", "facts", {},
+        fact("status", el("dd")),
+        fact("deadline", el("dd", "", {}, el("time", "", { dir: "ltr" }))),
+        fact("owner", el("dd", "", {}, el("bdi"))),
+        fact("reviewer", el("dd", "", {}, el("bdi"))),
+        fact("estimate", el("dd")),
+        fact("actual", el("dd", "", {}, el("span", "actual__value"), document.createTextNode(" "), el("span", "actual__over")))),
+      newFault());
+  }
+  function lateText(minutes) {
+    return minutes >= 1 ? fill(t("task_late"), "dur", dur(minutes)) : t("task_late_soon");
+  }
+  function patchTask(card, task, roles, nowMs, capped) {
+    var invalid = Boolean(task.invalid), status = invalid ? "" : (task.status || "");
+    var overdue = Boolean(task.overdue) && !invalid, done = status === "done";
+    var plain = status === "todo" || status === "doing" || status === "review" || status === "done";
+    var deadline = parse(task.deadline);
+    setAttr(card, "data-status", status);
+    setAttr(card, "data-overdue", overdue ? "true" : "false");
+    setAttr(card, "data-invalid", invalid ? "true" : null);
+    show(card, !capped);
+    setText($(".card__title .id", card), task.id);
+    setAttr($(".card__title .id", card), "dir", invalid ? null : "ltr");
+    setText($(".title__text", card), task.title || "");
+    setText($(".badge--late", card), overdue ? lateText(task.late_min) : ""); show($(".badge--late", card), overdue);
+    setBadge(card, invalid ? "invalid" : (status === "blocked" ? "blocked" : ""),
+      invalid ? t("chip_invalid") : (status === "blocked" ? t("status_blocked") : ""));
+    var doing = invalid ? "" : (task.doing || "");
+    setText($(".card__doing", card), doing); show($(".card__doing", card), doing);
+    show($(".facts", card), !invalid);
+    setText($(".fact--status dt", card), t("label_status"));
+    setText($(".fact--status dd", card), plain ? t("status_" + status) : ""); show($(".fact--status", card), plain);
+    setText($(".fact--deadline dt", card), t("label_deadline"));
+    var time = $(".fact--deadline time", card);
+    setAttr(time, "datetime", task.deadline || ""); setAttr(time, "title", absolute(deadline));
+    setText(time, clock(deadline, nowMs) || t("value_missing"));
+    setText($(".fact--owner dt", card), t("label_owner"));
+    setText($(".fact--owner bdi", card), roles[task.owner] || task.owner || t("value_missing"));
+    setText($(".fact--reviewer dt", card), t("label_reviewer"));
+    setText($(".fact--reviewer bdi", card), roles[task.reviewer] || task.reviewer || t("value_missing"));
+    setText($(".fact--estimate dt", card), t("label_estimate"));
+    setText($(".fact--estimate dd", card), dur(task.estimate_min));
+    setText($(".fact--actual dt", card), t("label_actual"));
+    setText($(".actual__value", card), dur(task.actual_min));
+    setText($(".actual__over", card), t("task_over_estimate"));
+    show($(".actual__over", card), done && typeof task.actual_min === "number" &&
+      typeof task.estimate_min === "number" && task.actual_min > task.estimate_min);
+    show($(".fact--actual", card), done);
+    setFault(card, task);
+  }
+
+  // One list, patched in place: existing cards are updated, new ones added, missing ones removed,
+  // and a card is moved only when its position changed. The list itself is never replaced.
+  function patchList(list, pairs, create, patch) {
+    if (!list) { return; }
+    var existing = {};
+    Array.prototype.forEach.call(list.children, function (card) { existing[card.getAttribute("data-id")] = card; });
+    var wanted = {};
+    pairs.forEach(function (pair) { wanted[pair[0]] = true; });
+    Object.keys(existing).forEach(function (key) {
+      if (!wanted[key]) { list.removeChild(existing[key]); delete existing[key]; }
+    });
+    var cursor = list.firstElementChild;
+    pairs.forEach(function (pair, index) {
+      var card = existing[pair[0]] || create(pair[0]);
+      try {
+        patch(card, pair[1], index);
+      } catch (error) { // one card must not stop the others
+        scriptFault("a card could not be shown (" + pair[0] + ")", error);
+      }
+      if (card === cursor) { cursor = cursor.nextElementSibling; } else { list.insertBefore(card, cursor); }
+    });
+  }
+
+  // ---- the whole page --------------------------------------------------------------------
+  function setBanner(name, on, text) {
+    var banner = $('[data-banner="' + name + '"]');
+    if (!banner) { return; }
+    if (text !== undefined) {
+      var split = labelRest(text);
+      setText($(".banner__label", banner), split[0]);
+      setText($(".banner__rest", banner), split[1]);
+    }
+    show(banner, on);
+  }
+
+  // One short sentence for screen readers, only when something changed since the last render.
+  function announce(tasks, stale) {
+    var next = { status: {}, late: {}, stale: stale }, changes = [];
+    tasks.forEach(function (pair) {
+      var task = pair[1];
+      if (task.invalid) { return; }
+      next.status[task.id] = task.status || ""; next.late[task.id] = Boolean(task.overdue);
+      if (!shown || !(task.id in shown.status)) { return; }
+      if (task.status && shown.status[task.id] !== task.status) {
+        changes.push(fill(fill(t("live_task_status"), "id", task.id), "status", t("status_" + task.status)));
+      }
+      if (task.overdue && !shown.late[task.id]) { changes.push(fill(t("live_task_late"), "id", task.id)); }
+    });
+    if (shown && shown.stale !== stale) { changes.push(stale ? t("live_stale") : t("live_fresh")); }
+    shown = next;
+    if (!changes.length) { return; }
+    var text = changes.slice(0, 2).join(". ");
+    if (changes.length > 2) { text += ". " + fill(t("live_more"), "n", changes.length - 2); }
+    setText($("#live"), text);
+  }
+
+  function draw() {
+    var nowMs = now();
+    var agents = features.agents ? stableSort(keyed(board.agents || []), compareAgents) : [];
+    var tasks = features.tasks ? stableSort(keyed(board.tasks || []).map(function (pair) {
+      return [pair[0], withTiming(pair[1], nowMs)];
+    }), compareTasks) : [];
+    var roles = {};
+    (board.agents || []).forEach(function (a) { if (a.role && !a.invalid) { roles[a.id] = a.role; } });
+    var snapshot = parse(board.snapshot_at);
+    var stale = Boolean(board.stale);
+
+    // header
+    var updated = $("#updated");
+    if (updated) {
+      var staleClock = stale && !isNaN(snapshot);
+      var template = around(staleClock ? t("updated_stale") : t("updated_at"), staleClock ? "time" : "rel");
+      var time = $("time", updated);
+      setText($(".pre", updated), template[0]); setText($(".post", updated), template[1]);
+      setText(time, staleClock ? clock(snapshot, nowMs) : rel(snapshot, nowMs));
+      setAttr(time, "datetime", board.snapshot_at || ""); setAttr(time, "title", absolute(snapshot));
+      setAttr(time, "dir", staleClock ? "ltr" : null);
+    }
+    var polling = features.auto_refresh && !paused && !stopped;
+    setText($("#refresh-state"), polling ? (slowed ? t("refresh_slow") : "") : t("refresh_off"));
+    show($("#refresh-state"), !polling || slowed);
+    var toggle = $("#refresh-toggle");
+    if (toggle) {
+      show(toggle, features.auto_refresh && !stopped); // after a 401 there is nothing left to pause
+      setText(toggle, paused ? t("refresh_resume") : t("refresh_pause"));
+      setAttr(toggle, "aria-pressed", paused ? "true" : "false");
+    }
+    setText($("#refresh-now"), t("refresh_now"));
+    show($("#refresh-now"), !polling);
+
+    // banners
+    var staleBanner = $('[data-banner="stale"]');
+    if (staleBanner) {
+      var staleText = labelRest(isNaN(snapshot) ? t("banner_stale_never") : t("banner_stale"));
+      var rest = around(staleText[1], "time");
+      setText($(".banner__label", staleBanner), staleText[0]);
+      setText($(".pre", staleBanner), rest[0]); setText($(".post", staleBanner), rest[1]);
+      setText($("time", staleBanner), clock(snapshot, nowMs));
+      setAttr($("time", staleBanner), "datetime", board.snapshot_at || "");
+      show(staleBanner, stale);
+    }
+    setBanner("demo", board.mode === "demo", t("banner_demo"));
+    var items = agents.concat(tasks).map(function (pair) { return pair[1]; });
+    var unreadable = items.filter(function (item) { return item.invalid; }).length;
+    var faulty = items.filter(function (item) { return !item.invalid && item.faults && item.faults.length; }).length;
+    setBanner("problems", unreadable > 0, unreadable ? countText("banner_problems", unreadable) : undefined);
+    setBanner("faults", faulty > 0, faulty ? countText("banner_faults", faulty) : undefined);
+
+    // the one summary: how many tasks are late; and the tab title
+    var late = tasks.filter(function (pair) { return pair[1].overdue; }).length;
+    setText($(".summary__late"), late ? countText("summary_late", late) : "");
+    show($(".summary"), late > 0);
+    var title = (late ? fill(t("title_late_prefix"), "n", late) + " " : "") + t("app_title");
+    if (document.title !== title) { document.title = title; }
+
+    // lists and empty states
+    var emptyAll = features.agents && features.tasks && !agents.length && !tasks.length;
+    show($("#empty-board"), emptyAll);
+    show($("section.agents"), features.agents && !emptyAll);
+    show($("section.tasks"), features.tasks && !emptyAll);
+    show($("section.agents .empty"), !agents.length);
+    show($("section.tasks .empty"), !tasks.length);
+    patchList($("#agents-list"), agents, newAgent, function (card, a) { patchAgent(card, a, nowMs); });
+
+    // finished tasks beyond the first few stay hidden until "show more" is pressed
+    var doneSeen = 0, hiddenDone = 0, capped = {};
+    tasks.forEach(function (pair) {
+      if (!pair[1].invalid && pair[1].status === "done" && !pair[1].overdue) {
+        doneSeen += 1;
+        if (doneSeen > DONE_SHOWN && !showAllDone) { capped[pair[0]] = true; hiddenDone += 1; }
+      }
+    });
+    patchList($("#tasks-list"), tasks, newTask, function (card, task) {
+      patchTask(card, task, roles, nowMs, capped[card.getAttribute("data-id")]);
+    });
+    var more = $("#done-more");
+    setText(more, hiddenDone ? countText("tasks_more_done", hiddenDone) : ""); show(more, hiddenDone > 0);
+    if (focusKey) {
+      var target = Array.prototype.filter.call(document.querySelectorAll("#tasks-list > li"), function (card) {
+        return card.getAttribute("data-id") === focusKey;
+      })[0];
+      focusKey = null;
+      if (target) { target.setAttribute("tabindex", "-1"); target.focus(); }
+    }
+    announce(tasks, stale);
+  }
+
+  function render() {
+    // A fault is shown until a later good answer has been drawn without a new fault.
+    var clear = goodAnswer;
+    goodAnswer = false;
+    if (clear) { faultSeen = false; }
+    try { draw(); } catch (error) { scriptFault("the board could not be shown", error); }
+    if (clear && !faultSeen) { show($('[data-banner="script"]'), false); }
+  }
+
+  // ---- refresh ---------------------------------------------------------------------------
+  function sameFeatures(a, b) {
+    return a && b && a.agents === b.agents && a.tasks === b.tasks && a.auto_refresh === b.auto_refresh;
+  }
+  // Three different things can go wrong and they are told apart: the server cannot be reached or
+  // answers with an error (offline banner, keep trying); the answer is not a board (a fault,
+  // reported as one); the page fails to show it (a fault, reported by render()).
+  function load() {
+    if (busy) { return Promise.resolve(); }
+    busy = true;
+    return fetch("/api/board", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } })
+      .then(function (response) {
+        if (response.status === 401 || response.status === 403) {
+          stopped = true; setBanner("offline", false); setBanner("auth", true);
+          return;
+        }
+        if (response.status === 429) { // keep the data, slow down until a success
+          slowed = true; interval = Math.min(interval * 2, MAX_INTERVAL_MS);
+          return;
+        }
+        if (!response.ok) { setBanner("offline", true); return; }
+        return response.text().then(function (text) {
+          var data;
+          try { data = JSON.parse(text); } catch (error) { scriptFault("the server's answer was not JSON", error); return; }
+          if (!data || !data.features || !Array.isArray(data.agents) || !Array.isArray(data.tasks)) {
+            scriptFault("the server's answer was not a board", data); return;
+          }
+          if (!sameFeatures(data.features, features)) { window.location.reload(); return; } // a switch was flipped
+          board = data; receivedAt = performance.now();
+          slowed = false; goodAnswer = true;
+          interval = baseInterval = Math.max(5, Number(data.refresh_seconds) || baseInterval / 1000) * 1000;
+          setBanner("offline", false);
+        });
+      }, function () { setBanner("offline", true); }) // the request itself failed: no connection
+      .then(function () { busy = false; render(); }, function (error) { busy = false; scriptFault("refresh failed", error); render(); });
+  }
+  function schedule() {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(tick, interval);
+  }
+  function tick() {
+    var polling = features.auto_refresh && !paused && !stopped;
+    if (polling && !document.hidden) { load().then(schedule); } else { render(); schedule(); } // the page's clock still moves
+  }
+
+  var toggle = $("#refresh-toggle");
+  if (toggle) {
+    toggle.addEventListener("click", function () {
+      paused = !paused;
+      try { window.localStorage.setItem(PAUSE_KEY, paused ? "1" : "0"); } catch (error) { /* private mode: not remembered */ }
+      render();
+      if (!paused) { tick(); }
+    });
+  }
+  var refreshNow = $("#refresh-now");
+  if (refreshNow) {
+    refreshNow.addEventListener("click", function () {
+      if (stopped) { window.location.reload(); return; }
+      load().then(schedule);
+    });
+  }
+  var more = $("#done-more");
+  if (more) {
+    more.addEventListener("click", function () {
+      var first = Array.prototype.filter.call(document.querySelectorAll("#tasks-list > li"), function (card) { return card.hidden; })[0];
+      showAllDone = true; focusKey = first ? first.getAttribute("data-id") : null;
+      render();
+    });
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && features.auto_refresh && !paused && !stopped) { tick(); }
+  });
+
+  render();
+  schedule();
+})();

@@ -1,0 +1,95 @@
+<!doctype html>
+{# The live list page (docs/design.md). The server prints the first snapshot; static/board.js then
+   patches these same elements in place on every refresh. No inline script or style: the script reads
+   its strings and the first snapshot from the data attributes on <body>. #}
+{%- macro badge(kind, text) -%}
+<span class="badge badge--state" data-kind="{{ kind }}"{% if not kind %} hidden{% endif %}>{{ text }}</span>
+{%- endmacro -%}
+{%- macro banner(name, b, show, role="status") -%}
+<p class="banner banner--{{ name }}" data-banner="{{ name }}"{% if not show %} hidden{% endif %}><strong class="banner__label">{{ b.label }}</strong><span class="banner__rest">{{ b.rest }}</span></p>
+{%- endmacro -%}
+{%- macro fault(f) -%}
+<p class="card__fault"{% if not f.show %} hidden{% endif %}><span class="pre">{{ f.pre }}</span><bdi>{{ f.fields }}</bdi><span class="post">{{ f.post }}</span></p>
+{%- endmacro -%}
+<html lang="{{ lang }}" dir="{{ direction }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<title>{{ view.title }}</title>
+<link rel="stylesheet" href="/static/board.css">
+<script src="/static/board.js" defer></script>
+</head>
+<body data-sections="{{ view.sections }}" data-strings="{{ strings_json }}" data-board="{{ board_json }}">
+<a class="skip" href="#main">{{ s.skip_to_content }}</a>
+<header class="top">
+<h1>{{ s.app_title }}</h1>
+<p class="top__meta"><span id="updated"><span class="pre">{{ view.updated.pre }}</span><time datetime="{{ view.updated.iso }}" title="{{ view.updated.abs }}"{% if view.updated.ltr %} dir="ltr"{% endif %}>{{ view.updated.text }}</time><span class="post">{{ view.updated.post }}</span></span><span id="refresh-state"{% if not view.refresh_text %} hidden{% endif %}>{{ view.refresh_text }}</span></p>
+<div class="top__actions">
+{% if features.auto_refresh %}<button class="btn" id="refresh-toggle" type="button" aria-pressed="false" hidden>{{ s.refresh_pause }}</button>{% endif %}
+<button class="btn" id="refresh-now" type="button" hidden>{{ s.refresh_now }}</button>
+</div>
+</header>
+<div id="banners">
+{{ banner("script", view.banners.script, false) }}
+{{ banner("offline", view.banners.offline, false) }}
+{{ banner("auth", view.banners.auth, false) }}
+<p class="banner banner--stale" data-banner="stale"{% if not view.banners.stale.show %} hidden{% endif %}><strong class="banner__label">{{ view.banners.stale.label }}</strong><span class="banner__rest"><span class="pre">{{ view.banners.stale.pre }}</span><time dir="ltr" datetime="{{ view.banners.stale.iso }}">{{ view.banners.stale.time }}</time><span class="post">{{ view.banners.stale.post }}</span></span></p>
+{{ banner("demo", view.banners.demo, view.banners.demo.show) }}
+{{ banner("problems", view.banners.problems, view.banners.problems.show) }}
+{{ banner("faults", view.banners.faults, view.banners.faults.show) }}
+</div>
+<main id="main">
+{% if view.sections == 0 %}
+<p class="empty empty--board">{{ s.empty_sections_off }}</p>
+{% else %}
+{% if features.tasks %}<p class="summary"{% if not view.summary_late %} hidden{% endif %}><a class="summary__late" href="#h-tasks">{{ view.summary_late }}</a></p>{% endif %}
+<div class="empty empty--board" id="empty-board"{% if not view.empty_all %} hidden{% endif %}>
+<p class="empty__title">{{ s.empty_board }}</p>
+</div>
+{% if features.agents %}
+<section class="agents" aria-labelledby="h-agents"{% if view.empty_all %} hidden{% endif %}>
+<h2 id="h-agents">{{ s.h_agents }}</h2>
+<p class="empty"{% if view.agents %} hidden{% endif %}>{{ s.empty_agents }}</p>
+<ul class="list" id="agents-list">
+{% for a in view.agents %}
+<li class="card agent" data-id="{{ a.key }}" data-state="{{ a.state }}"{% if a.invalid %} data-invalid="true"{% endif %}>
+<div class="card__head"><h3 class="card__title"><bdi>{{ a.title }}</bdi></h3><span class="badges">{{ badge(a.badge_kind, a.badge_text) }}</span></div>
+<p class="card__doing" dir="auto"{% if not a.doing %} hidden{% endif %}>{{ a.doing }}</p>
+<p class="card__meta"{% if a.invalid %} hidden{% endif %}><span class="meta__state"{% if not a.state_text %} hidden{% endif %}>{{ a.state_text }}</span><span class="meta__dept" dir="auto"{% if not a.dept %} hidden{% endif %}>{{ a.dept }}</span><span class="meta__task"{% if not a.task %} hidden{% endif %}><span class="pre">{{ view.agent_task.pre }}</span><bdi dir="ltr">{{ a.task }}</bdi><span class="post">{{ view.agent_task.post }}</span></span><time class="meta__time" datetime="{{ a.updated }}" title="{{ a.updated_abs }}">{{ a.updated_rel }}</time><span class="meta__quiet"{% if not a.quiet %} hidden{% endif %}>{{ s.agent_quiet }}</span></p>
+{{ fault(a.fault) }}
+</li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
+{% if features.tasks %}
+<section class="tasks" aria-labelledby="h-tasks"{% if view.empty_all %} hidden{% endif %}>
+<h2 id="h-tasks">{{ s.h_tasks }}</h2>
+<p class="empty"{% if view.tasks %} hidden{% endif %}>{{ s.empty_tasks }}</p>
+<ul class="list" id="tasks-list">
+{% for task in view.tasks %}
+<li class="card task" data-id="{{ task.key }}" data-status="{{ task.status }}" data-overdue="{{ 'true' if task.overdue else 'false' }}"{% if task.invalid %} data-invalid="true"{% endif %}{% if task.capped %} hidden{% endif %}>
+<div class="card__head"><h3 class="card__title"><bdi class="id"{% if not task.invalid %} dir="ltr"{% endif %}>{{ task.id }}</bdi> <span class="title__text" dir="auto">{{ task.title }}</span></h3><span class="badges"><span class="badge badge--late"{% if not task.overdue %} hidden{% endif %}>{{ task.late_text }}</span>{{ badge(task.badge_kind, task.badge_text) }}</span></div>
+<p class="card__doing" dir="auto"{% if not task.doing %} hidden{% endif %}>{{ task.doing }}</p>
+<dl class="facts"{% if task.invalid %} hidden{% endif %}>
+<div class="fact fact--status"{% if not task.status_text %} hidden{% endif %}><dt>{{ s.label_status }}</dt><dd>{{ task.status_text }}</dd></div>
+<div class="fact fact--deadline"><dt>{{ s.label_deadline }}</dt><dd><time dir="ltr" datetime="{{ task.deadline }}" title="{{ task.deadline_abs }}">{{ task.deadline_text }}</time></dd></div>
+<div class="fact fact--owner"><dt>{{ s.label_owner }}</dt><dd><bdi>{{ task.owner }}</bdi></dd></div>
+<div class="fact fact--reviewer"><dt>{{ s.label_reviewer }}</dt><dd><bdi>{{ task.reviewer }}</bdi></dd></div>
+<div class="fact fact--estimate"><dt>{{ s.label_estimate }}</dt><dd>{{ task.estimate }}</dd></div>
+<div class="fact fact--actual"{% if not task.done %} hidden{% endif %}><dt>{{ s.label_actual }}</dt><dd><span class="actual__value">{{ task.actual }}</span> <span class="actual__over"{% if not task.over %} hidden{% endif %}>{{ s.task_over_estimate }}</span></dd></div>
+</dl>
+{{ fault(task.fault) }}
+</li>
+{% endfor %}
+</ul>
+<button class="btn" id="done-more" type="button"{% if not view.done_more %} hidden{% endif %}>{{ view.done_more }}</button>
+</section>
+{% endif %}
+{% endif %}
+</main>
+<p id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+</body>
+</html>

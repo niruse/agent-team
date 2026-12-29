@@ -1,0 +1,78 @@
+"""Rule 10: the README is updated in the same change. These checks fail when it falls behind."""
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).parent.parent
+README = (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+def test_every_environment_variable_read_in_config_is_in_the_readme():
+    config = (ROOT / "app" / "config.py").read_text(encoding="utf-8")
+    names = set(re.findall(r'"([A-Z][A-Z0-9_]{3,})"', config))
+    assert {"GOOGLE_SERVICE_ACCOUNT_JSON", "BOARD_FOLDER_ID", "BOARD_SOURCE", "VIEW_TOKEN", "CACHE_SECONDS",
+            "ALLOWED_HOSTS", "CLIENT_IP_HEADER", "RATE_LIMIT_PER_MINUTE", "FEATURE_AGENTS", "FEATURE_TASKS",
+            "FEATURE_AUTO_REFRESH"} <= names
+    for name in names:
+        assert f"`{name}`" in README, name
+
+
+def test_every_environment_variable_in_render_yaml_is_in_the_readme():
+    blueprint = (ROOT / "render.yaml").read_text(encoding="utf-8")
+    for name in set(re.findall(r"- key: ([A-Z0-9_]+)", blueprint)):
+        assert f"`{name}`" in README, name
+
+
+def test_every_route_is_in_the_readme():
+    main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    found = re.findall(r'@app\.api_route\(("[^"]+"|API_PATH), methods=\["GET", "HEAD"\]\)', main)
+    routes = ["/api/board" if path == "API_PATH" else path.strip('"') for path in found]
+    assert sorted(routes) == ["/", "/api/board", "/healthz"]
+    for route in routes:
+        assert f"`GET {route}`" in README, route
+
+
+def test_readme_covers_run_test_deploy_rollback_and_the_rules():
+    for heading in ("## Run locally", "## Run the tests", "## Deploy", "## Roll back", "## Add a board source",
+                    "## Host it somewhere else", "## Rules for contributors"):
+        assert heading in README, heading
+    rules = README.split("## Rules for contributors")[1]
+    assert "Rule 10" in rules and "Rule 13" in rules
+
+
+def test_secrets_in_render_yaml_are_never_values():
+    blueprint = (ROOT / "render.yaml").read_text(encoding="utf-8")
+    for name in ("GOOGLE_SERVICE_ACCOUNT_JSON", "BOARD_FOLDER_ID", "VIEW_TOKEN", "ALLOWED_HOSTS"):
+        for block in re.findall(rf"- key: {name}\n\s+(\w+): (.*)", blueprint):
+            assert block == ("sync", "false"), name
+    assert blueprint.count("plan: free") == blueprint.count("- type: web") == 2
+
+
+def test_nothing_render_specific_in_the_app():
+    for path in (ROOT / "app").rglob("*"):
+        if path.suffix in (".py", ".html", ".js", ".css"):
+            assert "render.com" not in path.read_text(encoding="utf-8").lower(), path.name
+            assert "onrender" not in path.read_text(encoding="utf-8").lower(), path.name
+
+
+def test_defaults_in_the_readme_are_the_real_defaults():
+    """Review D6: a wrong default in the README must fail a test."""
+    from app import config, security
+    rows = dict(re.findall(r"^\| `([A-Z_]+)` \| ([^|]+) \|", README, flags=re.MULTILINE))
+    assert rows["CACHE_SECONDS"].strip() == f"`{config.CACHE_DEFAULT}`"
+    assert rows["RATE_LIMIT_PER_MINUTE"].strip() == f"`{config.RATE_DEFAULT}`"
+    for flag in ("FEATURE_AGENTS", "FEATURE_TASKS", "FEATURE_AUTO_REFRESH"):
+        assert rows[flag].strip() == "`on`" and getattr(config.Settings(), flag.lower()) is True
+    assert f"Minimum {config.CACHE_MIN}, maximum {config.CACHE_MAX}" in README
+    assert f"({config.RATE_MIN} to {config.RATE_MAX})" in README and f"Static files: {security.STATIC_PER_MINUTE}" in README
+    assert f"{security.STRONG_TOKEN} characters or more" in README
+    assert "ten wrong tries" in README and security.AUTH_TRIES == 10
+    assert "until 15 minutes have passed" in README and security.AUTH_WINDOW == 15 * 60
+    assert f"{security.MAX_CLIENTS:,} clients" in README
+    assert "(HttpOnly, Secure, SameSite=Lax, 30 days)" in README and security.COOKIE_MAX_AGE == 30 * 24 * 3600
+
+
+def test_documented_commands_match_the_blueprint():
+    blueprint = (ROOT / "render.yaml").read_text(encoding="utf-8")
+    assert "pip install --require-hashes -r requirements.lock" in README and "pip install -r requirements" not in README
+    assert "pip install -r requirements" not in blueprint
+    assert "--no-access-log --no-server-header" in README

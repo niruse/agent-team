@@ -1,0 +1,66 @@
+# Blueprint for Render: two services from this one repository, both on the free plan.
+# Everything Render-specific lives in this file; the app itself starts with a plain uvicorn command.
+# Secrets are typed in the dashboard (sync: false), never written here.
+services:
+  # 1. The public demo: built-in sample data only. It has no key, no folder id and no token,
+  #    and with BOARD_SOURCE=demo the Drive code is never even loaded.
+  - type: web
+    name: agent-team-demo
+    runtime: python
+    plan: free
+    buildCommand: pip install --require-hashes -r requirements.lock
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log --no-server-header
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.1
+      - key: BOARD_SOURCE
+        value: demo
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      - key: FEATURE_AGENTS
+        value: "on"
+      - key: FEATURE_TASKS
+        value: "on"
+      - key: FEATURE_AUTO_REFRESH
+        value: "on"
+
+  # 2. The real, private board: reads the board folder and is closed behind VIEW_TOKEN.
+  - type: web
+    name: agent-team
+    runtime: python
+    plan: free
+    buildCommand: pip install --require-hashes -r requirements.lock
+    # --no-access-log: the one request that carries ?token= must not be written to the log.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log --no-server-header
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.1
+      - key: BOARD_SOURCE
+        value: drive
+      # The service account key (JSON), read-only metadata scope.
+      - key: GOOGLE_SERVICE_ACCOUNT_JSON
+        sync: false
+      # The board's root folder, shared with the service account as Viewer.
+      - key: BOARD_FOLDER_ID
+        sync: false
+      # The page and the API need it (open once with ?token=..., then a cookie).
+      - key: VIEW_TOKEN
+        sync: false
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: CACHE_SECONDS
+        value: 10
+      - key: RATE_LIMIT_PER_MINUTE
+        value: 60
+      # Render runs every service behind Cloudflare, which always sets this header to the
+      # visitor's address. The rate limit counts clients by it.
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      - key: FEATURE_AGENTS
+        value: "on"
+      - key: FEATURE_TASKS
+        value: "on"
+      - key: FEATURE_AUTO_REFRESH
+        value: "on"

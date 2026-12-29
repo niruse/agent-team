@@ -1,0 +1,101 @@
+"""The board snapshot: read from the board source at most once per CACHE_SECONDS, kept in memory only.
+
+- The source fails: the last good snapshot is served, marked stale, with the time it was taken.
+- The source fails and there never was a good snapshot: an empty board, stale, with snapshot_at null.
+- Which source (Drive, demo, or another) is decided in sources.py; this module does not know.
+"""
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from datetime import datetime
+
+from . import board
+from .clock import Clock, system_clock
+from .config import Settings
+from .sources import BoardSource, SourceError, make_source
+
+log = logging.getLogger("agent_team.store")
+
+
+
+def _iso(moment: datetime) -> str:
+    return moment.isoformat(timespec="seconds")
+
+
+class BoardStore:
+    def __init__(self, settings: Settings, source: BoardSource | None = None,
+                 monotonic=time.monotonic, now: Clock = system_clock) -> None:
+        self.settings = settings
+        self._source = make_source(settings, now) if source is None else source
+        self._monotonic, self._now = monotonic, now
+        self._lock = threading.Lock()
+        self._good: dict | None = None         # the last board read without an error
+        self._good_at: datetime | None = None
+        self._failed = False                   # the last attempt failed
+        self._checked: float | None = None     # monotonic time of the last attempt
+        self._logged: frozenset = frozenset()  # problems already written to the log
+
+    def _read(self) -> dict:
+        s = self.settings
+        files = self._source.read(agents=s.feature_agents, tasks=s.feature_tasks)
+        return board.build_board(files.get("agents"), files.get("tasks"))
+
+    def _log_problems(self, problems: list[dict]) -> None:
+        """Each fault is logged when it first appears, not on every refresh."""
+        current = frozenset((p["kind"], p["id"], p["code"], p["field"]) for p in problems)
+        for kind, item, code, field in sorted(current - self._logged):
+            log.warning("board: %s %r: %s (field: %s)", kind, item, code, field or "-")
+        self._logged = current
+
+    def _refresh(self) -> None:
+        self._checked = self._monotonic()
+        try:
+            fresh = self._read()
+        except SourceError as exc:
+            self._failed = True
+            log.error("store: the board source could not be read: %s (status %s); %s", exc, exc.status,
+                      "serving the last good snapshot" if self._good else "no snapshot to fall back on")
+            return
+        except Exception:  # a bug must not take the page down; the traceback goes to the log only
+            self._failed = True
+            log.exception("store: unexpected error while reading the board")
+            return
+        if self._failed:
+            log.info("store: the board source is readable again")
+        self._failed = False
+        self._good, self._good_at = fresh, self._now()
+        self._log_problems(fresh["problems"])
+
+    def snapshot(self) -> dict:
+        """The board as the API returns it. Never raises."""
+        s = self.settings
+        with self._lock:
+            if self._checked is None or self._monotonic() - self._checked >= s.cache_seconds:
+                self._refresh()
+            good, good_at, failed = self._good, self._good_at, self._failed
+        now = self._now()
+        if good is None:  # the source has never been read: an empty board, marked stale, with no snapshot time
+            stale, agents, tasks = True, [], []
+            problems = [board.problem("board", "", "source_unavailable")]
+        else:
+            stale = failed
+            agents = good["agents"] if s.feature_agents else []
+            tasks = board.with_clock(good["tasks"], now) if s.feature_tasks else []
+            shown = {"agent": s.feature_agents, "task": s.feature_tasks}
+            problems = [p for p in good["problems"] if shown.get(p["kind"], True)]
+            if failed:
+                problems = [board.problem("board", "", "source_unavailable")] + problems
+        return {
+            "generated_at": _iso(now),         # the server's clock; `overdue` and `late_min` are worked out for it
+            "mode": "demo" if self._source.mode == "demo" else "live",
+            "stale": stale,
+            "snapshot_at": _iso(good_at) if good_at else None,  # the last good read from the source
+            "features": {"agents": s.feature_agents, "tasks": s.feature_tasks,
+                         "auto_refresh": s.feature_auto_refresh},
+            "refresh_seconds": s.cache_seconds if s.feature_auto_refresh else 0,
+            "agents": agents,
+            "tasks": tasks,
+            "problems": problems,
+        }

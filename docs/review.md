@@ -1,0 +1,342 @@
+# Review T-004: board viewer against the mandatory rules
+
+Reviewer: tester (did not write the code). Reviewed: commit `d0770dc` on `main`, 2026-12-29.
+
+**Verdict: does NOT pass.** Six rules are answered "no", and three defects can break the page for
+the owner or mislead him about a task's state (D1, D2, D3).
+
+Everything below was run, not read off the code, unless it is listed under "Not checked".
+
+## The thirteen rules
+
+| # | Rule | Answer | Evidence |
+|---|---|---|---|
+| 1 | Every feature has an on/off switch | yes | Real servers started with `FEATURE_AGENTS=off`, `FEATURE_TASKS=off`, `FEATURE_AUTO_REFRESH=off` and both sections off; in Chromium that part was gone, the rest worked, `/healthz` and static files answered 200. A bad flag value (`banana`) fell back to on and was logged. |
+| 2 | No code without automated tests that pass | **no** | `pytest -q` passed (170) at 07:03 and failed five minutes later: 3 failed, 167 passed, with no code change (D1). `board.js` (424 lines) and `board.css` have no behavioural test: a syntax error in the script, or an empty stylesheet, leaves the suite green (D6). |
+| 3 | A change does not break what already works | yes | First commit; there was nothing earlier to break. |
+| 4 | Reviewed by someone who did not write it | yes | This review. |
+| 5 | No error is swallowed silently | **no** | Server side is good (every failure path I forced was logged with enough detail, tracebacks stay in the log). The page script is not: `board.js:390` turns any exception, including a malformed answer, into "no connection to the server" and records nothing (D9). |
+| 6 | Roll back in one action, documented | yes | README "Roll back": host rollback, a flag, `BOARD_SOURCE=demo`, `git revert`. The host's rollback button itself was not exercised. |
+| 7 | No secrets in code | yes | Scan of every tracked file and of `git log --all -p`: no keys, tokens or ids. `render.yaml` uses `sync: false` for all four secrets. The token never reached the server log in a real sign-in. |
+| 8 | All outside input is validated | **no** | One description holding a lone surrogate escape answers 500 on the page and on the API (D2). A harmless fault in one field hides a task's lateness (D3). Everything else I threw at it was handled. |
+| 9 | Packages: security check and pinned version | **no** | The 7 direct packages are pinned and clean. The 21 packages they pull in are not pinned and there are no hashes, so a later build can install versions nobody checked (D5). |
+| 10 | Documentation updated in the same change | **no** | README claims that are not true: lockout length, "plain-text error for anything else", what the privacy test scans. `docs/packages.md` has two more (D8). |
+| 11 | Runs in the cloud, no local computer | yes | Nothing in the code or the blueprint needs a local machine. Not deployed, so this is from reading and from running the documented start command. |
+| 12 | Translations / one strings module | yes | One language. All text is in `app/strings.py`; the suite caught a Hebrew string I put in the script. |
+| 13 | Public repository: nothing private | **no** | No ids, addresses, phone numbers, personal names or other host names in any tracked file or in history; one commit, neutral noreply author and committer; `docs/brief.md` ignored and in no commit. But `app/security.py` carries helper code that was not written for this repository (D4), and the automatic scan misses most of what the rule lists (D7). |
+
+Extra requirements:
+
+- Replaceable source: yes. A third source plugged in through `sources.register` with no other change. With `BOARD_SOURCE=demo` neither `app.drive` nor any `google.*` module was loaded (checked in `sys.modules`).
+- Nothing Render-specific in `app/`: yes.
+- Two services in `render.yaml`: yes. I could not make the demo show real data: with `BOARD_SOURCE=demo` and a key, a folder id and a token all set, the key and folder were dropped; odd spellings, a look-alike letter, `demo;drive` and an unknown name all ended in demo data. The only way is to change `BOARD_SOURCE` itself, and no test guards that line (D6).
+
+## Defects
+
+### High
+
+**D1. Three tests fail depending on the time of day.**
+Reproduce: `.venv/bin/python -m pytest -q` at any time after about 07:07 on 2026-12-29 (Israel time).
+Expected: 170 passed. Got: `3 failed, 167 passed` (`test_app.py::test_page_in_demo_mode_says_so`,
+`test_page.py::test_demo_banner_and_summary`, `test_page.py::test_sorting_agents_and_tasks`).
+Cause: `tests/conftest.py:15,52` fix the store's clock at 07:00, while `DemoSource` (`app/sources.py:49`)
+builds its deadlines from the real clock; once the real time passes the fixed one, the demo task is
+no longer overdue. The suite can never pass again as written.
+
+**D2. One bad character in one description takes the whole board down.**
+Reproduce: a record whose description is `{"role":"r","dept":"d","state":"working","doing":"\ud83d"}`
+(half of an emoji written as a JSON escape, which is what a cut-off text looks like).
+Expected: that card marked invalid, the rest shown. Got: `GET /` and `GET /api/board` answer 500
+(`UnicodeEncodeError: surrogates not allowed`) for as long as the record stays that way; no stale
+fallback applies. Files: `app/board.py:30` (`CONTROL_RE` does not cover U+D800..U+DFFF), failing at
+`app/main.py:124` and `:129`.
+
+**D3. A late task with one faulty field is shown as not late.**
+Reproduce: a task 90 minutes past its deadline whose `doing` is 201 characters long, or whose
+`updated` is not a date. Expected: still marked late; the fault noted. Got: the API says
+`overdue: true, late_min: 90, invalid: true`; the page shows the card as "unreadable" with no status,
+no deadline and no late line, moves it to the bottom, and leaves it out of the late count in the
+summary and the tab title and out of the open count. A text that was merely shortened (`text_cut`)
+is treated like a file that cannot be read at all. Files: `app/board.py:73,190`, `app/view.py:127,134,180`,
+`app/static/board.js:203,321`.
+
+### Medium
+
+**D4. Code not written for this repository.** About 32 lines of helper code in `app/security.py`
+were taken from elsewhere instead of being written here. They hold no private data, but the rule
+as given forbids copied material. Decide: rewrite, or accept on record.
+
+**D5. Indirect dependencies are not pinned.** `pip freeze` in the project virtualenv lists 21
+packages that no file pins (starlette, pydantic, pydantic_core, cryptography, cffi, urllib3, h11,
+anyio, certifi, opentelemetry-api and others). Expected: a full lock, ideally with hashes.
+Files: `requirements.txt`, `requirements-dev.txt`.
+
+**D6. The tests miss whole areas.** On scratch copies I broke 41 things; the suite noticed 29.
+Not noticed: the script made a syntax error; overdue never shown after a refresh; polling with auto
+refresh off; a 401 ignored; the stylesheet emptied; the demo service in `render.yaml` switched to
+`drive`; `--no-access-log` removed (the token would be logged); a version unpinned in
+`requirements.txt`; the token comparison made non constant-time (`test_token_comparison_is_constant_time_and_strict`
+passes with `==`); a wrong default in the README.
+
+**D7. The rule 13 scan is weaker than the rule.** `tests/test_no_private_data.py:17` only sees an id
+that follows the word `id`, `folders/` or `/d/`: a bare id in a table cell passed. It has no check
+for personal names or other host names (a made-up name and an `onrender.com` host passed), skips
+images, and for history checks only authors and the brief's path, not content.
+
+**D8. Documentation claims that are not true.**
+- `README.md:82`: "ten wrong tries lock that client out for up to 15 minutes". Measured: 90 seconds, then one try every 90 seconds (`app/security.py:37`).
+- `README.md:30`: "Anything else answers with a short plain-text error". `GET /api/board/` and `GET /static` answer 307, and without `ALLOWED_HOSTS` the `Location` is built from the request's `Host` header (`Host: evil.example` gave `Location: http://evil.example/api/board`). Fix with `redirect_slashes=False` (`app/main.py:43`).
+- `README.md:218`: the privacy test "scans every file git would publish" (see D7).
+- `docs/packages.md:20`: "Nothing else is installed" (21 more are). `docs/packages.md:17`: the google-auth source link is not the one PyPI gives.
+
+**D9. Lateness stands still when the page is not polling.** With refresh paused (and likewise with
+`FEATURE_AUTO_REFRESH=off` or the server unreachable) a deadline passed while the page was open:
+80 seconds later the card still was not late and the title still said one late task, while the
+"updated a minute ago" line kept moving. On resume it turned late at once. `overdue` is only ever
+taken from the server (`app/static/board.js:203`). In the same script, `board.js:390` hides every
+exception behind the "no connection" banner with nothing written to the console.
+
+### Low
+
+- **D10.** After a correct token the redirect target is the raw path: `/%2F%2Fevil.example?token=<right token>` answers `Location: ///evil.example`. Needs the right token, so only a crafted link sent to the owner would use it. `app/main.py:63`.
+- **D11.** The lockout is per client address, and without a working `CLIENT_IP_HEADER` every visitor shares the proxy's address: 11 wrong tokens from anyone then block the owner's sign-in (a cookie that already exists keeps working), and all visitors share one rate limit. With the header set, an attacker's wrong tries did not block another address. Whether the host really sends the header named in `render.yaml` could not be checked here.
+- **D12.** When the limiter is full (20,000 keys) the oldest key is dropped and comes back with a full allowance, so a throttled client is forgiven once enough other addresses appear. Memory itself stays bounded (200,000 keys kept 20,000, about 7 MB). `app/security.py:96`.
+- **D13.** Every request over the limit writes a warning line; a flood fills the log. `app/main.py:90`.
+- **D14.** `U+061C`, `U+2028`, `U+2029` and `U+FEFF` are not removed by `CONTROL_RE` (`app/board.py:30`); the other direction marks are.
+- **D15.** A task with no `deadline` is accepted without a problem entry and can never be late (`app/board.py:162`).
+- **D16.** Page details: "late by 0 minutes" in the first minute; after a 401 the pause button is still shown though polling has stopped; during 429 back-off the page gives no sign; at 200% text the late mark is squeezed; `HEAD /` answers 405.
+- **D17.** The demo's task names follow the real board's first tasks closely. Nothing private, but the README says the sample data is made up.
+
+## What worked (seen in Chromium 159, phone 390x844 and desktop 1280x800, light and dark)
+
+Right-to-left layout; no horizontal scroll at 320px, with 200% text, or with long hostile strings;
+hostile HTML and script in every text field shown as text through both the server render and the
+script refresh; no console errors and no CSP violations in normal use; stale banner with the
+snapshot time and recovery; server stopped while the page was open (banner, data kept, recovery);
+401 after the token was changed (banner, polling stops); 429 (gaps of 5, 10, 20 seconds); empty
+board; live region announces a status change, a newly late task, stale and recovery; focus ring
+visible on all three focusable elements, skip link first; reduced motion removes the transition.
+Token gate: cookie is `__Host-`, HttpOnly, Secure, SameSite=Lax, 30 days, invisible to script, and
+the address is clean after sign-in. Oversized headers, 3,000 headers, two `Host` headers, invalid
+bytes in the path, path traversal under `/static` and a spoofed address header (when none is
+configured) were all refused or ignored.
+
+Packages: `pip-audit` (throwaway virtualenv) on the pinned files and on the installed set: no known
+vulnerabilities. All seven direct packages exist on PyPI under these exact names, are not yanked,
+and every runtime package installs from a wheel, so no install script runs.
+
+## Not checked
+
+- Anything against real Google Drive: there is no service account key here. Paging, shared drives,
+  what Drive returns for a replaced or trashed folder, and real error answers are covered only by fakes.
+- A real deployment: the blueprint, the free plan's sleep, the host's rollback button, and whether
+  the host passes the client address header the blueprint names.
+- Screen readers (only the live region's text and attributes were read), real phones, Safari and Firefox.
+- Colour contrast was not measured again; the spec's numbers were taken as given.
+- The source code of the packages and of the 21 indirect ones was not read; dev-only packages were not checked for install scripts.
+- Timing of the token comparison was not measured; the code uses `hmac.compare_digest`.
+
+---
+
+# Second review (T-007): commit `f7c815d` on top of `d0770dc`
+
+Reviewer: tester. 2026-12-29. The first review above is kept as history.
+
+**Verdict: does NOT pass, on one rule.** Rule 13 is still answered "no": the first commit, which is
+part of this repository's history, still holds the copied helper code (S1). Everything
+that made the first review fail on behaviour is fixed, and I confirmed each fix with my own
+reproductions. S1 is closed by one action that is the manager's to take (publish a single squashed
+commit instead of the two); after that, and with nothing else changed, my answer would be "pass"
+with the medium and low items below left open.
+
+## The thirteen rules
+
+| # | Rule | Answer | Evidence |
+|---|---|---|---|
+| 1 | Every feature has an on/off switch | yes | Unchanged flags; the browser test and my run with auto refresh off made 0 polls. The new parts (done cap, fault lines) are display rules of the tasks section, not separate features. |
+| 2 | No code without automated tests that pass | yes | 263 passed, 2 skipped plain; 265 with the two switches and a deny list. My own clock patch (whole process, not the repo's `BOARD_TEST_NOW`) at eight moments, including 23:59:40, 00:00:20, both daylight-saving nights and 2031: all green. Script and stylesheet now fail real assertions when broken (S5 lists what is still unguarded). |
+| 3 | A change does not break what already works | yes | All first-review checks that passed still pass; one regression found (S2). |
+| 4 | Reviewed by someone who did not write it | yes | This review. |
+| 5 | No error is swallowed silently | yes | A malformed answer now shows the "fault in the page" banner and writes `board: ...` with the stack to the console; a parser failure on one record is logged with a traceback and contained. |
+| 6 | Roll back in one action, documented | yes | README unchanged in this respect. |
+| 7 | No secrets in code | yes | Own scan of files and of every added line in history: nothing. |
+| 8 | All outside input is validated | yes | My first-review hostile set, the lone surrogate included: page and API answer 200, nothing is interpreted as HTML, all direction and control characters I listed are stripped. |
+| 9 | Packages: security check and pinned version | yes | 26 runtime and 33 dev packages pinned with hashes. An empty virtualenv installed from `requirements.lock` with `--require-hashes`, the installed set equals the lock, the app ran from it, a tampered hash was refused by pip, and `pip-audit --require-hashes` on both locks found nothing. See S8. |
+| 10 | Documentation updated in the same change | yes | The claims I had marked false are corrected and measured again (15-minute lockout for a short token, none for 32+ characters, no redirects, HEAD answered, what the scan covers). I re-checked the changed parts of the README, not every unchanged line. |
+| 11 | Runs in the cloud | yes | As before; not deployed. |
+| 12 | One strings module | yes | New strings are in `app/strings.py`; the suite catches a missing one. |
+| 13 | Public repository: nothing private | **no** | Files: clean (own scan for ids, addresses, phone numbers, names, hosts; images hold only image data). History: no private data, neutral author on both commits, the brief in no commit. But commit `d0770dc` still contains the copied code (S1). |
+
+## First-review defects, re-tested with my own reproductions
+
+| Defect | Now |
+|---|---|
+| D1 time-dependent tests | Fixed. One clock (`app/clock.py`, the only `datetime.now` in `app/`). |
+| D2 lone surrogate takes the board down | Fixed. Shown as a replacement mark, field named as faulty. |
+| D3 late task with a faulty field shown as not late | Fixed. With a 201-character `doing` and with a bad `updated`: still late, first, counted in the summary and the title, with a line naming the field. Unreadable records (`invalid`) are separate and last. |
+| D4 copied code | Fixed in the files: no shared block; the remaining identical lines are single API constants and idioms. Not fixed in history (S1). |
+| D5 indirect packages unpinned | Fixed. |
+| D6 tests miss whole areas | Mostly fixed: of 59 new breakages 52 were noticed (S5). An emptied stylesheet fails six tests on assertions (computed colours, radius, the C1/C2 checks), not on a runner error. |
+| D7 weak privacy scan | Fixed for bare ids, other hosts, addresses, phone numbers, deny-listed words, image metadata, history. |
+| D8 false documentation claims | Fixed. |
+| D9 lateness stands still; script errors hidden | Fixed. Paused, a deadline passed: the card turned late within the same minute with 0 polls, title and summary followed, the live region announced it. |
+| D10 redirect built from the path | Fixed (`/` or `/api/board` only). |
+| D11 lockout | Fixed for a token of 32+ characters (never locked). A shorter token: locked 900 s for that address only. One shared rate limit without the address header remains, as declared, with a warning at start. |
+| D12 full limiter forgives | Fixed: a throttled client stayed throttled after 1,000 other clients; 200,000 keys kept 20,000. |
+| D13 log flood | Fixed: one line per client per window. |
+| D14 direction characters | Fixed. |
+| D15 no deadline | Fixed: reported as a faulty field. |
+| D16 page details | Fixed: "late by less than a minute", pause hidden after 401, a notice during 429, `HEAD` answered. |
+| D17 demo data | Fixed: an invented bakery shop. |
+
+## Defects found in this round
+
+### Medium
+
+**S1. The copied code is still in history.** The first commit's `app/security.py` still holds the
+helper code from D4. Publishing both commits publishes it. Expected: history free of it. Fix: publish one squashed commit (the repository has
+never been pushed). `tests/test_original_code.py` reads only the working tree, so it cannot see this.
+
+**S2. Regression: the page scrolls sideways with enlarged text.** Reproduce: a board with a late
+task, text at 200% (`document.documentElement.style.fontSize = '200%'`). At 390px wide the page is
+22px too wide; at 320px, 92px. The first commit gave 0 in the same test, and `docs/design.md` still
+promises it. Cause: `.badges { flex: none }` with `.badge { white-space: nowrap }`
+(`app/static/board.css:135-136`); the late badge cannot wrap or shrink. At 100% text there is no
+overflow at 320px.
+
+### Low
+
+- **S3.** The "fault in the page" banner never goes away: after one malformed answer, later good answers redraw the board correctly but the banner stays until a reload (`app/static/board.js`, `scriptFault`).
+- **S4.** New strings against the design rules: `banner_faults` says the same thing twice ("שדות לא תקינים: ... יש שדה לא תקין", rule 2), and repeats what each card's fault line already says; `refresh_slow` states a cause the page does not know (a 429 means this visitor is over the limit, not that the server is busy, rule 13); `card_fault` shows raw field names in English (`doing`, `updated`), acceptable for a technical owner but not a plain label (rule 4). `banner_script` and `task_late_soon` are fine.
+- **S5.** Still unguarded by tests: the dark colour scheme removed, the focus outline removed, the `[hidden]` rule removed, an animation added to badges, an unreadable task counted as late (`app/board.py:269`), a home-directory path in a file. A changed hash in a lock is not seen by the tests either (pip refuses it at install).
+- **S6.** When the limiter table is full, every new address shares one counter, so someone with 20,000 addresses can use up that shared allowance for all newcomers for a minute. Known clients are not affected.
+- **S7.** A short token's lockout applies to everyone behind the same address, for 15 minutes; the README says so. A long token avoids it.
+- **S8.** The browser tests use the `playwright` package for Node "already on the machine": no version is pinned or checked anywhere, and without it they are skipped unless `REQUIRE_BROWSER_TESTS=1` is set.
+
+## The eighteen design rules, on my own screenshots
+
+Taken at 390x844 and 1280x800, light and dark, for a healthy board and for a board with late,
+blocked, late-and-blocked, unreadable and late-with-a-faulty-field items; measured in the page as well as looked at.
+
+| # | Rule | Meets it? | What I saw |
+|---|---|---|---|
+| 1 | No coloured side stripe | yes | Every card, late ones included, has four equal 1px borders. |
+| 2 | No needless helper text | mostly | Footer, hint, counts, "auto refreshing" are gone. `banner_faults` repeats itself (S4). |
+| 3 | No dialog in a dialog | yes | No dialogs. |
+| 4 | Plain labels | yes | See S4 for the field names. |
+| 5 | No welcome banner, stat cards, invented numbers | yes | |
+| 6 | Badges only for exceptions | yes | Healthy board: 0 badges, 0 banners, no summary line, in all four views. Mixed board: badges only on late, blocked and unreadable items. |
+| 7 | No layout shift on load | yes | `main` starts at the same pixel with and without the script (105 and 253 in the two boards). |
+| 8 | Whole row opens the item | not applicable | Cards open nothing. |
+| 9 | Three products studied | not checked | A process rule; nothing to see on the page. |
+| 10 | One skeleton | yes | None needed; first data is in the HTML. |
+| 11 | No gradients, glow, pulsing dots, emoji icons | yes | 0 background images, 0 shadows, 0 animations. |
+| 12 | No border inside a border | yes | None found inside cards or banners. |
+| 13 | No fake photos or invented numbers | yes | Demo data is labelled. |
+| 14 | Colour only for exception or state | yes | Tint and solid badge on late cards only; muted text for done and off. |
+| 15 | Controls next to what they change | yes | |
+| 16 | Long lists capped | yes | 8 finished: 5 shown, "3 more"; a press shows all, focus moves to the first new card with a visible outline when done by keyboard, and the choice survives a refresh. |
+| 17 | Filters in the URL | yes | None exist. |
+| 18 | Nothing moves on hover | yes | No `:hover` rule. |
+
+The three screenshots the developer had not opened (`phone-dark.png`, `desktop-light.png`,
+`healthy-no-badges.png`) show what their names say: invented demo data, right-to-left, no stripe,
+no badge on the healthy board.
+
+## Not checked
+
+- Real Google Drive, a real deployment, the host's rollback button, and whether the host delivers the client address header: as in the first review.
+- Screen readers, real phones, Safari and Firefox. Colour contrast was not measured again.
+- Text inside the screenshots was read by eye, not searched by a tool.
+- Design rule 9, and the source of rules 11 to 18, which the designer marked as unverified.
+- The README was not re-read line by line beyond the parts that changed.
+
+---
+
+# Third review (T-009): the single commit `e70ce62`, before publication
+
+Reviewer: tester. 2026-12-29. The two reviews above are kept as history.
+
+**Verdict: does NOT pass as committed, on one rule; the code itself passes.** Rule 13 is answered
+"no" for one reason, and it was in my own text: the first two reviews, as stored in the commit, said
+more than a public file should about where the copied helper code had come from. I have reworded
+those passages in this file (T1). The commit must be made
+again with this version, and the old one pruned, before anything is pushed. With that done, and
+nothing else changed, the answer is "pass".
+
+## Rule 13, checked in every object
+
+All 59 objects in `.git` (49 files, 9 trees, 1 commit, one pack, no loose objects) were written out
+and searched, together with everything else under `.git`.
+
+- Copied code: none. No three-line run of code and no block is shared with the other project; what
+  remains identical is single lines of public API constants, header names and imports. The old
+  commits are not in the object store (`git cat-file` cannot find them).
+- Private data: none. No storage ids, personal names, place names, project names or home-directory
+  paths. Addresses: only noreply and `example.com` ones. Hosts: only public services and test
+  names. Phone numbers and long tokens: only the scanner's own test samples.
+- Images: all six hold image data only (`IHDR`, `IDAT`, `IEND`), no text chunks, nothing after the end.
+- Author and committer: both the neutral noreply identity. The commit carries an SSH signature from
+  the build environment's key; it contains a public key and no name or address (T3).
+- No reflog entries, stashes, notes, hooks, remotes or extra refs. `ORIG_HEAD` names an object that
+  no longer exists (T3).
+
+## The thirteen rules
+
+| # | Rule | Answer | Evidence |
+|---|---|---|---|
+| 1 | On/off switches | yes | Unchanged since the second review; browser tests cover auto refresh off. |
+| 2 | Tests that pass | yes | 279 passed with every check required and my own deny list; 270 passed, 3 skipped at three more faked moments with my own clock patch. |
+| 3 | Nothing broken | yes | My first-review attack scripts give the same results as in the second review. |
+| 4 | Independent review | yes | This review. |
+| 5 | No swallowed errors | yes | Script faults go to the console and to a banner that now clears. |
+| 6 | Roll back in one action | yes | Unchanged. |
+| 7 | No secrets in code | yes | See the object scan. |
+| 8 | Outside input validated | yes | Hostile set: 200 on page and API, nothing interpreted, no direction characters left. |
+| 9 | Packages checked and pinned | yes | Locks unchanged and audited in the second review; the Node `playwright` version is now fixed at 1.63.0 and checked by the tests. |
+| 10 | Documentation in the same change | yes | S6 and S7 are stated in the README as known limits. |
+| 11 | Runs in the cloud | yes | Not deployed. |
+| 12 | One strings module | yes | The new `field_*` labels are there. |
+| 13 | Nothing private in a public repository | **no** | Only T1: the review text in the commit. Everything else is clean. |
+
+## Second-review items
+
+| Item | Now |
+|---|---|
+| S1 copied code in history | Fixed: one commit, old objects gone. |
+| S2 sideways scroll at 200% text | Fixed: 0px at 320, 390 and 1280 wide, on a board with late, blocked and long-text cards; nothing clipped. |
+| S3 script-fault banner never clears | Fixed: gone after the next good answer, for a malformed answer and for one that is not JSON. |
+| S4 wording | See below. |
+| S5 unguarded cases | Not re-run as mutations in this round; the developer's claim stands unverified. |
+| S6, S7 | Unchanged, documented as known limits. |
+| S8 Node playwright unpinned | Fixed. |
+
+The three reworded strings, against design rules 2 and 4 and for Hebrew:
+- `banner_faults` "שים לב: שדה לא תקין ב-5 קבצים." Says it once. Good.
+- `card_fault` with Hebrew labels, for example "שדה לא תקין: תיאור העבודה". Plain labels, good. With two fields it still says "שדה" in the singular ("שדה לא תקין: הערכה, זמן העדכון"); "שדות לא תקינים" would be right (T2).
+- `refresh_slow` "יותר מדי בקשות מכאן, הרענון מואט". Accurate now. "מכאן" is slightly unusual; "נשלחו יותר מדי בקשות, הרענון מואט" reads more naturally (T2).
+
+The six screenshots in `docs/screens/` each match the current page and their names: invented demo
+data, no stripe, no badge on the healthy board, and the late card with two faulty fields named in Hebrew.
+
+## Findings in this round
+
+### Medium
+
+**T1. The stored reviews said too much about the origin of the copied code.** In commit `e70ce62`,
+`docs/review.md` gave details of the copied helper code and its source that do not belong in a
+public file. Fixed in this working copy by rewording D4, S1 and two table rows. To finish: commit this file as part of one new commit, then
+remove the old commit from the object store before any push. `tests/test_original_code.py:75` repeats
+some of those details; a neutral wording there would be better.
+
+### Low
+
+- **T2.** The two wording points above.
+- **T3.** Housekeeping before the push: delete `.git/ORIG_HEAD` (not sent by a push, but it is stale), and decide whether a commit signed by the build environment's key under a neutral author is wanted; the hosting site will probably show it as unverified.
+
+## Not checked
+
+- Real Google Drive, a real deployment, the client address header on the host: as before.
+- Screen readers, real phones, other browsers, colour contrast.
+- The S5 guards (no new mutation run), and the README line by line.
+- Text inside the screenshots was read by eye only.

@@ -1,0 +1,74 @@
+import re
+from pathlib import Path
+
+from app import board, strings
+
+APP = Path(__file__).parent.parent / "app"
+HEBREW = re.compile(r"[\u0590-\u05ff]")
+
+
+def test_every_language_has_every_key():
+    keys = set(strings.STRINGS[strings.DEFAULT_LANG])
+    for lang, table in strings.STRINGS.items():
+        assert set(table) == keys, lang
+        assert lang in strings.DIRECTION
+        assert all(isinstance(v, str) and v for v in table.values())
+
+
+def test_every_state_status_and_problem_has_a_string():
+    table = strings.lang_strings()
+    for state in board.STATES:
+        assert f"state_{state}" in table
+    for status in board.STATUSES:
+        assert f"status_{status}" in table
+    codes = set(re.findall(r'append\(\("([a-z_]+)", ', (APP / "board.py").read_text(encoding="utf-8")))
+    codes |= {"source_unavailable", "duplicate"}
+    assert len(codes) >= 12
+    for code in codes:
+        assert f"problem_{code}" in table, code
+
+
+def test_template_uses_only_known_strings():
+    template = (APP / "templates" / "board.html").read_text(encoding="utf-8")
+    table = strings.lang_strings()
+    used = set(re.findall(r"\bs\.([a-z_]+)", template))
+    assert len(used) >= 15
+    for key in used:
+        assert key in table, key
+
+
+def test_script_uses_only_known_strings_and_gets_them_from_the_page():
+    script = (APP / "static" / "board.js").read_text(encoding="utf-8")
+    page = strings.page_strings()
+    used = set(re.findall(r'\bt\("([a-z_]+)"\)', script))
+    assert len(used) >= 40
+    for key in used:
+        assert key in page, key
+    for name in re.findall(r'countText\("([a-z_]+)"', script):   # name, name_one and (where used) name_none
+        assert name in page and f"{name}_one" in page, name
+    for prefix, values in (("state_", board.STATES), ("status_", board.STATUSES)):
+        assert f't("{prefix}" + ' in script
+        for value in values:
+            assert prefix + value in page
+    assert not any(k.startswith(("error_", "problem_")) for k in page)  # server-only strings stay on the server
+
+
+def test_every_string_in_the_design_spec_exists():
+    spec = (APP.parent / "docs" / "design.md").read_text(encoding="utf-8")
+    ids = re.findall(r"^\| `([a-z_]+)` \| ", spec.split("## 12. Strings")[1], flags=re.MULTILINE)
+    assert len(ids) >= 70
+    table = strings.lang_strings()
+    for key in ids:
+        assert key in table, key
+
+
+def test_no_hebrew_outside_the_strings_module():
+    """Rule 12: user-facing text lives in app/strings.py only (sources.py holds demo data, not UI text)."""
+    for path in list(APP.rglob("*.py")) + list(APP.rglob("*.html")) + list(APP.rglob("*.js")):
+        if path.name in ("strings.py", "sources.py"):
+            continue
+        assert not HEBREW.search(path.read_text(encoding="utf-8")), path.name
+
+
+def test_unknown_key_does_not_raise():
+    assert strings.t("no_such_key") == "no_such_key"

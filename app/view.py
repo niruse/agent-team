@@ -1,0 +1,262 @@
+"""The first render of the page: the board snapshot turned into ready-to-print text.
+
+The page script (static/board.js) applies the same rules on every refresh; the rules themselves are
+in docs/design.md (sorting in section 4, cards in 5 and 6, states in 8, helpers in 12).
+"""
+from __future__ import annotations
+
+import logging
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+
+from . import strings
+from .clock import system_clock
+
+log = logging.getLogger("agent_team.view")
+ZONE = ZoneInfo("Asia/Jerusalem")
+AGENT_ORDER = ("working", "blocked", "idle", "off")
+TASK_ORDER = ("blocked", "doing", "review", "todo")
+QUIET_SECONDS = 30 * 60
+
+
+def fill(template: str, **values) -> str:
+    for key, value in values.items():
+        template = template.replace("{" + key + "}", str(value))
+    return template
+
+
+def around(template: str, key: str) -> dict:
+    """The text before and after a placeholder, so the template can put an element in its place."""
+    pre, _, post = template.partition("{" + key + "}")
+    return {"pre": pre, "post": post}
+
+
+def label_rest(text: str) -> dict:
+    """A banner's bold first words (up to the colon) and the rest."""
+    label, colon, rest = text.partition(":")
+    return {"label": label + colon, "rest": rest} if colon else {"label": "", "rest": text}
+
+
+def _parse(value) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else None
+
+
+def rel(s: dict, then: datetime | None, now: datetime) -> str:
+    if then is None:
+        return s["rel_unknown"]
+    seconds = (now - then).total_seconds()
+    if seconds < -60:
+        return s["rel_unknown"]
+    minutes = int(max(0, seconds) // 60)
+    if minutes < 1:
+        return s["rel_now"]
+    if minutes == 1:
+        return s["rel_min_one"]
+    if minutes < 60:
+        return fill(s["rel_min"], n=minutes)
+    if minutes < 120:
+        return s["rel_hour_one"]
+    if minutes < 180:
+        return s["rel_hour_two"]
+    hours = minutes // 60
+    if hours < 24:
+        return fill(s["rel_hours"], n=hours)
+    if hours < 48:
+        return s["rel_yesterday"]
+    return fill(s["rel_days"], n=hours // 24)
+
+
+def dur(s: dict, minutes) -> str:
+    if not isinstance(minutes, int) or isinstance(minutes, bool):
+        return s["value_missing"]
+    if minutes == 1:
+        return s["dur_min_one"]
+    if minutes < 120:
+        return fill(s["dur_min"], n=minutes)
+    hours = minutes // 60
+    return s["dur_hour_two"] if hours == 2 else fill(s["dur_hours"], n=hours)
+
+
+def clock(then: datetime | None, now: datetime) -> str:
+    """HH:mm in Israel time; with the date in front when it is not today."""
+    if then is None:
+        return ""
+    local, today = then.astimezone(ZONE), now.astimezone(ZONE)
+    text = local.strftime("%H:%M")
+    return text if local.date() == today.date() else local.strftime("%d.%m ") + text
+
+
+def absolute(then: datetime | None) -> str:
+    return then.astimezone(ZONE).strftime("%d.%m.%Y %H:%M") if then else ""
+
+
+def keyed(items: list[dict]) -> list[tuple[str, dict]]:
+    """(key, item): the id, or id#2, id#3 for a repeated id, so every card has its own data-id."""
+    seen: dict[str, int] = {}
+    out = []
+    for item in items:
+        count = seen[item["id"]] = seen.get(item["id"], 0) + 1
+        out.append((item["id"] if count == 1 else f"{item['id']}#{count}", item))
+    return out
+
+
+DONE_SHOWN = 5  # finished tasks shown before "show more"; live work is never capped
+
+
+def _fault(s: dict, item: dict) -> dict:
+    """The line that names an item's faulty fields: text before, the field names, text after."""
+    fields = ", ".join(s.get(f"field_{name}", name) for name in item.get("faults") or [])  # Hebrew labels
+    return {"show": bool(fields) and not item.get("invalid"), "fields": fields, **around(s["card_fault"], "fields")}
+
+
+def _agent(s: dict, key: str, a: dict, now: datetime) -> dict:
+    updated = _parse(a.get("updated"))
+    invalid, state = bool(a.get("invalid")), a.get("state")
+    plain = not invalid and state in ("working", "idle", "off")
+    quiet = (not invalid and state == "working" and updated is not None
+             and (now - updated).total_seconds() > QUIET_SECONDS)
+    return {
+        "key": key, "id": a["id"], "invalid": invalid, "state": "" if invalid else (state or ""),
+        "badge_kind": "invalid" if invalid else ("blocked" if state == "blocked" else ""),
+        "badge_text": s["chip_invalid"] if invalid else (s["state_blocked"] if state == "blocked" else ""),
+        "state_text": s[f"state_{state}"] if plain else "",
+        "title": a["id"] if invalid else (a.get("role") or a["id"]),
+        "doing": "" if invalid or state == "off" else (a.get("doing") or ""),
+        "dept": a.get("dept") or "", "task": a.get("task") or "",
+        "updated": a.get("updated") or "", "updated_rel": rel(s, updated, now),
+        "updated_abs": absolute(updated), "quiet": quiet, "fault": _fault(s, a),
+    }
+
+
+def late_text(s: dict, minutes) -> str:
+    return fill(s["task_late"], dur=dur(s, minutes)) if isinstance(minutes, int) and minutes >= 1 else s["task_late_soon"]
+
+
+def _task(s: dict, key: str, t: dict, roles: dict, now: datetime) -> dict:
+    invalid, status = bool(t.get("invalid")), t.get("status")
+    deadline = _parse(t.get("deadline"))
+    estimate, actual = t.get("estimate_min"), t.get("actual_min")
+    overdue = bool(t.get("overdue")) and not invalid   # a faulty field never hides lateness
+    plain = not invalid and status in ("todo", "doing", "review", "done")
+    return {
+        "key": key, "id": t["id"], "title": t.get("title") or "", "invalid": invalid,
+        "status": "" if invalid else (status or ""),
+        "badge_kind": "invalid" if invalid else ("blocked" if status == "blocked" else ""),
+        "badge_text": s["chip_invalid"] if invalid else (s["status_blocked"] if status == "blocked" else ""),
+        "status_text": s[f"status_{status}"] if plain else "",
+        "overdue": overdue,
+        "late_text": late_text(s, t.get("late_min")) if overdue else "",
+        "doing": "" if invalid else (t.get("doing") or ""),
+        "owner": roles.get(t.get("owner")) or t.get("owner") or s["value_missing"],
+        "reviewer": roles.get(t.get("reviewer")) or t.get("reviewer") or s["value_missing"],
+        "estimate": dur(s, estimate),
+        "deadline": t.get("deadline") or "", "deadline_text": clock(deadline, now) or s["value_missing"],
+        "deadline_abs": absolute(deadline),
+        "done": status == "done" and not invalid, "actual": dur(s, actual),
+        "over": status == "done" and isinstance(actual, int) and isinstance(estimate, int) and actual > estimate,
+        "fault": _fault(s, t), "capped": False,
+    }
+
+
+def _blank_card(s: dict, key: str, item: dict, now: datetime, task: bool) -> dict:
+    """What is shown for an item the view itself could not render: an unreadable card, never a 500."""
+    safe = {"id": str(item.get("id", "")), "invalid": True}
+    return _task(s, key, safe, {}, now) if task else _agent(s, key, safe, now)
+
+
+def _agent_rank(a: dict) -> tuple:
+    state = a.get("state")
+    return (1 if a.get("invalid") else 0, AGENT_ORDER.index(state) if state in AGENT_ORDER else len(AGENT_ORDER))
+
+
+def _task_rank(t: dict) -> tuple:
+    """Overdue first (latest first), then blocked, doing, review, todo, a status that could not be
+    read, done (newest finish first), and unreadable records last."""
+    if t.get("invalid"):
+        return (3, 0, 0, 0.0, "")
+    deadline = _parse(t.get("deadline"))
+    stamp = deadline.timestamp() if deadline else float("inf")
+    if t.get("overdue"):
+        return (0, -(t.get("late_min") or 0), 0, stamp, t["id"])
+    status = t.get("status")
+    if status == "done":
+        finished = _parse(t.get("finished"))
+        return (2, 0, 0, -finished.timestamp() if finished else float("inf"), t["id"])
+    return (1, 0, TASK_ORDER.index(status) if status in TASK_ORDER else len(TASK_ORDER), stamp, t["id"])
+
+
+def count_text(s: dict, name: str, n: int) -> str:
+    if n == 0:
+        return s.get(f"{name}_none", "")
+    return s[f"{name}_one"] if n == 1 else fill(s[name], n=n)
+
+
+def build(board: dict, lang: str = strings.DEFAULT_LANG) -> dict:
+    """Everything board.html prints. `board` is BoardStore.snapshot()."""
+    s = strings.lang_strings(lang)
+    now = _parse(board.get("generated_at")) or system_clock()
+    features = board["features"]
+    snapshot = _parse(board.get("snapshot_at"))
+    roles = {a["id"]: a["role"] for a in board["agents"] if a.get("role") and not a.get("invalid")}
+
+    def cards(items: list[dict], ranker, make, task: bool) -> list[dict]:
+        out = []
+        for key, item in sorted(keyed(items), key=lambda pair: ranker(pair[1])):
+            try:
+                out.append(make(key, item))
+            except Exception:  # one card must never take the page down
+                log.exception("view: a card could not be rendered")
+                out.append(_blank_card(s, key, item, now, task))
+        return out
+
+    agents = cards(board["agents"], _agent_rank, lambda key, a: _agent(s, key, a, now), task=False)
+    tasks = cards(board["tasks"], _task_rank, lambda key, t: _task(s, key, t, roles, now), task=True)
+
+    done = [t for t in tasks if t["done"]]
+    for task in done[DONE_SHOWN:]:
+        task["capped"] = True
+    capped = max(0, len(done) - DONE_SHOWN)
+
+    late = sum(1 for t in tasks if t["overdue"])
+    unreadable = sum(1 for item in agents + tasks if item["invalid"])
+    faulty = sum(1 for item in agents + tasks if item["fault"]["show"])
+    stale = bool(board.get("stale"))
+    sections = int(features["agents"]) + int(features["tasks"])
+
+    if stale and snapshot:
+        updated = {**around(s["updated_stale"], "time"), "text": clock(snapshot, now), "ltr": True}
+    else:
+        updated = {**around(s["updated_at"], "rel"), "text": rel(s, snapshot, now), "ltr": False}
+    stale_parts = label_rest(s["banner_stale"] if snapshot else s["banner_stale_never"])
+
+    return {
+        "title": (fill(s["title_late_prefix"], n=late) + " " if late else "") + s["app_title"],
+        "updated": {**updated, "iso": board.get("snapshot_at") or "", "abs": absolute(snapshot)},
+        "refresh_text": "" if features["auto_refresh"] else s["refresh_off"],
+        "banners": {
+            "stale": {"show": stale, "label": stale_parts["label"], **around(stale_parts["rest"], "time"),
+                      "time": clock(snapshot, now), "iso": board.get("snapshot_at") or ""},
+            "demo": {"show": board.get("mode") == "demo", **label_rest(s["banner_demo"])},
+            "problems": {"show": unreadable > 0, **label_rest(
+                count_text(s, "banner_problems", unreadable) if unreadable else s["banner_problems"])},
+            "faults": {"show": faulty > 0, **label_rest(
+                count_text(s, "banner_faults", faulty) if faulty else s["banner_faults"])},
+            "offline": label_rest(s["banner_offline"]),
+            "auth": label_rest(s["banner_auth"]),
+            "script": label_rest(s["banner_script"]),
+        },
+        "summary_late": count_text(s, "summary_late", late) if late else "",
+        "done_more": count_text(s, "tasks_more_done", capped) if capped else "",
+        "sections": sections,
+        "empty_all": sections == 2 and not agents and not tasks,
+        "agent_task": around(s["agent_task"], "id"),
+        "agents": agents,
+        "tasks": tasks,
+    }

@@ -1,0 +1,288 @@
+# agent-team board
+
+A small read-only web page that shows an AI agent team's task board as a live list: who is on the
+team, what each agent is doing right now, and every task with its owner, reviewer, estimate and
+deadline. A task that is past its deadline is the one loud thing on the page.
+
+- The board lives in a **board source**. Today that is a folder in Google Drive; the agents write
+  to it and this service only reads it. The source is replaceable (see "Add a board source").
+- From Drive it reads **file metadata only** (name and description) with a service account limited
+  to the `drive.metadata.readonly` scope. It never downloads file content, never writes anywhere,
+  runs no agents and uses no AI tokens.
+- The page asks the server for fresh data every few seconds; the server asks the source at most
+  once per `CACHE_SECONDS`.
+- The page is Hebrew, right to left, phone first, light and dark, with no front-end libraries.
+
+Demo (sample data only): _link to be added when the demo service is created_
+
+More: `docs/design.md` (the page design and its strings), `docs/design-changes.md` (the audit that
+led to the current look), `docs/review.md` (the reviewer's findings on the first version),
+`docs/packages.md` (every package, why, and its pinned version).
+
+## Endpoints
+
+| Route | What it returns |
+|---|---|
+| `GET /healthz` | `{"status":"ok"}`. No token, no rate limit, any host name: for the host's health check. |
+| `GET /` | The page. The server prints the first snapshot into the HTML (readable without JavaScript); `app/static/board.js` then updates it in place. |
+| `GET /api/board` | The board as JSON (below). |
+| `GET /static/board.css`, `GET /static/board.js` | The stylesheet and the script. |
+
+The three routes also answer `HEAD`. Any other path or method answers with a short plain-text error
+(400, 401, 403, 404, 405, 429, or 500 with an error id that can be looked up in the log). The only
+redirect the service ever sends is the one after a correct `?token=`, and it goes to `/` or
+`/api/board`, never to an address taken from the request: there is no trailing-slash redirect
+(`/api/board/` is a 404). There are no interactive API docs.
+
+### `GET /api/board`
+
+```json
+{
+  "generated_at": "2026-12-29T05:00:00+00:00",
+  "mode": "live",
+  "stale": false,
+  "snapshot_at": "2026-12-29T04:59:55+00:00",
+  "features": {"agents": true, "tasks": true, "auto_refresh": true},
+  "refresh_seconds": 10,
+  "agents": [{"id": "developer", "role": "...", "dept": "...", "state": "working", "task": "T-002",
+              "doing": "...", "updated": "2026-12-29T06:40:00+02:00", "invalid": false, "faults": []}],
+  "tasks": [{"id": "T-002", "title": "...", "status": "doing", "owner": "developer", "reviewer": "tester",
+             "estimate_min": 30, "deadline": "...", "started": "...", "finished": null, "actual_min": null,
+             "doing": "...", "updated": "...", "overdue": false, "late_min": 0, "invalid": false, "faults": []}],
+  "problems": [{"kind": "agent", "id": "tester", "code": "not_json", "field": "description", "message": "..."}]
+}
+```
+
+- `generated_at`: the server's clock when it answered. `overdue` and `late_min` are worked out for it.
+- `snapshot_at`: when the board was last read from the source without an error (`null` if never).
+- `mode`: `live` or `demo`. `stale: true`: the source could not be read and the last good snapshot is shown.
+- Agent `state`: `idle`, `working`, `blocked`, `off`. Task `status`: `todo`, `doing`, `review`, `done`, `blocked`.
+- `overdue`: the deadline has passed and the status is not `done`. `late_min`: whole minutes past the
+  deadline (for a `done` task: how late it finished, 0 if on time).
+- `refresh_seconds`: how often the page asks again; 0 when auto refresh is off.
+- `invalid: true`: the record cannot be read at all (no description, not JSON, not a JSON object,
+  too long, or a name that is not an id). It is still listed, with nothing but its id.
+- `faults`: the names of fields that were faulty (wrong type, unknown value, bad date, missing
+  deadline, a text that had to be shortened, a text cut in the middle of a character). Only those
+  fields are `null` (a long text is shortened, not removed); everything else stands. In particular a
+  late task with a faulty field is still `overdue`, and the page shows it late, first and counted.
+- Every fault of either kind is one entry in `problems` and one line in the log (once, when it appears).
+- No record, whatever it holds, takes the page or the API down. Control characters, characters that
+  change text direction and broken characters are removed from every text before it is sent.
+- With a feature off, its list is empty and its problems are left out. Storage ids never appear.
+
+## The page
+
+Sections: header (title, "updated" line, pause/resume button), banners, the late count (only when a
+task is late), the team, the tasks. Normal states are plain words; a badge appears only for the three
+exceptions: late, blocked, unreadable. A late task also has a tinted card, sorts first, and is counted
+in the browser tab's title. Finished tasks are last, newest first, and only five are shown until
+"show more" is pressed.
+
+Lateness follows the server's rule (the deadline has passed and the task is not done) on the page's
+own clock, so a task turns late on time even while refresh is paused, switched off or failing.
+
+States it shows: demo mode; stale data; server unreachable (keeps the last data and keeps trying);
+no permission (401/403: stops and says so); too many requests from this visitor (429: slows down and says so); a fault in the
+page itself (said as such, with details in the browser console, never as "no connection");
+unreadable records; faulty fields; an empty board; a section switched off; auto refresh off or paused
+("refresh now" button). The pause choice is remembered in the browser's `localStorage`; nothing else
+is stored in the browser except the sign-in cookie when `VIEW_TOKEN` is set.
+
+Every piece of text comes from `app/strings.py`; the script receives the same table from the page.
+To add a language, add one dictionary there with the same keys (a test checks none is missing).
+
+## Environment variables
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BOARD_SOURCE` | `drive` when the key and the folder id are both set, otherwise `demo` | Which board source to read: `drive`, `demo`, or a name you registered. With `demo` the Drive code is never loaded and any key that was set is dropped. An unknown name falls back to `demo`. |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | none | For `drive`: the service account key (JSON). Missing or unreadable: demo mode, and the page says so. |
+| `BOARD_FOLDER_ID` | none | For `drive`: the board's root folder id. It must contain folders named `agents` and `tasks`. |
+| `VIEW_TOKEN` | none (page is open) | When set, the page and the API need it. Open `/?token=...` once: the server sets a cookie (HttpOnly, Secure, SameSite=Lax, 30 days) and redirects to the clean address. No token: 401. Wrong: 403. A token of 32 characters or more is always checked, so wrong tries by others can never lock the owner out. A shorter token is protected by a lockout instead: after ten wrong tries from one client, every `?token=` from that client (even the right one) answers 429 until 15 minutes have passed since the first of those tries. **Known limit:** that lockout counts by address, so everyone behind the same address (a shared office or mobile network, or all visitors when `CLIENT_IP_HEADER` is not set) is locked out together for those 15 minutes. Use a long random token, which has no lockout. |
+| `CACHE_SECONDS` | `10` | How long a snapshot is kept before the source is read again. Minimum 5, maximum 3600. |
+| `ALLOWED_HOSTS` | any host | Comma-separated host names the service answers to. |
+| `CLIENT_IP_HEADER` | none (peer address) | The request header that carries the visitor's address when the service is behind a proxy. Without it, behind a proxy, all visitors share one address and therefore one rate limit and one wrong-token count; the server logs a warning at start when `VIEW_TOKEN` is set and this is not. |
+| `RATE_LIMIT_PER_MINUTE` | `60` | Page and API requests one client may make in a minute (10 to 6000). Static files: 300. Over the limit: 429 with `Retry-After`, and one log line per client per minute. At most 20,000 clients are remembered at a time; beyond that, new clients share one counter. **Known limit:** someone who sends requests from 20,000 or more addresses within a minute fills the table, and every new visitor then shares that one counter and can be refused for up to a minute. Clients already in the table are not affected. |
+| `FEATURE_AGENTS` | `on` | Feature flag. `off`: the team section is not rendered and that part of the source is not read. |
+| `FEATURE_TASKS` | `on` | Feature flag. `off`: the tasks section is not rendered and that part of the source is not read. |
+| `FEATURE_AUTO_REFRESH` | `on` | Feature flag. `off`: the page does not poll; it shows a "refresh now" button. |
+| `PYTHON_VERSION` | set in `render.yaml` | Read by Render only, to pick the Python version. The app does not read it. |
+
+Flags accept `on/off`, `true/false`, `yes/no`, `1/0`. A bad value in any variable never stops the
+server: it falls back to the safe default and a `config:` line in the log names the variable (never
+its value). Secrets live only in environment variables; none is in the code or in `render.yaml`.
+
+## Run locally
+
+```bash
+python3.13 -m venv .venv
+.venv/bin/pip install --require-hashes -r requirements-dev.lock
+.venv/bin/uvicorn app.main:app --port 8000 --no-access-log     # demo mode: no key needed
+curl http://127.0.0.1:8000/healthz
+curl http://127.0.0.1:8000/api/board
+```
+
+Open http://127.0.0.1:8000/ for the page. To read a real board, set `GOOGLE_SERVICE_ACCOUNT_JSON` and
+`BOARD_FOLDER_ID` in the shell first. The sign-in cookie is `Secure`, so try `VIEW_TOKEN` over HTTPS.
+
+## Run the tests
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+The tests use no network: the source is a fake, and Drive's HTTP calls are a fake session.
+
+- **Browser tests** (`tests/test_browser.py`) load the page in headless Chromium and take about a
+  minute. They need `node` and the `playwright` package for Node, **version 1.63.0** (the version
+  is pinned in `tests/test_browser.py` and checked before anything runs; install exactly that version of the
+  `playwright` npm package, then `npx playwright install chromium`). Set `PLAYWRIGHT_PATH` to its
+  folder if Node cannot find it. Without Node, without the package, or with another version, these
+  tests are skipped; set `REQUIRE_BROWSER_TESTS=1` (in CI) to make that a failure. They are the tests that fail when `board.js` or `board.css` is broken.
+- **Time of day.** No test depends on the real clock: the service reads the time in one place
+  (`app/clock.py`). To prove it, run the whole suite with the system clock faked to any moment:
+  `BOARD_TEST_NOW=2026-12-29T21:59:30+00:00 .venv/bin/python -m pytest -q`.
+  (The browser tests keep the real clock: they need time to pass, not a particular time of day.)
+- **Private data** (`tests/test_no_private_data.py`) scans every file git would publish, the images'
+  metadata and every line ever added in history for email addresses, id-like strings, phone numbers
+  and host names that are not on its allow-list. Personal names and other private words cannot be
+  listed in a public repository, so that part reads them from `PRIVATE_DENY_LIST` (comma separated)
+  and is skipped without it; set `REQUIRE_DENY_LIST=1` (in CI, with the list as a secret) to make a
+  missing list a failure.
+- **Copied code** (`tests/test_original_code.py`) compares `app/`, in the working tree and in every
+  commit, with another project when `OTHER_PROJECT_DIR` points at it, and is skipped otherwise.
+
+## Deploy
+
+Nothing here deploys by itself. Deploying, creating services and spending money need the owner's approval.
+
+`render.yaml` describes two services from this one repository, both on Render's free plan:
+
+| Service | What it is | Settings |
+|---|---|---|
+| `agent-team-demo` | The public demo for this repository. Sample data only. | `BOARD_SOURCE=demo`. No key, no folder id, no token. It cannot show real data: in demo mode the key is dropped and the Drive code is never loaded. |
+| `agent-team` | The real, private board. | `BOARD_SOURCE=drive`, plus `GOOGLE_SERVICE_ACCOUNT_JSON`, `BOARD_FOLDER_ID`, `VIEW_TOKEN` and `ALLOWED_HOSTS` typed in the dashboard. |
+
+Steps for the real one:
+
+1. In Google Cloud: create a service account, enable the Drive API, create a JSON key.
+2. In Drive: share the board folder with the service account's address as **Viewer**.
+3. In Render: New > Blueprint, pick this repository. The build installs from `requirements.lock`
+   with `--require-hashes`, so nothing unlisted or altered can be installed.
+4. Type the secrets of `agent-team` in the dashboard. For `VIEW_TOKEN` use a long random string, for
+   example `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+5. Open `https://<host>/?token=<VIEW_TOKEN>` once.
+
+The free plan sleeps after a while without visits; the first load after that is slow.
+
+## Roll back (one action)
+
+- **A bad release:** in the host's dashboard, pick the last good deploy and press **Rollback**
+  (Render: the service > Events > Rollback). No data to migrate: the service keeps nothing on disk.
+- **One part misbehaves:** set its flag to `off` (`FEATURE_AGENTS`, `FEATURE_TASKS`,
+  `FEATURE_AUTO_REFRESH`) and save. The rest keeps working.
+- **The source misbehaves:** set `BOARD_SOURCE=demo`; the page shows sample data and says so.
+- **In git:** `git revert <commit>` undoes one change with a new commit.
+
+## Update the packages
+
+`requirements.txt` and `requirements-dev.txt` hold the few direct packages, each pinned to one exact
+version. `requirements.lock` and `requirements-dev.lock` are generated from them and pin **every**
+package, direct and indirect, with the sha256 of each of its files. Builds and local installs use the
+lock files only.
+
+To change or add a package: do the security check in `docs/packages.md` first, edit the pin in the
+short file, then regenerate and review the diff:
+
+```bash
+.venv/bin/python tools/lock.py      # needs network access to the package index
+git diff requirements.lock requirements-dev.lock
+```
+
+`tools/lock.py` uses only pip and the standard library. Tests fail if a direct pin is loosened, if
+the lock and the short files disagree, or if an installed package is not the locked version.
+
+## Add a board source
+
+The board does not have to live in Google Drive. `app/sources.py` defines the interface:
+
+```python
+class BoardSource(Protocol):
+    mode: str                                   # "live" or "demo"
+    def read(self, agents=True, tasks=True) -> dict[str, list[dict]]: ...
+```
+
+`read()` returns `{"agents": [...], "tasks": [...]}`. Each record is `{"name": ..., "description": ...}`:
+the name is an agent id (`developer`) or a task id and title (`T-002 Board server`), and the
+description is the one-line JSON state shown under "`GET /api/board`" (without `id`, `title`,
+`overdue`, `late_min`, `invalid`, which the server works out). Raise `SourceError` when the storage
+cannot be read; the service then shows the last good snapshot as stale.
+
+To add one: write the class (in its own module), add one line to `SOURCES` in `app/sources.py`
+(or call `sources.register("name", factory)`), set `BOARD_SOURCE=name`, document its variables here,
+and add tests. A factory is called as `factory(settings, clock)`; a source that needs the time must
+use that clock, not the system's. `app/board.py`, `app/store.py` and the page do not change. Two sources exist today:
+`DriveSource` in `app/drive.py` and `DemoSource` in `app/sources.py`.
+
+## Host it somewhere else
+
+The app is a plain ASGI application with no host-specific code; everything Render-specific is in
+`render.yaml`. On any host that runs Python 3.13:
+
+```bash
+pip install --require-hashes -r requirements.lock
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log --no-server-header
+```
+
+Set the environment variables above, point the host's health check at `/healthz`, serve it over
+HTTPS, and set `CLIENT_IP_HEADER` to the header your proxy uses for the visitor's address (leave it
+empty with no proxy). Keep `--no-access-log` so the one request that carries `?token=` is not logged.
+
+## Logs
+
+Everything goes to standard output. Prefixes: `config:` (a bad environment value), `sources:` (an
+unknown source name), `store:` (reads and failures of the source), `board:` (a record that could not
+be read cleanly, logged once when it appears), `view:` (a card that could not be rendered), `drive:`
+(Drive oddities), `auth:` (a wrong token), `rate:` (a client over the limit, once per client per
+minute), `host:` (an unexpected host), `error <id>:` (an unexpected error with its traceback; the
+visitor sees only the id). The page script writes its own faults to the browser console.
+
+## Layout
+
+```
+app/clock.py      the one place the system clock is read
+app/config.py     settings from the environment
+app/sources.py    the board source interface, the demo source, the registry
+app/drive.py      the Drive source (metadata only)
+app/board.py      records -> board model, defensive parsing, overdue
+app/store.py      cached snapshot, stale fallback
+app/view.py       the first render of the page (sorting, relative times, durations)
+app/security.py   rate limit, headers, hosts, token gate helpers
+app/strings.py    every user-facing string
+app/main.py       the routes
+app/templates/board.html   app/static/board.css   app/static/board.js
+tests/            pytest tests (tests/browser/run.js drives Chromium)
+tools/lock.py     regenerates the hashed lock files
+docs/             design spec and its change list, review, packages, screenshots
+requirements.txt, requirements-dev.txt     the direct packages, pinned
+requirements.lock, requirements-dev.lock   every package, pinned with hashes (what gets installed)
+render.yaml       the two Render services
+```
+
+## Rules for contributors
+
+- **Rule 10: documentation is updated in the same change.** Whenever something is added, changed or
+  removed (an environment variable, an endpoint, a flag, a source, a package, a way to run or deploy),
+  this README and the relevant file under `docs/` are updated in that same commit. `tests/test_readme.py`
+  fails when an environment variable or a route is missing here.
+- **Rule 13: this repository is public; nothing private ever enters it**, in files or in commit
+  history: no storage file or folder ids, no email addresses, no phone numbers, no personal names, no
+  home or internal addresses, no host names of other services, nothing copied from another project.
+  Sample data is made up. Commits use a neutral author with a noreply address.
+  `tests/test_no_private_data.py` checks what a machine can check (see "Run the tests" for exactly
+  what, and for the private deny list it needs for names); a person still reads every change.
+- The other team rules apply too: every feature has an on/off flag; no code without passing tests; no
+  swallowed errors; every change can be rolled back in one action; no secrets in code; all outside
+  input is validated; a new package needs a security check and a pinned version (`docs/packages.md`);
+  every user-facing string lives in `app/strings.py`; the author of a change does not approve it.
