@@ -126,9 +126,10 @@ the office does.
 - **Who is who.** The bubble above a figure gives its role and what it is doing; a late or blocked
   agent has a strip with the words. Each department has its own top colour **and** its own chest
   emblem shape; a manager (`rank`) wears a dark open jacket with lapels over the shirt.
-- **The first view is from above**, placed so that everybody in the office is in view, each with a
-  name tag; one button goes down to walk at eye level and back up. Names of rooms and departments
-  are on upright signs. Notices are one compact line that opens on demand.
+- **The first view is from above**, framing the whole floor plan, so everybody in the office is in
+  view, each with a name tag; one button goes down to walk at eye level and back up. Names of rooms
+  and departments are on upright signs, shown whole or not at all. Notices are one compact line that
+  opens on demand: one notice in its own words, several as a count and the first one's words.
 - **The operator's room.** One button jumps to the CEO room, where a screen wall shows everyone and
   a panel lists every employee, the ones in trouble first. A row, a tap on a figure, or Enter on the
   canvas opens that employee's card: what they are doing, rank and department, their tasks, tokens,
@@ -201,8 +202,9 @@ The tests use no network: the source is a fake, and Drive's HTTP calls are a fak
   line ever added in history. Images must be PNG files made of pixel data only (three chunk types,
   nothing after the end, pixel data of exactly the right size), so there is no place in them for
   text; the two vendored files are pinned by hash; text files must be valid UTF-8 with no zero bytes.
-  It looks for email addresses, id-like strings, phone numbers
-  and host names that are not on its allow-list. Personal names and other private words cannot be
+  It looks for email addresses, id-like strings, phone numbers, paths under a home folder
+  and host names that are not on its allow-list. Only the two real lock files are skipped as lock
+  files (they are checked line by line instead); the deny list is matched against folder names too. Personal names and other private words cannot be
   listed in a public repository, so that part reads them from `PRIVATE_DENY_LIST` (comma separated)
   and is skipped without it; set `REQUIRE_DENY_LIST=1` (in CI, with the list as a secret) to make a
   missing list a failure.

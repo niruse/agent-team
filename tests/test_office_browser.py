@@ -84,7 +84,7 @@ def test_the_scene_draws_and_everyone_is_where_the_data_says():
     pixels = start["pixels"]
     assert pixels["colours"] >= 12 and pixels["width"] >= 390                  # a real picture, not one flat colour
     assert pixels["top"] == BG                                                 # the sky is exactly the page's --bg
-    assert pixels["bottom"] != pixels["top"]
+    assert pixels["middle"] != pixels["top"]                                   # the floor plan, in the middle of the view
     assert start["stats"]["triangles"] > 500 and start["stats"]["figures"] == 4 and start["stats"]["drawing"] is False
     assert start["stats"]["zones"] == ["ביקורת", "בנייה", "הנהלה"] and start["stats"]["desks"] == 4
     # zone cells in order (1,0), (0,0), (2,0); within בנייה, designer has slot 0 and developer slot 1
@@ -264,7 +264,7 @@ def test_reduced_motion_is_honoured():
     moved = figure(result["snaps"]["changed"], "developer")
     assert moved["phase"] == "still" and moved["at"] == "break" and near(moved["x"], 24) and near(moved["z"], 1.6)   # there at once
     assert result["snaps"]["changed"]["stats"]["drawing"] is False
-    assert result["snaps"]["ceo"]["visitor"]["inCeoRoom"] is True and near(result["snaps"]["ceo"]["visitor"]["z"], 3.6)   # a cut, not a glide
+    assert result["snaps"]["ceo"]["visitor"]["inCeoRoom"] is True and 2 < result["snaps"]["ceo"]["visitor"]["z"] < 5 and result["snaps"]["ceo"]["visitor"]["x"] > 6   # a cut, not a glide
     assert clean(result) == []
 
 
@@ -391,6 +391,8 @@ def test_o4_on_a_phone_the_first_wall_tiles_are_readable_above_the_sheet():
     assert sheet["top"] >= 0.4 * 844                                           # the sheet leaves the upper part free
     assert 0 <= tile["x"] <= 390 and 60 <= tile["y"] <= sheet["top"] - 10      # the first tile (the late one) is above it, below the top row
     assert snap["wall"]["tileHeight"] >= 40                                    # large enough to read
+    for row in snap["wall"]["edges"]:                                          # review U4: two whole tiles a row, the third not in view at all
+        assert 0 <= row["second"] and row["east"] <= 390 and row["third"] <= 0, row
     assert snap["notices"]["height"] <= 48
 
 
@@ -409,8 +411,9 @@ def test_o5_notices_are_one_compact_line_that_opens_on_demand():
     with Office(agents=broken) as office:
         result = office.run([{"goto": "/office", "snap": "start"}, {"click": "#notices summary", "snap": "open"}])
     start, opened = result["snaps"]["start"], result["snaps"]["open"]
-    labels = [strings.t(key).split(":")[0] for key in ("banner_problems_one", "banner_faults_one")]
-    assert start["notices"]["visible"] and start["notices"]["open"] is False and start["notices"]["summary"] == " · ".join(labels)
+    # review U5: a count and the first notice's own words, not the same two opening words twice
+    said = strings.t("notices_count").replace("{n}", "2") + " · " + strings.t("banner_problems_one").split(": ", 1)[1]
+    assert start["notices"]["visible"] and start["notices"]["open"] is False and start["notices"]["summary"] == said
     assert start["notices"]["height"] <= 48 and start["notices"]["full"] == []         # one line; the full text is not on the scene
     assert opened["notices"]["open"] is True and len(opened["notices"]["full"]) == 2
     assert opened["notices"]["full"][0] == strings.t("banner_problems_one")
@@ -474,3 +477,63 @@ def test_new_data_in_the_middle_of_a_walk_reroutes_the_figure():
     assert back["z"] > 7.5                                                     # still in the desk area, not in the rooms
     assert seated["phase"] == "still" and seated["at"] == "seat" and seated["sitting"] and near(seated["x"], 4) and near(seated["z"], 9.45)
     assert clean(result) == []
+
+
+# ---- the fifth review ----
+
+@pytest.mark.parametrize("where", ["above", "eye"])
+def test_u1_a_touch_tap_on_a_figure_opens_its_card_and_it_stays_open(where):
+    """A real touch: pointer events and then the click that the browser sends after them."""
+    enter = [] if where == "above" else [{"touchEl": "#view-toggle", "wait": 1500}, {"tapFloor": [12.5, 13], "waitStill": 20000}]      # walk to 4 m from the figure
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, *enter, {"snap": "before"}, {"touchFigure": "tester", "wait": 800, "snap": "tapped"},
+                             {"touch": [195, 100], "snap": "outside"}], TOUCH="1")
+    snaps = result["snaps"]
+    assert snaps["before"]["visitor"]["above"] is (where == "above") and snaps["before"]["card"] is None
+    assert snaps["tapped"]["card"] and snaps["tapped"]["card"]["id"] == "tester" and snaps["tapped"]["hash"] == "#a-tester"
+    assert snaps["outside"]["card"] is None                                   # a tap outside the open card still closes it
+    assert clean(result) == []
+
+
+def test_u1_every_sheet_opened_by_touch_stays_open():
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, {"touchEl": "#ceo-go", "wait": 900, "snap": "panel"},
+                             {"touchEl": '.row[data-id="developer"] .row__link', "snap": "card"}, {"touch": [195, 60], "snap": "closed"},
+                             {"touchEl": "#move-open", "snap": "settings"}, {"touch": [195, 60], "snap": "closed2"}], TOUCH="1")
+    snaps = result["snaps"]
+    assert snaps["panel"]["panel"] is not None
+    assert snaps["card"]["card"]["id"] == "developer" and snaps["card"]["panel"] is None
+    assert snaps["closed"]["card"] is None
+    assert snaps["settings"]["settings"] is True and snaps["closed2"]["settings"] is False
+
+
+@pytest.mark.parametrize("viewport", ["390x844", "1280x800"])
+def test_u3_at_eye_level_signs_are_whole_capped_and_cover_nothing(viewport):
+    with Office(agents=big_board(12, 4)) as office:
+        result = office.run([{"goto": "/office"}, {"click": "#view-toggle", "wait": 1200, "snap": "entrance"},
+                             {"tapFloor": [15, 16], "waitStill": 20000, "snap": "inside"},
+                             {"focus": "#scene"}, {"hold": ["ArrowLeft", 500], "snap": "turned"}, {"hold": ["ArrowLeft", 700], "snap": "turned_more"},
+                             {"hold": ["ArrowUp", 1500], "snap": "walked"}], viewport=viewport)
+    seen = 0
+    for name, snap in result["snaps"].items():
+        assert snap["visitor"]["above"] is False, name
+        signs = [sign["rect"] for sign in snap["signs"] if sign["rect"]]
+        seen += len(signs)
+        assert all(sign["px"] <= 40.5 for sign in snap["signs"]), name         # a near sign is not drawn huge
+        assert all(inside(box) for box in signs), name                         # whole: no sign crosses the top or a side
+        assert overlapping(signs + rects(snap)) == [], name                    # no sign over a sign or over a figure's label
+        assert all(inside(box) for box in rects(snap)), name                   # and no fragment of a label at an edge
+    assert seen >= 6
+
+
+@pytest.mark.parametrize("viewport", ["390x844", "1280x800"])
+def test_u6_the_opening_view_frames_the_whole_plan(viewport):
+    with Office(agents=big_board(10, 4)) as office:
+        result = office.run([{"goto": "/office", "snap": "start"}], viewport=viewport)
+    start = result["snaps"]["start"]
+    corners = start["planCorners"]
+    assert all(abs(c["x"]) <= 1 and abs(c["y"]) <= 1 for c in corners), corners     # no corner of the plan is cut
+    width = max(c["x"] for c in corners) - min(c["x"] for c in corners); height = max(c["y"] for c in corners) - min(c["y"] for c in corners)
+    assert width >= 1.7 or height >= 1.2                                              # it fills the screen one way or the other
+    assert max(c["y"] for c in corners) >= 0.3 and min(c["y"] for c in corners) <= -0.3    # and sits in the middle, not in a corner
+    assert sum(f["inView"] for f in start["figures"]) == 10

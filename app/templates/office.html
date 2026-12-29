@@ -26,7 +26,7 @@
 <noscript><p class="noscript">{{ s.office_no_3d }} <a href="/">{{ s.nav_list }}</a></p></noscript>
 <div class="hud hud--top">
 <details id="notices"{% if not (view.banners.stale.show or view.banners.demo.show or view.banners.problems.show or view.banners.faults.show or not view.agents) %} hidden{% endif %}>
-<summary>{% set words = [] %}{% for b in (view.banners.stale, view.banners.demo, view.banners.problems, view.banners.faults) %}{% if b.show %}{% set _ = words.append(b.label.rstrip(":")) %}{% endif %}{% endfor %}{% if not view.agents %}{% set _ = words.append(s.empty_agents) %}{% endif %}{{ words | join(" · ") }}</summary>
+<summary>{% set words = [] %}{% for b in (view.banners.stale, view.banners.demo, view.banners.problems, view.banners.faults) %}{% if b.show %}{% set _ = words.append(b.label.rstrip(":")) %}{% endif %}{% endfor %}{% if not view.agents %}{% set _ = words.append(s.empty_agents) %}{% endif %}{% if words | length > 1 %}{{ s.notices_count.replace("{n}", words | length | string) }}{% else %}{{ words | join("") }}{% endif %}</summary>
 <div id="banners">
 {{ banner("script", view.banners.script, false) }}
 {{ banner("offline", view.banners.offline, false) }}

@@ -34,8 +34,8 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; }
   background: var(--warn-bg); color: var(--warn); border: 1px solid currentColor; border-radius: var(--r-sm);
 }
 #notices summary {
-  min-block-size: var(--target); padding: 0 var(--s3); display: flex; align-items: center; cursor: pointer; font-weight: 700;
-  white-space: nowrap; overflow: hidden;
+  block-size: var(--target); line-height: var(--target); padding: 0 var(--s3); display: block; cursor: pointer; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .office #banners { display: grid; gap: var(--s2); margin: 0; padding: 0 var(--s2) var(--s2); max-inline-size: none; }
 .office #banners .banner { border: 0; padding: var(--s1) var(--s2); background: transparent; }

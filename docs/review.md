@@ -434,3 +434,88 @@ rule 15 (O8) and the banners (O5).
 - Screen readers; colour contrast of the nine department colours; the dark scheme beyond one desktop view.
 - The `team/` folder: `rules.md` has the thirteen rules with a check and a checker each, `design-rules.md` the eighteen, there are 28 role files, and nothing private is in any of them. The role files' content was not reviewed one by one.
 - The README line by line; real Google Drive; a real deployment.
+
+---
+
+# Fifth review (T-015): the 3D office after the fix round
+
+Reviewer: tester. 2026-12-29. Commits `c11ab30` and `ceb316f` on top of `23151e8`.
+
+**Verdict: FAIL, on one defect.** All ten findings of the fourth review are fixed, and the operator's
+five requirements now hold on a phone as well. What blocks is U1: on a touch screen, tapping a figure
+does not open its card. That is the main way to open a card on a phone, and I did not test it in the
+fourth review, so I cannot say whether it is new. The fix is small; everything else found is low.
+
+Same method as before: my own twelve-agent board, 390x844 with touch and 1280x800, light and dark,
+headless Chromium with software rendering.
+
+## The fourth review's findings
+
+| Finding | Now | What I saw |
+|---|---|---|
+| O1 phone start shows nobody | Fixed | The page opens from above: 10 of 10 figures are in view on phone and desktop, each with a name tag, late ones in red. "כניסה למשרד" goes down to the entrance at eye level. |
+| O2 bubbles unreadable or cut | Fixed | Far figures have a fixed-size name tag, the nearest have the full bubble, a label that would cross an edge is moved in. See U3. |
+| O3 floor labels unreadable | Fixed | Upright signs, readable from above and at eye level. See U3. |
+| O4 CEO wall hidden on a phone | Fixed | The late tiles sit above the sheet and are readable. See U4. |
+| O5 banners over the scene | Fixed | One line at the top, 46px high, opening on demand. See U5. |
+| O6 weakened privacy scan | Fixed | All 13 of my earlier bypasses are now refused. See U2 for three new ones. |
+| O7 no upper limit | Fixed | 10^12 tokens, 10^7 actions, 10^4 returns are accepted; one more of each is blanked and named as faulty. |
+| O8 movement setting hidden | Fixed | A button on the scene shows the current choice and opens its own small sheet. |
+| O9 mention of another walk-through | Fixed | Section 11 of the spec is now general lessons only. |
+| O10 dark tones | Fixed | Floor, walls and desks are clearly apart in the dark scheme. |
+
+## The operator's five requirements
+
+| # | Requirement | Met? | What I saw |
+|---|---|---|---|
+| 1 | Walks around as the CEO and sees where each employee is | yes | From above everyone is in view and named. At eye level on a phone, standing at the entrance and turning a full circle, all 10 figures came into view with a label. Walking works by tap (from above a tap on the floor goes down to that spot), by keys (the first step enters at the entrance), by mouse and by joystick. |
+| 2 | Break, meeting, and sitting down to work | yes | Unchanged: an agent switched from idle to working walked to its desk and sat within about 5 seconds. |
+| 3 | The CEO room with all employees and their numbers | yes | The list and the card are as before; one sheet open at a time. On a phone the card is reached from the list, not by tapping the figure (U1). |
+| 4 | Movement setting, remembered | yes | Joystick chosen, kept after a reload, shown on the button; pushing it walked 4.9 m in 1.5 s. |
+| 5 | Clothing by rank and department | yes | Unchanged. |
+
+## Defects
+
+### Blocking
+
+**U1. On a touch screen a tap on a figure does not open its card.** Reproduce: open `/office` on a
+touch device (or a browser emulating touch), tap a figure, from above or 2.5 m away at eye level.
+Expected: its card opens (spec section 5). Got: nothing visible. The event trace shows why: the card
+is opened on `pointerup`, and the `click` that a touch sends right after lands outside the new sheet,
+which counts as "tap outside" and closes it at once (`showModal`, then `click` on the dialog, then
+`close`). With a mouse the same click opens the card and it stays. Files: `app/static/office.js`,
+the pointer handler near line 1185 and the sheet's click handler near line 487. The browser tests
+do not tap a figure with touch.
+
+### Low
+
+- **U2. Three gaps in the private-data scan**, each passing the suite on a scratch copy: a home-directory path in a text file (the guard that the third review asked for was removed in this round); a deny-listed word used as a folder name (only the file's own name is checked); an address and a phone number in a new file ending in `.lock` (every `.lock` file is skipped, not only the two real ones). Two more attempts also passed and are not reasonable to expect a scan to catch: an address written as pixel values of a valid image, and a word split by an invisible character.
+- **U3. Labels at eye level still collide.** A department sign near the visitor is drawn very large and its outline crosses the top of the screen; one sign covers another ("אבטחה" over "אולם ישיבות"); small label fragments remain at the left and right edges.
+- **U4. On the phone CEO wall the third tile of each row is cut by the left edge.** The late tiles are whole and the full list is right below, so this does not block.
+- **U5. The notices line repeats itself:** two notices read "שים לב · שים לב", which says nothing until opened.
+- **U6. The opening view frames the people, not the room.** With figures on one side (the developer's `office-start-ten-phone.png`) the plan is cut at the left edge and the top third and a bottom strip are empty. Every figure is still in view and named, so this does not block.
+
+## Regressions checked
+
+The list page and the API under my hostile-input set, the token gate and its attacks, rate limiting,
+`FEATURE_OFFICE` and `FEATURE_AGENTS` off (404, no link), `/office` behind the token (401): all as
+before. 387 tests passed with every check required and my own deny list. No console errors or CSP
+violations. Keyboard order: scene, notices, movement, list link, view, CEO room, each with a visible outline.
+
+Tested this time and working: **context loss**. Dropping the 3D context and restoring it rebuilt the
+scene with all figures and kept the visitor's position; left lost for more than 3 seconds, the page
+showed the plain line with the link to the list.
+
+## Rule 13
+
+All 217 objects in the object store, reachable or not, searched again: only the scanner's own
+samples and this project's own demo address. Images hold image data only. The four commits ahead of
+the published branch have the neutral author and committer. No stashes, nothing unreachable.
+
+## Not checked
+
+- A real phone or graphics card: frame rate, the performance budget, pixel-ratio step-down. U1 was reproduced with emulated touch in Chromium, not on a real device.
+- Mid-walk re-route and the 45-second walk limit.
+- A phone on its side, more than 40 agents, zero agents, a stale or offline board inside the office.
+- Screen readers; contrast of the department colours and of the name tags.
+- The README line by line; real Google Drive; a real deployment.

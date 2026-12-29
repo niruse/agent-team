@@ -315,6 +315,7 @@ For page tests: the script exposes one read-only handle, `window.__office`, with
 | `move_tap` | נגיעה במקום |
 | `move_stick` | ג'ויסטיק |
 | `tag_late` | באיחור |
+| `notices_count` | {n} הודעות |
 | `office_view_over` | מבט מלמעלה |
 | `office_view_walk` | כניסה למשרד |
 
@@ -366,3 +367,11 @@ Lessons about 3D walk-throughs with walking figures and phone controls, in gener
 - **Tones of the room** (O10): floor, walls, desks and chairs have their own tokens (`--scene-floor`, `--scene-wall`, `--scene-desk`, `--scene-chair`), clearly apart in both colour schemes.
 - **Limits** (O7): `tokens` at most 10^12, `actions` at most 10^7, `returns` at most 10^4; a larger value is `null` and a fault.
 - **Coming back from the background.** When the browser drops the 3D context the scene stops drawing; when the context returns the scene is rebuilt in place and the view is kept; if it does not return within 3 seconds, the plain line and the link are shown.
+
+## 14. Changes after the fifth review
+
+- **A tap outside closes a sheet only when the press began outside it while it was open** (U1). A touch sends a `click` after the tap; the tap that opens a card from the scene began before the card was there, so its click no longer closes it. This holds for the card, the panel and the settings sheet alike.
+- **Signs** (U3, replaces the give-way sentences of section 13): on the screen a sign is between 18 and 40 px high. It is shown whole or not at all: moved in from a screen edge it would cross, moved clear of a figure's label or a nearer sign it would cover (from above it goes below, at eye level above), and not shown where its place is outside the view or no free room is left.
+- **The CEO wall on a phone** (U4): the tiles are 8 cm apart, and with a bottom sheet the visitor stands in front of the first two tiles of each row, as far back as keeps exactly those two whole inside the width of the screen (pitch 9 degrees down). The third tile of a row is not in view; the full list is in the sheet right below.
+- **The notices line** (U5): one notice is shown in its own words (cut with an ellipsis where it does not fit); several are shown as `notices_count` ("{n} הודעות") and the first notice's own words, without its opening label.
+- **The opening view frames the whole floor plan** (U6), not only where people are, so no part of the plan is cut. On an upright phone the plan fills the width; about a quarter of the screen above it and below it stays empty, because the plan (30 x 24 m) is wider than the screen is.

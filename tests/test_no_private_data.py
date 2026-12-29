@@ -43,6 +43,8 @@ VENDORED = {
     "app/static/vendor/three.module.min.js": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7",
     "app/static/vendor/LICENSE.three.txt": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454",
 }
+HOME_PATH = re.compile(r"(?:/home/|/Users/|/root/|[A-Za-z]:\\+Users\\+)[A-Za-z0-9._-]+")     # names a user and a machine
+LOCK_FILES = ("requirements.lock", "requirements-dev.lock")      # the only files skipped for being lock files, by exact path
 BINARY = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".woff", ".woff2", ".pdf"}
 PNG_CHUNKS = (b"IHDR", b"IDAT", b"IEND")       # all a screenshot needs; anything else could carry text
 
@@ -76,6 +78,7 @@ def findings(text: str) -> list[str]:
     found += [f"id-like string {value[:6]}..." for value in id_like(text)]
     found += [f"phone {m.group(0)}" for m in PHONE.finditer(text)]
     found += [f"host {host}" for host in bad_hosts(text)]
+    found += [f"home path {m.group(0)}" for m in HOME_PATH.finditer(text)]
     return found
 
 
@@ -181,6 +184,12 @@ def history_added_lines() -> str:
     return "\n".join(keep)
 
 
+def scanned_as_text(relative: str) -> bool:
+    """Every published file is read as text, except images (checked by structure), this file, the two
+    real lock files (checked line by line below) and vendored files (checked by their hash)."""
+    return not (Path(relative).suffix.lower() in BINARY or relative == SELF or relative in LOCK_FILES or relative in VENDORED)
+
+
 def test_no_private_data_in_any_file_git_would_publish():
     files = published_files()
     assert len(files) > 20
@@ -188,8 +197,8 @@ def test_no_private_data_in_any_file_git_would_publish():
     bad = {}
     for path in files:
         relative = str(path.relative_to(ROOT))
-        if path.suffix.lower() in BINARY or relative == SELF or path.suffix == ".lock" or relative in VENDORED:
-            continue      # a vendored file is checked by its hash instead (tests/test_office.py)
+        if not scanned_as_text(relative):
+            continue
         data = path.read_bytes()
         found = text_problems(data) + findings(data.decode("utf-8", errors="replace"))
         if found:
@@ -198,7 +207,7 @@ def test_no_private_data_in_any_file_git_would_publish():
 
 
 def test_lock_files_hold_only_pins_and_hashes():
-    for name in ("requirements.lock", "requirements-dev.lock"):
+    for name in LOCK_FILES:
         for line in (ROOT / name).read_text(encoding="utf-8").splitlines():
             assert re.match(r"^(#.*|[A-Za-z0-9_.-]+==\S+ \\|    --hash=sha256:[0-9a-f]{64}( \\)?)$", line), line
 
@@ -249,11 +258,11 @@ def test_deny_list_words_are_nowhere_in_files_images_or_history():
             raw = png_pixels(data)
             long_words = [word for word in words if len(word) >= 6]
             text = raw.decode("latin-1") + " " + raw.decode("utf-16-le", errors="replace") + " " + raw.replace(b"\x00", b"").decode("latin-1")
-            hit = denied(text, long_words) + denied(path.name, words)
+            hit = denied(text, long_words) + denied(str(path.relative_to(ROOT)), words)
             if hit:
                 bad[str(path.relative_to(ROOT))] = len(hit)
             continue
-        text = data.decode("utf-8", errors="replace") + " " + path.name
+        text = data.decode("utf-8", errors="replace") + " " + str(path.relative_to(ROOT))      # folder names count too
         hit = denied(text, words)
         if hit:
             bad[str(path.relative_to(ROOT))] = len(hit)      # the words themselves are not printed
@@ -274,6 +283,10 @@ def test_deny_list_words_are_nowhere_in_files_images_or_history():
     "see my-other-site.onrender.com",
     "https://some-family-site.xyz/page",
     "host: internal.corp.co.il",
+    "see /home/someone/project/notes.txt",                                # a home folder names a user and a machine
+    "open /Users/someone/Desktop",
+    "C:\\Users\\someone\\Documents",
+    "cd /root/work",
 ])
 def test_the_scanner_catches_private_data(text):
     assert findings(text)
@@ -362,3 +375,23 @@ def test_the_deny_list_matches_hebrew_and_short_words():
     assert denied("by dan, here", ["dan"]) == ["dan"] and denied("danish", ["dan"]) == [] and denied("dan_x", ["dan"]) == ["dan"]
 
 
+
+
+# ---- the fifth review's bypasses (U2) ----
+
+def test_only_the_two_real_lock_files_are_skipped():
+    assert not scanned_as_text("requirements.lock") and not scanned_as_text("requirements-dev.lock")
+    for name in ("notes.lock", "docs/requirements.lock", "app/anything.lock", "Requirements.lock"):
+        assert scanned_as_text(name), name
+    assert findings("write to someone@example.com or call 052-1234567")      # ... so this, in such a file, is found
+
+
+def test_a_deny_listed_folder_name_is_found():
+    assert denied("docs/dana/plan.md", ["dana"]) == ["dana"] and denied("dana-notes/readme.md", ["dana"]) == ["dana"]
+    assert denied("docs/pedana/plan.md", ["dana"]) == []
+
+
+def test_a_home_directory_path_is_found_in_files_and_history():
+    assert [found for found in findings("log: /home/someone/app started") if found.startswith("home path")]
+    assert HOME_PATH.search("see /home/someone/project") and HOME_PATH.search("C:\\\\Users\\\\someone")
+    assert findings("https://example.com/home/") == [] and findings("the home page and /homework") == []

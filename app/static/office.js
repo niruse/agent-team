@@ -18,9 +18,13 @@ function summarise() {
   const box = $("#notices");
   if (!box) { return; }
   const open = [...box.querySelectorAll(".banner")].filter((banner) => !banner.hidden);
-  const words = open.map((banner) => (banner.querySelector(".banner__label") ? banner.querySelector(".banner__label").textContent.replace(/:$/, "") : banner.textContent));
   const line = box.querySelector("summary");
-  if (line.textContent !== words.join(" · ")) { line.textContent = words.join(" · "); }
+  // Review U5: one notice is shown in its own words; several as a count and the first one's own words.
+  const say = (banner, part) => ((part && banner.querySelector(part)) || banner).textContent.replace(/\s+/g, " ").trim();
+  let count = "{n}";
+  try { count = t("notices_count"); } catch (error) { /* a fault before the strings were read */ }
+  const text = open.length > 1 ? count.replace("{n}", String(open.length)) + " · " + say(open[0], ".banner__rest") : (open.length ? say(open[0]) : "");
+  if (line.textContent !== text) { line.textContent = text; }
   show(box, open.length);
 }
 window.addEventListener("error", (event) => scriptFault("uncaught error", event.error || event.message));
@@ -484,10 +488,19 @@ SHEETS.forEach((sheet) => {
     openedFrom = null;
     if (back && back.focus) { back.focus({ preventScroll: true }); }
   });
+  // A tap outside closes the sheet, but only a tap that began on it while it was open: the click that
+  // a touch sends after the tap that opened the sheet began before it, and must not close it again.
+  const outside = (event) => {
+    const box = sheet.getBoundingClientRect();
+    return event.target === sheet && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom);
+  };
+  let pressedOutside = false;
+  sheet.addEventListener("pointerdown", (event) => { pressedOutside = outside(event); });
+  sheet.addEventListener("close", () => { pressedOutside = false; });
   sheet.addEventListener("click", (event) => {
     if (event.target.closest("[data-close]")) { sheet.close(); return; }
-    const box = sheet.getBoundingClientRect();
-    if (event.target === sheet && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom)) { sheet.close(); }
+    const began = pressedOutside; pressedOutside = false;
+    if (began && outside(event)) { sheet.close(); }
   });
 });
 function followAddress() {
@@ -639,8 +652,8 @@ function buildWorld(THREE) {
   // from eye height and from above alike.
   function sign(text, x, z) {
     const { texture, ctx } = canvasTexture(512, 128);
-    ctx.beginPath(); ctx.roundRect(3, 3, 506, 122, 14);
-    ctx.fillStyle = colors.surface.css; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = colors.line.css; ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(5, 5, 502, 118, 14);       // a border wide enough to stay whole when the sign is 18 px high
+    ctx.fillStyle = colors.surface.css; ctx.fill(); ctx.lineWidth = 9; ctx.strokeStyle = colors.line.css; ctx.stroke();
     ctx.fillStyle = colors.text.css; ctx.font = "600 60px " + TEXT_FONT(); ctx.textBaseline = "middle"; ctx.textAlign = "center";
     ctx.direction = /^[A-Za-z]/.test(text) ? "ltr" : "rtl";
     ctx.fillText(text, 256, 68, 480);
@@ -728,13 +741,13 @@ function buildWorld(THREE) {
     shown.forEach((p, i) => {
       const x = 2048 - (i % 7 + 1) * W, y = Math.floor(i / 7) * H, late = p.late >= 0, blocked = p.state === "blocked";
       ctx.fillStyle = late ? colors.late.css : (blocked ? colors["block-bg"].css : colors.surface.css);
-      ctx.fillRect(x + 6, y + 6, W - 12, H - 12);
-      ctx.strokeStyle = colors.hair.css; ctx.lineWidth = 2; ctx.strokeRect(x + 6, y + 6, W - 12, H - 12);
+      ctx.fillRect(x + 14, y + 6, W - 28, H - 12);       // 8 cm between tiles, so a screen edge can fall between two of them (review U4)
+      ctx.strokeStyle = colors.hair.css; ctx.lineWidth = 2; ctx.strokeRect(x + 14, y + 6, W - 28, H - 12);
       ctx.fillStyle = late ? colors.surface.css : (blocked ? colors.block.css : colors.text.css);
       ctx.textBaseline = "middle"; ctx.font = "700 34px " + font;
-      drawLine(ctx, p.name, x + W - 20, y + 36);
+      drawLine(ctx, p.name, x + W - 28, y + 36);
       ctx.font = "26px " + font;
-      drawLine(ctx, late ? lateText(p.late) : stateWord(p), x + W - 20, y + 72);
+      drawLine(ctx, late ? lateText(p.late) : stateWord(p), x + W - 28, y + 72);
     });
     wall.texture.needsUpdate = true;
   }
@@ -1000,7 +1013,7 @@ function buildWorld(THREE) {
   }
   // Every figure in view gets a label: a full bubble for the six nearest within 9 m, a name tag for
   // the rest. A label is moved in from a screen edge it would cross, and up over one it would cover.
-  const FULL_NEAR = 9, FULL_MOST = 6, TAG_PX = 24;
+  const FULL_NEAR = 9, FULL_MOST = 6, TAG_PX = 24, SIGN_MOST = 40;
   function placeBubbles() {
     camera.updateMatrixWorld();
     const W = canvas.clientWidth || window.innerWidth, H = canvas.clientHeight || window.innerHeight;
@@ -1009,11 +1022,11 @@ function buildWorld(THREE) {
     const all = [...figures.values()].map((figure) => ({ figure, distance: Math.hypot(figure.x - visitor.x, figure.z - visitor.z, visitor.y - EYE) }))
       .sort((a, b) => a.distance - b.distance);
     focusId = keyboardFocus ? facing() : null;
-    // signs keep a readable size: never smaller on the screen than 18 px high
+    // signs keep a readable size: on the screen never smaller than 18 px high and never larger than 40
     labels.forEach((label) => {
       const depth = -label.home.clone().applyMatrix4(camera.matrixWorldInverse).z;
-      const pixelsPerMetre = H / (Math.max(0.5, depth) * viewHeight), grow = Math.max(1, 18 / (0.65 * pixelsPerMetre));
-      label.scale.set(2.6 * grow, 0.65 * grow, 1);
+      const pixelsPerMetre = H / (Math.max(0.5, depth) * viewHeight), size = Math.max(18, Math.min(SIGN_MOST, 0.65 * pixelsPerMetre)) / (0.65 * pixelsPerMetre);
+      label.scale.set(2.6 * size, 0.65 * size, 1);
     });
     const placed = [];
     let fullCount = 0;
@@ -1064,25 +1077,35 @@ function buildWorld(THREE) {
       sprite.visible = true;
       figure.rect = { x, y, halfWidth, halfHeight }; figure.bubbleShown = full; figure.tagShown = !full;
     });
-    // a sign gives way: it moves down from under a figure's label or a nearer sign, and is hidden if there is still no room
+    // A sign gives way. It is shown whole or not at all: moved in from a screen edge it would cross,
+    // moved clear of a label or a nearer sign it would cover, and hidden where its
+    // place is outside the view, or where there is no free room for it.
     labels.map((label) => ({ label, depth: -label.home.clone().applyMatrix4(camera.matrixWorldInverse).z }))
       .sort((one, two) => one.depth - two.depth).forEach(({ label, depth }) => {
-        label.visible = false; label.position.copy(label.home);
+        label.visible = false; label.position.copy(label.home); label.rect = null;
         label.material.depthTest = !above();       // from above a sign shows over the walls; at eye level a wall hides it
-        if (depth < 0.3) { return; }
+        if (depth < 0.5) { return; }
         const at = label.home.clone().project(camera);
         const halfWidth = label.scale.x / (depth * viewWidth), halfHeight = label.scale.y / (depth * viewHeight);
-        const first = at.y + halfHeight;
-        let y = first, over = null;
-        for (let tries = 0; tries < 4; tries++) {
-          over = placed.find((r) => Math.abs(r.x - at.x) < r.halfWidth + halfWidth && Math.abs(r.y - y) < r.halfHeight + halfHeight);
-          if (!over || over.full) { break; }                               // under a full bubble a sign is not shown at all
-          y = over.y - over.halfHeight - halfHeight - 0.006;
-        }
-        if (over) { return; }
-        label.position.addScaledVector(up, (y - first) * depth * viewHeight / 2);
-        label.visible = true;
-        placed.push({ x: at.x, y, halfWidth, halfHeight });
+        if (Math.abs(at.x) > 1 || at.y > 1 || at.y < -1 || halfWidth > 0.9) { return; }
+        const x = Math.max(-0.98 + halfWidth, Math.min(0.98 - halfWidth, at.x)), first = at.y + halfHeight;
+        const start = Math.min(first, 0.98 - halfHeight);
+        const hit = (y) => placed.find((r) => Math.abs(r.x - x) < r.halfWidth + halfWidth + 0.004 && Math.abs(r.y - y) < r.halfHeight + halfHeight + 0.004);
+        const seek = (step) => {       // step up (1) or down (-1) past whatever is in the way; null when the screen runs out
+          let y = start;
+          for (let tries = 0; tries < 8; tries++) {
+            const over = hit(y);
+            if (!over) { return y + halfHeight <= 0.98 && y - halfHeight >= -0.98 ? y : null; }
+            y = over.y + step * (over.halfHeight + halfHeight + 0.008);
+          }
+          return null;
+        };
+        // From above a sign goes under the name tag it would cover; at eye level it goes up, clear of the figures.
+        const y = above() ? (seek(-1) ?? seek(1)) : (seek(1) ?? seek(-1));
+        if (y === null) { return; }
+        label.position.addScaledVector(right, (x - at.x) * depth * viewWidth / 2).addScaledVector(up, (y - first) * depth * viewHeight / 2);
+        label.visible = true; label.rect = { x, y, halfWidth, halfHeight };
+        placed.push(label.rect);
       });
   }
 
@@ -1265,12 +1288,7 @@ function buildWorld(THREE) {
   // office is inside the view with room for their labels, on an upright phone as on a wide screen.
   // It looks along the floor's long side on an upright screen and along its short side otherwise.
   function overviewPose() {
-    const here = [...figures.values()];
-    let x0 = 0, x1 = 30, z0 = 0, z1 = 24;
-    if (here.length) {
-      x0 = Math.min(...here.map((f) => f.target.x)) - 2.5; x1 = Math.max(...here.map((f) => f.target.x)) + 2.5;
-      z0 = Math.min(...here.map((f) => f.target.z)) - 2.5; z1 = Math.max(...here.map((f) => f.target.z)) + 2.5;
-    }
+    const x0 = 0, x1 = 30, z0 = 0, z1 = 24;       // the whole plan, so the visitor sees the office and not only where people are (review U6)
     const corners = [];
     [x0, x1].forEach((x) => [z0, z1].forEach((z) => [0, 2.6].forEach((y) => corners.push(new THREE.Vector3(x, y, z)))));
     const centre = new THREE.Vector3((x0 + x1) / 2, 0.8, (z0 + z1) / 2);
@@ -1285,7 +1303,7 @@ function buildWorld(THREE) {
         const distance = (near + far) / 2;
         probe.position.copy(centre).addScaledVector(forward, -distance); probe.rotation.set(pitch, yaw, 0); probe.updateMatrixWorld();
         probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
-        const fits = corners.every((corner) => { const v = corner.clone().project(probe); return Math.abs(v.x) < 0.9 && v.y < 0.74 && v.y > -0.8 && v.z < 1; });
+        const fits = corners.every((corner) => { const v = corner.clone().project(probe); return Math.abs(v.x) < 0.97 && v.y < (upright ? 0.8 : 0.74) && v.y > (upright ? -0.78 : -0.8) && v.z < 1; });
         if (fits) { far = distance; } else { near = distance; }
       }
       const position = centre.clone().addScaledVector(forward, -far);
@@ -1355,8 +1373,21 @@ function buildWorld(THREE) {
       // must be readable. Bottom sheet: stand close to that corner and look so its rows sit in the
       // band above the sheet. Side column: turn until the whole wall is clear of the column.
       const bottomSheet = window.innerWidth < 900 && window.innerHeight >= 460;
-      if (bottomSheet) { jump({ x: 5.9, y: EYE, z: 3.6, yaw: 0, pitch: -13 * Math.PI / 180 }); return; }
-      const pose = { x: 4.4, y: EYE, z: 5.5, yaw: 0, pitch: 3 * Math.PI / 180 }, probe = camera.clone();
+      const probe = camera.clone();
+      if (bottomSheet) {
+        // Review U4: no tile is cut by a screen edge. Stand in front of the first two tiles of each
+        // row and as far back as keeps exactly those two, whole, inside the width of the screen.
+        const tile = 6 / 7, near = { x: 7 - tile, y: EYE, z: 3.6, yaw: 0, pitch: -9 * Math.PI / 180 };
+        let close = 1.2, far = 5.6;
+        for (let i = 0; i < 20; i++) {
+          near.z = (close + far) / 2;
+          probe.position.set(near.x, EYE, near.z); probe.rotation.set(near.pitch, 0, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
+          const edge = Math.max(new THREE.Vector3(7 - 0.04, 2.4, 0.16).project(probe).x, new THREE.Vector3(7 - 0.04, 1.2, 0.16).project(probe).x);
+          if (edge > 0.985) { close = near.z; } else { far = near.z; }
+        }
+        jump(near); return;
+      }
+      const pose = { x: 4.4, y: EYE, z: 5.5, yaw: 0, pitch: 3 * Math.PI / 180 };
       const column = (window.innerHeight < 460 ? 320 : 380) + 16, width = canvas.clientWidth || window.innerWidth;
       for (let yaw = 0; yaw < 0.7; yaw += 0.01) {       // turning left moves the wall to the right, clear of the column
         probe.position.set(pose.x, EYE, pose.z); probe.rotation.set(pose.pitch, yaw, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
@@ -1384,11 +1415,13 @@ function buildWorld(THREE) {
       camera.updateMatrixWorld();
       const v = label.position.clone().project(camera), depth = -label.position.clone().applyMatrix4(camera.matrixWorldInverse).z;
       const px = label.scale.y * (canvas.clientHeight || window.innerHeight) / (Math.max(0.5, depth) * 2 * Math.tan(camera.fov * Math.PI / 360));
-      return { x: v.x, y: v.y, px, shown: label.visible && depth > 0 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
+      return { x: v.x, y: v.y, px, rect: label.visible ? label.rect : null, shown: label.visible && depth > 0 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
     }),
+    planCorners: () => { updateCamera(); camera.updateMatrixWorld(); return [[0, 0], [30, 0], [0, 24], [30, 24]].map(([x, z]) => { const v = new THREE.Vector3(x, 0, z).project(camera); return { x: v.x, y: v.y }; }); },
     wall: () => {       // where the screen wall's first tile and its far corners are on the screen, in pixels
+      const edges = [2.4, 1.5].map((y) => ({ second: toScreen(7 - 12 / 7 + 0.041, y, 0.16).x, third: toScreen(7 - 12 / 7 - 0.041, y, 0.16).x, east: toScreen(7 - 0.041, y, 0.16).x }));
       const tile = toScreen(7 - 6 / 14, 2.4 - 0.9 / 6, 0.16), west = toScreen(1, 1.5, 0.16), east = toScreen(7, 1.5, 0.16), height = Math.abs(toScreen(7, 2.4, 0.16).y - toScreen(7, 2.4 - 1.8 / 6, 0.16).y);
-      return { tile, west, east, tileHeight: height };
+      return { tile, west, east, tileHeight: height, edges };
     },
     floorTone: () => [colors["scene-floor"].css, colors["scene-wall"].css, colors["scene-desk"].css],
     visitor: () => ({ ...visitor, inCeoRoom: inCeoRoom(), above: above() }),
@@ -1402,7 +1435,7 @@ function buildWorld(THREE) {
       gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data);
       for (let i = 0; i < data.length; i += 4 * 97) { seen.add(data[i] << 16 | data[i + 1] << 8 | data[i + 2]); }
       const at = (px, py) => { const i = (Math.floor(py * (h - 1)) * w + Math.floor(px * (w - 1))) * 4; return [data[i], data[i + 1], data[i + 2]]; };
-      return { colours: seen.size, top: at(0.5, 0.98), bottom: at(0.5, 0.03), width: w, height: h };
+      return { colours: seen.size, top: at(0.5, 0.98), bottom: at(0.5, 0.03), middle: at(0.5, 0.5), width: w, height: h };
     },
     frameTime(frames) {       // average time of that many full frames, drawn back to back
       const started = performance.now();

@@ -84,6 +84,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "move_tap": "נגיעה במקום",
         "move_stick": "ג'ויסטיק",
         "tag_late": "באיחור",
+        "notices_count": "{n} הודעות",
         "office_view_over": "מבט מלמעלה",
         "office_view_walk": "כניסה למשרד",
         # the 3D office (docs/office-spec.md section 10)

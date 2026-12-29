@@ -27,7 +27,7 @@ async function snapshot(page, requests) {
       ceo: visible(q('#ceo-go')) ? q('#ceo-go').textContent : null,
       navList: q('#nav-list').getAttribute('href'),
       stick: visible(q('#stick')),
-      signs: office ? office.signs() : null, wall: office ? office.wall() : null, tones: office ? office.floorTone() : null,
+      signs: office ? office.signs() : null, planCorners: office ? office.planCorners() : null, wall: office ? office.wall() : null, tones: office ? office.floorTone() : null,
       notices: { visible: visible(q('#notices')), open: q('#notices').open, summary: q('#notices summary').textContent, height: q('#notices').getBoundingClientRect().height,
         full: q('#notices').open ? all('#banners .banner').filter(visible).map((b) => b.textContent) : [] },
       viewButton: text(q('#view-toggle')), moveButton: text(q('#move-open')), settings: q('#settings').open,
@@ -88,6 +88,9 @@ async function snapshot(page, requests) {
     if (step.hold) { await page.keyboard.down(step.hold[0]); await page.waitForTimeout(step.hold[1]); await page.keyboard.up(step.hold[0]); await page.waitForTimeout(150); }
     if (step.focus) { await page.focus(step.focus); }
     if (step.tapFigure) { const at = await page.evaluate((id) => window.__office.screen(id), step.tapFigure); await page.mouse.click(at.x, at.y); await page.waitForTimeout(300); }
+    if (step.touchFigure) { const at = await page.evaluate((id) => window.__office.screen(id), step.touchFigure); await page.touchscreen.tap(at.x, at.y); await page.waitForTimeout(500); }
+    if (step.touch) { await page.touchscreen.tap(step.touch[0], step.touch[1]); await page.waitForTimeout(400); }
+    if (step.touchEl) { const box = await page.locator(step.touchEl).boundingBox(); await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); await page.waitForTimeout(500); }
     if (step.tapFloor) { const at = await page.evaluate(([x, z]) => window.__office.floor(x, z), step.tapFloor); await page.mouse.click(at.x, at.y); await page.waitForTimeout(100); }
     if (step.dragEl) {       // press on the middle of an element, push by (dx, dy), hold, release
       const [selector, dx, dy, hold] = step.dragEl; const box = await page.locator(selector).boundingBox();
