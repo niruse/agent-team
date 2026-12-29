@@ -1059,7 +1059,7 @@ function buildWorld(THREE) {
           y = over.y - over.halfHeight - halfHeight - 0.006;
         }
       }
-      placed.push({ x, y, halfWidth, halfHeight });
+      placed.push({ x, y, halfWidth, halfHeight, full });
       sprite.position.copy(base).addScaledVector(right, (x - at.x) * depth * viewWidth / 2).addScaledVector(up, (y - halfHeight - at.y) * depth * viewHeight / 2);
       sprite.visible = true;
       figure.rect = { x, y, halfWidth, halfHeight }; figure.bubbleShown = full; figure.tagShown = !full;
@@ -1068,6 +1068,7 @@ function buildWorld(THREE) {
     labels.map((label) => ({ label, depth: -label.home.clone().applyMatrix4(camera.matrixWorldInverse).z }))
       .sort((one, two) => one.depth - two.depth).forEach(({ label, depth }) => {
         label.visible = false; label.position.copy(label.home);
+        label.material.depthTest = !above();       // from above a sign shows over the walls; at eye level a wall hides it
         if (depth < 0.3) { return; }
         const at = label.home.clone().project(camera);
         const halfWidth = label.scale.x / (depth * viewWidth), halfHeight = label.scale.y / (depth * viewHeight);
@@ -1075,7 +1076,7 @@ function buildWorld(THREE) {
         let y = first, over = null;
         for (let tries = 0; tries < 4; tries++) {
           over = placed.find((r) => Math.abs(r.x - at.x) < r.halfWidth + halfWidth && Math.abs(r.y - y) < r.halfHeight + halfHeight);
-          if (!over) { break; }
+          if (!over || over.full) { break; }                               // under a full bubble a sign is not shown at all
           y = over.y - over.halfHeight - halfHeight - 0.006;
         }
         if (over) { return; }
