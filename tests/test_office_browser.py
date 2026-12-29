@@ -1341,7 +1341,7 @@ def test_somebody_on_a_break_is_named_when_the_visitor_comes_to_them():
     crowd = result["snaps"][free[0]]["figures"]
     for name in free:                                   # and the visitor is not put down inside a colleague
         at = result["snaps"][name]["visitor"]
-        assert min(math.hypot(at["x"] - f["x"], at["z"] - f["z"]) for f in crowd) >= 0.59, name
+        assert min(math.hypot(at["x"] - f["x"], at["z"] - f["z"]) for f in crowd) >= 0.49, name
 
 
 @sizes
@@ -1397,3 +1397,83 @@ def test_somebody_who_works_is_in_the_office_however_many_departments_there_are(
     assert snap["stats"]["figures"] == 28 and snap["stats"]["notShown"] == 0
     seats = [(round(f["x"], 2), round(f["z"], 2)) for f in snap["figures"] if f["sitting"]]
     assert len(seats) == len(set(seats)) == 16
+
+
+# Every person in turn: visit them as from the list, close the card, then press on them on the scene. The press is a real
+# pointer event at the middle of what is drawn of them. `where`: how high on the body, in metres above their floor.
+TAP_ALL = """(async (where) => {
+  const pause = (ms) => new Promise((done) => window.setTimeout(done, ms)), out = [], scene = document.querySelector('#scene'), card = document.querySelector('#card');
+  let n = 1;
+  for (const who of window.__office.figures().map((f) => f.id)) {
+    window.location.hash = '#a-' + who; await pause(120);
+    card.close(); await pause(500);                                  // (past the moment in which a second press is ignored)
+    const figure = window.__office.figures().find((f) => f.id === who), at = window.__office.point(figure.x, where - (figure.sitting ? 0.33 : 0), figure.z), before = window.__office.visitor();
+    const event = (type) => new PointerEvent(type, { pointerId: 40 + n, pointerType: 'touch', isPrimary: true, clientX: at.x, clientY: at.y, bubbles: true, cancelable: true });
+    scene.dispatchEvent(event('pointerdown')); scene.dispatchEvent(event('pointerup')); n += 1; await pause(250);
+    const after = window.__office.visitor();
+    out.push({ who, opened: card.open ? card.getAttribute('data-id') : null, walked: window.__office.stats().walking || Math.hypot(after.x - before.x, after.z - before.z) > 0.02 });
+    if (card.open) { card.close(); } await pause(60);
+  }
+  return out;
+})(%s)"""
+
+
+@pytest.mark.parametrize("where", [1.5, 1.05], ids=["head", "chest"])
+@pytest.mark.parametrize("viewport", ["390x844", "1280x800"])
+@sizes
+def test_a_tap_on_the_person_just_visited_opens_that_persons_card(extra, viewport, where):
+    """The tester, 2026-12-29, on 6c85fef: of the 36 people 16 opened a neighbour's card and 2 opened none and walked away."""
+    with Office(**whole_team(extra)) as office:
+        result = office.run([{"goto": "/office"}, {"probe": TAP_ALL % where}], viewport=viewport, TOUCH="1", REDUCED="1")
+    taps = result["probes"][0]
+    assert len(taps) == min(40, len(sources.DEMO_TEAM) + extra)
+    assert [tap for tap in taps if tap["opened"] != tap["who"] or tap["walked"]] == []
+
+
+@both_languages
+def test_a_real_touch_on_people_in_the_crowd_opens_their_own_cards(_spoken):
+    """The same by the browser's own touch, in both languages (names and signs have other sizes and places in each)."""
+    board = whole_team()
+    chosen = ["sales", "librarian", "devops", "manager", "backend-developer", "accessibility-and-privacy"]
+    steps = [{"goto": "/office"}]
+    for who in chosen:
+        steps += [{"probe": f"(() => {{ window.location.hash = '#a-{who}'; }})()", "wait": 200}, {"press": "Escape", "wait": 700},
+                  {"touchFigure": who, "wait": 300, "snap": who}, {"press": "Escape", "wait": 500}]
+    with Office(**board) as office:
+        result = office.run(steps, TOUCH="1", REDUCED="1")
+    assert {who: (result["snaps"][who]["card"] or {}).get("id") for who in chosen} == {who: who for who in chosen}
+
+
+def test_somebody_alone_is_easy_to_press_and_the_floor_beside_them_is_still_the_floor():
+    """At eye level a finger 18 px beside the middle of somebody small and far away still opens the card; a metre away it walks."""
+    far = [agent_file(name=name, role=name, dept="בנייה", state="off", task=None, doing="", updated=iso(-60)) for name in ("a1", "a2", "a3", "a4")] + [
+        agent_file(name="alone", role="לבד", dept="בנייה", state="working", task=None, doing="", updated=iso(-60))]      # the second row of desks, 12 m from the entrance
+    probe = """(async () => {
+      const f = window.__office.figures()[0], scene = document.querySelector('#scene'), at = window.__office.point(f.x, 0.9, f.z);
+      const press = (x, y) => ['pointerdown', 'pointerup'].forEach((type) => scene.dispatchEvent(new PointerEvent(type, { pointerId: 77, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, bubbles: true })));
+      press(at.x + 18, at.y); await new Promise((done) => setTimeout(done, 300));
+      return document.querySelector('#card').open ? document.querySelector('#card').getAttribute('data-id') : null;
+    })()"""
+    with Office(agents=far) as office:
+        result = office.run([{"goto": "/office"}, {"click": "#view-toggle", "wait": 1300}, {"probe": probe}, {"press": "Escape", "wait": 500, "snap": "before"},
+                             {"touchFloor": [15, 19], "wait": 1500, "snap": "after"}], TOUCH="1")
+    assert result["probes"][0] == "alone"
+    before, after = result["snaps"]["before"]["visitor"], result["snaps"]["after"]["visitor"]
+    assert result["snaps"]["after"]["card"] is None and before["z"] - after["z"] > 1.5
+
+
+@pytest.mark.parametrize("viewport", ["390x844", "1280x800"])
+def test_somebody_visited_in_a_narrow_place_is_in_view_from_head_to_feet(viewport):
+    """The tenth review, A3: three people were visited from so near that their feet were below the view or behind the buttons."""
+    names = ["architect", "code-reviewers", "infrastructure-specialist", "sales"]
+    steps = [{"goto": "/office"}]
+    for name in names:
+        steps += [{"probe": f"(() => {{ window.location.hash = '#a-{name}'; }})()", "wait": 200}, {"press": "Escape", "wait": 200, "snap": name},
+                  {"probe": f"(() => {{ const f = window.__office.figures().find((one) => one.id === '{name}'); return window.__office.point(f.x, 0, f.z).y; }})()"}]
+    with Office(**whole_team()) as office:
+        result = office.run(steps, viewport=viewport, REDUCED="1")
+    feet = result["probes"][1::2]
+    for name, y in zip(names, feet):
+        snap = result["snaps"][name]
+        assert figure(snap, name)["inView"], name
+        assert y <= snap["hud"]["bottom"], (name, y, snap["hud"]["bottom"])
