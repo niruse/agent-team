@@ -151,7 +151,12 @@ def test_deny_list_words_are_nowhere_in_files_images_or_history():
         pytest.skip("PRIVATE_DENY_LIST is not set (the list is private and is not kept in the repository)")
     bad = {}
     for path in published_files():
-        text = path.read_bytes().decode("utf-8", errors="replace") + " " + path.name
+        data = path.read_bytes()
+        if path.suffix.lower() in BINARY:
+            # In an image only real text counts: runs of six or more printable characters. Compressed
+            # pixel data, read as text, holds every short word by chance.
+            data = b" ".join(re.findall(rb"[\x20-\x7e]{6,}", data))
+        text = data.decode("utf-8", errors="replace") + " " + path.name
         hit = denied(text, words)
         if hit:
             bad[str(path.relative_to(ROOT))] = len(hit)      # the words themselves are not printed
