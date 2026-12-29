@@ -741,6 +741,165 @@ Step 1:
 - **The view from above** on a wide screen has the one angle of 16.8, 20 degrees off the axis; on an upright phone it stays straight. Between the two views the lens opens during the last metres of the way down.
 - **A late or blocked tag** keeps its thin outline: its own colour already separates it from the floor.
 
+### 16.14 The CEO room's wall
+
+Part of **build step 2**, only with `FEATURE_NEW_LOOK` on; today's look keeps its grid of tiles. Where this section differs from sections 5, 6, 13, 14 and 19 and from 16.3 on the wall, the CEO desk or the CEO button, this section holds.
+
+**One dark screen in a walnut frame that answers, in this order: does anything need me, who is working and on what, who is free.** People are not equal tiles any more: size follows importance.
+
+#### The object
+
+- One screen, `x 1..7`, `y 0.45..2.45` on the north wall: one plane 6 x 2 with one picture of 2048 x 683, unlit, no mark or logo. It is always drawn, also from far and from above (today it vanishes beyond 7 m), so it may have mipmaps.
+- Frame: four boxes, 0.08 wide and 0.06 deep, `--o-wood`, in place of the frame of 16.3 (48 triangles).
+- Evening only: a soft warm light on the wall round the frame, one more quad of the light-pool mesh (16.4) standing behind the screen, 7.4 x 3.2. It is still; nothing glows or pulses in the picture.
+- The plant and lamp of the north-east corner stand along the east wall, `(7.4, 0.6)` and `(7.4, 1.05)`, beside the screen and not in front of it.
+- **The CEO desk moves** out of the line of sight: against the east wall, turned a quarter, centre `(6.9, 4)` (it takes `x 6.5..7.25`, `z 3.2..4.8`), the chair on its east side. The middle of the room is free floor.
+
+The screen has the same colours by day and in the evening, like every monitor in the office:
+
+| Token | What for | Value | Contrast |
+|---|---|---|---|
+| `--w-ground` | the screen | `#1D2427` | |
+| `--w-card` | quiet cards | `#303B3F` | text on it 10.2, muted 6.3 |
+| `--w-text` / `--w-muted` | text / second line | `#F4F1EA` / `#B9C2BF` | on the ground 14.0 / 8.6 |
+| `--w-line` | outline of a filter that is not chosen | `#8A9591` | on the ground 5.1 |
+| `--w-work` | card of a person at work | `#1F5F5B` | text on it 6.5 |
+| `--w-late` / `--w-stuck` | card and mark of a late / stuck person, text in `--w-ground` | `#FF9A8F` / `#F0B560` | 7.7 / 8.6 |
+
+Late and stuck always carry their word too; teal always comes with a bubble or the state word.
+
+#### What is on it
+
+The screen has two parts. The **first part**, 3.2 m wide, is where reading starts: the east end (`x 3.8..7`) in Hebrew, the west end (`x 1..4.2`) in English. The **second part** is the other 2.8 m. Everything important is in the first part, and that is what a phone is pointed at. Inner margin 0.06, gaps 0.05.
+
+```
+first part (3.2 m)                       second part (2.8 m)
++--------------------------------------+------------------------------+
+| 1 late · 5 working · 2 meeting · 28  |  (face) bubble  (face) bubble|
+| [✓ All] [Needs me] [Working] [Not w.]|  (face) bubble  (face) bubble|
+| +------------------+ (face) bubble   |                              |
+| | needs the CEO    |                 |  Free · 28                   |
+| +------------------+ (face) bubble   |  Build 7 · Review 4 · ...    |
++--------------------------------------+------------------------------+
+```
+
+1. **Counts**, 0.20 high, text 0.12: late, stuck, working, in a meeting, free, then off and unreadable, each as number and word. A count of zero is left out. Late and stuck are filled marks and stand first. Late counts people who are also counted by their state; the others add up to everybody. The counts are always of everybody, whatever the filter.
+2. **The filter**, four buttons 0.44 high, text 0.12 (next section).
+3. **What needs the CEO**, a card 1.45 x 1.05 in `--w-late` or `--w-stuck`: role (0.17, bold), "7 minutes late" or "Stuck" (0.14, bold), the task's title (two lines at most), "Deadline 14:20", and the finish line. It is the first person in trouble order. When more need the CEO, the last line says "and 2 more", and a tap on that line chooses "Needs me".
+   - **Nobody late or stuck:** the same card in `--w-card`, with "Nothing is late or stuck" and under it the nearest deadline of an open task: time, title, role. The layout does not jump, and the calm state still says something useful.
+   - **The finish line** follows the rule under "The expected finish" below.
+4. **People at work**, as bubbles, next to that card and on into the second part.
+5. **Free**, in the second part, 0.5 high: "Free · 28", then the departments with their numbers, largest first, in running text of 0.11, each with a small head in the department's colour before its name. At most four lines; the rest is "and 3 more". With six free people or fewer their roles are written instead of numbers.
+
+Names never run out of their place: one line, smaller down to 0.11, then "…". Minimum text height is 0.12 in the first part and 0.11 in the second.
+
+#### The bubbles
+
+A person at work is a card in `--w-work`: the face (the same skin, hair and shirt as the figure, drawn in the picture), the role in bold, and a speech bubble in `--w-text` with dark words and a small tail toward the face, holding the `doing` sentence. Somebody in a meeting has "In a meeting" in the bubble when `doing` is empty.
+
+| At work | First part, beside the card | Second part, above "Free" |
+|---|---|---|
+| none | "Nobody is working now", muted | only "Free", which may use the whole height |
+| 1 | one large card, 1.55 x 1.05: bubble of up to five lines | only "Free" |
+| 2 to 6 (so also 5) | two cards, 1.55 x 0.5, bubble of two lines | up to four cards, two by two, 1.3 x 0.62, bubble of two lines |
+| 7 or more (so also 12) | the same two cards | five rows the full width, 0.22 high, without a face: role in bold, then one line of `doing`; when there are more than seven at work the fifth row says "and 6 more" and a tap on it chooses "Working" |
+
+A long sentence is cut at a word with "…". **A tap anywhere on the card, the bubble or the row opens that person's card**, which has the sentence whole; there is no second kind of window.
+
+#### The filter
+
+Four choices, one always chosen: **All**, **Needs me** (late or stuck), **Working** (`working` and `meeting`), **Not working** (everybody else, the stuck ones included).
+
+- The chosen button is filled `--w-text` with dark bold text and a check mark "✓" before the word; the others are an outline with light text. So the choice is told by the mark and the fill, not by a colour.
+- **All** is the layout above. The other three use the first part below the buttons and the whole height of the second:
+  - *Needs me:* cards 0.5 high, four in the first part (1.5 wide) and six in the second (1.3 wide), two by two (role, late or stuck, task, finish line). Nobody: "Nothing is late or stuck".
+  - *Working:* bubble cards, four in the first part (1.5 x 0.5, two lines) and up to six in the second (1.3 x 0.59, two lines); with 11 or 12 at work the second part has eight (1.3 x 0.43, one line), so 12 people are seen at once.
+  - *Not working:* roles in running text under their department's name, the state word after anybody who is not simply free. The first part is filled first.
+  - What does not fit ends in "and 5 more"; a tap on it opens the list with the same filter.
+- **The list** ("All employees") has the same four as a row of radio buttons at its top, 44 px high, real HTML, for keyboard and screen readers. Wall and list always show the same choice. With "Not working" chosen, those who are off are listed without `#panel-more`.
+- **Remembered:** the choice is in the address (`?show=late`, `working`, `resting`; nothing for All), so it can be shared, and on the device (`localStorage`, inside try/catch). The address wins, then the device, then All. The address changes without a page load and keeps its other parts.
+- The filter changes only the wall and the list. Nobody disappears from the office, and the late and stuck counts stay in view whatever is chosen.
+
+#### The expected finish
+
+A new optional task field, `expected`: date and time with its offset, like `deadline`; the owner's current honest estimate of when the task will be finished. It does not replace or move the deadline, and lateness is still worked out from the deadline alone.
+
+- **API:** `expected` in each task of `/api/board`, `null` when missing. It is checked like `deadline`: a value that is not a date is `null` and named in `faults` (`field_expected`). Missing is not a fault.
+- **Which finish is shown,** for a task that is not `done`:
+  1. `expected`, when it is present and still ahead: "Expected finish 15:05";
+  2. `expected` present but already past: "Finish time not known", because the estimate has run out and nobody has renewed it;
+  3. `expected` missing: `started` plus `estimate_min`, when that is still ahead;
+  4. otherwise "Finish time not known".
+- **Where:** the finish line on the wall (the large card and the "Needs me" cards), and the employee's card, in the task's line after the deadline. In the employee's card only cases 1 and 3 are shown; an unknown finish is said there only for a late task. A finish that is not today has its date first, as deadlines have.
+- "Still ahead" is measured on the page's clock (the server's time plus the time passed since), so the line changes on time between refreshes.
+- **What `team/board-format.md` will need** (not edited here), one line in the table of task fields: | `expected` | Optional. Date and time of the finish as the owner honestly expects it now. The owner sets it as soon as the task will not finish by its deadline, and renews it when it changes; the deadline stays as it is. |
+
+#### Arriving, and what lies on the screen
+
+- **The CEO room button no longer opens the list.** The wall now says what the list said, and on an upright phone with the browser's own bars the sheet leaves too little room for both. While the visitor is in the CEO room the view button's place is taken by the button `office_everyone`, which opens the list. "Back to the office" stays the primary button.
+- **Facing the wall:** the visitor arrives square to it (yaw 0), never at an angle, at the spot from which the first part is whole and as large as possible inside the **clear area**: the canvas less the top row, the bottom row, both sticks when shown and an open sheet, with 4 px to spare. To bring it into the clear area the visitor stands further to one side and looks up or down; the wall is never turned. Search `x 0.8..7.2`, `z 0.9..5.6`, pitch 35 down to 20 up, free floor only. When the clear area is on both sides of or above the sticks, the choice is the one that shows the wall larger.
+- On a wide screen the same rule is used for the whole screen, both parts.
+- When the phone is turned, or the sticks are shown or hidden, a visitor who has not moved since arriving is placed again. When the list is opened there, the same is done if the first part still gets at least 90 px per metre; otherwise the view stays.
+
+Worked out for the first part (not measured in a browser):
+
+| Screen | px per metre | Filter button | Main text (0.12) |
+|---|---|---|---|
+| 390 x 844 upright, sticks | 119 | 52 px | 14 px |
+| 390 x 664 upright, sticks, two top rows | 116 | 51 px | 14 px |
+| 844 x 390 sideways, list open | 127 | 56 px | 15 px |
+| 844 x 340 sideways, sticks | 103 | 45 px | 12 px |
+| 667 x 331 sideways, sticks | 99 | 44 px | 12 px |
+
+#### A phone held sideways (the whole office, not only this room)
+
+- **Nothing that is read is ever under a control.** The sticks count as page buttons: no label, bubble or sign is placed under the top row, the bottom row, a stick or an open sheet. It is moved clear or, for a sign, not shown, as sections 14 and 15 already have it for the two rows. The first part of the wall is kept clear by the arrival rule.
+- On a screen lower than 460 px each stick is 104 px instead of 132, and stays in its corner.
+- **The sticks are hidden while a sheet or a card is open**; they do nothing then and only cover the scene.
+
+#### Taps, drawing and cost
+
+- Each thing drawn keeps its rectangle on the wall. A tap that meets the wall before any figure is matched to them: a person opens the card, a filter button chooses, "and n more" as said above, the counts and the free departments open the list ("Free" with "Not working" chosen). A filter button also takes a tap up to 8 px outside it. A tap on an empty part does nothing. The rules of section 15 on one press, one action hold. From above, a tap on the wall is a tap on the room.
+- The picture is drawn again only when a word on it, the filter, the language or the colour scheme changes; a refresh that changes nothing draws nothing.
+- No new draw call: the screen is the one plane of 16.7, the frame is in the merged mesh, the evening light is in the light-pool mesh. Triangles: 2 more than 16.7. No image file.
+
+#### New strings
+
+| id | English | Hebrew |
+|---|---|---|
+| `wall_filter` (the group's name) | Show | הצגה |
+| `wall_all` | All | כולם |
+| `wall_needs` | Needs me | צריך אותי |
+| `wall_working` | Working | עובדים |
+| `wall_resting` | Not working | לא עובדים |
+| `wall_n_late` | {n} late | {n} באיחור |
+| `wall_n_stuck` / `_one` | {n} stuck | {n} תקועים / אחד תקוע |
+| `wall_n_working` / `_one` | {n} working | {n} עובדים / אחד עובד |
+| `wall_n_meeting` | {n} in a meeting | {n} בישיבה |
+| `wall_n_free` / `_one` | {n} free | {n} פנויים / אחד פנוי |
+| `wall_n_off` / `_one` | {n} off | {n} לא פעילים / אחד לא פעיל |
+| `wall_n_unreadable` / `_one` | {n} unreadable | {n} לא קריאים / אחד לא קריא |
+| `wall_calm` | Nothing is late or stuck | אין איחורים ואין תקועים |
+| `wall_next` | Next deadline {time} | הדדליין הבא {time} |
+| `wall_finish` | Expected finish {time} | סיום צפוי {time} |
+| `wall_finish_unknown` | Finish time not known | זמן הסיום לא ידוע |
+| `field_expected` | expected finish | סיום צפוי |
+| `wall_nobody` | Nobody is working now | אף אחד לא עובד עכשיו |
+| `wall_free` | Free · {n} | פנויים · {n} |
+
+Reused: `state_*`, `task_late`, `task_late_soon`, `label_deadline`, `office_wall_more`, `office_wall_more_one`, `office_everyone`, `office_dept_none`.
+
+#### What the tester checks
+
+- Boards of 4, 36 and 45 people; 0, 1 and 4 late or stuck; 0, 1, 5 and 12 at work; the longest role names; both languages; day and evening.
+- At each size of the table above: on arrival the first part is whole, square to the visitor, and no control is over it (its corners against the controls' rectangles). No text on the wall runs out of its card.
+- The finish line with `expected` ahead, past, missing and not a date, on the wall and in the employee's card.
+- Every filter by tap on the wall and by keyboard in the list; the choice is the same in both and is there after a reload; a late person appearing while "Working" is chosen shows in the counts.
+- A tap on a bubble, on the large card and on a row opens the right card; "and n more" does what is said above.
+- Journeys 6 and 7 of section 15 change: the CEO button brings the wall, and the list opens from its own button. The others pass unchanged.
+- The picture's redraw count stays the same over ten refreshes with the same data; draw calls and triangles against 16.7.
+- Screenshots: `office-ceo-*` upright and sideways, and new `office-ceo-calm-*`, `office-ceo-filter-*`.
+
 ## 17. Changes after the ninth review
 
 - **A stick never stays pushed** (Z1). Both go to rest when the page is hidden, left or loses the focus. A finger that is no longer on the screen is let go at the next touch anywhere, and a new first finger takes over a stick whose last touch never reported its end.

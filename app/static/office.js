@@ -1934,7 +1934,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const { x, z } = landing(place.x + Math.sin(place.face) * 2.5, place.z + Math.cos(place.face) * 2.5, place);
       guest = { id, x, z };
       // closer than that the view looks further down, so that the feet are still in it
-      const feet = Math.atan2(EYE, Math.max(0.5, Math.hypot(x - place.x, z - place.z) - 0.2)), half = camera.fov * Math.PI / 360;
+      const feet = Math.atan2(EYE, Math.max(0.5, Math.hypot(x - place.x, z - place.z) - 0.2)), half = (camera.aspect < 1 ? 75 : 60) * Math.PI / 360;
       jump({ x, y: EYE, z, yaw: Math.atan2(x - place.x, z - place.z), pitch: Math.max(-30 * Math.PI / 180, Math.min(-10 * Math.PI / 180, half * 0.8 - feet)) });
     },
   };
