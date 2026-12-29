@@ -43,6 +43,7 @@ class Settings:
     feature_tasks: bool = True
     feature_auto_refresh: bool = True
     feature_office: bool = True          # the 3D office page, /office
+    feature_new_look: bool = False       # the office in its new look (docs/office-spec.md, section 16)
     feature_lang_switch: bool = True     # the language switch; off: only default_lang
     default_lang: str = strings.DEFAULT_LANG
     notes: tuple[str, ...] = field(default=(), compare=False)  # what was wrong in the environment
@@ -161,6 +162,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         feature_tasks=_flag(env, "FEATURE_TASKS", True, notes),
         feature_auto_refresh=_flag(env, "FEATURE_AUTO_REFRESH", True, notes),
         feature_office=_flag(env, "FEATURE_OFFICE", True, notes),
+        feature_new_look=_flag(env, "FEATURE_NEW_LOOK", False, notes),
         feature_lang_switch=_flag(env, "FEATURE_LANG_SWITCH", True, notes),
         default_lang=lang or strings.DEFAULT_LANG,
         notes=tuple(notes),

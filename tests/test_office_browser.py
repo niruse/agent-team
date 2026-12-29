@@ -50,6 +50,8 @@ def _spoken(request):
     SPOKEN["lang"] = "he"
 
 
+LOOK = {"new": False}       # tests/test_new_look_browser.py runs a part of this file with the new look switched on
+
 both_languages = pytest.mark.parametrize("_spoken", ["en", "he"], indirect=True)
 
 
@@ -59,7 +61,7 @@ def say(key: str) -> str:
 
 class Office(Server):
     def __init__(self, agents=None, tasks=None, **settings):
-        super().__init__(**{"default_lang": SPOKEN["lang"], **settings})
+        super().__init__(**{"default_lang": SPOKEN["lang"], "feature_new_look": LOOK["new"], **settings})
         self.source.agents = people() if agents is None else agents
         self.source.tasks = [task_file(name="T-001 טופס הזמנה", owner="developer", deadline=iso(-600), updated=iso(-60)),
                              task_file(name="T-002 בדיקת הטופס", owner="tester", status="blocked", deadline=iso(3600), updated=iso(-60))] if tasks is None else tasks

@@ -46,7 +46,7 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
   "mode": "live",
   "stale": false,
   "snapshot_at": "2026-12-29T04:59:55+00:00",
-  "features": {"agents": true, "tasks": true, "auto_refresh": true, "office": true},
+  "features": {"agents": true, "tasks": true, "auto_refresh": true, "office": true, "new_look": false},
   "refresh_seconds": 10,
   "agents": [{"id": "developer", "role": "...", "dept": "...", "state": "working", "task": "T-002",
               "doing": "...", "updated": "2026-12-29T06:40:00+02:00", "rank": "worker", "tokens": 200507,
@@ -203,6 +203,7 @@ the office does.
 | `FEATURE_TASKS` | `on` | Feature flag. `off`: the tasks section is not rendered and that part of the source is not read. |
 | `FEATURE_AUTO_REFRESH` | `on` | Feature flag. `off`: the page does not poll; it shows a "refresh now" button. |
 | `FEATURE_OFFICE` | `on` | Feature flag. `off`: `/office` answers 404 and the list page has no link to it. The office also needs `FEATURE_AGENTS`. |
+| `FEATURE_NEW_LOOK` | `off` | Feature flag. `on`: the 3D office in its new look (wood floor, warm light, an evening scheme; `docs/office-spec.md` section 16, being built in steps). `off`: today's look, and nothing of the new one is loaded. A page that is open reloads by itself when the flag changes. |
 | `FEATURE_LANG_SWITCH` | `on` | Feature flag. `off`: every page is in `DEFAULT_LANG`, there is no switch, `/lang` answers 404, and the cookie and `?lang=` are ignored. |
 | `DEFAULT_LANG` | `en` | The language before a visitor chooses one: `en` or `he`. |
 | `PYTHON_VERSION` | set in `render.yaml` | Read by Render only, to pick the Python version. The app does not read it. |
@@ -290,7 +291,7 @@ The free plan sleeps after a while without visits; the first load after that is 
 - **A bad release:** in the host's dashboard, pick the last good deploy and press **Rollback**
   (Render: the service > Events > Rollback). No data to migrate: the service keeps nothing on disk.
 - **One part misbehaves:** set its flag to `off` (`FEATURE_AGENTS`, `FEATURE_TASKS`,
-  `FEATURE_AUTO_REFRESH`, `FEATURE_OFFICE`, `FEATURE_LANG_SWITCH`) and save. The rest keeps working.
+  `FEATURE_AUTO_REFRESH`, `FEATURE_OFFICE`, `FEATURE_NEW_LOOK`, `FEATURE_LANG_SWITCH`) and save. The rest keeps working.
 - **The source misbehaves:** set `BOARD_SOURCE=demo`; the page shows sample data and says so.
 - **In git:** `git revert <commit>` undoes one change with a new commit.
 
@@ -373,6 +374,7 @@ app/language.py   which language a request is answered in, and the cookie that r
 app/main.py       the routes
 app/templates/board.html   app/static/board.css   app/static/board.js     the list page
 app/templates/office.html  app/static/office.css  app/static/office.js    the 3D office
+app/static/office-look.js  what the office's new look is made of (only with FEATURE_NEW_LOOK)
 app/templates/lang.html    app/templates/error.html                       the language switch, the error page
 app/static/vendor/         three.js 0.170.0 (one file) and its licence
 tests/            pytest tests (tests/browser/run.js and office.js drive Chromium)

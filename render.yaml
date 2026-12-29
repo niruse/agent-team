@@ -26,6 +26,9 @@ services:
         value: "on"
       - key: FEATURE_OFFICE
         value: "on"
+      # The office in its new look; "off" is today's look.
+      - key: FEATURE_NEW_LOOK
+        value: "off"
       - key: FEATURE_LANG_SWITCH
         value: "on"
       # The language before a visitor chooses one: en or he.
@@ -73,6 +76,9 @@ services:
         value: "on"
       - key: FEATURE_OFFICE
         value: "on"
+      # The office in its new look; "off" is today's look.
+      - key: FEATURE_NEW_LOOK
+        value: "off"
       - key: FEATURE_LANG_SWITCH
         value: "on"
       # The language before a visitor chooses one: en or he.

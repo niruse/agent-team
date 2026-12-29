@@ -11,6 +11,30 @@
 @media (prefers-color-scheme: dark) {
   :root { --jacket: #56657F; --scene-floor: #252C28; --scene-wall: #56635B; --scene-desk: #8C9A91; --scene-chair: #B9C2BB; }
 }
+/* The new look (docs/office-spec.md, section 16), only with FEATURE_NEW_LOOK on: a warm model office in
+   daylight, and the same room in the evening. In the light scheme what stands on the floor is darker
+   than the floor, in the dark one lighter. */
+body.look-new {
+  --o-floor: #E9C894; --o-plank: #C9A066; --o-wall: #FBF7EE; --o-wall-top: #6B5744;
+  --o-desk: #F6E7C8; --o-leg: #33383D; --o-wood: #8A5A2C; --o-screen: #BFE3F5; --o-screen-off: #3A4046;
+  --o-shadow: #3A2A1447;       /* 28% */
+  --o-sky: #FFF6E6; --o-ground: #E9C894; --o-sun: #FFE9C4;       /* the light */
+  --o-sign: #5A4737; --o-sign-text: #FFFDF8; --jacket: #2F3A4A;
+  --dept-0: #2F6CA3; --dept-1: #A8560F; --dept-2: #2F7D50; --dept-3: #7A55B0; --dept-4: #1B747B;
+  --dept-5: #A8456E; --dept-6: #5F6E1F; --dept-7: #4A5568; --dept-8: #3F4FA0;
+}
+@media (prefers-color-scheme: dark) {
+  body.look-new {
+    --o-floor: #4E3722; --o-plank: #3A2816; --o-wall: #CFC4B0; --o-wall-top: #2A221B;
+    --o-desk: #D9BD90; --o-leg: #15181B; --o-wood: #A87A48; --o-screen: #CFEAFF; --o-screen-off: #2A2F34;
+    --o-shadow: #00000066;       /* 40% */
+    --o-sky: #FFE2B8; --o-ground: #4E3722; --o-sun: #FFC98A;
+    --o-sign: #F4EEE2; --o-sign-text: #1F2421; --jacket: #8D9AB3;
+    --dept-0: #6FA8DC; --dept-1: #F0A050; --dept-2: #6FC48F; --dept-3: #B49AE0; --dept-4: #55C2C2;
+    --dept-5: #E083A8; --dept-6: #A9BB52; --dept-7: #B3BDCC; --dept-8: #8FA0E8;
+  }
+}
+body.look-new #skeleton { background: var(--o-floor); color: var(--text); }
 body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behavior: none; }
 /* The scene and what lies on it are for pressing and dragging, not for selecting: a held finger
    must not start a text selection, the system's menu or a magnifier (an iPhone does all three).

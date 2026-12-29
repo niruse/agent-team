@@ -437,7 +437,7 @@ Each is walked end to end by touch at 390x844 by one test (`test_journey_*` in `
 
 ## 16. Look
 
-**Planned, not built.** This section is a design for a later task; the office today looks and behaves as the other sections say.
+**Being built, behind the flag `FEATURE_NEW_LOOK`** (T-029). Step 1 of 16.9 is built; steps 2 and 3 are planned, not built. With the flag off the office looks as the other sections say. How the open points were read is in 16.13.
 
 A redesign of how the office looks. Nothing here changes the data, the controls or the user journeys of section 15. It adds three strings (16.12), a VP room and a larger break corner (16.12), and one rule for name tags in a crowded room (16.6). Where this section differs from sections 0, 2, 3, 4 and 9 on colour, shape, light, shadow and the floor plan, this section holds. It is built in three steps (16.9), each shippable on its own.
 
@@ -728,6 +728,18 @@ z=24 +--------------[entrance]--------+------+
 - the VP sits there when `working`, walks to the hall for `meeting` and to the break corner for `idle`, and opens the usual card;
 - with 30 idle people nobody shares a place, the passage is free, the sign says 30, and every late or blocked person has a tag;
 - with 45 people, 5 or more of them idle: 40 figures, the sign counts all the idle ones, and the panel lists all 45.
+
+### 16.13 How it was built
+
+- **The flag** `FEATURE_NEW_LOOK` chooses between today's look and this one; it is off until all three steps are done. 16.9 says "behind the existing `FEATURE_OFFICE` flag"; the operator wants every setting to be one he can switch at any time, so the look has a flag of its own.
+- **Where the code is:** `app/static/office-look.js` makes the colours, materials, light, pictures and figure parts. Places, routes, solids, labels and controls stay in `office.js`, one copy for both looks.
+
+Step 1:
+- **"Within 8% per channel"** (16.9) is read as 8% of the full range, 20 of 255, because the warm light of 16.4 by itself lowers blue by more than 8% of its value.
+- **Pale walls in the evening.** With the sky and ground colours of 16.4 an upright face gets less than half of the light a floor gets, and `--o-wall` came out far below the limit of 16.9. The light is as specified; in the evening the walls are painted lighter by what the light takes from them, less a fifth.
+- **Chairs** are `--o-leg` until step 2 gives them their department's colour, and a monitor is one box in the colour of its screen until step 2 gives it a body.
+- **The view from above** on a wide screen has the one angle of 16.8, 20 degrees off the axis; on an upright phone it stays straight. Between the two views the lens opens during the last metres of the way down.
+- **A late or blocked tag** keeps its thin outline: its own colour already separates it from the floor.
 
 ## 17. Changes after the ninth review
 

@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="/static/office.css">
 <script type="module" src="/static/office.js"></script>
 </head>
-<body class="office" data-strings="{{ strings_json }}" data-board="{{ board_json }}">
+<body class="office{% if features.new_look %} look-new{% endif %}" data-strings="{{ strings_json }}" data-board="{{ board_json }}">
 <h1 class="sr-only">{{ s.office_title }}</h1>
 <div id="stage">
 <div id="skeleton"><p>{{ s.office_loading }}</p></div>

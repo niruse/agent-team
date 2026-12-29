@@ -506,7 +506,7 @@ function load() {
         let data;
         try { data = JSON.parse(text); } catch (error) { faultSeen = true; scriptFault("the server's answer was not JSON", error); return; }
         if (!data || !data.features || !Array.isArray(data.agents) || !Array.isArray(data.tasks)) { faultSeen = true; scriptFault("the server's answer was not a board", data); return; }
-        if (["agents", "tasks", "auto_refresh", "office"].some((name) => Boolean(data.features[name]) !== Boolean(features[name]))) { window.location.reload(); return; }
+        if (["agents", "tasks", "auto_refresh", "office", "new_look"].some((name) => Boolean(data.features[name]) !== Boolean(features[name]))) { window.location.reload(); return; }
         board = data; receivedAt = performance.now(); slowed = false; goodAnswer = true;
         interval = baseInterval = Math.max(5, Number(data.refresh_seconds) || baseInterval / 1000) * 1000;
         setBanner("offline", false);
@@ -766,7 +766,7 @@ function no3d(why, error) {
   world = null;
 }
 
-function buildWorld(THREE) {
+function buildWorld(THREE, newLook) {       // `newLook`: the module office-look.js when the new look is switched on, otherwise null
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: window.devicePixelRatio < 2, powerPreference: "low-power" });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -785,12 +785,12 @@ function buildWorld(THREE) {
 
   // Colours come from the page's own tokens, as sRGB, so the canvas matches the page.
   function readColors() {
-    const style = getComputedStyle(document.documentElement);
+    const style = getComputedStyle(body);
     ["bg", "surface", "text", "muted", "hair", "line", "accent", "late", "block", "block-bg", "jacket", "emblem",
       "scene-floor", "scene-wall", "scene-desk", "scene-chair",
-      "dept-0", "dept-1", "dept-2", "dept-3", "dept-4", "dept-5", "dept-6", "dept-7", "dept-8"].forEach((name) => {
+      "dept-0", "dept-1", "dept-2", "dept-3", "dept-4", "dept-5", "dept-6", "dept-7", "dept-8"].concat(newLook ? newLook.COLORS : []).forEach((name) => {
       const css = style.getPropertyValue("--" + name).trim() || "#888888";
-      colors[name] = { css, three: new THREE.Color().setStyle(css) };
+      colors[name] = { css, three: new THREE.Color().setStyle(css.slice(0, 7)) };       // (a token with an opacity: its colour alone)
     });
   }
 
@@ -828,6 +828,9 @@ function buildWorld(THREE) {
     texture.minFilter = THREE.LinearFilter; texture.magFilter = THREE.LinearFilter;
     return { picture, texture, ctx: picture.getContext("2d") };
   }
+  const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
+  const ROOM_WIDTH = 30, ROOM_DEPTH = 24;
+  let look3d = null, crowdOfParts = null;       // the new look, and its figures by part
   function drawLine(ctx, text, edge, y) {       // `edge`: where a line of the page starts, its right edge in Hebrew, its left in English
     ctx.direction = directionOf(text);
     ctx.textAlign = RTL ? "right" : "left";
@@ -838,9 +841,10 @@ function buildWorld(THREE) {
   function sign(name, x, z, room) {
     const people = room ? plan.rooms[room] : 0, text = people ? fill(fill(t("office_room_count"), "room", name), "n", people) : name;
     const { texture, ctx } = canvasTexture(512, 128);
-    ctx.beginPath(); ctx.roundRect(5, 5, 502, 118, 14);       // a border wide enough to stay whole when the sign is 18 px high
-    ctx.fillStyle = colors.surface.css; ctx.fill(); ctx.lineWidth = 9; ctx.strokeStyle = colors.line.css; ctx.stroke();
-    ctx.fillStyle = colors.text.css; ctx.font = "600 60px " + TEXT_FONT(); ctx.textBaseline = "middle"; ctx.textAlign = "center";
+    ctx.beginPath(); ctx.roundRect(5, 5, 502, 118, look3d ? look3d.signs.corner : 14);       // a border wide enough to stay whole when the sign is 18 px high
+    ctx.fillStyle = (look3d ? colors[look3d.signs.back] : colors.surface).css; ctx.fill();
+    if (!look3d) { ctx.lineWidth = 9; ctx.strokeStyle = colors.line.css; ctx.stroke(); }
+    ctx.fillStyle = (look3d ? colors[look3d.signs.ink] : colors.text).css; ctx.font = "600 60px " + TEXT_FONT(); ctx.textBaseline = "middle"; ctx.textAlign = "center";
     ctx.direction = directionOf(text);
     ctx.fillText(text, 256, 68, 480);
     const mesh = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
@@ -856,6 +860,7 @@ function buildWorld(THREE) {
   function buildStatics() {
     if (statics) { statics.forEach(disposeMesh); }
     scene.background = colors.bg.three;
+    if (look3d) { statics = look3d.ground(); drawnStatic = []; statics.forEach((item) => scene.add(item)); return; }
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(30, 24).rotateX(-Math.PI / 2).translate(15, 0, 12),
       new THREE.MeshBasicMaterial({ color: colors["scene-floor"].three }));
     const wallTone = colors["scene-wall"].three, deskTone = colors["scene-desk"].three;
@@ -874,13 +879,7 @@ function buildWorld(THREE) {
   }
 
   // Desks, monitors, chairs and dividers: one instanced mesh (one draw call) each, rebuilt when the desks change.
-  let furnitureKey = "";
-  function buildFurniture() {
-    const key = JSON.stringify([plan.desks.map((d) => [d.id, d.x, d.seat, d.lit]), plan.zones, plan.rooms]);
-    if (key === furnitureKey) { return; }
-    furnitureKey = key;
-    if (furniture) { furniture.forEach(disposeMesh); }
-    labels.forEach(disposeMesh); labels = [];
+  function furnitureMeshes() {       // today's look
     const n = Math.max(1, plan.desks.length), dummy = new THREE.Object3D();
     const lambert = () => new THREE.MeshLambertMaterial({ flatShading: true });
     const make = (geometry, count) => { const mesh = new THREE.InstancedMesh(geometry, lambert(), count); mesh.count = 0; return mesh; };
@@ -898,6 +897,23 @@ function buildWorld(THREE) {
       put(seats, i, desk.x, 0.44, desk.seat, colors["scene-chair"].three);
       put(backs, i, desk.x, 0.665, desk.seat + away * 0.2, colors["scene-chair"].three);
     });
+    plan.zones.forEach((zone, i) => {
+      const X = zone.cell[0] * 10, Z = 8 + zone.cell[1] * 5;
+      put(dividers, i * 2, X + 1, 0.45, Z + 2.5, colors["scene-wall"].three); put(dividers, i * 2 + 1, X + 9, 0.45, Z + 2.5, colors["scene-wall"].three);
+    });
+    const meshes = [tops, legs, monitors, seats, backs, dividers];
+    meshes.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) { mesh.instanceColor.needsUpdate = true; } });
+    return meshes;
+  }
+  let furnitureKey = "";
+  function buildFurniture() {
+    const key = JSON.stringify([plan.desks.map((d) => [d.id, d.x, d.seat, d.lit]), plan.zones, plan.rooms]);
+    if (key === furnitureKey) { return; }
+    furnitureKey = key;
+    if (furniture) { furniture.forEach(disposeMesh); }
+    labels.forEach(disposeMesh); labels = [];
+    if (look3d) { furniture = look3d.furniture(plan, WALLS); } else { furniture = furnitureMeshes(); }
+    furniture.forEach((mesh) => scene.add(mesh));
     // What stops the visitor is exactly what is drawn: each desk, each chair, each divider. (It used
     // to be one box over a department's whole block, 8 m by 2.6 m, however few desks stood in it:
     // open floor that could not be walked on. The operator's phone, 2026-12-29: "cannot pass here".)
@@ -907,16 +923,13 @@ function buildWorld(THREE) {
       solids.push([desk.x - 0.7, desk.x + 0.7, desk.desk - 0.35, desk.desk + 0.35]);
       solids.push([desk.x - 0.225, desk.x + 0.225, Math.min(desk.seat - away * 0.225, back), Math.max(desk.seat - away * 0.225, back)]);
     });
-    plan.zones.forEach((zone, i) => {
+    plan.zones.forEach((zone) => {
       const X = zone.cell[0] * 10, Z = 8 + zone.cell[1] * 5;
-      put(dividers, i * 2, X + 1, 0.45, Z + 2.5, colors["scene-wall"].three); put(dividers, i * 2 + 1, X + 9, 0.45, Z + 2.5, colors["scene-wall"].three);
       solids.push([X + 0.95, X + 1.05, Z + 1.2, Z + 3.8], [X + 8.95, X + 9.05, Z + 1.2, Z + 3.8]);
       sign(zone.name, X + 5, Z + 2.5);
     });
     sign(t("office_ceo_go"), DOORS.ceo, 6);
     Object.keys(SPOTS).forEach((room) => sign(t("office_room_" + room), DOORS[room], 6, room));
-    furniture = [tops, legs, monitors, seats, backs, dividers];
-    furniture.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) { mesh.instanceColor.needsUpdate = true; } scene.add(mesh); });
   }
 
   // The CEO room's screen wall: one picture, redrawn only when what it shows changes.
@@ -961,7 +974,7 @@ function buildWorld(THREE) {
   // ---- figures (spec section 4) ----
   // Clothes: a department is a top colour plus an emblem shape on the chest (never colour alone);
   // a manager wears a dark open jacket with lapels over the department-coloured shirt.
-  const EMBLEMS = [
+  const emblems = () => [
     () => [new THREE.CircleGeometry(0.045, 12)],                                         // disc
     () => [new THREE.PlaneGeometry(0.08, 0.08)],                                         // square
     () => [new THREE.CircleGeometry(0.055, 3)],                                          // triangle
@@ -1005,7 +1018,7 @@ function buildWorld(THREE) {
       [new THREE.BoxGeometry(0.03, 0.03, 0.03).translate(0.05, 1.54, 0.135), dark],
       [new THREE.BoxGeometry(0.03, 0.03, 0.03).translate(-0.05, 1.54, 0.135), dark],
       ...hairs.map((piece) => [piece, dark]),
-      ...EMBLEMS[look.dept]().map((piece) => [piece.translate(0, 1.17, 0.1605), colors.emblem.three]),
+      ...emblems()[look.dept]().map((piece) => [piece.translate(0, 1.17, 0.1605), colors.emblem.three]),
     ];
     if (look.manager) {
       const gap = 70 * Math.PI / 180;       // the jacket is open at the front, so the shirt and its emblem show
@@ -1029,7 +1042,8 @@ function buildWorld(THREE) {
   }
 
   function makeFigure(p, place, at) {
-    const group = new THREE.Group(), part = (geometry) => new THREE.Mesh(geometry, figureMaterial);
+    // in the new look the parts are only places to draw at: look3d.people draws them, all figures together
+    const group = new THREE.Group(), part = (geometry) => (look3d ? new THREE.Object3D() : new THREE.Mesh(geometry, figureMaterial));
     const upper = new THREE.Group(), look = plan.look[p.id] || { dept: 0, manager: false };
     const bodyMesh = part(bodyGeometry(p.spot % 4, look));
     const armL = part(armGeometry(look)), armR = part(armGeometry(look)), legL = part(geometries.leg), legR = part(geometries.leg), sitting = part(geometries.sitting);
@@ -1050,7 +1064,9 @@ function buildWorld(THREE) {
   function dress(figure, p) {       // the rank or department changed: new clothes, same figure
     const look = plan.look[p.id] || { dept: 0, manager: false }, key = JSON.stringify([p.spot % 4, look]);
     if (figure.look === key) { return; }
-    figure.look = key; figure.bodyMesh.geometry = bodyGeometry(p.spot % 4, look); figure.whole.geometry = bodyGeometry(p.spot % 4, look, true);
+    figure.look = key;
+    if (look3d) { return; }
+    figure.bodyMesh.geometry = bodyGeometry(p.spot % 4, look); figure.whole.geometry = bodyGeometry(p.spot % 4, look, true);
     figure.armL.geometry = figure.armR.geometry = armGeometry(look);
   }
   function removeFigure(figure) {
@@ -1067,7 +1083,7 @@ function buildWorld(THREE) {
     const forward = -s * Math.PI / 3;
     figure.armL.rotation.x = forward + swing * 25 * Math.PI / 180; figure.armR.rotation.x = forward - swing * 25 * Math.PI / 180;
     figure.legL.rotation.x = -swing * 30 * Math.PI / 180; figure.legR.rotation.x = swing * 30 * Math.PI / 180;
-    const still = figure.phase === "still" && s === 0;
+    const still = !look3d && figure.phase === "still" && s === 0;
     figure.whole.visible = still; figure.upper.visible = !still;
     figure.legL.visible = figure.legR.visible = !still && s < 0.5; figure.sitting.visible = s >= 0.5;   // swapped at the midpoint
   }
@@ -1181,7 +1197,7 @@ function buildWorld(THREE) {
     }
     if (figure.text === key) { return; }
     figure.text = key;
-    const ctx = figure.bubble.ctx, font = TEXT_FONT(), line = highlighted ? 8 : 2, top = text.strip ? 44 : 0;
+    const ctx = figure.bubble.ctx, font = TEXT_FONT(), line = highlighted ? 8 : (look3d ? 5 : 2), top = text.strip ? 44 : 0;
     // The bubble is as large as its text (the operator's phone, 2026-12-29: a wide, half-empty box):
     // measured first, drawn against the edge where a line starts, and only that part is shown.
     ctx.font = "28px " + font;
@@ -1204,7 +1220,7 @@ function buildWorld(THREE) {
       drawLine(ctx, text.strip, start, 24);
     }
     ctx.restore();
-    ctx.lineWidth = line; ctx.strokeStyle = highlighted ? colors.accent.css : colors.line.css; ctx.stroke();
+    ctx.lineWidth = line; ctx.strokeStyle = highlighted ? colors.accent.css : (look3d ? colors.text : colors.line).css; ctx.stroke();
     ctx.fillStyle = colors.text.css; ctx.textBaseline = "middle";
     ctx.font = "600 36px " + font; drawLine(ctx, text.name, start, top + (text.strip ? 30 : 38));
     ctx.font = "28px " + font;
@@ -1232,7 +1248,7 @@ function buildWorld(THREE) {
     ctx.clearRect(0, 0, 384, 72);
     ctx.beginPath(); ctx.roundRect((384 - width) / 2 + 2, 6, width - 4, 60, 12);
     ctx.fillStyle = late ? colors.late.css : (blocked ? colors["block-bg"].css : colors.surface.css); ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = colors.line.css; ctx.stroke();
+    ctx.lineWidth = look3d ? 6 : 2; ctx.strokeStyle = (look3d && !late && !blocked ? colors.text : colors.line).css; ctx.stroke();
     ctx.fillStyle = late ? colors.surface.css : (blocked ? colors.block.css : colors.text.css);
     ctx.font = font; ctx.textBaseline = "middle"; ctx.textAlign = "center"; ctx.direction = late || blocked ? (RTL ? "rtl" : "ltr") : directionOf(p.name);
     ctx.fillText(text, 192, 38, 360);
@@ -1404,6 +1420,13 @@ function buildWorld(THREE) {
   function updateCamera() {
     camera.position.set(visitor.x, visitor.y, visitor.z);
     camera.rotation.set(visitor.pitch, visitor.yaw, 0);
+    if (look3d) { setLens(); }
+  }
+  // The new look sees the plan from above through a longer lens; on the way down it opens to the one at eye level.
+  function setLens() {
+    const upright = camera.aspect < 1, ground = upright ? 75 : 60, part = Math.min(1, Math.max(0, (visitor.y - EYE) / 6)), fov = ground + (look3d.above(upright).fov - ground) * part;
+    if (Math.abs(fov - camera.fov) < 1e-6) { return; }
+    camera.fov = fov; camera.updateProjectionMatrix(); viewWidth = 2 * Math.tan(fov * Math.PI / 360) * camera.aspect;
   }
   function toScreen(x, y, z) {
     const v = new THREE.Vector3(x, y, z).project(camera), box = canvas.getBoundingClientRect();
@@ -1642,6 +1665,7 @@ function buildWorld(THREE) {
     renderer.setPixelRatio(pixelRatio); renderer.setSize(width, height, false);
     camera.aspect = width / height; camera.fov = height > width ? 75 : 60; camera.updateProjectionMatrix();
     viewWidth = 2 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect;       // how wide the view is, per metre of distance
+    if (look3d) { setLens(); }
   }
   function step(dt) {
     let moving = false;
@@ -1684,6 +1708,7 @@ function buildWorld(THREE) {
       const started = performance.now();
       const moving = step(dt);
       updateCamera(); placeBubbles();
+      if (crowdOfParts) { crowdOfParts.write(figures); }
       if (wall) { wall.mesh.visible = !above() && Math.hypot(visitor.x - 4, visitor.z) < 7; }       // from further away its tiles are unreadable specks
       setText(ceoButton, inCeoRoom() ? t("office_ceo_back") : t("office_ceo_go"));
       setText(viewButton, above() ? t("office_view_walk") : t("office_view_over"));
@@ -1722,9 +1747,10 @@ function buildWorld(THREE) {
     const corners = [];
     [x0, x1].forEach((x) => [z0, z1].forEach((z) => [0, 2.6].forEach((y) => corners.push(new THREE.Vector3(x, y, z)))));
     const centre = new THREE.Vector3((x0 + x1) / 2, 0.8, (z0 + z1) / 2);
-    const upright = camera.aspect < 1, pitch = (upright ? -64 : -52) * Math.PI / 180;       // steeper on an upright screen, to fill its height
-    const yaws = upright ? [Math.PI / 2, 0] : [0, Math.PI / 2];       // PI/2: from the east side, looking west
+    const upright = camera.aspect < 1, lens = look3d ? look3d.above(upright) : null, pitch = lens ? lens.pitch : (upright ? -64 : -52) * Math.PI / 180;       // steeper on an upright screen, to fill its height
+    const yaws = lens ? lens.yaws : (upright ? [Math.PI / 2, 0] : [0, Math.PI / 2]);       // PI/2: from the east side, looking west
     const probe = camera.clone();
+    if (lens) { probe.fov = lens.fov; probe.updateProjectionMatrix(); }
     let best = null;
     yaws.forEach((yaw) => {
       const forward = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
@@ -1777,9 +1803,19 @@ function buildWorld(THREE) {
   let startedAbove = false;
   let firstSync = true;
   function settle() { figures.forEach((figure) => { if (figure.phase !== "still" || figure.leaving) { snap(figure); } }); invalidate(); }
-  function recolor() { readColors(); buildStatics(); furnitureKey = ""; wallKey = ""; buildGeometries(); [...figures.values()].forEach(removeFigure); firstSync = true; sync(); }
+  function buildPeople() {
+    if (crowdOfParts) { crowdOfParts.meshes.forEach(disposeMesh); }
+    crowdOfParts = look3d ? look3d.people(MAX_FIGURES * 2) : null;       // twice the cap: those walking out are still there while others walk in
+    if (crowdOfParts) { crowdOfParts.meshes.forEach((mesh) => scene.add(mesh)); }
+  }
+  function recolor() { readColors(); buildStatics(); furnitureKey = ""; wallKey = ""; buildGeometries(); buildPeople(); [...figures.values()].forEach(removeFigure); firstSync = true; sync(); }
 
-  readColors(); buildStatics(); buildGeometries(); resize(); updateCamera();
+  readColors();
+  if (newLook) {
+    look3d = newLook.makeLook(THREE, colors, { box, canvasTexture, EMBLEMS: emblems(), dark: () => darkScheme.matches, width: ROOM_WIDTH, depth: ROOM_DEPTH });
+    camera.far = 200;
+  }
+  buildStatics(); buildGeometries(); buildPeople(); resize(); updateCamera();
   window.addEventListener("resize", () => { resize(); invalidate(); });
   window.addEventListener("pageshow", () => { resize(); invalidate(); });
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { try { recolor(); } catch (error) { scriptFault("the colours could not be changed", error); } });
@@ -1877,7 +1913,8 @@ function buildWorld(THREE) {
       const tile = spot(7 - 6 / 14, 2.4 - 0.9 / 6), west = spot(1, 1.5), east = spot(7, 1.5), height = Math.abs(spot(7, 2.4).y - spot(7, 2.4 - 1.8 / 6).y);
       return { people: wall ? wall.people : 0, besides: wall ? wall.besides : 0, tile, west, east, tileHeight: height, edges, shown: Boolean(wall && wall.mesh.visible) };
     },
-    floorTone: () => [colors["scene-floor"].css, colors["scene-wall"].css, colors["scene-desk"].css],
+    floorTone: () => (look3d ? ["o-floor", "o-wall-top", "o-desk"] : ["scene-floor", "scene-wall", "scene-desk"]).map((name) => colors[name].css),
+    look: () => (look3d ? "new" : "today"),
     visitor: () => ({ ...visitor, inCeoRoom: inCeoRoom(), above: above() }),
     way: (x, z) => findWay(visitor, { x, z }),
     // For the tests: what is drawn, read back from the meshes themselves, against what stops the
@@ -1886,6 +1923,7 @@ function buildWorld(THREE) {
     walkCheck: (step) => {
       const drawn = drawnStatic.slice(), at = new THREE.Vector3(), matrix = new THREE.Matrix4();
       (furniture || []).forEach((mesh) => {
+        if (mesh.rects) { drawn.push(...mesh.rects); return; }       // the new look: one mesh, which knows what it holds
         mesh.geometry.computeBoundingBox(); const b = mesh.geometry.boundingBox;
         for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, matrix); at.setFromMatrixPosition(matrix); drawn.push([at.x + b.min.x, at.x + b.max.x, at.z + b.min.z, at.z + b.max.z]); }
       });
@@ -1912,6 +1950,21 @@ function buildWorld(THREE) {
     screen: (id) => { const f = figures.get(id); updateCamera(); camera.updateMatrixWorld(); return f ? toScreen(f.x, f.sit >= 0.5 ? 0.9 : 1.0, f.z) : null; },
     floor: (x, z) => { updateCamera(); camera.updateMatrixWorld(); return toScreen(x, 0, z); },
     focused: () => focusId,
+    // The colour on the screen at places in the room, without the labels over them: the commonest of the 9 x 9 pixels there.
+    tonesAt(places) {
+      const sprites = labels.concat(...[...figures.values()].map((f) => [f.bubble && f.bubble.sprite, f.tag && f.tag.sprite].filter(Boolean)));
+      updateCamera(); camera.updateMatrixWorld(); sprites.forEach((sprite) => { sprite.visible = false; });
+      renderer.render(scene, camera);
+      const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, data = new Uint8Array(4 * 81);
+      const found = places.map(([x, y, z]) => {
+        const at = new THREE.Vector3(x, y, z).project(camera), seen = {};
+        gl.readPixels(Math.round((at.x + 1) / 2 * w) - 4, Math.round((at.y + 1) / 2 * h) - 4, 9, 9, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        for (let i = 0; i < data.length; i += 4) { const key = [data[i], data[i + 1], data[i + 2]].join(); seen[key] = (seen[key] || 0) + 1; }
+        return Object.entries(seen).sort((a, b) => b[1] - a[1])[0][0].split(",").map(Number);
+      });
+      invalidate();
+      return found;
+    },
     pixels() {       // draws one frame and reads it back: how many different colours are on the canvas
       updateCamera(); renderer.render(scene, camera);
       const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, data = new Uint8Array(w * h * 4), seen = new Set();
@@ -1922,7 +1975,7 @@ function buildWorld(THREE) {
     },
     frameTime(frames) {       // average time of that many full frames, drawn back to back
       const started = performance.now();
-      for (let i = 0; i < frames; i++) { step(0.016); updateCamera(); placeBubbles(); renderer.render(scene, camera); }
+      for (let i = 0; i < frames; i++) { step(0.016); updateCamera(); placeBubbles(); if (crowdOfParts) { crowdOfParts.write(figures); } renderer.render(scene, camera); }
       renderer.getContext().finish();
       return (performance.now() - started) / frames;
     },
@@ -1940,7 +1993,11 @@ async function start() {
   try {
     const probe = document.createElement("canvas");
     if (!(window.WebGLRenderingContext && (probe.getContext("webgl2") || probe.getContext("webgl")))) { no3d("WebGL is not available"); followAddress(); return; }
-    world = buildWorld(THREE);
+    let newLook = null;
+    if (features.new_look) {       // its own file, so without the flag nothing of it is even loaded
+      try { newLook = await import("./office-look.js"); } catch (error) { scriptFault("the new look did not load", error); body.classList.remove("look-new"); }
+    }
+    world = buildWorld(THREE, newLook);
   } catch (error) {
     if (/webgl|context/i.test(String(error && error.message))) { no3d("the 3D context could not be created", error); } else { scriptFault("the scene could not be built", error); no3d("the scene could not be built"); }
     followAddress(); return;

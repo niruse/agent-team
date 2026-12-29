@@ -62,6 +62,7 @@ def test_defaults_in_the_readme_are_the_real_defaults():
     assert rows["RATE_LIMIT_PER_MINUTE"].strip() == f"`{config.RATE_DEFAULT}`"
     for flag in ("FEATURE_AGENTS", "FEATURE_TASKS", "FEATURE_AUTO_REFRESH", "FEATURE_OFFICE", "FEATURE_LANG_SWITCH"):
         assert rows[flag].strip() == "`on`" and getattr(config.Settings(), flag.lower()) is True
+    assert rows["FEATURE_NEW_LOOK"].strip() == "`off`" and config.Settings().feature_new_look is False
     assert rows["DEFAULT_LANG"].strip() == f"`{config.Settings().default_lang}`" == "`en`"
     assert f"Minimum {config.CACHE_MIN}, maximum {config.CACHE_MAX}" in README
     assert f"({config.RATE_MIN} to {config.RATE_MAX})" in README and f"Static files: {security.STATIC_PER_MINUTE}" in README
