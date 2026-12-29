@@ -71,6 +71,7 @@ def test_the_materials_come_out_as_the_spec_says_by_day(viewport):
     for patch in (floor, other):
         assert all(abs(seen - token) <= 20 for seen, token in zip(patch, rgb("#E9C894"))), patch      # 8% of 255
     assert ratio(cap, face) >= 4, (cap, face)
+    assert max(face) - min(face) <= 24 and min(face) >= 200, face                         # off-white, not beige: the warm light is balanced
     assert result["snaps"]["start"]["pixels"]["top"] == office_tests.BG                    # the sky is still the page's --bg
 
 

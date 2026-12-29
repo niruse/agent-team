@@ -28,23 +28,31 @@ export function makeLook(THREE, colors, tools) {
   }
 
   // ---- light (16.4) ----
-  // Sky light to direct light 2 : 1 by day and 3 : 1 in the evening. The strengths are set so that the
-  // floor comes out at the colour of its token (the library divides a surface's light by pi).
-  const skyLight = () => (dark() ? 2.75 : 2.4);
-  function lights() {
-    const sky = skyLight(), sun = new THREE.DirectionalLight(colors["o-sun"].three, sky / (dark() ? 3 : 2));
-    const height = 50 * Math.PI / 180, flat = Math.cos(height) * Math.SQRT1_2;
-    if (dark()) { sun.position.set(0, 1, 0); } else { sun.position.set(-flat, Math.sin(height), flat); }       // from the south-west
-    return [new THREE.HemisphereLight(colors["o-sky"].three, colors["o-ground"].three, sky), sun];
+  // Sky light to direct light 2 : 1 by day and 3 : 1 in the evening. The light is warm, but a warm light alone
+  // turns every colour orange. So it is balanced: what looks up (the floor, the desks) comes out at exactly the
+  // colour of its token, and the warmth is seen on the sides, where the light of the floor comes back up.
+  const HEIGHT = 50 * Math.PI / 180, RGB = ["r", "g", "b"];
+  function balance() {
+    const ratio = dark() ? 3 : 2, high = dark() ? 1 : Math.sin(HEIGHT);       // how much of the sun an upward face gets
+    const sky = colors["o-sky"].three, earth = colors["o-ground"].three, sun = colors["o-sun"].three;
+    const light = { sky: {}, earth: {}, sun: {} };
+    RGB.forEach((c) => {
+      const gain = 1 / (sky[c] + sun[c] * high / ratio);       // (1: the full colour; the library's own unit is pi)
+      light.sky[c] = sky[c] * gain; light.earth[c] = earth[c] * gain; light.sun[c] = sun[c] * gain / ratio;
+    });
+    return light;
   }
-  // A wall's upright faces get only half of the sky's light, and in the evening nothing else. That would make
-  // them as brown and dark as the furniture, so in the evening they are painted lighter by just what the light
-  // takes, less a fifth: the pale walls of the spec come out.
+  const tinted = ({ r, g, b }) => new THREE.Color(r, g, b);
+  function lights() {
+    const light = balance(), sun = new THREE.DirectionalLight(tinted(light.sun), Math.PI), flat = Math.cos(HEIGHT) * Math.SQRT1_2;
+    if (dark()) { sun.position.set(0, 1, 0); } else { sun.position.set(-flat, Math.sin(HEIGHT), flat); }       // from the south-west
+    return [new THREE.HemisphereLight(tinted(light.sky), tinted(light.earth), Math.PI), sun];
+  }
+  // An upright face gets only half of the sky's light, and in the evening nothing else. So walls are painted
+  // lighter by what the light takes, less a little: the pale walls of the spec come out, and still have a shaded side.
   function wallPaint() {
-    const wall = colors["o-wall"].three;
-    if (!dark()) { return wall; }
-    const above = colors["o-sky"].three, below = colors["o-ground"].three, part = (name) => 0.8 * wall[name] * Math.PI / (skyLight() * (above[name] + below[name]) / 2);
-    return { r: part("r"), g: part("g"), b: part("b") };
+    const wall = colors["o-wall"].three, light = balance(), part = (c) => (light.sky[c] + light.earth[c]) / 2 + (dark() ? 0 : light.sun[c] * Math.cos(HEIGHT) * Math.SQRT1_2);
+    return { r: 0.9 * wall.r / part("r"), g: 0.9 * wall.g / part("g"), b: 0.9 * wall.b / part("b") };
   }
 
   // ---- the two pictures (16.4) ----
