@@ -31,12 +31,11 @@ Three things hold the rest together:
 
 ## What exists today
 
-- The roles below are **definitions**. So far five are staffed: `manager`, `ui-ux-designer`, one
-  developer who covers `backend-developer` and `frontend-developer`, `qa-tester` and
-  `documentation-writer`. On the board they use the short ids `manager`, `designer`, `developer`,
-  `tester` and `writer`.
-- While a checker role is not staffed, the QA tester checks its rule (see `rules.md`). That includes
-  the `usability-tester`, which is defined and not staffed yet.
+- Every role below is **defined**. A role is started when the work needs it, and the board shows who
+  is active. An agent's id on the board may be shorter than its role's id, for example `writer` for
+  `documentation-writer`.
+- When a checker role was not run, the QA tester checks its rule (see `rules.md`), and the report says
+  that the role itself did not run (step 7 of `runbook.md`).
 - The `expert-advisor` is on call: it is opened only for a consultation. **Every role may ask for
   one**, with a reason, through the manager (see `decisions.md`).
 - The **arena** in `decisions.md` is planned and not built yet.
@@ -58,20 +57,21 @@ Three things hold the rest together:
 
 ## Roles
 
-Nine departments, 36 roles. Rank is `manager` for `manager`, `product-manager` and `architect`, and
-`worker` for everyone else. Review and security have a veto.
+Every role has a file in `roles/`; the table lists them all by department. Rank is `manager` for
+`manager`, `product-manager` and `architect`, and `worker` for everyone else. Review and security
+have a veto, and so does the translator, on language.
 
 | Department | Roles |
 |---|---|
 | Management and product | `manager`, `product-manager`, `architect`, `hr-manager`, `expert-advisor` (on call, serves all departments) |
 | Build | `backend-developer`, `frontend-developer`, `ui-ux-designer`, `game-designer`, `database-specialist`, `mobile-developer`, `integrations-specialist`, `reverse-engineer` |
 | Infrastructure | `infrastructure-specialist`, `devops`, `sysadmin`, `cloud-specialist`, `network-specialist`, `storage-specialist` |
-| Review (veto) | `qa-tester`, `code-reviewers`, `usability-tester`, `performance-tester`, `accessibility-and-privacy` |
+| Review (veto) | `qa-tester`, `code-reviewers`, `usability-tester`, `performance-tester`, `mobile-tester`, `accessibility-and-privacy` |
 | Security (veto) | `security-defender`, `penetration-tester`, `vulnerability-researcher` |
 | Support | `documentation-writer`, `support`, `translator` |
 | Legal | `legal-advisor` |
 | Knowledge | `librarian` |
-| Business | `business-analyst`, `finance-officer`, `sales`, `marketing` |
+| Business | `business-analyst`, `finance-officer`, `sales`, `marketing`, `advertising-specialist` |
 
 ## Models
 

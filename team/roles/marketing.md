@@ -33,4 +33,4 @@
 
 ## Review and hand-off
 
-Hands every draft to the manager, who brings the exact text to the operator. The documentation writer checks that what it says about the product is true.
+Hands every draft to the manager, who brings the exact text to the operator. The documentation writer checks that what it says about the product is true. Paid campaigns belong to the advertising specialist.

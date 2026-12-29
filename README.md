@@ -393,20 +393,20 @@ work: a separate tester checks it, and review and security can stop a release. A
 can ask, through the VP, for the expert advisor, who runs on a stronger model. The files in `team/`
 are enough to run the same team; start at [team/README.md](team/README.md).
 
-The roles below are definitions. Which of them are staffed today is listed under "What exists today"
-in that file.
+Every role below is defined; a role is started when the work needs it, and the board shows who is
+active.
 
 | Department | Roles |
 |---|---|
 | Management and product | [VP](team/roles/manager.md), [Product manager](team/roles/product-manager.md), [Architect](team/roles/architect.md), [HR manager](team/roles/hr-manager.md), [Expert advisor](team/roles/expert-advisor.md) |
 | Build | [Backend developer](team/roles/backend-developer.md), [Frontend developer](team/roles/frontend-developer.md), [UI/UX designer](team/roles/ui-ux-designer.md), [Game designer](team/roles/game-designer.md), [Database specialist](team/roles/database-specialist.md), [Mobile developer](team/roles/mobile-developer.md), [Integrations specialist](team/roles/integrations-specialist.md), [Reverse engineering specialist](team/roles/reverse-engineer.md) |
 | Infrastructure | [Infrastructure specialist](team/roles/infrastructure-specialist.md), [DevOps](team/roles/devops.md), [System administrator](team/roles/sysadmin.md), [Cloud specialist](team/roles/cloud-specialist.md), [Network specialist](team/roles/network-specialist.md), [Storage specialist](team/roles/storage-specialist.md) |
-| Review (veto) | [QA tester](team/roles/qa-tester.md), [Code reviewers](team/roles/code-reviewers.md), [Usability tester](team/roles/usability-tester.md), [Performance tester](team/roles/performance-tester.md), [Accessibility and privacy](team/roles/accessibility-and-privacy.md) |
+| Review (veto) | [QA tester](team/roles/qa-tester.md), [Code reviewers](team/roles/code-reviewers.md), [Usability tester](team/roles/usability-tester.md), [Performance tester](team/roles/performance-tester.md), [Mobile tester](team/roles/mobile-tester.md), [Accessibility and privacy](team/roles/accessibility-and-privacy.md) |
 | Security (veto) | [Security defender](team/roles/security-defender.md), [Penetration tester](team/roles/penetration-tester.md), [Vulnerability researcher](team/roles/vulnerability-researcher.md) |
 | Support | [Documentation writer](team/roles/documentation-writer.md), [Support](team/roles/support.md), [Translator](team/roles/translator.md) |
 | Legal | [Legal advisor](team/roles/legal-advisor.md) |
 | Knowledge | [Librarian](team/roles/librarian.md) |
-| Business | [Business analyst](team/roles/business-analyst.md), [Finance officer](team/roles/finance-officer.md), [Sales](team/roles/sales.md), [Marketing](team/roles/marketing.md) |
+| Business | [Business analyst](team/roles/business-analyst.md), [Finance officer](team/roles/finance-officer.md), [Sales](team/roles/sales.md), [Marketing](team/roles/marketing.md), [Advertising specialist](team/roles/advertising-specialist.md) |
 
 **How a task is sized.** A small one (a short text, a one-line change) gets one agent and one draft. A
 medium one (a feature or a fix) gets a builder and a tester. A large one (a new project, a change of

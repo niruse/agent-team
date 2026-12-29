@@ -104,6 +104,7 @@ DEMO_TEAM: dict[str, tuple[str, Text]] = {
     "code-reviewers": ("review", ("Code reviewers", "ביקורת קוד")),
     "usability-tester": ("review", ("Usability tester", "בדיקות שימושיות")),
     "performance-tester": ("review", ("Performance tester", "בדיקות ביצועים")),
+    "mobile-tester": ("review", ("Mobile tester", "בודק מובייל")),
     "accessibility-and-privacy": ("review", ("Accessibility and privacy", "נגישות ופרטיות")),
     "security-defender": ("security", ("Security defender", "הגנת מידע")),
     "penetration-tester": ("security", ("Penetration tester", "בדיקות חדירה")),
@@ -117,6 +118,7 @@ DEMO_TEAM: dict[str, tuple[str, Text]] = {
     "finance-officer": ("business", ("Finance officer", "כספים")),
     "sales": ("business", ("Sales", "מכירות")),
     "marketing": ("business", ("Marketing", "שיווק")),
+    "advertising-specialist": ("business", ("Advertising specialist", "מומחה פרסום")),
 }
 DEMO_MANAGERS = ("manager", "product-manager", "architect")
 # Who is not on a break: state, task, what they are doing. Everybody else is idle.
