@@ -154,7 +154,7 @@ def test_bad_rank_is_a_fault_and_counts_as_worker(value):
     ("one lesson", []), (5, []), ({"a": 1}, []),
     (["a", "b", "c", "d", "e", "f"], ["a", "b", "c", "d", "e"]),
     (["good", 5, None, ["x"]], ["good"]),
-    (["x" * 300], ["x" * 200]),
+    (["x" * 300], ["x" * 199 + "…"]),
     (["cut \ud83d here"], ["cut \ufffd here"]),
 ])
 def test_bad_lessons_are_cleaned_and_reported(value, kept):
@@ -180,7 +180,7 @@ def test_hostile_new_fields_never_take_the_office_down():
 def test_demo_data_uses_every_place_in_the_office():
     client = make_client()
     agents = client.get("/api/board").json()["agents"]
-    assert {a["state"] for a in agents} == {"working", "idle", "blocked", "meeting"}     # desk, break corner, standing by a desk, hall
+    assert {a["state"] for a in agents} == {"working", "idle", "blocked", "meeting", "off"}     # desk, break corner, standing by a desk, hall
     assert [a["id"] for a in agents if a["rank"] == "manager"] == ["manager", "architect", "product-manager"]
     assert all(isinstance(a["tokens"], int) and isinstance(a["actions"], int) and isinstance(a["returns"], int) for a in agents)
     assert any(a["lessons"] for a in agents) and all(not a["faults"] for a in agents)

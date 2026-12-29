@@ -51,6 +51,16 @@ def clean(value: str) -> str:
     return CONTROL_RE.sub(" ", SURROGATE_RE.sub("\ufffd", value)).strip()
 
 
+def shorten(text: str, limit: int) -> str:
+    """At most `limit` characters: a longer text ends with a whole word and "…", so it is seen that something is missing."""
+    if len(text) <= limit:
+        return text
+    head = text[:limit - 1]
+    if not text[limit - 1].isspace() and (space := head.rfind(" ")) > limit // 2:       # one very long word is cut where it is
+        head = head[:space]
+    return head.rstrip(" ,;:.-") + "…"
+
+
 class _Reader:
     """Reads typed fields out of one description and collects what was wrong."""
 
@@ -90,7 +100,7 @@ class _Reader:
         value = clean(value)
         if len(value) > limit:
             self.issues.append(("text_cut", key))
-            value = value[:limit]
+            value = shorten(value, limit)
         return value
 
     def choice(self, key: str, allowed: tuple[str, ...]) -> str | None:
@@ -156,7 +166,7 @@ class _Reader:
             fault = fault or bool(SURROGATE_RE.search(entry))
             text = clean(entry)
             if len(text) > limit:
-                fault, text = True, text[:limit]
+                fault, text = True, shorten(text, limit)
             if text:
                 out.append(text)
         if fault:

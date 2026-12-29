@@ -117,6 +117,16 @@ def test_long_text_is_cut_and_reported():
     assert len(result["agents"][0]["doing"]) == board.MAX_DOING
 
 
+def test_a_long_text_ends_with_a_whole_word_and_a_sign_that_it_goes_on():
+    """Seen in a picture of the list page, 2026-12-30: "... לתשובה ממתי", cut in the middle of a word."""
+    text = "ממתינה לתשובה " * 30
+    result = one_agent(doing=text, lessons=[text])
+    for cut in (result["agents"][0]["doing"], result["agents"][0]["lessons"][0]):
+        assert cut.endswith("…") and set(cut[:-1].split()) == {"ממתינה", "לתשובה"} and text.startswith(cut[:-1])
+    assert len(result["agents"][0]["doing"]) <= board.MAX_DOING
+    assert board.shorten("one two", 7) == "one two" and board.shorten("one two three", 8) == "one two…" and board.shorten("one two, three", 10) == "one two…"
+
+
 def test_control_and_direction_characters_are_removed():
     agent = one_agent(doing="שלום\x00\u202eעולם\n")["agents"][0]
     assert agent["doing"] == "שלום  עולם"
