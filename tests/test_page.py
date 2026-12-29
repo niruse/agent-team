@@ -91,7 +91,7 @@ def test_no_inline_script_or_style_anywhere():
     for settings in (he_settings(), he_settings(feature_auto_refresh=False), he_settings(feature_agents=False)):
         p = page(settings)
         scripts = p.find("script")
-        assert len(scripts) == 1 and scripts[0]["attrs"]["src"] == "/static/board.js" and scripts[0]["text"] == ""
+        assert len(scripts) == 1 and re.fullmatch("/static/r-[0-9a-f]{12}/board.js", scripts[0]["attrs"]["src"]) and scripts[0]["text"] == ""
         assert p.find("style") == []
         for element in p.elements:
             assert "style" not in element["attrs"], element["tag"]

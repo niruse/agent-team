@@ -2,9 +2,11 @@
 choice), GET /healthz. Read-only."""
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import math
+import re
 import secrets
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -27,7 +29,32 @@ API_PATH = "/api/board"
 OFFICE_PATH = "/office"
 PAGES = ("/", OFFICE_PATH)      # the only addresses the service ever redirects to, besides API_PATH
 STATUS_STRINGS = {400: "error_bad_request", 401: "error_unauthorized", 403: "error_forbidden",
-                  404: "error_not_found", 405: "error_method", 429: "error_rate_limited"}
+                  404: "error_not_found", 405: "error_method", 429: "error_rate_limited",
+                  503: "error_closed"}
+
+
+class StaticFilesByRelease(StaticFiles):
+    """The static files under an address of their own for every release, `/static/r-<hash>/...`: a browser may keep those
+    for good, and after a release it asks for new ones. The hash is of all the files, so a script and what it
+    imports are always of one release. Any other address (`/static/...`, or an older release's, asked for by a
+    page that is still open) gives today's file, which a browser has to ask about every time."""
+
+    def __init__(self, folder: Path) -> None:
+        super().__init__(directory=str(folder))
+        digest = hashlib.sha256()
+        for path in sorted(folder.rglob("*")):
+            if path.is_file():
+                digest.update(path.relative_to(folder).as_posix().encode() + b"\0" + hashlib.sha256(path.read_bytes()).digest())
+        self.prefix = f"/static/r-{digest.hexdigest()[:12]}/"
+
+    def address(self, name: str) -> str:
+        return self.prefix + name
+
+    def caching(self, path: str) -> str:
+        return "public, max-age=31536000, immutable" if path.startswith(self.prefix) else "no-cache"
+
+    def get_path(self, scope) -> str:
+        return re.sub(r"^r-[0-9a-f]{12}/", "", super().get_path(scope))
 
 
 def create_app(settings: Settings | None = None, store: BoardStore | None = None) -> FastAPI:
@@ -39,6 +66,9 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
     page_limit = security.WindowLimiter(settings.rate_per_minute, 60.0)
     static_limit = security.WindowLimiter(security.STATIC_PER_MINUTE, 60.0)
     wrong_tokens = security.WindowLimiter(security.AUTH_TRIES, security.AUTH_WINDOW)
+    past_proxy = security.WindowLimiter(1, security.AUTH_WINDOW)       # only for the log: one line in a quarter of an hour
+    files = StaticFilesByRelease(HERE / "static")
+    templates.env.globals["static"] = files.address
 
     # No interactive docs and no schema: nothing to explore here but three GET routes.
     # No redirect to add or drop a trailing slash either: such a redirect would be built from the
@@ -46,7 +76,10 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
     app = FastAPI(title="agent-team board", docs_url=None, redoc_url=None, openapi_url=None,
                   redirect_slashes=False)
     app.state.settings, app.state.store = settings, store
-    app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
+    app.mount("/static", files, name="static")
+    if settings.closed:
+        log.error("start: VIEW_TOKEN is missing, so the board is closed and every request is refused. "
+                  "Set VIEW_TOKEN, or OPEN_BOARD=on if anyone may read it")
     if settings.view_token and not settings.client_ip_header:
         log.warning("start: VIEW_TOKEN is set but CLIENT_IP_HEADER is not; behind a proxy every visitor "
                     "then shares one address for the rate limit and for the wrong-token count")
@@ -101,6 +134,12 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
         """Everything that is decided before a route runs. None: go on to the route."""
         if path in security.EXEMPT_PATHS:
             return None
+        if settings.closed:
+            return refuse(request, 503)
+        if settings.proxy_secret and not security.through_proxy(settings.proxy_secret, request.headers):
+            if past_proxy.hit("").wait == 0:
+                log.warning("proxy: refused a request that did not come through the proxy (PROXY_SECRET)")
+            return refuse(request, 403)
         if request.method not in ("GET", "HEAD"):
             return refuse(request, 405, {"Allow": "GET, HEAD"})
         if not security.host_allowed(request.headers.get("host", ""), settings.allowed_hosts):
@@ -109,7 +148,10 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
         if len(request.url.query) > security.MAX_QUERY:
             return refuse(request, 400)
         peer = request.client.host if request.client else None
-        key = security.counting_key(security.visitor_address(request.headers, peer, settings.client_ip_header))
+        # Behind the operator's own proxy every visitor comes from the proxy's one address, so the proxy says whose
+        # request it is. It is believed here only because its secret was right.
+        said = request.headers.getlist(security.PROXY_CLIENT_HEADER) if settings.proxy_secret else []
+        key = security.counting_key(said[0] if len(said) == 1 else security.visitor_address(request.headers, peer, settings.client_ip_header))
         is_static = path.startswith("/static/")
         verdict = (static_limit if is_static else page_limit).hit(key)
         if verdict.wait:
@@ -138,6 +180,8 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
             response.headers[name] = value
         if not path.startswith("/static/") or response.status_code >= 400:
             response.headers["Cache-Control"] = NO_STORE
+        else:
+            response.headers["Cache-Control"] = files.caching(path)
         return response
 
     @app.exception_handler(StarletteHTTPException)

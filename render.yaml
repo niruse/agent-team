@@ -55,6 +55,9 @@ services:
       # The page and the API need it (open once with ?token=..., then a cookie).
       - key: VIEW_TOKEN
         sync: false
+      # Only for a proxy of your own in front of the service (README): 32 random characters or more. Empty: not used.
+      - key: PROXY_SECRET
+        sync: false
       - key: ALLOWED_HOSTS
         sync: false
       - key: CACHE_SECONDS

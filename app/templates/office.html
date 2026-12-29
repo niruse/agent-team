@@ -11,9 +11,9 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="light dark">
 <title>{{ s.office_title }}</title>
-<link rel="stylesheet" href="/static/board.css">
-<link rel="stylesheet" href="/static/office.css">
-<script type="module" src="/static/office.js"></script>
+<link rel="stylesheet" href="{{ static('board.css') }}">
+<link rel="stylesheet" href="{{ static('office.css') }}">
+<script type="module" src="{{ static('office.js') }}"></script>
 </head>
 <body class="office" data-strings="{{ strings_json }}" data-board="{{ board_json }}">
 <h1 class="sr-only">{{ s.office_title }}</h1>
