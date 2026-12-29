@@ -50,8 +50,8 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
   "refresh_seconds": 10,
   "agents": [{"id": "developer", "role": "...", "dept": "...", "state": "working", "task": "T-002",
               "doing": "...", "updated": "2026-12-29T06:40:00+02:00", "rank": "worker", "tokens": 200507,
-              "actions": 18, "returns": 2, "lessons": ["..."], "invalid": false, "faults": []}],
-  "tasks": [{"id": "T-002", "title": "...", "status": "doing", "owner": "developer", "reviewer": "tester",
+              "actions": 18, "returns": 2, "lessons": ["..."], "invalid": false, "faults": [], "dept_key": "02 build", "computer": ""}],
+  "tasks": [{"id": "T-002", "title": "...", "status": "doing", "owner": "developer", "owner_name": "...", "reviewer": "tester", "reviewer_name": "...",
              "estimate_min": 30, "deadline": "...", "expected": null, "started": "...", "finished": null, "actual_min": null,
              "doing": "...", "updated": "...", "overdue": false, "late_min": 0, "invalid": false, "faults": []}],
   "problems": [{"kind": "agent", "id": "tester", "code": "not_json", "field": "description", "message": "..."}]
@@ -61,6 +61,10 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
 - `generated_at`: the server's clock when it answered. `overdue` and `late_min` are worked out for it.
 - `snapshot_at`: when the board was last read from the source without an error (`null` if never).
 - `mode`: `live` or `demo`. `stale: true`: the source could not be read and the last good snapshot is shown.
+- Agent `role` and `dept` are in the language asked for (see "Languages"). `dept_key`: the department's key, the
+  same in every language; sorting by it gives the order in which the departments stand in the office.
+- Task `owner_name` and `reviewer_name`: the person's name in the language asked for, as the agent on the board is
+  called, then as the table of the team calls that id, then the id itself.
 - Agent `state`: `idle`, `working`, `blocked`, `meeting`, `off`. Task `status`: `todo`, `doing`, `review`, `done`, `blocked`.
 - `overdue`: the deadline has passed and the status is not `done`. `late_min`: whole minutes past the
   deadline (for a `done` task: how late it finished, 0 if on time).
@@ -68,7 +72,8 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
   move the deadline, and lateness is worked out from the deadline alone.
 - `refresh_seconds`: how often the page asks again; 0 when auto refresh is off.
 - `invalid: true`: the record cannot be read at all (no description, not JSON, not a JSON object,
-  too long, or a name that is not an id). It is still listed, with nothing but its id.
+  too long, or a name that is not an id). It is still listed, with nothing but its id, and
+  for an id of the team its name from the table.
 - `faults`: the names of fields that were faulty (wrong type, unknown value, bad date, missing
   deadline, a text that had to be shortened, a text cut in the middle of a character). Only those
   fields are `null` (a long text is shortened, not removed); everything else stands. In particular a
@@ -106,8 +111,8 @@ in the browser tab's title. Finished tasks are last, newest first, and only five
 everybody else always is.
 
 In demo mode the board is made-up sample data: the whole team of `team/roles/`, building a web shop
-for a bakery. A test compares the two, so a new role file needs its line in `DEMO_TEAM`
-(`app/sources.py`), with its department and its name in every language.
+for a bakery. A test compares the two, so a new role file needs its line in `ROLES`
+(`app/team.py`), with its department and its name in every language.
 
 Lateness follows the server's rule (the deadline has passed and the task is not done) on the page's
 own clock, so a task turns late on time even while refresh is paused, switched off or failing.
@@ -137,8 +142,16 @@ The browser's own language is deliberately not used: the same link would open di
 people, in a language nobody here chose. The switch shows each language by its own name ("English",
 "עברית") on every page, the error pages included. The direction of the whole page follows the
 language: the sheets, the lists, the bubbles and the CEO room are mirrored; the two joysticks keep
-their sides. What is written on the board (names, roles, "doing" sentences) is content and is shown
-as it was written, in any language; only the demo's sample board exists in both.
+their sides.
+
+The names of people and departments follow the page's language too, whatever language the board file is
+in. What the file says is shown as it is when it is in that language already (its `role` and `dept`, or the
+optional fields `role_en`, `role_he`, `dept_en` and `dept_he`). Otherwise an id of the team (a file in
+`team/roles/`, or a short id such as `developer`) gets the names of the table in `app/team.py`, and any
+other id keeps what is written. The
+order of people and departments does not depend on the language. What people write (task titles, "doing"
+sentences, lessons) stays as it was written and is marked with its own language; only the demo's sample
+board has it in both.
 
 To add a language: one dictionary in `STRINGS` with the same keys, its direction and its name (all in
 `app/strings.py`), and its sample board in `app/sources.py`. Tests fail when a key is missing in one
@@ -148,8 +161,8 @@ language, when a placeholder differs, or when a template or script holds a text 
 
 `/office` shows the same board as a paper model of an office that the visitor walks through at eye
 level (`docs/office-spec.md`). It is read-only and uses the same data, polling, token gate, strict
-CSP and strings as the list page; the two pages link to each other, and the list page says everything
-the office does.
+CSP and strings as the list page; the two pages link to each other. The list page works without
+3D, but it does not hold everything yet: see "Known limits" below.
 
 - **Where people are.** Working: sitting at their own desk, monitor lit. Blocked: standing beside
   their chair. Idle: in the break corner. In a meeting: in the meeting hall. Off: not there, desk
@@ -184,6 +197,9 @@ the office does.
 - **The library.** three.js 0.170.0, one file, served from this service
   (`app/static/vendor/three.module.min.js`); nothing is loaded from another host. Its source,
   checksum and licence are recorded in `docs/packages.md`, and a test checks the file's hash.
+- **Known limits.** The list page does not show an employee's rank, tokens, actions, returns and what to improve;
+  today they are only on the card in the office, so without 3D there is no way to them. That is completed in the next
+  version.
 - **Limits.** At most 40 figures are drawn. With more people the ones on a break are the first to be
   counted instead of drawn; the panel lists everybody and says how many are not in the scene. There
   are nine blocks of desks; when the departments need more, whoever works sits at a free desk elsewhere. It is tested in headless Chromium and WebKit at phone and desktop sizes, with emulated
@@ -208,6 +224,7 @@ the office does.
 | `FEATURE_NEW_LOOK` | `off` | Feature flag. `on`: the 3D office in its new look (wood floor, warm light, an evening scheme; `docs/office-spec.md` section 16, being built in steps). `off`: today's look, and nothing of the new one is loaded. A page that is open reloads by itself when the flag changes. |
 | `FEATURE_LANG_SWITCH` | `on` | Feature flag. `off`: every page is in `DEFAULT_LANG`, there is no switch, `/lang` answers 404, and the cookie and `?lang=` are ignored. |
 | `DEFAULT_LANG` | `en` | The language before a visitor chooses one: `en` or `he`. |
+| `COMPUTER_ROLES` | empty | The roles that may use somebody's own computer or phone: a comma-separated list of role ids. Empty: none of them. The manager follows it when starting a role, and the board shows it. A name that is not such a role is an error in the log and is ignored. Which roles these are, and what works without them, is under "Roles that need your computer". |
 | `PYTHON_VERSION` | set in `render.yaml` | Read by Render only, to pick the Python version. The app does not read it. |
 
 Flags accept `on/off`, `true/false`, `yes/no`, `1/0`. A bad value in any variable never stops the
@@ -286,7 +303,30 @@ Steps for the real one:
    example `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 5. Open `https://<host>/?token=<VIEW_TOKEN>` once.
 
+`COMPUTER_ROLES` stays empty on both services unless you want a role to use your own computer or phone; then
+name it there (see "Roles that need your computer"). The demo never needs it.
+
 The free plan sleeps after a while without visits; the first load after that is slow.
+
+## Release
+
+Before a push to `main` a hook looks at what changed and at who checked it. Put it in place once in a clone, from
+`main` itself:
+
+```bash
+python3 tools/release_check.py --install-hook
+```
+
+The release adds one file in `docs/checks/` that says which role checked which commit ([the form](docs/checks/README.md)).
+A version needs every checking role; a small fix, declared as one with its reason, needs the QA tester and the
+roles its files call for (`team/runbook.md`, step 7); documentation only needs none. To ask without pushing:
+`python3 tools/release_check.py`. The hook is a copy in `.git/hooks` and runs the checker that is on the server's
+`main`, so a branch that is checked out cannot change either (a new table takes effect one release later). In a
+clone that still has the old setting `core.hooksPath tools/hooks`, do not check out a stranger's branch before running
+the command above: git would run that branch's files. The push that first brings the checker to a server is made with the
+gate run by hand, and the hook is installed after it: until then there is no checker on that `main` and the hook stops
+every push. **It is a guard against forgetting, not a security barrier:** it believes what the
+file says, and `git push --no-verify` goes round it.
 
 ## Roll back (one action)
 
@@ -365,6 +405,7 @@ visitor sees only the id). The page script writes its own faults to the browser 
 ```
 app/clock.py      the one place the system clock is read
 app/config.py     settings from the environment
+app/team.py       the names of roles and departments in every language, for the real board and the demo
 app/sources.py    the board source interface, the demo source, the registry
 app/drive.py      the Drive source (metadata only)
 app/board.py      records -> board model, defensive parsing, overdue
@@ -382,6 +423,7 @@ app/static/vendor/         three.js 0.170.0 (one file) and its licence
 tests/            pytest tests (tests/browser/run.js, office.js and lang.js drive Chromium and WebKit)
 team/             the team itself: rules, design rules, board format, decisions, runbook, role files
 tools/lock.py     regenerates the hashed lock files
+tools/release_check.py, tools/hooks/       was a release checked by every role that has to (see "Release")
 docs/             design spec and its change list, the office spec, review, packages, screenshots
 requirements.txt, requirements-dev.txt     the direct packages, pinned
 requirements.lock, requirements-dev.lock   every package, pinned with hashes (what gets installed)
@@ -397,25 +439,57 @@ work: a separate tester checks it, and review and security can stop a release. A
 can ask, through the VP, for the expert advisor, who runs on a stronger model. The files in `team/`
 are enough to run the same team; start at [team/README.md](team/README.md).
 
-The roles below are definitions. Which of them are staffed today is listed under "What exists today"
-in that file.
+Every role below is defined; a role is started when the work needs it, and the board shows who is
+active.
+
+### Roles that need your computer
+
+**Everything else runs in the cloud. The roles in this table need a computer or a phone of your own, and
+that is off until you switch it on.** The setting is `COMPUTER_ROLES`: a comma-separated list of role ids,
+empty by default, for example `COMPUTER_ROLES=video-maker,mobile-tester`.
+
+- **Yes:** the role is not started at all until its id is in the list.
+- **For part of the work:** the role runs as usual in the cloud. Only the part named here waits until its
+  id is in the list.
+
+| Role | Needs it | What it needs | Without it |
+|---|---|---|---|
+| `video-maker` | **Yes** | A desktop computer with a strong graphics card, and the rendering program the operator approved | No films and no rendered pictures; the designer can still use plain screenshots of the demo |
+| `manager` | For part of the work | The operator's own browser, signed in to the image tool, when concept images are made that way (`team/design-rules.md`) | Everything else; the image is made with a tool that runs in the cloud, or the operator is told that there is none |
+| `mobile-developer` | For part of the work | A Mac with Apple's developer tools, to build, sign and try an iPhone app | The code, its automated tests, and websites for phones |
+| `mobile-tester` | For part of the work | A real iPhone and a real Android phone, for the short list at the end of each check | Every check in the phones' browser engines; the list for the real phone stays "not checked" (rule 16) until somebody walks it |
+| `performance-tester` | For part of the work | A real phone and an ordinary computer with a screen, to measure frame rate, heat and battery | Load time, behaviour under load, and memory and processor use on the server |
+| `accessibility-and-privacy` | For part of the work | A Windows computer (real high contrast, a screen reader) and a real phone with its screen reader | Every other line of its checklist; lines A17 and A18 are written as emulated or "not checked" |
+| `reverse-engineer` | For part of the work | The device itself, and a computer near it with Bluetooth or on the same network, to record what it sends | Reading files, apps and recordings that were already made |
+| `storage-specialist` | For part of the work | Access to the machine that holds the disks, for local disks and network storage | Cloud storage, plans, and the design of backups |
+
+On the board: a role that needs a computer for all its work and is not in the list is shown as "Off", with
+"Needs a computer, switched off", whatever its board file says, and is never counted as working. A role in
+the list has a small "Needs a computer" beside its state. A role that needs one only for a part of its work
+is never shown as off because of that. In the API it is `computer`: `"on"`, `"off"` or `""`.
+
+No other role may quietly depend on a computer: a task that turns out to need one stops and says so (rule
+21 in [team/rules.md](team/rules.md)).
+
+### All the roles
 
 | Department | Roles |
 |---|---|
 | Management and product | [VP](team/roles/manager.md), [Product manager](team/roles/product-manager.md), [Architect](team/roles/architect.md), [HR manager](team/roles/hr-manager.md), [Expert advisor](team/roles/expert-advisor.md) |
-| Build | [Backend developer](team/roles/backend-developer.md), [Frontend developer](team/roles/frontend-developer.md), [UI/UX designer](team/roles/ui-ux-designer.md), [Game designer](team/roles/game-designer.md), [Database specialist](team/roles/database-specialist.md), [Mobile developer](team/roles/mobile-developer.md), [Integrations specialist](team/roles/integrations-specialist.md), [Reverse engineering specialist](team/roles/reverse-engineer.md) |
+| Development | [Backend developer](team/roles/backend-developer.md), [Frontend developer](team/roles/frontend-developer.md), [UI/UX designer](team/roles/ui-ux-designer.md), [Game designer](team/roles/game-designer.md), [Database specialist](team/roles/database-specialist.md), [Mobile developer](team/roles/mobile-developer.md), [Integrations specialist](team/roles/integrations-specialist.md), [Reverse engineering specialist](team/roles/reverse-engineer.md) |
 | Infrastructure | [Infrastructure specialist](team/roles/infrastructure-specialist.md), [DevOps](team/roles/devops.md), [System administrator](team/roles/sysadmin.md), [Cloud specialist](team/roles/cloud-specialist.md), [Network specialist](team/roles/network-specialist.md), [Storage specialist](team/roles/storage-specialist.md) |
-| Review (veto) | [QA tester](team/roles/qa-tester.md), [Code reviewers](team/roles/code-reviewers.md), [Usability tester](team/roles/usability-tester.md), [Performance tester](team/roles/performance-tester.md), [Accessibility and privacy](team/roles/accessibility-and-privacy.md) |
+| Review (veto) | [QA tester](team/roles/qa-tester.md), [Code reviewers](team/roles/code-reviewers.md), [Usability tester](team/roles/usability-tester.md), [Performance tester](team/roles/performance-tester.md), [Mobile tester](team/roles/mobile-tester.md), [Accessibility and privacy](team/roles/accessibility-and-privacy.md) |
 | Security (veto) | [Security defender](team/roles/security-defender.md), [Penetration tester](team/roles/penetration-tester.md), [Vulnerability researcher](team/roles/vulnerability-researcher.md) |
 | Support | [Documentation writer](team/roles/documentation-writer.md), [Support](team/roles/support.md), [Translator](team/roles/translator.md) |
 | Legal | [Legal advisor](team/roles/legal-advisor.md) |
 | Knowledge | [Librarian](team/roles/librarian.md) |
-| Business | [Business analyst](team/roles/business-analyst.md), [Finance officer](team/roles/finance-officer.md), [Sales](team/roles/sales.md), [Marketing](team/roles/marketing.md) |
+| Business | [Business analyst](team/roles/business-analyst.md), [Finance officer](team/roles/finance-officer.md), [Sales](team/roles/sales.md), [Marketing](team/roles/marketing.md), [Advertising specialist](team/roles/advertising-specialist.md), [Video and 3D maker](team/roles/video-maker.md) (dormant until the operator asks) |
 
 **How a task is sized.** A small one (a short text, a one-line change) gets one agent and one draft. A
 medium one (a feature or a fix) gets a builder and a tester. A large one (a new project, a change of
 structure) gets the full route, with an architect, a designer and security. Whatever the size,
-anything that reaches production passes the rules and an independent review. The steps are in
+anything that reaches production passes the rules and an independent review, and in a new version every
+checking role runs in its own field. The steps are in
 [team/runbook.md](team/runbook.md).
 
 **The mandatory rules.** Each has a yes/no check and a checker; only the operator changes them. In full:
@@ -424,13 +498,16 @@ anything that reaches production passes the rules and an independent review. The
 - **Code:** every feature has an on/off switch; no code without passing tests; nothing that works is
   broken; no error is swallowed; every change can be rolled back in one action.
 - **Review:** the reviewer is never the author; "not checked" on anything the user touches blocks the
-  release; every defect a person finds becomes a permanent test.
+  release; every defect a person finds becomes a permanent test; every release is also checked on a
+  made-up board shaped like a real one, not only on the demo.
 - **Security and privacy:** no secrets in code; all outside input is validated; a package enters only
   after a security check, with its version pinned; nothing private enters this repository.
 - **Screens:** tested in two browser engines, one of them WebKit; every feature has a written user
-  journey that a test walks by touch on a phone-sized screen.
-- **Upkeep:** documentation changes with the code; everything runs in the cloud; every addition is
-  translated to all the system's languages.
+  journey that a test walks by touch on a phone-sized screen; every site has an accessibility menu, in
+  addition to being accessible by itself.
+- **Upkeep:** documentation changes with the code; everything runs in the cloud, and what needs somebody's
+  own computer is off until it is switched on by name; every addition is translated to all the system's
+  languages.
 - **People:** no role contacts a human being before the operator has approved the text and the recipient.
 
 **What no role does on its own.** Spend money, delete data, or contact people: the team always stops
@@ -463,3 +540,13 @@ replace either, with another vendor's model too ([the table](team/README.md#mode
   tests run in two engines, one of them WebKit; every user journey is written down and walked end
   to end by touch by a test; "not checked" on anything the user touches blocks the release; and
   every defect the operator reports becomes a permanent test that fails on the code as it was.
+- One more was added when a release checked only on the demo showed text in the wrong language on a real
+  board (2026-12-29): every release is also checked on a made-up board in a single language, with
+  missing fields, long texts, and more people and tasks than the demo.
+- **Rule 20: every site or page people use has an accessibility menu** (text size, contrast, spacing,
+  stopping motion, more as needed). It is an addition and never replaces a site that is accessible by
+  itself to WCAG 2.2 AA. **This app does not have the menu yet: it is being built.** What is checked,
+  and how, is in `team/checklists/accessibility-and-privacy.md`.
+- **Rule 21: a role that needs somebody's own computer is off by default** and is switched on by name in
+  `COMPUTER_ROLES`. Its role file says "Needs a computer", what it needs and what works without it, and it is
+  in the table "Roles that need your computer". `tests/test_computer_roles.py` fails when the two differ.

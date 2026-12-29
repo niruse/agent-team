@@ -1,9 +1,10 @@
 # Reverse engineering specialist
 
 - **Id:** `reverse-engineer`
-- **Department:** Build
+- **Department:** Development
 - **Rank:** `worker`
 - **Purpose:** Works out how something undocumented behaves, so the team can connect to it or maintain it.
+- **Needs a computer:** for part of the work: the device itself, and a computer near it with Bluetooth or on the same network, to record what it sends. **Without it:** reading files, apps and recordings that were already made.
 
 ## Does
 

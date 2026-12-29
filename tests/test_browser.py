@@ -23,6 +23,7 @@ import uvicorn
 
 from app import sources, strings
 from app.main import create_app
+from app.sources import SourceError
 from app.store import BoardStore
 from tests.conftest import he, FakeDrive, agent_file, live_settings, task_file
 
@@ -108,7 +109,9 @@ class Server:
         elif what in ("401", "429", "500"):
             self.force = (int(what), "no")
         elif what == "ok":
-            self.force = None
+            self.force = self.source.error = None
+        elif what == "stale":       # the server answers again, but its own source does not
+            self.force, self.source.error = None, SourceError("down", 503)
         else:
             raise ValueError(what)
 
@@ -263,3 +266,53 @@ def test_no_sideways_scroll_with_text_at_200_percent_on_a_board_with_late_tasks(
     assert [t["late"] != "" for t in large["tasks"]] == [True, True, True, False]     # the late badges are still shown
     assert large["tasks"][1]["badge"] == he("status_blocked") and large["tasks"][3]["badge"] == he("chip_invalid")
     assert result["console"] == []
+
+
+# --- the accessibility review's veto on 098020f ---------------------------------------------------------
+
+LISTEN = """(() => { window.__said = []; const live = document.querySelector('#live');
+      new MutationObserver(() => { if (live.textContent) { window.__said.push(live.textContent); } }).observe(live, { childList: true, characterData: true, subtree: true }); return true; })()"""
+
+
+@pytest.mark.parametrize("page", ["/", "/office"])
+def test_the_connection_is_back_is_said_only_when_it_is_and_the_data_is_fresh(page):
+    """The accessibility review of the first H2 fix: it was said when the lost connection turned into a 401 or into old data."""
+    take = {"probe": "window.__said.splice(0)"}
+    with Server() as server:
+        said = server.run([{"goto": page}, {"wait": 1200}, {"probe": LISTEN}, {"control": "500"}, {"wait": 6500}, take, {"control": "stale"}, {"wait": 11500}, take,
+                           {"control": "ok"}, {"wait": 11500}, take, {"control": "500"}, {"wait": 6500}, take, {"control": "401"}, {"wait": 6500}, take])["probes"][1:]
+    lost, old, fresh, again, refused = (" ".join(texts) for texts in said)
+    assert he("banner_offline").rstrip(".") in lost and he("banner_offline").rstrip(".") in again
+    assert he("live_fresh") not in old and he("live_stale") in old
+    assert he("live_fresh") in fresh
+    assert he("live_fresh") not in refused and he("banner_auth").rstrip(".") in refused
+
+
+@pytest.mark.parametrize("page", ["/", "/office"])
+def test_h2_connection_access_and_page_faults_are_said_once_when_they_come_and_when_they_go(page):
+    """Each used to change the page without a word to a screen reader."""
+
+    steps = [{"goto": page}, {"wait": 1200}, {"probe": LISTEN}, {"wait": 5500}, {"probe": "window.__said.splice(0)"},
+             {"control": "500"}, {"wait": 6500}, {"probe": "window.__said.splice(0)"}, {"wait": 6000}, {"probe": "window.__said.splice(0)"},
+             {"control": "ok"}, {"wait": 6500}, {"probe": "window.__said.splice(0)"},
+             {"control": "garbage"}, {"wait": 6500}, {"probe": "window.__said.splice(0)"}, {"control": "ok"}, {"wait": 6500}, {"probe": "window.__said.splice(0)"},
+             {"control": "401"}, {"wait": 6500}, {"probe": "window.__said.splice(0)"}]
+    with Server() as server:
+        server.source.tasks = [task_file(name="T-001 משימה", deadline=iso(3600), updated=iso(-60))]
+        said = server.run(steps)["probes"]
+    _, quiet, lost, still, back, fault, passed, refused = said
+    assert quiet == [] and still == []                                       # no news, not a word
+    assert lost == [he("banner_offline").rstrip(".")] and back == [he("live_fresh")]
+    assert fault == [he("banner_script").rstrip(".")] and passed == [he("live_fixed")]
+    assert refused == [he("banner_auth").rstrip(".")]
+
+
+@pytest.mark.parametrize("viewport", ["320x568", "390x844", "1280x800"])
+def test_h3_a_long_doing_text_can_be_read_whole_on_the_list(viewport):
+    long = "כותבת בדיקות לטופס ההזמנה ובודקת שכל השדות נשמרים גם כשחוזרים אחורה, " * 2 + "סוף"
+    with Server() as server:
+        server.source.agents = [agent_file(name="writer", state="working", doing=long, updated=iso(-60))]
+        server.source.tasks = [task_file(name="T-001 משימה", status="doing", deadline=iso(3600), doing=long, updated=iso(-60))]
+        cut = server.run([{"goto": "/"}, {"probe": "[...document.querySelectorAll('.card__doing')].filter((e) => !e.hidden).map((e) => [e.textContent.endsWith('סוף'), e.scrollHeight - e.clientHeight])"}],
+                         viewport=viewport)["probes"][0]
+    assert cut == [[True, 0], [True, 0]]

@@ -93,6 +93,14 @@ def test_the_team_section_links_every_role_file():
     assert len(linked) == len(roles), "a role is listed twice"
 
 
+def test_the_table_in_the_teams_own_readme_holds_every_role_and_no_count():
+    """A head count written as a number was out of date with the next role."""
+    section = (ROOT / "team" / "README.md").read_text(encoding="utf-8").split("## Roles\n")[1].split("\n## ")[0]
+    rows = "\n".join(line for line in section.splitlines() if line.startswith("|"))
+    assert sorted(re.findall(r"`([a-z-]+)`", rows)) == sorted(path.stem for path in (ROOT / "team" / "roles").glob("*.md"))
+    assert not re.search(r"\b\d+ roles\b", section)
+
+
 def test_every_link_in_the_team_section_leads_somewhere():
     def anchors(path) -> set[str]:
         heads = re.findall(r"^#+ (.+)$", path.read_text(encoding="utf-8"), flags=re.MULTILINE)

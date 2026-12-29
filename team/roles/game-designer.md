@@ -1,7 +1,7 @@
 # Game designer
 
 - **Id:** `game-designer`
-- **Department:** Build
+- **Department:** Development
 - **Rank:** `worker`
 - **Purpose:** Owns how a game feels: pace, difficulty, rewards.
 

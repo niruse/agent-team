@@ -66,8 +66,8 @@ SINKS = re.compile(r"(?:setText|drawLine|fillText|sign|createTextNode|strokeText
                    r"\"(?:aria-label|title|alt|placeholder)\"\s*:")
 
 
-MARKUP = {"600 36px ", "h3", "{n}", "actual", "actual__over", "actual__value", "aria-pressed", "auto", "badge badge--late", "bdi", "card__title",
-          "data-kind", "datetime", "dd", "false", "id", "office_room_", "span", "state_", "status_", "string", "time", "title", "title__text", "true"}
+MARKUP = {"600 36px ", "computer_", "meta__computer", "h3", "{n}", "actual", "actual__over", "actual__value", "aria-pressed", "auto", "badge badge--late", "bdi", "card__title",
+          "data-kind", "datetime", "dd", "false", "id", "lang", "office_room_", "span", "state_", "status_", "string", "time", "title", "title__text", "true"}
 
 
 def script_literals(text: str) -> list[str]:
@@ -269,7 +269,7 @@ def test_the_demo_is_all_in_one_language(lang, path):
 
 def test_the_sample_board_is_the_same_board_in_both_languages():
     boards = [client().get(f"/api/board?lang={lang}").json() for lang in LANGS]
-    words = {"role", "dept", "doing", "title", "lessons"}
+    words = {"role", "dept", "doing", "title", "lessons", "owner_name", "reviewer_name"}
     for kind in ("agents", "tasks"):
         plain = [[{k: v for k, v in item.items() if k not in words | {"updated", "deadline", "started", "finished"}} for item in b[kind]] for b in boards]
         assert plain[0] == plain[1] and len(plain[0]) == (DEMO_AGENTS if kind == "agents" else DEMO_TASKS)

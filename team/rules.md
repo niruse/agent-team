@@ -1,6 +1,6 @@
 # Mandatory rules
 
-Eighteen rules. Each has a check that is answered yes or no, and a role that checks it.
+Twenty-one rules. Each has a check that is answered yes or no, and a role that checks it.
 
 - Nobody on the team may bypass a rule: not a builder, not the manager, not the arena
   (`decisions.md`).
@@ -28,8 +28,11 @@ Eighteen rules. Each has a check that is answered yes or no, and a role that che
 | 16 | "Not checked" on anything the user touches blocks the release. | Is every such line in the review either checked, or released without it by the operator's explicit decision? | Manager |
 | 17 | Every defect the operator or a user finds becomes a permanent test. | Does the new test fail on the old code and pass on the new? | Written by the developer, verified by the QA tester |
 | 18 | No role contacts a human being (message, mail, reply, comment, post) before the operator has approved the text and the recipient. | Was the operator's approval of that text and that recipient recorded on the card before sending? | Manager |
+| 19 | Every release is also checked on a board shaped like a real one, not only on the demo. That board is made-up data: written in a single language, with missing fields, long texts, and more people and tasks than the demo has. | Was the release checked on such a board, and does the review report say so? A release checked only on the demo is not checked. | QA tester |
+| 20 | Every site or page people use has an accessibility menu: text size, contrast, spacing, stopping motion, and more as needed. The menu is an addition. It never replaces a site that is accessible by itself, to WCAG 2.2 AA. | Does the site pass with the menu untouched? Was every option checked on every screen, in every language, on phone and desktop, and in combinations? Were Windows high contrast (forced colours) and real browser zoom checked too? | Accessibility and privacy |
+| 21 | A role that needs somebody's own computer or device is off by default. It is switched on by name in `COMPUTER_ROLES` (a comma-separated list of role ids, empty by default). Its role file has the line "**Needs a computer:** yes", with what it needs (system, graphics card, programs) and what still works without it. | Is every such role marked in its file and listed in the README, and does everything else work with the list empty? Did every task that turned out to need a computer stop and say so? | Cloud specialist |
 
-The QA tester goes through all eighteen on every change, one at a time, and records yes or no for
+The QA tester goes through all twenty-one on every change, one at a time, and records yes or no for
 each with what was run. A rule that does not apply to a change is recorded as "does not apply" with
 the reason, never skipped silently.
 
@@ -79,3 +82,15 @@ yet, the QA tester checks that rule. Rule 4 still holds: the tester never checks
 
 Rules 14 to 17 were added after a screen passed every automated test and then did not work on a
 real phone. Passing tests in one desktop browser engine says nothing about touch on a phone.
+
+Rule 19 was added after a release passed its checks on the demo, which has every text in both
+languages, and then showed text in the wrong language on a real board (see `lessons.md`).
+
+Rule 20 also covers sites that were there before it: a site that has no menu yet gets one in its next
+version (a release declared as a small fix is not that version). How each part is checked is in
+`checklists/accessibility-and-privacy.md`.
+
+Rule 21 is the only exception to rule 11. Some roles need a computer or a phone only **for part of the
+work**; their file says so and names the part. Such a role runs as usual, and only that part waits until
+the role is named in `COMPUTER_ROLES`. A check that waited is written "not checked" (rule 16). No other
+role may quietly depend on a computer.

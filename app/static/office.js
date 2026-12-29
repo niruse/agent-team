@@ -9,7 +9,7 @@ const show = (node, on) => { if (node && node.hidden === Boolean(on)) { node.hid
 // A fault in this script is shown as one and written to the console with its details.
 function scriptFault(where, error) {
   console.error("office: " + where, error);
-  show($('[data-banner="script"]'), true);
+  turn("script", true);
   summarise();
 }
 // The notices are one compact line (the bold first words of each); the full text opens on demand,
@@ -29,6 +29,33 @@ function summarise() {
   const text = open.length > 1 ? count.replace("{n}", String(open.length)) + " · " + say(open[0], ".banner__rest") : (open.length ? short(open[0]) : "");
   if (line.textContent !== text) { line.textContent = text; }
   show(box, open.length);
+}
+// What a screen reader is told. Everything that happens in one refresh is one message: two messages set one
+// after the other would be read as the last one only.
+const news = [];
+// While a sheet is open the rest of the page is out of a screen reader's reach, #live too: so every sheet has a
+// place of its own for the same words.
+function speak(text) {
+  const open = document.querySelector("dialog[open] .sheet__live");
+  [$("#live"), open].filter(Boolean).forEach((node) => {
+    if (node.textContent !== text) { node.textContent = text; return; }
+    node.textContent = ""; window.setTimeout(() => { node.textContent = text; }, 60);       // the same words again are news again
+  });
+}
+let telling = null;
+function tell(text) {
+  if (!text || news.includes(text)) { return; }
+  news.push(text);
+  if (telling === null) { telling = window.setTimeout(() => { telling = null; speak(news.splice(0).join(". ")); }, 60); }
+}
+// Connection lost, access ended, a fault in the page: said once when the banner appears, and once when it goes.
+const NEWS = { offline: "", auth: "", script: "live_fixed" };       // what is said when it goes; when it appears, its own words
+function turn(name, on) {
+  const banner = $('[data-banner="' + name + '"]');
+  if (!banner || banner.hidden === !on) { return; }
+  show(banner, on);
+  if (!(name in NEWS)) { return; }
+  if (on) { tell(banner.textContent.trim().replace(/\.$/, "")); } else if (NEWS[name]) { tell(t(NEWS[name])); }
 }
 window.addEventListener("error", (event) => scriptFault("uncaught error", event.error || event.message));
 window.addEventListener("unhandledrejection", (event) => scriptFault("unhandled rejection", event.reason));
@@ -58,6 +85,18 @@ function setAttr(node, name, value) {
   if (value === null || value === undefined) { node.removeAttribute(name); }
   else if (node.getAttribute(name) !== String(value)) { node.setAttribute(name, String(value)); }
 }
+// The language of a text that people wrote, by the majority of its letters (as strings.py does).
+function tongue(text) {
+  const hebrew = (String(text || "").match(/[\u0590-\u05FF]/g) || []).length, latin = (String(text || "").match(/[A-Za-z\u00C0-\u024F]/g) || []).length;
+  return hebrew + latin ? (hebrew >= latin ? "he" : "en") : "";
+}
+function setSaid(node, text) {       // its direction by the same majority; its language only when it is not the page's own
+  const code = tongue(text);
+  setText(node, text);
+  setAttr(node, "dir", code ? (code === "he" ? "rtl" : "ltr") : "auto");
+  setAttr(node, "lang", code && code !== document.documentElement.lang ? code : null);
+}
+const said = (tag, text) => { const node = el(tag); setSaid(node, text); return node; };
 function el(tag, className, attrs, ...children) {
   const node = document.createElement(tag);
   if (className) { node.className = className; }
@@ -75,11 +114,11 @@ const numberFormat = new Intl.NumberFormat(document.documentElement.lang);
 // The page's direction. What is drawn on a canvas follows it like the page itself: a line starts at
 // the right in Hebrew and at the left in English. A text from the board keeps its own direction.
 const RTL = document.documentElement.dir === "rtl";
-function directionOf(text) {       // by its first letter; a text with none follows the page
-  const letter = /[A-Za-z\u00C0-\u024F\u0590-\u08FF]/.exec(text);
-  return letter ? (/[\u0590-\u08FF]/.test(letter[0]) ? "rtl" : "ltr") : (RTL ? "rtl" : "ltr");
+function directionOf(text) {       // by the majority of its letters; a text with none follows the page
+  const code = tongue(text);
+  return code ? (code === "he" ? "rtl" : "ltr") : (RTL ? "rtl" : "ltr");
 }
-const isolated = (text) => "\u2068" + text + "\u2069";       // a name inside a sentence of the page keeps its own direction
+const isolated = (text) => (directionOf(text) === "rtl" ? "\u2067" : "\u2066") + text + "\u2069";       // a name inside a sentence of the page keeps its own direction
 function parts(ms) {
   const out = {};
   partsFormat.formatToParts(new Date(ms)).forEach((part) => { out[part.type] = part.value; });
@@ -150,9 +189,9 @@ function derive(nowMs) {
     const late = own.length ? Math.max(...own.map((task) => task.late_min)) : -1;
     const state = a.invalid ? null : (a.state || null);
     const order = late >= 0 ? 0 : (state === "blocked" ? 1 : (a.invalid ? 2 : 3 + (TROUBLE.includes(state) ? TROUBLE.indexOf(state) : 1.5)));
-    return { ...a, state, late, lateTasks: own, spot: spots[a.id], order, name: a.invalid ? a.id : (a.role || a.id) };
+    return { ...a, state, late, lateTasks: own, spot: spots[a.id], order, name: a.role || a.id };
   });
-  people.sort((a, b) => a.order - b.order || (a.order === 0 ? b.late - a.late : 0) || byCode(a.name, b.name) || byCode(a.id, b.id));
+  people.sort((a, b) => a.order - b.order || (a.order === 0 ? b.late - a.late : 0) || byCode(a.id, b.id));       // by id and not by name, so the order is the same in every language
   return { tasks, people };
 }
 
@@ -183,15 +222,21 @@ function seatOf(cell, k) {
 function layout(people) {
   const readable = people.filter((p) => !p.invalid);
   const none = t("office_dept_none");
-  const deptOf = (p) => p.dept || none;
-  const names = [...new Set(readable.map(deptOf))].sort((a, b) => (a === none) - (b === none) || byCode(a, b));
+  // by the department's key, which is the same in every language: so are the blocks, their order and the colours
+  const deptOf = (p) => p.dept_key || "";
+  const names = [...new Set(readable.map(deptOf))].sort((a, b) => (a === "") - (b === "") || byCode(a, b));
+  const called = (key) => {       // people of one department may have written it differently: its sign says it as most of them did
+    const count = {};
+    readable.forEach((p) => { if (deptOf(p) === key && p.dept) { count[p.dept] = (count[p.dept] || 0) + 1; } });
+    return Object.keys(count).sort((a, b) => count[b] - count[a] || byCode(a, b))[0] || none;
+  };
   const zones = [], desks = [], deskOf = {}, deptIndex = {}, homeless = new Set();
   names.forEach((name, index) => { deptIndex[name] = index % 9; });
   let free = 0;
   names.forEach((name) => {
     const members = readable.filter((p) => deptOf(p) === name).sort((a, b) => byCode(a.id, b.id));
     const need = Math.ceil(members.length / 8), mine = [];
-    for (let i = 0; i < need && free < CELLS.length; i++) { mine.push(CELLS[free]); zones.push({ cell: CELLS[free], name }); free += 1; }
+    for (let i = 0; i < need && free < CELLS.length; i++) { mine.push(CELLS[free]); zones.push({ cell: CELLS[free], name: called(name) }); free += 1; }
     members.forEach((p, index) => {
       const cell = mine[Math.floor(index / 8)];
       if (!cell) { homeless.add(p.id); return; }
@@ -297,7 +342,7 @@ function setBanner(name, on, text) {
     const split = labelRest(text);
     setText($(".banner__label", banner), split[0]); setText($(".banner__rest", banner), split[1]);
   }
-  show(banner, on);
+  turn(name, Boolean(on));
   summarise();
 }
 function badgesFor(p, late, state) {
@@ -333,12 +378,13 @@ function drawPanel(nowMs) {
         el("span", "badges", {}, el("span", "badge badge--late"), el("span", "badge badge--state", { "data-kind": "" })),
         el("p", "row__meta"));
     }
-    setText($("bdi", row), p.name);
+    setSaid($("bdi", row), p.name);
     setAttr(row, "data-off", p.state === "off" ? "true" : null);
     badgesFor(p, $(".badge--late", row), $(".badge--state", row));
     const meta = [], task = taskOf(p);
     if (!p.invalid) {
       if (p.state !== "blocked") { meta.push([stateWord(p)]); }
+      if (p.computer) { meta.push([t("computer_" + p.computer)]); }
       if (p.task) { meta.push([...around(t("agent_task"), "id"), p.task]); }
       if (task && !isNaN(parse(task.deadline))) { meta.push([t("label_deadline") + " ", "", "", clock(parse(task.deadline), nowMs)]); }
     }
@@ -366,16 +412,16 @@ function drawPanel(nowMs) {
 function drawCard(nowMs) {
   const id = card.getAttribute("data-id"), p = id ? person(id) : null;
   if (!card.open || !p) { return; }
-  setText($("#card-h bdi"), p.name);
+  setSaid($("#card-h bdi"), p.name);
   badgesFor(p, $(".badge--late", card), $(".badge--state", card));
   const doing = p.invalid || p.state === "off" ? "" : (p.doing || "");
-  setText($(".card__doing", card), doing); show($(".card__doing", card), doing);
+  setSaid($(".card__doing bdi", card), doing); show($(".card__doing", card), doing);
   const meta = $(".card__meta", card), updated = parse(p.updated);
-  const bits = p.invalid ? [] : [p.state === "blocked" ? "" : stateWord(p), t(p.rank === "manager" ? "rank_manager" : "rank_worker"), p.dept || "", rel(updated, nowMs),
+  const bits = p.invalid ? [] : [p.state === "blocked" ? "" : stateWord(p), p.computer ? t("computer_" + p.computer) : "", t(p.rank === "manager" ? "rank_manager" : "rank_worker"), p.dept || "", rel(updated, nowMs),
     (p.state === "working" && !isNaN(updated) && nowMs - updated > QUIET_MS) ? t("agent_quiet") : ""].filter(Boolean);
   if (meta.getAttribute("data-text") !== bits.join("|")) {
     meta.setAttribute("data-text", bits.join("|"));
-    meta.replaceChildren(...bits.map((bit) => el("span", "", { dir: "auto" }, bit)));
+    meta.replaceChildren(...bits.map((bit) => el("span", "", {}, said("bdi", bit))));
   }
   show(meta, bits.length);
   // tasks: the current one first, then the agent's other late ones, three at most
@@ -388,7 +434,7 @@ function drawCard(nowMs) {
   if (tasks.getAttribute("data-text") !== key) {
     tasks.setAttribute("data-text", key);
     tasks.replaceChildren(...lines.map((task) => {
-      const item = el("li", "", {}, el("span", "", {}, el("bdi", "", { dir: "ltr" }, task.id), " ", el("span", "", { dir: "auto" }, task.title || "")));
+      const item = el("li", "", {}, el("span", "", {}, el("bdi", "", { dir: "ltr" }, task.id), " ", said("span", task.title || "")));
       const deadline = parse(task.deadline);
       if (!isNaN(deadline)) { item.appendChild(el("span", "", {}, t("label_deadline") + " ", el("time", "", { dir: "ltr", datetime: task.deadline }, clock(deadline, nowMs)))); }
       if (task.overdue) { item.appendChild(document.createTextNode(" ")); item.appendChild(el("span", "badge badge--late", {}, lateText(task.late_min))); }
@@ -413,7 +459,7 @@ function drawCard(nowMs) {
   const lessons = p.invalid ? [] : (p.lessons || []), ul = $(".card__lessons", card), lessonsKey = JSON.stringify(lessons);
   if (ul.getAttribute("data-text") !== lessonsKey) {
     ul.setAttribute("data-text", lessonsKey);
-    ul.replaceChildren(...lessons.map((lesson) => el("li", "", { dir: "auto" }, lesson)));
+    ul.replaceChildren(...lessons.map((lesson) => el("li", "", {}, said("bdi", lesson))));       // the line and its dot stay at the page's side
   }
   show(ul, lessons.length); show($("#card-lessons-h"), lessons.length);
   const fields = (!p.invalid && Array.isArray(p.faults)) ? p.faults.map((name) => (t("field_" + name) === "field_" + name ? name : t("field_" + name))).join(", ") : "";
@@ -443,8 +489,8 @@ function announce(stale) {
   shownState = next;
   if (!changes.length) { return; }
   let text = changes.slice(0, 2).join(". ");
-  if (changes.length > 2) { text += ". " + fill(t("live_more"), "n", changes.length - 2); }
-  setText($("#live"), text);
+  if (changes.length > 2) { text += ". " + countText("live_more", changes.length - 2); }
+  tell(text);
 }
 
 function drawPage() {
@@ -454,8 +500,10 @@ function drawPage() {
   const snapshot = parse(board.snapshot_at), stale = Boolean(board.stale);
   const updated = $("#updated"), staleClock = stale && !isNaN(snapshot);
   const template = around(staleClock ? t("updated_stale") : t("updated_at"), staleClock ? "time" : "rel");
-  setText($(".pre", updated), template[0]); setText($(".post", updated), template[1]);
-  setText($("time", updated), staleClock ? clock(snapshot, nowMs) : rel(snapshot, nowMs));
+  // nothing read yet: a sentence of its own, "updated" and "at an unknown time" do not join in every language
+  const unknown = !staleClock && rel(snapshot, nowMs) === t("rel_unknown");
+  setText($(".pre", updated), unknown ? "" : template[0]); setText($(".post", updated), unknown ? "" : template[1]);
+  setText($("time", updated), unknown ? t("updated_unknown") : (staleClock ? clock(snapshot, nowMs) : rel(snapshot, nowMs)));
   setAttr($("time", updated), "datetime", board.snapshot_at || ""); setAttr($("time", updated), "title", absolute(snapshot));
   const polling = features.auto_refresh && !paused && !stopped;
   setText($("#refresh-state"), polling ? (slowed ? t("refresh_slow") : "") : t("refresh_off"));
@@ -490,7 +538,7 @@ function render() {
   goodAnswer = false;
   if (clear) { faultSeen = false; }
   try { drawPage(); } catch (error) { faultSeen = true; scriptFault("the office could not be shown", error); }
-  if (clear && !faultSeen) { show($('[data-banner="script"]'), false); }
+  if (clear && !faultSeen) { turn("script", false); }
 }
 
 function load() {
@@ -508,6 +556,8 @@ function load() {
         if (!data || !data.features || !Array.isArray(data.agents) || !Array.isArray(data.tasks)) { faultSeen = true; scriptFault("the server's answer was not a board", data); return; }
         if (["agents", "tasks", "auto_refresh", "office", "new_look"].some((name) => Boolean(data.features[name]) !== Boolean(features[name]))) { window.location.reload(); return; }
         board = data; receivedAt = performance.now(); slowed = false; goodAnswer = true;
+        // the connection is back only when a good answer came, and the data is up to date only when it is not old
+        if (!data.stale && !$('[data-banner="offline"]').hidden) { tell(t("live_fresh")); }
         interval = baseInterval = Math.max(5, Number(data.refresh_seconds) || baseInterval / 1000) * 1000;
         setBanner("offline", false);
       });
@@ -526,7 +576,7 @@ const SHEETS = [panel, card, settings];
 // lifted and 0.6 s have passed: a press counts only if the finger went down after that moment.
 // (Review X1: a second tap where the button was chose the row that had come up under it.)
 const QUIET = 600;
-let sheetReady = 0, lastDown = 0, lastKey = 0;
+let sheetReady = 0, sheetOpened = 0, lastDown = 0, lastKey = 0;
 // While a sheet takes no press its rows and buttons are dimmed (review Y2), and brighten when it does.
 function wake() {
   if (performance.now() < sheetReady) { window.setTimeout(wake, sheetReady - performance.now() + 20); return; }
@@ -545,7 +595,7 @@ function closeSheets() { SHEETS.forEach((sheet) => { if (sheet.open) { sheet.clo
 function openSheet(sheet, from) {
   SHEETS.forEach((other) => { if (other !== sheet && other.open) { other.setAttribute("data-quiet", "1"); other.close(); } });
   openedFrom = from || openedFrom || canvas;
-  if (!sheet.open) { sheet.showModal(); sheetReady = performance.now() + QUIET; sheet.classList.add("sheet--quiet"); window.setTimeout(wake, QUIET + 20); }
+  if (!sheet.open) { sheet.showModal(); sheetOpened = performance.now(); sheetReady = sheetOpened + QUIET; sheet.classList.add("sheet--quiet"); window.setTimeout(wake, QUIET + 20); }
   $("h2", sheet).focus();
   countBelow();
 }
@@ -558,6 +608,7 @@ function openCard(id, from) {
 }
 SHEETS.forEach((sheet) => {
   sheet.addEventListener("close", () => {
+    setText($(".sheet__live", sheet), "");       // what was news then is not news when the sheet opens again (accessibility review, F3)
     if (sheet.getAttribute("data-quiet")) { sheet.removeAttribute("data-quiet"); return; }   // the other sheet is taking over
     if (window.location.hash) { history.replaceState(null, "", window.location.pathname + window.location.search); }
     const back = openedFrom && !openedFrom.hidden ? openedFrom : ceoButton;
@@ -570,13 +621,20 @@ SHEETS.forEach((sheet) => {
     const box = sheet.getBoundingClientRect();
     return event.target === sheet && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom);
   };
+  // ... and a slow second tap on the button that opened it is not one either: on a phone held sideways the
+  // button stays in view beside the sheet (the first mobile review, M5).
+  const again = (event) => {
+    if (performance.now() - sheetOpened > 1500 || !openedFrom || openedFrom === canvas) { return false; }
+    const box = openedFrom.getBoundingClientRect();
+    return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+  };
   let pressedOutside = false;
   sheet.addEventListener("pointerdown", (event) => { pressedOutside = outside(event); });
   sheet.addEventListener("close", () => { pressedOutside = false; });
   sheet.addEventListener("click", (event) => {
     if (event.target.closest("[data-close]")) { sheet.close(); return; }
     const began = pressedOutside; pressedOutside = false;
-    if (began && outside(event)) { sheet.close(); }
+    if (began && outside(event) && !again(event)) { sheet.close(); }
   });
 });
 function followAddress() {
@@ -687,10 +745,22 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { let
   part.addEventListener("selectstart", (event) => event.preventDefault());
   part.addEventListener("contextmenu", (event) => event.preventDefault());
 });
+// The joysticks stand in one flow with the buttons. Where the window has no room for all of it, the joysticks are the
+// ones that wait, and a tap walks meanwhile: they never lie on a button or on a notice (accessibility review, F2).
+function fitSticks() {
+  const pads = stickPad.closest(".pads"), room = $(".huds");
+  const before = pads.hidden;
+  show(pads, stick.on && Boolean(world));
+  if (!pads.hidden && $(".dock").getBoundingClientRect().bottom > room.getBoundingClientRect().bottom + 1) { show(pads, false); }
+  if (pads.hidden && !before) { letGo(); }
+}
+const sticksShown = () => stick.on && !stickPad.closest(".pads").hidden;
+new ResizeObserver(() => { fitSticks(); }).observe($(".hud--top"));
+window.addEventListener("resize", () => { fitSticks(); });
 function setMove(mode, remember) {
   stick.on = mode === "stick"; stick.x = stick.y = look.x = look.y = 0;
   document.querySelectorAll('input[name="move"]').forEach((input) => { input.checked = input.value === (stick.on ? "stick" : "tap"); });
-  show(stickPad.closest(".pads"), stick.on && Boolean(world));
+  fitSticks();
   setText($("#move-now"), stick.on ? t("move_stick") : t("move_tap"));
   if (stick.on) { walkStick.draw(); lookStick.draw(); }
   if (world) { world.stop(); }
@@ -831,8 +901,9 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
   const ROOM_WIDTH = 30, ROOM_DEPTH = 24;
   let look3d = null, crowdOfParts = null;       // the new look, and its figures by part
-  function drawLine(ctx, text, edge, y) {       // `edge`: where a line of the page starts, its right edge in Hebrew, its left in English
-    ctx.direction = directionOf(text);
+  // `edge`: where a line of the page starts, its right edge in Hebrew, its left in English. `whole`: the text this is one line of; its direction is that of all its lines.
+  function drawLine(ctx, text, edge, y, whole) {
+    ctx.direction = directionOf(whole || text);
     ctx.textAlign = RTL ? "right" : "left";
     ctx.fillText(text, edge, y);
   }
@@ -945,7 +1016,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       scene.add(mesh); wall = { ...made, mesh };
     }
     if (key === wallKey) { return; }
-    wallKey = key; wall.people = shown.length; wall.besides = rest;
+    wallKey = key; wall.people = shown.length; wall.names = shown.map((p) => p.name); wall.besides = rest;
     const ctx = wall.ctx, W = 2048 / 7, H = 614 / 6, font = TEXT_FONT();
     ctx.fillStyle = colors.surface.css; ctx.fillRect(0, 0, 2048, 614);
     const placeOf = (i) => { const x = RTL ? 2048 - (i % 7 + 1) * W : (i % 7) * W; return { x, start: RTL ? x + W - 28 : x + 28, y: Math.floor(i / 7) * H }; };
@@ -964,7 +1035,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       ctx.textBaseline = "middle"; ctx.font = "700 34px " + font;
       if (ctx.measureText(p.name).width > W - 48) { ctx.font = "700 27px " + font; }
       const lines = wrap(ctx, p.name, W - 48), one = lines.length < 2;
-      lines.forEach((line, n) => drawLine(ctx, line, start, y + (one ? 36 : 23 + n * 27)));
+      lines.forEach((line, n) => drawLine(ctx, line, start, y + (one ? 36 : 23 + n * 27), p.name));
       ctx.font = (one ? "26px " : "23px ") + font;
       drawLine(ctx, late ? lateText(p.late) : stateWord(p), start, y + (one ? 72 : 78));
     });
@@ -1224,7 +1295,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     ctx.fillStyle = colors.text.css; ctx.textBaseline = "middle";
     ctx.font = "600 36px " + font; drawLine(ctx, text.name, start, top + (text.strip ? 30 : 38));
     ctx.font = "28px " + font;
-    lines.forEach((piece, i) => drawLine(ctx, piece, start, top + (text.strip ? 70 : 88) + i * (text.strip ? 34 : 40)));
+    lines.forEach((piece, i) => drawLine(ctx, piece, start, top + (text.strip ? 70 : 88) + i * (text.strip ? 34 : 40), text.second));
     figure.bubble.texture.needsUpdate = true;
   }
   // A short name tag for a figure that is too far for its bubble: the role, and for a late or blocked
@@ -1401,8 +1472,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     if (!blocked(visitor.x, nz)) { visitor.z = nz; }
   }
   // A jump sets the position directly; it is not a step and collision does not touch it.
-  function jump(to, done) {
-    walkTo = null;
+  function jump(to, done, framed) {       // `framed`: which framed view this is ("above", "ceo"), so that it can be framed again
+    walkTo = null; frameOf = framed ? { name: framed, pose: { x: to.x, y: to.y, z: to.z, yaw: to.yaw, pitch: to.pitch } } : null;
     if (reducedMotion.matches) { Object.assign(visitor, to); glide = null; if (done) { done(); } invalidate(); return; }
     glide = { from: { ...visitor }, to, clock: 0, done }; invalidate();
   }
@@ -1499,7 +1570,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       if (spot && spot.x > -1 && spot.x < 31 && spot.z > -1 && spot.z < 25) { toFloor(spot.x, spot.z); }
       return;
     }
-    if (stick.on) { return; }       // with the joystick chosen, a tap on the floor does not walk
+    if (sticksShown()) { return; }       // with the joysticks there, a tap on the floor does not walk
     const point = found.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
     if (!point) { return; }
     // The walk goes round walls, desks and dividers and through the doors (the operator's phone,
@@ -1811,7 +1882,26 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     });
     return { x: best.x, y: Math.max(best.y, EYE + 1), z: best.z, yaw: best.yaw, pitch: best.pitch };
   }
-  function toOverview(instant) { walkTo = null; const pose = overviewPose(); if (instant) { Object.assign(visitor, pose); glide = null; invalidate(); } else { jump(pose); } }
+  function toOverview(instant) {
+    const pose = overviewPose();
+    jump(pose, null, "above");
+    if (instant) { Object.assign(visitor, pose); glide = null; invalidate(); }
+  }
+  // The size of the view changed: a phone was turned, or its browser's bars came or went. A view that was framed
+  // for the old size and not moved since is framed again, and so is any view from above when the phone is turned
+  // (the first mobile review, M4: the plan and the CEO wall stayed framed for the other way of holding it).
+  let frameOf = null, uprightBefore = window.innerHeight > window.innerWidth;
+  const unmoved = () => Boolean(frameOf) && !walkTo && ["x", "y", "z", "yaw", "pitch"].every((name) => {
+    const off = (glide ? glide.to : visitor)[name] - frameOf.pose[name];
+    return Math.abs(name === "yaw" ? Math.sin(off / 2) : off) < 1e-3;       // (a whole turn is the same direction)
+  });
+  function reframe() {
+    const upright = window.innerHeight > window.innerWidth, turned = upright !== uprightBefore;
+    uprightBefore = upright;
+    if (!startedAbove) { return; }
+    const same = unmoved();
+    if (same && frameOf.name === "ceo") { ceoView(true); } else if ((same && frameOf.name === "above") || (turned && above())) { toOverview(true); }
+  }
   // Going down from above: to the nearest spot that can be stood on (review X2), facing into the
   // office: toward the three nearest people, or the middle of the plan when nobody is there (X4).
   function toFloor(x, z) {
@@ -1860,7 +1950,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     camera.far = 200;
   }
   buildStatics(); buildGeometries(); buildPeople(); resize(); updateCamera();
-  window.addEventListener("resize", () => { resize(); invalidate(); });
+  window.addEventListener("resize", () => { resize(); reframe(); invalidate(); });
   window.addEventListener("pageshow", () => { resize(); invalidate(); });
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { try { recolor(); } catch (error) { scriptFault("the colours could not be changed", error); } });
   let lostTimer = null;
@@ -1883,50 +1973,58 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     [-0.3, 0.3].forEach((dx) => [0, 1.7 - 0.33 * figure.sit].forEach((y) => points.push(new THREE.Vector3(figure.x + dx, y, figure.z))));
     return points.every((point) => { const v = point.project(camera); return v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1; });
   }
+  // Where the visitor stands in the CEO room to read the screen wall, for this size of screen. `instant`: without the glide.
+  function ceoView(instant) {
+    // Review O4: with the sheet open the wall's first tiles (top right: the late and blocked ones)
+    // must be readable. Bottom sheet: stand close to that corner and look so its rows sit in the
+    // band above the sheet. Side column: turn until the whole wall is clear of the column.
+    const bottomSheet = window.innerWidth < 900 && window.innerHeight >= 460;
+    const probe = camera.clone();
+    // Worked out for a page that reads from the right: the first tiles at the wall's east end, the side
+    // column in the west. The room is the same on both sides of its middle (x = 4), and the wall is
+    // drawn from the other end in English, so there the visitor stands and looks the mirror image.
+    const facing = (pose) => {
+      const to = RTL ? pose : { ...pose, x: 8 - pose.x, yaw: -pose.yaw };
+      jump(to, null, "ceo");
+      if (instant) { Object.assign(visitor, to); glide = null; invalidate(); }
+    };
+    if (bottomSheet) {
+      // Review U4: no tile is cut by a screen edge. Stand in front of the first two tiles of each
+      // row and as far back as keeps exactly those two, whole, inside the width of the screen.
+      const tile = 6 / 7, near = { x: 7 - tile, y: EYE, z: 3.6, yaw: 0, pitch: -9 * Math.PI / 180 };
+      const H = canvas.clientHeight || window.innerHeight, clear = hudTop.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 8;
+      // ... and look up just enough for the first row of tiles to sit below the top row of buttons (review Y1)
+      for (let degrees = -9; degrees <= 20; degrees++) {
+        near.pitch = degrees * Math.PI / 180;
+        let close = 1.2, far = 5.6;
+        for (let i = 0; i < 20; i++) {
+          near.z = (close + far) / 2;
+          probe.position.set(near.x, EYE, near.z); probe.rotation.set(near.pitch, 0, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
+          const edge = Math.max(new THREE.Vector3(7 - 0.04, 2.4, 0.16).project(probe).x, new THREE.Vector3(7 - 0.04, 1.2, 0.16).project(probe).x);
+          if (edge > 0.985) { close = near.z; } else { far = near.z; }
+        }
+        probe.position.set(near.x, EYE, near.z); probe.rotation.set(near.pitch, 0, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
+        if ((1 - new THREE.Vector3(near.x, 2.4, 0.16).project(probe).y) / 2 * H >= clear) { break; }
+      }
+      facing(near); return;
+    }
+    const pose = { x: 4.4, y: EYE, z: 5.5, yaw: 0, pitch: 3 * Math.PI / 180 };
+    const column = (window.innerHeight < 460 ? 320 : 380) + 16, width = canvas.clientWidth || window.innerWidth;
+    for (let yaw = 0; yaw < 0.7; yaw += 0.01) {       // turning left moves the wall to the right, clear of the column
+      probe.position.set(pose.x, EYE, pose.z); probe.rotation.set(pose.pitch, yaw, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
+      const west = new THREE.Vector3(1, 1.5, 0.16).project(probe);
+      pose.yaw = yaw;
+      if ((west.x + 1) / 2 * width >= column) { break; }
+    }
+    facing(pose);
+  }
   const api = {
     sync, settle, inCeoRoom, wake: invalidate, stop() { walkTo = null; },
     goToCeoRoom() {
-      if (!inCeoRoom()) { remembered = { ...visitor }; }
-      // Review O4: with the sheet open the wall's first tiles (top right: the late and blocked ones)
-      // must be readable. Bottom sheet: stand close to that corner and look so its rows sit in the
-      // band above the sheet. Side column: turn until the whole wall is clear of the column.
-      const bottomSheet = window.innerWidth < 900 && window.innerHeight >= 460;
-      const probe = camera.clone();
-      // Worked out for a page that reads from the right: the first tiles at the wall's east end, the side
-      // column in the west. The room is the same on both sides of its middle (x = 4), and the wall is
-      // drawn from the other end in English, so there the visitor stands and looks the mirror image.
-      const facing = (pose) => jump(RTL ? pose : { ...pose, x: 8 - pose.x, yaw: -pose.yaw });
-      if (bottomSheet) {
-        // Review U4: no tile is cut by a screen edge. Stand in front of the first two tiles of each
-        // row and as far back as keeps exactly those two, whole, inside the width of the screen.
-        const tile = 6 / 7, near = { x: 7 - tile, y: EYE, z: 3.6, yaw: 0, pitch: -9 * Math.PI / 180 };
-        const H = canvas.clientHeight || window.innerHeight, clear = hudTop.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 8;
-        // ... and look up just enough for the first row of tiles to sit below the top row of buttons (review Y1)
-        for (let degrees = -9; degrees <= 20; degrees++) {
-          near.pitch = degrees * Math.PI / 180;
-          let close = 1.2, far = 5.6;
-          for (let i = 0; i < 20; i++) {
-            near.z = (close + far) / 2;
-            probe.position.set(near.x, EYE, near.z); probe.rotation.set(near.pitch, 0, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
-            const edge = Math.max(new THREE.Vector3(7 - 0.04, 2.4, 0.16).project(probe).x, new THREE.Vector3(7 - 0.04, 1.2, 0.16).project(probe).x);
-            if (edge > 0.985) { close = near.z; } else { far = near.z; }
-          }
-          probe.position.set(near.x, EYE, near.z); probe.rotation.set(near.pitch, 0, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
-          if ((1 - new THREE.Vector3(near.x, 2.4, 0.16).project(probe).y) / 2 * H >= clear) { break; }
-        }
-        facing(near); return;
-      }
-      const pose = { x: 4.4, y: EYE, z: 5.5, yaw: 0, pitch: 3 * Math.PI / 180 };
-      const column = (window.innerHeight < 460 ? 320 : 380) + 16, width = canvas.clientWidth || window.innerWidth;
-      for (let yaw = 0; yaw < 0.7; yaw += 0.01) {       // turning left moves the wall to the right, clear of the column
-        probe.position.set(pose.x, EYE, pose.z); probe.rotation.set(pose.pitch, yaw, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
-        const west = new THREE.Vector3(1, 1.5, 0.16).project(probe);
-        pose.yaw = yaw;
-        if ((west.x + 1) / 2 * width >= column) { break; }
-      }
-      facing(pose);
+      if (!inCeoRoom()) { remembered = unmoved() && frameOf.name === "above" ? { whole: true } : { ...visitor }; }
+      ceoView();
     },
-    leaveCeoRoom() { jump(remembered || overviewPose()); remembered = null; },
+    leaveCeoRoom() { if (remembered && !remembered.whole) { jump(remembered); } else { toOverview(); } remembered = null; },
     gliding: () => Boolean(glide) || performance.now() - glideEnded < 450, above, toOverview, enter() { jump({ ...START }); },       // at the entrance, facing into the office
     visit(id) {
       const place = plan.places[id];
@@ -1957,7 +2055,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const spot = (x, y) => { const at = toScreen(RTL ? x : 8 - x, y, 0.16); return RTL ? at : { ...at, x: window.innerWidth - at.x }; };
       const edges = [2.4, 1.5].map((y) => ({ second: spot(7 - 12 / 7 + 0.041, y).x, third: spot(7 - 12 / 7 - 0.041, y).x, east: spot(7 - 0.041, y).x }));
       const tile = spot(7 - 6 / 14, 2.4 - 0.9 / 6), west = spot(1, 1.5), east = spot(7, 1.5), height = Math.abs(spot(7, 2.4).y - spot(7, 2.4 - 1.8 / 6).y);
-      return { people: wall ? wall.people : 0, besides: wall ? wall.besides : 0, tile, west, east, tileHeight: height, edges, shown: Boolean(wall && wall.mesh.visible) };
+      return { people: wall ? wall.people : 0, names: wall ? wall.names : [], besides: wall ? wall.besides : 0, tile, west, east, tileHeight: height, edges, shown: Boolean(wall && wall.mesh.visible) };
     },
     floorTone: () => (look3d ? ["o-floor", "o-wall-top", "o-desk"] : ["scene-floor", "scene-wall", "scene-desk"]).map((name) => colors[name].css),
     look: () => (look3d ? "new" : "today"),

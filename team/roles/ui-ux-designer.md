@@ -1,7 +1,7 @@
 # UI/UX designer
 
 - **Id:** `ui-ux-designer`
-- **Department:** Build
+- **Department:** Development
 - **Rank:** `worker`
 - **Purpose:** Decides how it looks, how the screens flow and how it feels to use.
 

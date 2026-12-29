@@ -27,11 +27,11 @@ BG = [246, 243, 236]          # --bg in the light scheme
 def people(**change):
     """Four agents in three departments, one in each kind of place."""
     base = {
-        "developer": dict(role="מפתחת", dept="בנייה", state="working", task="T-001", doing="בונה טופס", tokens=200507, actions=18, returns=2,
+        "developer": dict(role="מפתח", dept="בנייה", state="working", task="T-001", doing="בונה טופס", tokens=200507, actions=18, returns=2,
                           lessons=["להריץ את כל הבדיקות", "לעדכן את התיעוד"]),
         "designer": dict(role="מעצב", dept="בנייה", state="idle", task=None, doing="", tokens=91530, actions=17, returns=1, lessons=[]),
         "tester": dict(role="בודק", dept="ביקורת", state="blocked", task="T-002", doing="מחכה לטופס", tokens=64900, actions=9, returns=0, lessons=[]),
-        "manager": dict(role="מנהלת", dept="הנהלה", rank="manager", state="meeting", task=None, doing="בישיבה", tokens=48210, actions=12, returns=0, lessons=[]),
+        "manager": dict(role="סמנכ״ל", dept="הנהלה", rank="manager", state="meeting", task=None, doing="בישיבה", tokens=48210, actions=12, returns=0, lessons=[]),
     }
     for name, fields in change.items():
         base[name].update(fields)
@@ -109,8 +109,8 @@ def test_the_scene_draws_and_everyone_is_where_the_data_says():
     assert pixels["top"] == BG                                                 # the sky is exactly the page's --bg
     assert pixels["middle"] != pixels["top"]                                   # the floor plan, in the middle of the view
     assert start["stats"]["triangles"] > 500 and start["stats"]["figures"] == 4 and start["stats"]["drawing"] is False
-    assert start["stats"]["zones"] == ["ביקורת", "בנייה", "הנהלה"] and start["stats"]["desks"] == 4
-    # zone cells in order (1,0), (0,0), (2,0); within בנייה, designer has slot 0 and developer slot 1
+    assert start["stats"]["zones"] == ["ביקורת", "פיתוח", "הנהלה"] and start["stats"]["desks"] == 4
+    # zone cells in order (1,0), (0,0), (2,0); within פיתוח (written "בנייה" on this old board), designer has slot 0 and developer slot 1
     developer, designer, tester, manager = (figure(start, n) for n in ("developer", "designer", "tester", "manager"))
     assert developer["place"] == "seat" and developer["sitting"] and near(developer["x"], 4) and near(developer["z"], 9.45)
     assert tester["place"] == "approach" and not tester["sitting"] and near(tester["x"], 12) and near(tester["z"], 8.9)
@@ -120,7 +120,7 @@ def test_the_scene_draws_and_everyone_is_where_the_data_says():
     # the developer owns a late task and the tester is blocked: both show their strip from across the office
     assert developer["text"]["strip"] == "באיחור של 10 דקות" and developer["text"]["late"] is True
     assert tester["text"]["strip"] == he("state_blocked")
-    assert manager["text"] == {"name": "מנהלת", "second": "בישיבה", "strip": "", "late": False}
+    assert manager["text"] == {"name": "סמנכ״ל", "second": "בישיבה", "strip": "", "late": False}
     assert designer["text"]["second"] == he("state_idle")              # no doing sentence: the state word
     assert start["visitor"]["above"] is True                                    # the opening view is from above
     assert all(f["inView"] and f["tag"] for f in start["figures"])             # everyone in view, each with a name tag
@@ -144,7 +144,7 @@ def test_a_state_change_makes_a_figure_walk_and_arrive():
     assert walker["phase"] in ("up", "walk") and walker["place"] == "break" and walker["at"] == "seat"
     assert not near(walker["z"], 9.45, 0.2) or not near(walker["x"], 4, 0.2)   # it has left the chair and is on its way
     assert moving["stats"]["drawing"] is True
-    assert "מפתחת: " + he("state_idle") in moving["live"]               # announced for screen readers
+    assert "מפתח: " + he("state_idle") in moving["live"]               # announced for screen readers
     there = figure(arrived, "developer")
     assert there["phase"] == "still" and there["at"] == "break" and not there["sitting"]
     assert near(there["x"], 23.45) and near(there["z"], 1.6)                      # break spot number 1
@@ -803,7 +803,7 @@ def test_a_bubble_is_as_large_as_its_text_and_sits_over_its_figure(_spoken):
     assert developer["bubble"] and developer["rect"]
     box, body = px(developer["rect"], snap["screen"]), snap["screens"]["developer"]
     assert box["right"] - box["left"] <= 0.62 * snap["screen"]["width"]             # not almost the whole width of the screen
-    assert (box["right"] - box["left"]) / (box["bottom"] - box["top"]) <= 2.3       # "מפתחת" / "בונה טופס" and the late strip: no empty half
+    assert (box["right"] - box["left"]) / (box["bottom"] - box["top"]) <= 2.3       # "מפתח" / "בונה טופס" and the late strip: no empty half
     assert abs((box["left"] + box["right"]) / 2 - body["x"]) <= 0.5 * (box["right"] - box["left"]) + 1      # over the figure, not beside it
     assert developer["box"]["w"] <= 300 and developer["box"]["h"] <= 150           # (the drawn size, known only since the fix)
 
@@ -918,7 +918,7 @@ def test_journey_5_opening_a_figures_card_and_closing_it(_spoken):
     s = journey([*at_the_desk(), {"touchFloor": [4.6, 12.3], "waitStill": 20000}, {"touchFigure": "developer", "wait": 700, "snap": "card"},
                  {"touchEl": "#card [data-close]", "snap": "closed"}, {"touchFigure": "developer", "wait": 700}, {"touch": [195, 90], "snap": "outside"}])
     card = s["card"]["card"]
-    assert card["id"] == "developer" and card["name"] == "מפתחת" and card["facts"]["tokens"] == "200,507" and len(card["lessons"]) == 2
+    assert card["id"] == "developer" and card["name"] == {"en": "Developer", "he": "מפתח"}[SPOKEN["lang"]] and card["facts"]["tokens"] == "200,507" and len(card["lessons"]) == 2
     assert s["card"]["hash"] == "#a-developer" and s["closed"]["card"] is None and s["closed"]["hash"] == "" and s["outside"]["card"] is None
 
 
@@ -1479,3 +1479,196 @@ def test_somebody_visited_in_a_narrow_place_is_in_view_from_head_to_feet(viewpor
         snap = result["snaps"][name]
         assert figure(snap, name)["inView"], name
         assert y <= snap["hud"]["bottom"], (name, y, snap["hud"]["bottom"])
+
+
+@pytest.mark.parametrize("viewport", ["320x568", "390x844", "1280x800"])
+def test_h1_the_row_that_has_the_focus_is_never_under_the_strip_at_the_foot_of_the_list(viewport):
+    """The accessibility review of 098020f: 7 of 36 rows at 390x844 and 12 at 320x568 were hidden while they had the focus."""
+    walk = """(async () => {
+      const strip = document.querySelector('#panel .sheet__rest'), sheet = document.querySelector('#panel'), out = [];
+      const links = [...sheet.querySelectorAll('.row__link')];
+      for (const link of links.concat([...links].reverse())) {
+        link.focus(); await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const row = link.closest('.row').getBoundingClientRect(), box = sheet.getBoundingClientRect(), bar = strip.getBoundingClientRect();
+        const floor = bar.height ? Math.min(bar.top, box.bottom) : box.bottom;
+        if (row.bottom > floor + 1 || row.top < box.top - 1) { out.push([link.textContent, Math.round(row.bottom - floor), Math.round(row.top - box.top)]); }
+      }
+      return [links.length, out];
+    })()"""
+    with Office(**whole_team()) as office:
+        count, hidden = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 1000}, {"probe": walk}], viewport=viewport)["probes"][0]
+    assert count == len(sources.DEMO_TEAM) and hidden == []
+
+
+# ---- buttons that share the screen: 400% zoom (accessibility review, WCAG 1.4.10) and a phone held sideways (mobile review, M2) ----
+
+CUT_WORDS = """[...document.querySelectorAll('.hud .btn, .hud .lang a')].filter((e) => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)"""
+BOXES = """(() => {
+  const box = (sel) => { const el = document.querySelector(sel); if (!el || !el.getClientRects().length) { return null; } const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+  return Object.fromEntries(Object.entries({ lang: '.lang', notice: '#banners', summary: '#notices summary', walk: '#stick', look: '#look-stick', walkWord: '.pad span', lookWord: '.pad:last-child span',
+    view: '#view-toggle', ceo: '#ceo-go', list: '#nav-list', move: '#move-open' }).map(([name, sel]) => [name, box(sel)]));
+})()"""
+UNREADABLE, FAULTY = {"name": "Not An Id!", "description": "x"}, agent_file(name="faulty", role="x", dept="בנייה", tokens="many")
+
+
+def lies_on(a, b):
+    return bool(a and b) and a["left"] < b["right"] - 0.5 and b["left"] < a["right"] - 0.5 and a["top"] < b["bottom"] - 0.5 and b["top"] < a["bottom"] - 0.5
+
+
+@pytest.mark.parametrize("touch", ["", "1"], ids=["mouse", "touch"])
+@pytest.mark.parametrize("notices", [1, 2])
+@both_languages
+def test_at_400_percent_zoom_no_button_covers_another(_spoken, notices, touch):
+    """A window of 1280x812 at 400% is 320x203 for the page."""
+    with Office(tasks=[], agents=people() + [UNREADABLE, FAULTY][:notices]) as office:
+        result = office.run([{"goto": "/office"}, {"probe": BOXES}, {"click": "#view-toggle", "wait": 1300}, {"probe": BOXES}, {"click": "#notices summary"}, {"probe": BOXES},
+                             {"click": "#notices summary"}, {"probe": CUT_WORDS}, {"click": "#nav-list", "wait": 500}, {"probe": "location.pathname"}], viewport="320x203", TOUCH=touch)
+    assert result["probes"].pop(3) == []
+    for boxes in result["probes"][:3]:
+        shown = {name: box for name, box in boxes.items() if box and name != "notice"}
+        assert {"lang", "summary", "list", "move"} <= set(shown)
+        for name, box in shown.items():
+            assert box["left"] >= 0 and box["right"] <= 320 and box["top"] >= 0 and box["bottom"] <= 203, (name, box)
+            assert [other for other in shown if other != name and lies_on(box, shown[other])] == [], name
+    assert result["probes"][0]["view"] and result["probes"][1]["ceo"] and result["probes"][2]["notice"]
+    assert result["probes"][3] == "/"                                       # and "List view" really takes the press
+
+
+@pytest.mark.parametrize("viewport", ["750x295", "750x375"])
+@both_languages
+def test_m2_no_notice_pushes_a_button_under_a_joystick(_spoken, viewport):
+    """It took no press at all: a second notice was enough, for example a lost connection on top of a faulty field."""
+    with Office(tasks=[], agents=whole_team()["agents"] + [UNREADABLE]) as office:
+        result = office.run([*STICKS, {"probe": BOXES}, {"control": "500"}, {"waitPoll": True}, {"probe": BOXES}, {"touchEl": "#notices summary"}, {"probe": BOXES}, {"touchEl": "#notices summary"}, {"probe": BOXES}, {"probe": CUT_WORDS}],
+                            viewport=viewport, TOUCH="1")
+    assert result["probes"].pop() == []                                     # no button is squeezed below its own words
+    one, two, opened, closed = result["probes"]
+    assert opened["notice"] and closed["walk"] and closed["look"]       # (while the notice is open the joysticks may wait)
+    for boxes in result["probes"]:
+        for button in ("lang", "list", "move", "summary", "view", "ceo"):
+            for pad in ("walk", "look", "walkWord", "lookWord"):
+                assert not lies_on(boxes[button], boxes[pad]), (button, pad)
+        assert boxes["lang"] == one["lang"]                                 # it stays where it is
+    for name in ("walk", "look", "lang", "list", "view", "ceo"):
+        assert not lies_on(opened["notice"], opened[name]), name
+
+
+@pytest.mark.parametrize("sheet, steps", [("panel", [{"click": "#ceo-go", "wait": 900}]), ("settings", [{"click": "#move-open", "wait": 700}]),
+                                          ("card", [{"probe": "(() => { window.location.hash = '#a-tester'; })()", "wait": 900}])])
+@both_languages
+def test_m5_news_are_heard_while_a_sheet_is_open(_spoken, sheet, steps):
+    """An open sheet puts the rest of the page out of a screen reader's reach, and with it the only place that spoke."""
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, *steps, {"control": "500"}, {"waitPoll": True}, {"wait": 300}, {"probe": "(() => { const open = document.querySelector('dialog[open]'); return [open.id, open.querySelector('.sheet__live').textContent, open.querySelector('.sheet__live').getAttribute('aria-live')]; })()"}])
+    assert result["probes"][-1] == [sheet, say("banner_offline").rstrip("."), "polite"]
+
+
+# ---- the first mobile review: M4, M5 and M7 (M2 is above) ----
+
+@pytest.mark.parametrize("first, then", [((396, 690), (750, 295)), ((750, 295), (396, 690))], ids=["to sideways", "to upright"])
+@both_languages
+def test_m4_a_turned_phone_shows_the_plan_and_the_ceo_wall_framed_for_the_new_way(_spoken, first, then):
+    """After the turn the visitor stands exactly where the page puts them when it is opened that way round."""
+    board, size = whole_team(), lambda way: f"{way[0]}x{way[1]}"
+    with Office(**board) as office:
+        turned = office.run([{"goto": "/office"}, {"size": then, "snap": "above"}, {"click": "#ceo-go", "wait": 1200}, {"size": first, "wait": 300}, {"size": then, "wait": 300, "snap": "ceo"},
+                             {"press": "Escape"}, {"size": first, "wait": 300}, {"click": "#ceo-go", "wait": 1200, "snap": "back"}], viewport=size(first), TOUCH="1")["snaps"]
+        there = office.run([{"goto": "/office", "snap": "above"}, {"click": "#ceo-go", "wait": 1200, "snap": "ceo"}], viewport=size(then), TOUCH="1")["snaps"]
+        home = office.run([{"goto": "/office", "snap": "above"}], viewport=size(first), TOUCH="1")["snaps"]
+    assert all(abs(c["x"]) <= 1 and abs(c["y"]) <= 1 for c in turned["above"]["planCorners"])
+    for got, wanted in ((turned["above"], there["above"]), (turned["ceo"], there["ceo"]), (turned["back"], home["above"])):
+        for name in ("x", "y", "z", "pitch"):
+            assert near(got["visitor"][name], wanted["visitor"][name], 0.05), (name, got["visitor"], wanted["visitor"])
+        assert abs(math.sin((got["visitor"]["yaw"] - wanted["visitor"]["yaw"]) / 2)) < 0.01
+
+
+def test_m4_turning_the_phone_does_not_move_a_visitor_who_walked_somewhere():
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, {"click": "#view-toggle", "wait": 1300}, {"focus": "#scene"}, {"hold": ["w", 900], "snap": "before"}, {"size": (750, 375), "snap": "after"}], viewport="390x844", TOUCH="1")
+    before, after = result["snaps"]["before"]["visitor"], result["snaps"]["after"]["visitor"]
+    assert before["z"] < 22 and all(near(before[name], after[name]) for name in ("x", "y", "z", "yaw", "pitch"))
+
+
+@pytest.mark.parametrize("viewport", ["750x295", "844x390"])
+def test_m5_a_slow_second_tap_on_the_ceo_room_button_leaves_the_list_open(viewport):
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, {"probe": BOXES}, {"touchEl": "#ceo-go", "wait": 350}], viewport=viewport, TOUCH="1")
+        button = result["probes"][0]["ceo"]
+        spot = [(button["left"] + button["right"]) / 2, (button["top"] + button["bottom"]) / 2]
+        result = office.run([{"goto": "/office"}, {"touchEl": "#ceo-go", "wait": 200}, {"touch": spot, "snap": "second"}, {"wait": 1500}, {"touch": [spot[0], 100], "snap": "outside"}], viewport=viewport, TOUCH="1")
+    s = result["snaps"]
+    assert s["second"]["panel"] and s["second"]["visitor"]["inCeoRoom"] is True
+    assert s["outside"]["panel"] is None                                         # a tap outside still closes it
+
+
+@pytest.mark.parametrize("viewport, text", [("320x568", ""), ("396x690", "130%"), ("320x700", "130%"), ("390x844", "")])
+@both_languages
+def test_m7_the_joysticks_and_their_words_stand_clear_of_the_buttons_under_them(_spoken, viewport, text):
+    larger = [{"probe": f"(() => {{ document.documentElement.style.fontSize = '{text}'; }})()", "wait": 200}] if text else []
+    with Office() as office:
+        result = office.run([*STICKS, *larger, {"probe": BOXES}], viewport=viewport, TOUCH="1")
+    boxes = result["probes"][-1]
+    for pad in ("walk", "look", "walkWord", "lookWord"):
+        assert boxes[pad], pad
+        for button in ("view", "ceo", "list", "lang"):
+            assert not lies_on(boxes[pad], boxes[button]), (pad, button, boxes)
+
+
+# ---- the accessibility review of 926351b ----
+
+@pytest.mark.parametrize("viewport", ["667x375", "640x406"])
+@both_languages
+def test_f1_with_text_at_200_percent_nothing_of_the_top_row_leaves_a_phone_held_sideways(_spoken, viewport):
+    width, height = map(int, viewport.split("x"))
+    with Office(tasks=[], agents=people() + [UNREADABLE, FAULTY]) as office:
+        result = office.run([{"goto": "/office"}, {"probe": "(() => { document.documentElement.style.fontSize = '200%'; })()", "wait": 400}, {"probe": BOXES}, {"probe": CUT_WORDS}], viewport=viewport, TOUCH="1")
+    boxes = result["probes"][1]
+    for name in ("summary", "move", "list", "lang"):
+        assert boxes[name]["left"] >= 0 and boxes[name]["right"] <= width and boxes[name]["top"] >= 0, (name, boxes[name])
+        assert [other for other in ("summary", "move", "list", "lang") if other != name and lies_on(boxes[name], boxes[other])] == [], name
+    assert result["probes"][2] == []
+
+
+def test_f3_a_sheet_that_opens_again_does_not_say_old_news():
+    said = "(() => [...document.querySelectorAll('.sheet__live')].map((e) => e.textContent))()"
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 900}, {"control": "500"}, {"waitPoll": True}, {"wait": 300}, {"probe": said}, {"press": "Escape", "wait": 200}, {"probe": said}])
+    assert he("banner_offline").rstrip(".") in result["probes"][0] and result["probes"][1] == ["", "", ""]
+
+
+@pytest.mark.parametrize("viewport, sticks", [("320x203", False), ("568x232", False), ("652x257", False), ("320x568", True), ("750x295", True), ("390x844", True)])
+@both_languages
+def test_f2_joysticks_cover_nothing_and_wait_where_there_is_no_room(_spoken, viewport, sticks):
+    width, height = map(int, viewport.split("x"))
+    with Office(tasks=[], agents=people() + [UNREADABLE]) as office:
+        result = office.run([*STICKS, {"wait": 300}, {"probe": BOXES}, {"snap": "before"}, {"touchFloor": [15, 19], "wait": 1500, "snap": "after"}], viewport=viewport, TOUCH="1")
+    boxes = result["probes"][0]
+    assert bool(boxes["walk"]) is sticks and bool(boxes["look"]) is sticks
+    buttons = {name: boxes[name] for name in ("summary", "move", "list", "lang", "view", "ceo")}
+    for name, box in buttons.items():
+        assert box["left"] >= 0 and box["right"] <= width and box["top"] >= 0 and box["bottom"] <= height, (name, box)
+        assert [pad for pad in ("walk", "look", "walkWord", "lookWord") if lies_on(box, boxes[pad])] == [], name
+    moved = result["snaps"]["before"]["visitor"]["z"] - result["snaps"]["after"]["visitor"]["z"]
+    assert (moved > 0.5) is (not sticks) or viewport == "320x203"          # without them a tap on the floor walks
+
+
+@pytest.mark.parametrize("viewport", ["320x265", "360x300", "390x370", "320x568", "750x295"])
+@both_languages
+def test_f4_the_question_how_to_move_never_pushes_a_button_out(_spoken, viewport):
+    width, height = map(int, viewport.split("x"))
+    with Office() as office:
+        boxes = office.run([{"goto": "/office"}, {"click": "#view-toggle", "wait": 1300}, {"probe": BOXES}], viewport=viewport, TOUCH="1")["probes"][0]
+    for name in ("move", "list", "lang", "view", "ceo"):
+        assert boxes[name]["top"] >= 0 and boxes[name]["bottom"] <= height and boxes[name]["right"] <= width, (name, boxes[name])
+        assert [other for other in ("move", "list", "lang", "view", "ceo") if other != name and lies_on(boxes[name], boxes[other])] == [], name
+
+
+@pytest.mark.parametrize("viewport", ["568x232", "652x257"])
+@both_languages
+def test_n4_the_opened_notice_is_wide_enough_to_read_on_a_very_low_page(_spoken, viewport):
+    width, height = map(int, viewport.split("x"))
+    with Office(tasks=[], agents=people() + [UNREADABLE, FAULTY]) as office:
+        boxes = office.run([*STICKS, {"click": "#notices summary", "wait": 300}, {"probe": BOXES}], viewport=viewport, TOUCH="1")["probes"][0]
+    notice = boxes["notice"]
+    assert notice["right"] - notice["left"] >= width * 0.8 and notice["bottom"] <= height
+    assert [name for name in ("move", "list", "lang", "view", "ceo", "walk", "look") if lies_on(notice, boxes[name])] == []

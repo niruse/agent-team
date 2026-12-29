@@ -12,7 +12,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from . import strings
+from . import strings, team
 
 log = logging.getLogger("agent_team.config")
 
@@ -46,6 +46,7 @@ class Settings:
     feature_new_look: bool = False       # the office in its new look (docs/office-spec.md, section 16)
     feature_lang_switch: bool = True     # the language switch; off: only default_lang
     default_lang: str = strings.DEFAULT_LANG
+    computer_roles: tuple[str, ...] = ()  # roles that may use somebody's own computer (rule 21)
     notes: tuple[str, ...] = field(default=(), compare=False)  # what was wrong in the environment
 
     @property
@@ -149,6 +150,12 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         notes.append(f"DEFAULT_LANG is not one of {', '.join(strings.STRINGS)}; using {strings.DEFAULT_LANG}")
         lang = ""
 
+    roles = list(dict.fromkeys(role for entry in env.get("COMPUTER_ROLES", "").split(",") if (role := entry.strip().lower())))
+    strange = [role for role in roles if role not in team.COMPUTER]
+    if strange:       # an error, not a note: the operator meant to switch something on, and it stays off
+        log.error("config: COMPUTER_ROLES has %d name(s) that are not roles that need a computer; ignored. The names it knows: %s",
+                  len(strange), ", ".join(team.COMPUTER))
+
     settings = Settings(
         service_account=account,
         board_folder_id=folder,
@@ -165,6 +172,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         feature_new_look=_flag(env, "FEATURE_NEW_LOOK", False, notes),
         feature_lang_switch=_flag(env, "FEATURE_LANG_SWITCH", True, notes),
         default_lang=lang or strings.DEFAULT_LANG,
+        computer_roles=tuple(role for role in roles if role not in strange),
         notes=tuple(notes),
     )
     for note in notes:

@@ -54,10 +54,17 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 
 /* What is on the scene: one row at the top (notices, the movement setting, the list link) and one at
    the bottom (the view from above, the CEO room). Nothing else. */
-.hud { position: fixed; z-index: 2; inset-inline: var(--s2); display: flex; flex-wrap: wrap; gap: var(--s2); align-items: flex-start; pointer-events: none; }
+/* One flow for both rows, over the whole height: however many lines each takes (a zoom of 400%, large text, a
+   low window), they never take the same place (accessibility review, WCAG 1.4.10). */
+.huds { position: fixed; z-index: 2; inset: 0; padding: var(--s2) var(--s2) var(--s4); display: flex; flex-direction: column; justify-content: space-between; gap: var(--s2); pointer-events: none; }
+.hud { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: flex-start; pointer-events: none; }
 .hud > * { pointer-events: auto; }
-.hud--top { inset-block-start: var(--s2); justify-content: flex-end; }
-.hud--bottom { inset-block-end: var(--s4); justify-content: center; }
+.hud--top { justify-content: flex-end; }
+/* What lies at the bottom, in one column: the joysticks and, under them, the row of buttons. However
+   tall the buttons get (a narrow screen, large text), the joysticks and their words stand above them
+   (the first mobile review, M7: they were placed for one row of the usual height and lay on it). */
+.dock { display: flex; flex-direction: column-reverse; gap: var(--s3); pointer-events: none; }
+.hud--bottom { justify-content: center; }
 .hud .btn { white-space: nowrap; }
 .hud .lang { flex: 0 0 auto; }
 /* Notices: one compact line; the full text opens on demand, so it does not sit on the scene. */
@@ -79,7 +86,7 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 /* Walking is on one side and looking on the other, the same sides in every language: it is the
    hands that matter here, not the direction of the writing. So the row that holds the two is always
    laid out in the same direction (dir on the element), walking first. Each has its word under it. */
-.pads { position: fixed; z-index: 2; inset-inline: var(--s4); inset-block-end: calc(var(--s4) + var(--target) + var(--s3)); display: flex; justify-content: space-between; pointer-events: none; }
+.pads { margin-inline: var(--s2); display: flex; justify-content: space-between; pointer-events: none; }
 .pads[hidden] { display: none; }
 .pad { display: grid; justify-items: center; gap: 2px; pointer-events: auto; touch-action: none; padding-block-end: var(--s1); }
 .pad span { pointer-events: none; }       /* the word is not a target: a thumb on it drives the stick */
@@ -107,6 +114,9 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
   background: var(--surface); display: grid; place-items: center; color: var(--muted); font-size: var(--fs-sm); font-weight: 600;
 }
 .sheet__rest:not(:empty) { border-block-start: 1px solid var(--hair); }
+/* A row that gets the focus is scrolled clear of that strip, with its second line (WCAG 2.4.11). */
+.sheet:has(.sheet__rest) { scroll-padding-block-end: calc(var(--target) + 2 * var(--s4)); }
+.sheet .row__link { scroll-margin-block: 0.75rem 3.5rem; }
 /* A sheet that does not take a press yet shows it: its rows and buttons are dimmed. */
 .sheet--quiet .rows, .sheet--quiet .btn, .sheet--quiet .setting, .sheet--quiet .card__tasks { opacity: 0.45; }
 .sheet__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-block-end: var(--s2); }
@@ -142,4 +152,29 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 @media (max-height: 459px) {
   .sheet { inline-size: 320px; }
   .hud--bottom { justify-content: flex-start; }
+  /* The full notices open in their place and move no button beside them; where that leaves no room for the
+     joysticks, those wait (office.js, fitSticks). */
+  .office #notices #banners { max-block-size: 45dvh; overflow-y: auto; }
+}
+/* Lower still, as in a window at 400% zoom: every line of buttons has to fit. The question how to move waits; the
+   button that opens the same choice is there. */
+@media (max-height: 259px) {
+  .huds { padding: 4px; gap: 4px; }
+  .hud { gap: 4px; }
+  .ask { display: none; }
+  /* the full notices have a row of their own (mobile review, N4: they kept the width of the shortened line), and take
+     the place of the bottom row while they are open */
+  .hud--top > #notices[open] { flex: 0 0 100%; max-inline-size: 100%; }
+  .office #notices #banners { max-block-size: calc(100dvh - 3 * var(--target) - 24px); }
+  .huds:has(#notices[open]) .hud--bottom { display: none; }
+}
+/* On a narrow window the question takes two lines more than there are, up to this height (F4). */
+@media (max-height: 379px) and (max-width: 559px) { .ask { display: none; } }
+/* A phone held sideways: the notice asks for 8rem of the top row and takes what the buttons leave, so its words give
+   way ("...") and no second line pushes the language switch under a joystick (mobile review, M2). The whole words
+   are one press away. With text so large that the buttons fill the row, the row wraps as everywhere: nothing is
+   pushed off the edge (accessibility review, F1). */
+@media (max-height: 459px) and (min-width: 560px) {
+  #notices:not([open]) { flex: 1 1 8rem; max-inline-size: max-content; }
+  #notices[open] { flex: 1 1 8rem; }
 }

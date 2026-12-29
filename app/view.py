@@ -135,8 +135,9 @@ def _agent(s: dict, key: str, a: dict, now: datetime) -> dict:
         "badge_kind": "invalid" if invalid else ("blocked" if state == "blocked" else ""),
         "badge_text": s["chip_invalid"] if invalid else (s["state_blocked"] if state == "blocked" else ""),
         "state_text": s[f"state_{state}"] if plain else "",
-        "title": a["id"] if invalid else (a.get("role") or a["id"]),
+        "title": a.get("role") or a["id"],
         "doing": "" if invalid or state == "off" else (a.get("doing") or ""),
+        "computer": s[f"computer_{a['computer']}"] if a.get("computer") and not invalid else "",
         "dept": a.get("dept") or "", "task": a.get("task") or "",
         "updated": a.get("updated") or "", "updated_rel": rel(s, updated, now),
         "updated_abs": absolute(s, updated), "quiet": quiet, "fault": _fault(s, a), "capped": False,
@@ -147,7 +148,7 @@ def late_text(s: dict, minutes) -> str:
     return fill(s["task_late"], dur=dur(s, minutes)) if isinstance(minutes, int) and minutes >= 1 else s["task_late_soon"]
 
 
-def _task(s: dict, key: str, t: dict, roles: dict, now: datetime) -> dict:
+def _task(s: dict, key: str, t: dict, now: datetime) -> dict:
     invalid, status = bool(t.get("invalid")), t.get("status")
     deadline = _parse(t.get("deadline"))
     estimate, actual = t.get("estimate_min"), t.get("actual_min")
@@ -162,8 +163,8 @@ def _task(s: dict, key: str, t: dict, roles: dict, now: datetime) -> dict:
         "overdue": overdue,
         "late_text": late_text(s, t.get("late_min")) if overdue else "",
         "doing": "" if invalid else (t.get("doing") or ""),
-        "owner": roles.get(t.get("owner")) or t.get("owner") or s["value_missing"],
-        "reviewer": roles.get(t.get("reviewer")) or t.get("reviewer") or s["value_missing"],
+        "owner": t.get("owner_name") or s["value_missing"],
+        "reviewer": t.get("reviewer_name") or s["value_missing"],
         "estimate": dur(s, estimate),
         "deadline": t.get("deadline") or "", "deadline_text": clock(s, deadline, now) or s["value_missing"],
         "deadline_abs": absolute(s, deadline),
@@ -176,7 +177,7 @@ def _task(s: dict, key: str, t: dict, roles: dict, now: datetime) -> dict:
 def _blank_card(s: dict, key: str, item: dict, now: datetime, task: bool) -> dict:
     """What is shown for an item the view itself could not render: an unreadable card, never a 500."""
     safe = {"id": str(item.get("id", "")), "invalid": True}
-    return _task(s, key, safe, {}, now) if task else _agent(s, key, safe, now)
+    return _task(s, key, safe, now) if task else _agent(s, key, safe, now)
 
 
 def _agent_rank(a: dict) -> tuple:
@@ -212,7 +213,6 @@ def build(board: dict, lang: str = strings.DEFAULT_LANG) -> dict:
     now = _parse(board.get("generated_at")) or system_clock()
     features = board["features"]
     snapshot = _parse(board.get("snapshot_at"))
-    roles = {a["id"]: a["role"] for a in board["agents"] if a.get("role") and not a.get("invalid")}
 
     def cards(items: list[dict], ranker, make, task: bool) -> list[dict]:
         out = []
@@ -225,7 +225,7 @@ def build(board: dict, lang: str = strings.DEFAULT_LANG) -> dict:
         return out
 
     agents = cards(board["agents"], _agent_rank, lambda key, a: _agent(s, key, a, now), task=False)
-    tasks = cards(board["tasks"], _task_rank, lambda key, t: _task(s, key, t, roles, now), task=True)
+    tasks = cards(board["tasks"], _task_rank, lambda key, t: _task(s, key, t, now), task=True)
 
     def cap(cards_: list[dict], most: int) -> int:
         """Hides the cards after the first `most`; returns how many."""
@@ -242,8 +242,11 @@ def build(board: dict, lang: str = strings.DEFAULT_LANG) -> dict:
     stale = bool(board.get("stale"))
     sections = int(features["agents"]) + int(features["tasks"])
 
+    unknown = rel(s, snapshot, now) == s["rel_unknown"]
     if stale and snapshot:
         updated = {**around(s["updated_stale"], "time"), "text": clock(s, snapshot, now), "ltr": True}
+    elif unknown:       # a sentence of its own: "updated" and "at an unknown time" do not join in every language
+        updated = {"pre": "", "post": "", "text": s["updated_unknown"], "ltr": False}
     else:
         updated = {**around(s["updated_at"], "rel"), "text": rel(s, snapshot, now), "ltr": False}
     stale_parts = label_rest(s["banner_stale"] if snapshot else s["banner_stale_never"])

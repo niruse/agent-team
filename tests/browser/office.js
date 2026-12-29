@@ -101,6 +101,7 @@ async function snapshot(page, requests) {
     const sheetBefore = step.raw ? null : await openSheet();
     if (step.goto !== undefined) { await page.goto(base + step.goto, { waitUntil: 'load' }); await ready(); await page.waitForTimeout(500); }
     if (step.control) { const r = await context.request.get(base + '/__control?do=' + step.control); if (!r.ok()) throw new Error('control ' + step.control); }
+    if (step.size) { await page.setViewportSize({ width: step.size[0], height: step.size[1] }); await page.waitForTimeout(400); }       // the phone is turned
     if (step.waitPoll) { await page.waitForResponse((r) => new URL(r.url()).pathname === '/api/board', { timeout: 30000 }); await page.waitForTimeout(300); }
     if (step.click) { await page.click(step.click); await page.waitForTimeout(250); }
     if (step.press) { for (const key of [].concat(step.press)) { await page.keyboard.press(key); await page.waitForTimeout(120); } }

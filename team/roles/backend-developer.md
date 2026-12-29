@@ -1,7 +1,7 @@
 # Backend developer
 
 - **Id:** `backend-developer`
-- **Department:** Build
+- **Department:** Development
 - **Rank:** `worker`
 - **Purpose:** Builds the server side.
 

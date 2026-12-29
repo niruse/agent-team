@@ -23,7 +23,7 @@ Three things hold the rest together:
 
 - **Who builds never approves their own work.** Every card has a reviewer who did not write it and
   did not watch it being made.
-- **The rules are not negotiable.** `rules.md` lists eighteen rules, each with a yes/no check. Only
+- **The rules are not negotiable.** `rules.md` lists twenty-one rules, each with a yes/no check. Only
   the operator changes them.
 - **The team stops for the operator** before deploying to production, pushing to the public
   repository, deleting data, spending money or contacting a human being. Only a row the operator put
@@ -31,12 +31,14 @@ Three things hold the rest together:
 
 ## What exists today
 
-- The roles below are **definitions**. So far five are staffed: `manager`, `ui-ux-designer`, one
-  developer who covers `backend-developer` and `frontend-developer`, `qa-tester` and
-  `documentation-writer`. On the board they use the short ids `manager`, `designer`, `developer`,
-  `tester` and `writer`.
-- While a checker role is not staffed, the QA tester checks its rule (see `rules.md`). That includes
-  the `usability-tester`, which is defined and not staffed yet.
+- Every role below is **defined**. A role is started when the work needs it, and the board shows who
+  is active. An agent's id on the board may be shorter than its role's id, for example `writer` for
+  `documentation-writer`.
+- When a checker role was not run, the QA tester checks its rule (see `rules.md`), and the report says
+  that the role itself did not run (step 7 of `runbook.md`).
+- The `video-maker` is **dormant**: it is started only when the operator asks for it.
+- Some roles need somebody's own computer or phone, wholly or for part of the work. That is off until the
+  role is named in `COMPUTER_ROLES`; the list is in the main `README.md`, "Roles that need your computer".
 - The `expert-advisor` is on call: it is opened only for a consultation. **Every role may ask for
   one**, with a reason, through the manager (see `decisions.md`).
 - The **arena** in `decisions.md` is planned and not built yet.
@@ -48,7 +50,7 @@ Three things hold the rest together:
 
 | File | What it holds |
 |---|---|
-| `rules.md` | The eighteen mandatory rules with their checks and checkers; when to stop for the operator; estimates and deadlines. |
+| `rules.md` | The twenty-one mandatory rules with their checks and checkers; when to stop for the operator; estimates and deadlines. |
 | `design-rules.md` | The design rules every screen passes before it ships. |
 | `board-format.md` | The board: folders, the JSON of an agent and of a task, who may write what and when. |
 | `decisions.md` | What counts as a decision, how the arena decides it, when to consult the expert advisor, and the decisions recorded so far. |
@@ -58,20 +60,21 @@ Three things hold the rest together:
 
 ## Roles
 
-Nine departments, 36 roles. Rank is `manager` for `manager`, `product-manager` and `architect`, and
-`worker` for everyone else. Review and security have a veto.
+Every role has a file in `roles/`; the table lists them all by department. Rank is `manager` for
+`manager`, `product-manager` and `architect`, and `worker` for everyone else. Review and security
+have a veto, and so does the translator, on language.
 
 | Department | Roles |
 |---|---|
 | Management and product | `manager`, `product-manager`, `architect`, `hr-manager`, `expert-advisor` (on call, serves all departments) |
-| Build | `backend-developer`, `frontend-developer`, `ui-ux-designer`, `game-designer`, `database-specialist`, `mobile-developer`, `integrations-specialist`, `reverse-engineer` |
+| Development | `backend-developer`, `frontend-developer`, `ui-ux-designer`, `game-designer`, `database-specialist`, `mobile-developer`, `integrations-specialist`, `reverse-engineer` |
 | Infrastructure | `infrastructure-specialist`, `devops`, `sysadmin`, `cloud-specialist`, `network-specialist`, `storage-specialist` |
-| Review (veto) | `qa-tester`, `code-reviewers`, `usability-tester`, `performance-tester`, `accessibility-and-privacy` |
+| Review (veto) | `qa-tester`, `code-reviewers`, `usability-tester`, `performance-tester`, `mobile-tester`, `accessibility-and-privacy` |
 | Security (veto) | `security-defender`, `penetration-tester`, `vulnerability-researcher` |
 | Support | `documentation-writer`, `support`, `translator` |
 | Legal | `legal-advisor` |
 | Knowledge | `librarian` |
-| Business | `business-analyst`, `finance-officer`, `sales`, `marketing` |
+| Business | `business-analyst`, `finance-officer`, `sales`, `marketing`, `advertising-specialist`, `video-maker` (dormant) |
 
 ## Models
 

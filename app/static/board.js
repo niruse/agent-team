@@ -14,7 +14,24 @@
   function scriptFault(where, error) {
     if (window.console && console.error) { console.error("board: " + where, error); }
     faultSeen = true;
-    show($('[data-banner="script"]'), true);
+    turn("script", true);
+  }
+  // What a screen reader is told. Everything that happens in one refresh is one message: two messages set one
+  // after the other would be read as the last one only.
+  var news = [], telling = null;
+  function tell(text) {
+    if (!text || news.indexOf(text) >= 0) { return; }
+    news.push(text);
+    if (telling === null) { telling = window.setTimeout(function () { telling = null; setText($("#live"), news.splice(0).join(". ")); }, 60); }
+  }
+  // Connection lost, access ended, a fault in the page: said once when the banner appears, and once when it goes.
+  var NEWS = { offline: "", auth: "", script: "live_fixed" };       // what is said when it goes; when it appears, its own words
+  function turn(name, on) {
+    var banner = $('[data-banner="' + name + '"]');
+    if (!banner || banner.hidden === !on) { return; }
+    show(banner, on);
+    if (!(name in NEWS)) { return; }
+    if (on) { tell(banner.textContent.trim().replace(/\.$/, "")); } else if (NEWS[name]) { tell(t(NEWS[name])); }
   }
   window.addEventListener("error", function (event) { scriptFault("uncaught error", event.error || event.message); });
   window.addEventListener("unhandledrejection", function (event) { scriptFault("unhandled rejection", event.reason); });
@@ -64,6 +81,17 @@
     } else if (node.getAttribute(name) !== String(value)) {
       node.setAttribute(name, String(value));
     }
+  }
+  // The language of a text that people wrote, by the majority of its letters (as strings.py does).
+  function tongue(text) {
+    var hebrew = (String(text || "").match(/[\u0590-\u05FF]/g) || []).length, latin = (String(text || "").match(/[A-Za-z\u00C0-\u024F]/g) || []).length;
+    return hebrew + latin ? (hebrew >= latin ? "he" : "en") : "";
+  }
+  function setSaid(node, text) {       // its direction by the same majority; its language only when it is not the page's own
+    var code = tongue(text);
+    setText(node, text);
+    setAttr(node, "dir", code ? (code === "he" ? "rtl" : "ltr") : "auto");
+    setAttr(node, "lang", code && code !== document.documentElement.lang ? code : null);
   }
   function el(tag, className, attrs) {
     var node = document.createElement(tag);
@@ -204,10 +232,11 @@
   function newAgent(key) {
     return el("li", "card agent", { "data-id": key },
       el("div", "card__head", {}, el("h3", "card__title", {}, el("bdi")), newBadges(false)),
-      el("p", "card__doing", { dir: "auto" }),
+      el("p", "card__doing", {}, el("bdi")),
       el("p", "card__meta", {},
         el("span", "meta__state"),
-        el("span", "meta__dept", { dir: "auto" }),
+        el("span", "meta__computer"),
+        el("span", "meta__dept", {}, el("bdi")),
         el("span", "meta__task", {}, el("span", "pre"), el("bdi", "", { dir: "ltr" }), el("span", "post")),
         el("time", "meta__time"),
         el("span", "meta__quiet")),
@@ -220,14 +249,15 @@
     setAttr(card, "data-state", state);
     show(card, !capped);
     setAttr(card, "data-invalid", invalid ? "true" : null);
-    setText($(".card__title bdi", card), invalid ? a.id : (a.role || a.id));
+    setSaid($(".card__title bdi", card), a.role || a.id);
     setBadge(card, invalid ? "invalid" : (state === "blocked" ? "blocked" : ""),
       invalid ? t("chip_invalid") : (state === "blocked" ? t("state_blocked") : ""));
     var doing = invalid || state === "off" ? "" : (a.doing || "");
-    setText($(".card__doing", card), doing); show($(".card__doing", card), doing);
+    setSaid($(".card__doing bdi", card), doing); show($(".card__doing", card), doing);
     show($(".card__meta", card), !invalid);
     setText($(".meta__state", card), plain ? t("state_" + state) : ""); show($(".meta__state", card), plain);
-    setText($(".meta__dept", card), a.dept || ""); show($(".meta__dept", card), a.dept);
+    setText($(".meta__computer", card), a.computer ? t("computer_" + a.computer) : ""); show($(".meta__computer", card), a.computer);
+    setSaid($(".meta__dept bdi", card), a.dept || ""); show($(".meta__dept", card), a.dept);
     var task = around(t("agent_task"), "id");
     setText($(".meta__task .pre", card), task[0]); setText($(".meta__task bdi", card), a.task || "");
     setText($(".meta__task .post", card), task[1]); show($(".meta__task", card), a.task);
@@ -244,7 +274,7 @@
       el("div", "card__head", {},
         el("h3", "card__title", {}, el("bdi", "id"), document.createTextNode(" "), el("span", "title__text", { dir: "auto" })),
         newBadges(true)),
-      el("p", "card__doing", { dir: "auto" }),
+      el("p", "card__doing", {}, el("bdi")),
       el("dl", "facts", {},
         fact("status", el("dd")),
         fact("deadline", el("dd", "", {}, el("time", "", { dir: "ltr" }))),
@@ -257,7 +287,7 @@
   function lateText(minutes) {
     return minutes >= 1 ? fill(t("task_late"), "dur", dur(minutes)) : t("task_late_soon");
   }
-  function patchTask(card, task, roles, nowMs, capped) {
+  function patchTask(card, task, nowMs, capped) {
     var invalid = Boolean(task.invalid), status = invalid ? "" : (task.status || "");
     var overdue = Boolean(task.overdue) && !invalid, done = status === "done";
     var plain = status === "todo" || status === "doing" || status === "review" || status === "done";
@@ -268,12 +298,12 @@
     show(card, !capped);
     setText($(".card__title .id", card), task.id);
     setAttr($(".card__title .id", card), "dir", invalid ? null : "ltr");
-    setText($(".title__text", card), task.title || "");
+    setSaid($(".title__text", card), task.title || "");
     setText($(".badge--late", card), overdue ? lateText(task.late_min) : ""); show($(".badge--late", card), overdue);
     setBadge(card, invalid ? "invalid" : (status === "blocked" ? "blocked" : ""),
       invalid ? t("chip_invalid") : (status === "blocked" ? t("status_blocked") : ""));
     var doing = invalid ? "" : (task.doing || "");
-    setText($(".card__doing", card), doing); show($(".card__doing", card), doing);
+    setSaid($(".card__doing bdi", card), doing); show($(".card__doing", card), doing);
     show($(".facts", card), !invalid);
     setText($(".fact--status dt", card), t("label_status"));
     setText($(".fact--status dd", card), plain ? t("status_" + status) : ""); show($(".fact--status", card), plain);
@@ -282,9 +312,9 @@
     setAttr(time, "datetime", task.deadline || ""); setAttr(time, "title", absolute(deadline));
     setText(time, clock(deadline, nowMs) || t("value_missing"));
     setText($(".fact--owner dt", card), t("label_owner"));
-    setText($(".fact--owner bdi", card), roles[task.owner] || task.owner || t("value_missing"));
+    setSaid($(".fact--owner bdi", card), task.owner_name || t("value_missing"));
     setText($(".fact--reviewer dt", card), t("label_reviewer"));
-    setText($(".fact--reviewer bdi", card), roles[task.reviewer] || task.reviewer || t("value_missing"));
+    setSaid($(".fact--reviewer bdi", card), task.reviewer_name || t("value_missing"));
     setText($(".fact--estimate dt", card), t("label_estimate"));
     setText($(".fact--estimate dd", card), dur(task.estimate_min));
     setText($(".fact--actual dt", card), t("label_actual"));
@@ -328,7 +358,7 @@
       setText($(".banner__label", banner), split[0]);
       setText($(".banner__rest", banner), split[1]);
     }
-    show(banner, on);
+    turn(name, Boolean(on));
   }
 
   // One short sentence for screen readers, only when something changed since the last render.
@@ -348,8 +378,8 @@
     shown = next;
     if (!changes.length) { return; }
     var text = changes.slice(0, 2).join(". ");
-    if (changes.length > 2) { text += ". " + fill(t("live_more"), "n", changes.length - 2); }
-    setText($("#live"), text);
+    if (changes.length > 2) { text += ". " + countText("live_more", changes.length - 2); }
+    tell(text);
   }
 
   function draw() {
@@ -358,8 +388,6 @@
     var tasks = features.tasks ? stableSort(keyed(board.tasks || []).map(function (pair) {
       return [pair[0], withTiming(pair[1], nowMs)];
     }), compareTasks) : [];
-    var roles = {};
-    (board.agents || []).forEach(function (a) { if (a.role && !a.invalid) { roles[a.id] = a.role; } });
     var snapshot = parse(board.snapshot_at);
     var stale = Boolean(board.stale);
 
@@ -369,8 +397,10 @@
       var staleClock = stale && !isNaN(snapshot);
       var template = around(staleClock ? t("updated_stale") : t("updated_at"), staleClock ? "time" : "rel");
       var time = $("time", updated);
-      setText($(".pre", updated), template[0]); setText($(".post", updated), template[1]);
-      setText(time, staleClock ? clock(snapshot, nowMs) : rel(snapshot, nowMs));
+      // nothing read yet: a sentence of its own, "updated" and "at an unknown time" do not join in every language
+      var unknown = !staleClock && rel(snapshot, nowMs) === t("rel_unknown");
+      setText($(".pre", updated), unknown ? "" : template[0]); setText($(".post", updated), unknown ? "" : template[1]);
+      setText(time, unknown ? t("updated_unknown") : (staleClock ? clock(snapshot, nowMs) : rel(snapshot, nowMs)));
       setAttr(time, "datetime", board.snapshot_at || ""); setAttr(time, "title", absolute(snapshot));
       setAttr(time, "dir", staleClock ? "ltr" : null);
     }
@@ -439,7 +469,7 @@
       }
     });
     patchList($("#tasks-list"), tasks, newTask, function (card, task) {
-      patchTask(card, task, roles, nowMs, capped[card.getAttribute("data-id")]);
+      patchTask(card, task, nowMs, capped[card.getAttribute("data-id")]);
     });
     var more = $("#done-more");
     setText(more, hiddenDone ? countText("tasks_more_done", hiddenDone) : ""); show(more, hiddenDone > 0);
@@ -459,7 +489,7 @@
     goodAnswer = false;
     if (clear) { faultSeen = false; }
     try { draw(); } catch (error) { scriptFault("the board could not be shown", error); }
-    if (clear && !faultSeen) { show($('[data-banner="script"]'), false); }
+    if (clear && !faultSeen) { turn("script", false); }
   }
 
   // ---- refresh ---------------------------------------------------------------------------
@@ -494,6 +524,8 @@
           if (!sameFeatures(data.features, features)) { window.location.reload(); return; } // a switch was flipped
           board = data; receivedAt = performance.now();
           slowed = false; goodAnswer = true;
+          // the connection is back only when a good answer came, and the data is up to date only when it is not old
+          if (!data.stale && !$('[data-banner="offline"]').hidden) { tell(t("live_fresh")); }
           interval = baseInterval = Math.max(5, Number(data.refresh_seconds) || baseInterval / 1000) * 1000;
           setBanner("offline", false);
         });

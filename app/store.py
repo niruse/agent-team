@@ -4,7 +4,8 @@
 - The source fails and there never was a good snapshot: an empty board, stale, with snapshot_at null.
 - Which source (Drive, demo, or another) is decided in sources.py; this module does not know.
 - A source whose own data exists in several languages (the demo) has a snapshot per language; any other
-  source has one, and its data is shown as it was written, whatever language the page is in.
+  source has one. The names of its people and departments are put in the page's language here (team.py);
+  what people wrote (titles, `doing`) is shown as it was written.
 """
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ import threading
 import time
 from datetime import datetime
 
-from . import board, strings
+from . import board, strings, team
 from .clock import Clock, system_clock
 from .config import Settings
 from .sources import BoardSource, SourceError, make_source
@@ -88,8 +89,8 @@ class BoardStore:
             problems = [board.problem("board", "", "source_unavailable")]
         else:
             stale = failed
-            agents = good["agents"] if s.feature_agents else []
-            tasks = board.with_clock(good["tasks"], now) if s.feature_tasks else []
+            agents = [team.with_computer(team.spoken(agent, lang), s.computer_roles) for agent in good["agents"]] if s.feature_agents else []
+            tasks = [team.with_names(task, agents, lang) for task in board.with_clock(good["tasks"], now)] if s.feature_tasks else []
             shown = {"agent": s.feature_agents, "task": s.feature_tasks}
             problems = [p for p in good["problems"] if shown.get(p["kind"], True)]
             if failed:

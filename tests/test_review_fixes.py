@@ -150,10 +150,10 @@ def test_d2_a_parser_bug_on_one_record_is_contained(monkeypatch, caplog):
 def test_d2_a_view_bug_on_one_card_is_contained(monkeypatch, caplog):
     real = view._task
 
-    def explode(s, key, t, roles, now):
+    def explode(s, key, t, now):
         if t["id"] == "T-002" and not t.get("invalid"):
             raise RuntimeError("a bug in the view")
-        return real(s, key, t, roles, now)
+        return real(s, key, t, now)
 
     monkeypatch.setattr(view, "_task", explode)
     client = make_client(live_settings(), FakeDrive(tasks=[task_file(), task_file(name="T-003 אחרת")]))
@@ -283,7 +283,7 @@ def test_d17_demo_data_is_invented_and_unlike_a_real_board():
 
 def test_d9_script_faults_are_reported_as_faults():
     script = (ROOT / "app" / "static" / "board.js").read_text(encoding="utf-8")
-    assert "console.error(" in script and 'data-banner="script"' in script
+    assert "console.error(" in script and 'turn("script", true)' in script
     assert 'window.addEventListener("error"' in script
     assert not re.search(r"\.catch\(function \(\) \{ setBanner\(\"offline\", true\); \}\)", script)
     page = Page(make_client().get("/").text)

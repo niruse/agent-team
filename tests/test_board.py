@@ -26,6 +26,7 @@ def test_good_agent_is_parsed():
         "id": "developer", "role": "מפתח", "dept": "בנייה", "state": "working", "task": "T-002",
         "doing": "כותב קוד", "updated": "2026-12-29T06:40:00+02:00", "rank": "worker", "tokens": None,
         "actions": None, "returns": None, "lessons": [], "invalid": False, "faults": [],
+        "names": {"role_en": None, "role_he": None, "dept_en": None, "dept_he": None},
     }]
 
 
@@ -114,6 +115,16 @@ def test_long_text_is_cut_and_reported():
     result = one_agent(doing="א" * 1000)
     assert codes(result) == [("text_cut", "doing")]
     assert len(result["agents"][0]["doing"]) == board.MAX_DOING
+
+
+def test_a_long_text_ends_with_a_whole_word_and_a_sign_that_it_goes_on():
+    """Seen in a picture of the list page, 2026-12-30: "... לתשובה ממתי", cut in the middle of a word."""
+    text = "ממתינה לתשובה " * 30
+    result = one_agent(doing=text, lessons=[text])
+    for cut in (result["agents"][0]["doing"], result["agents"][0]["lessons"][0]):
+        assert cut.endswith("…") and set(cut[:-1].split()) == {"ממתינה", "לתשובה"} and text.startswith(cut[:-1])
+    assert len(result["agents"][0]["doing"]) <= board.MAX_DOING
+    assert board.shorten("one two", 7) == "one two" and board.shorten("one two three", 8) == "one two…" and board.shorten("one two, three", 10) == "one two…"
 
 
 def test_control_and_direction_characters_are_removed():

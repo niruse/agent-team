@@ -4,6 +4,7 @@
 - **Department:** Infrastructure
 - **Rank:** `worker`
 - **Purpose:** Owns where files and data blobs live, and that they can be brought back.
+- **Needs a computer:** for part of the work: access to the machine that holds the disks, for local disks and network storage. **Without it:** cloud storage, plans, and the design of backups.
 
 ## Does
 

@@ -84,3 +84,7 @@ services:
       # The language before a visitor chooses one: en or he.
       - key: DEFAULT_LANG
         value: en
+      # The roles that may use somebody's own computer or phone: ids with commas between them. Empty: none (README,
+      # "Roles that need your computer").
+      - key: COMPUTER_ROLES
+        value: ""

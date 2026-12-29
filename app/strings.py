@@ -9,6 +9,8 @@ To add a language: add one more dictionary to STRINGS with the same keys
 """
 from __future__ import annotations
 
+import re
+
 DEFAULT_LANG = "en"        # what the service speaks unless DEFAULT_LANG or the visitor says otherwise
 DIRECTION = {"en": "ltr", "he": "rtl"}
 NAMES = {"en": "English", "he": "עברית"}   # each language's name in itself, for the switch; the same in every language
@@ -19,6 +21,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "title_late_prefix": "({n} late)",
         "skip_to_content": "Skip to content",
         "updated_at": "Updated {rel}",
+        "updated_unknown": "Updated at an unknown time",
         "updated_stale": "Data from {time}",
         "refresh_off": "Auto refresh is off",
         "refresh_slow": "Too many requests from here, refreshing more slowly",
@@ -42,6 +45,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "chip_invalid": "Unreadable",
         "agent_task": "Task {id}",
         "agent_quiet": "No update for a long time",
+        "computer_on": "Needs a computer",
+        "computer_off": "Needs a computer, switched off",
         "label_status": "Status",
         "label_owner": "Owner",
         "label_reviewer": "Reviewer",
@@ -62,6 +67,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "tasks_more_done_one": "1 more finished task",
         "card_fault": "Invalid field: {fields}",
         "field_role": "role",
+        "field_role_en": "name in English",
+        "field_role_he": "name in Hebrew",
+        "field_dept_en": "department in English",
+        "field_dept_he": "department in Hebrew",
         "field_dept": "department",
         "field_state": "state",
         "field_task": "task",
@@ -157,7 +166,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "live_task_late": "Task {id} is late",
         "live_stale": "The data is old, no connection to the board source",
         "live_fresh": "The connection is back, the data is up to date",
+        "live_fixed": "The fault in the page has passed, the data is shown again",
         "live_more": "and {n} more changes",
+        "live_more_one": "and 1 more change",
         # problems[] messages in the API (not shown on the page, which only counts them)
         "problem_missing": "The file has no description",
         "problem_unreadable": "The file cannot be read",
@@ -193,6 +204,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "title_late_prefix": "({n} באיחור)",
         "skip_to_content": "דילוג לתוכן",
         "updated_at": "עודכן {rel}",
+        "updated_unknown": "זמן העדכון לא ידוע",
         "updated_stale": "נתונים מ-{time}",
         "refresh_off": "רענון אוטומטי כבוי",
         "refresh_slow": "יותר מדי בקשות מכאן, הרענון מואט",
@@ -216,6 +228,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "chip_invalid": "לא קריא",
         "agent_task": "משימה {id}",
         "agent_quiet": "אין עדכון זמן רב",
+        "computer_on": "צריך מחשב",
+        "computer_off": "צריך מחשב, כבוי",
         "label_status": "מצב",
         "label_owner": "אחראי",
         "label_reviewer": "בודק",
@@ -236,6 +250,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "tasks_more_done_one": "עוד משימה אחת שהושלמה",
         "card_fault": "שדה לא תקין: {fields}",
         "field_role": "תפקיד",
+        "field_role_en": "שם באנגלית",
+        "field_role_he": "שם בעברית",
+        "field_dept_en": "מחלקה באנגלית",
+        "field_dept_he": "מחלקה בעברית",
         "field_dept": "מחלקה",
         "field_state": "מצב",
         "field_task": "משימה",
@@ -331,7 +349,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "live_task_late": "משימה {id} באיחור",
         "live_stale": "הנתונים ישנים, אין חיבור למקור הלוח",
         "live_fresh": "החיבור חזר, הנתונים מעודכנים",
+        "live_fixed": "התקלה בדף חלפה, הנתונים מוצגים שוב",
         "live_more": "ועוד {n} שינויים",
+        "live_more_one": "ועוד שינוי אחד",
         # problems[] messages in the API (not shown on the page, which only counts them)
         "problem_missing": "אין תיאור בקובץ",
         "problem_unreadable": "הקובץ לא ניתן לקריאה",
@@ -365,6 +385,24 @@ STRINGS: dict[str, dict[str, str]] = {
 }
 
 SERVER_ONLY = ("problem_", "error_")  # never sent to the page script
+
+
+HEBREW, LATIN = re.compile("[\u0590-\u05ff]"), re.compile("[A-Za-z\u00c0-\u024f]")
+
+
+def language_of(text: str | None) -> str:
+    """The language of a text that people wrote, by the majority of its letters (a Hebrew sentence often begins with
+    a Latin name or term); '' when it has no letter of either. The page scripts decide in the same way."""
+    hebrew, latin = len(HEBREW.findall(text or "")), len(LATIN.findall(text or ""))
+    return "" if not hebrew + latin else ("he" if hebrew >= latin else "en")
+
+
+def said(text: str | None, lang: str) -> dict[str, str]:
+    """The attributes of the element that holds a text people wrote. `dir` by the same majority: by the first letter,
+    as the browser does it alone, "PayPal נבדק." would be laid out as English. `lang` only when it is not the
+    page's own, so that a screen reader pronounces it right."""
+    code = language_of(text)
+    return {"dir": {"he": "rtl", "en": "ltr"}.get(code, "auto"), **({"lang": code} if code and code != lang else {})}
 
 
 def lang_strings(lang: str = DEFAULT_LANG) -> dict[str, str]:

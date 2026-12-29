@@ -16,6 +16,7 @@ report through the board.
    In doubt between two sizes, take the smaller and grow if it fails. **For anything that reaches
    production, the mandatory rules and an independent review always apply, whatever the size.** The
    steps below are written for the full route; a smaller task uses only the parts its route needs.
+   The size decides who builds; who must check it before it ships is in step 7.
 2. **Ask before, not after.** When the result depends on something only the operator knows (a
    relationship, taste, the audience, the purpose), ask one short question first. Never invent a
    personal fact.
@@ -41,6 +42,45 @@ report through the board.
    screen also goes to the usability tester, who does not read the code and walks the written user
    journeys by touch on a phone-sized screen and on desktop. The browser tests must have run in two
    engines, one of them WebKit, and the review report names them (rule 14).
+
+   **Who checks before it ships.** In a version, every checking role runs, each in its own field,
+   whatever changed:
+
+   - QA tester, code reviewers, usability tester, mobile tester, performance tester, accessibility and
+     privacy, translator;
+   - security defender, penetration tester, vulnerability researcher;
+   - documentation writer;
+   - legal advisor, when texts visitors read, personal data or licences changed.
+
+   Only a **small fix** may run with fewer. It is declared as one on its card, with the reason, and it
+   may not add a feature, a dependency or a route; if it does, it is a version. The QA tester always
+   runs, and this table adds the rest:
+
+   | The small fix touches | Must also be checked by |
+   |---|---|
+   | Text or language | Translator |
+   | Anything seen or used on a phone | Mobile tester |
+   | Screens or personal data | Accessibility and privacy |
+   | Input, sign-in or secrets | Security defender |
+
+   A small fix that touches several gets all of them. Every release, small or not, is also checked on a made-up board
+   shaped like a real one, not only on the demo (rule 19).
+
+   **This is an obligation of the manager, not a list to choose from:**
+
+   - When the task is planned (step 4), the manager reads the lists above and **starts every role the
+     change needs**, without asking the operator and without waiting to be told. A role whose file says
+     "dormant" is the exception: only the operator starts it. A role that needs a computer is started, or
+     does that part of its work, only when it is named in `COMPUTER_ROLES` (rule 21).
+   - Roles that shape the work (for example the architect and the designer) start at the beginning.
+     Roles that check it start before the release.
+   - The task's card names all of them from the first minute.
+   - A small fix gets the QA tester and the roles the table asks for, and no more.
+   - The report names each role that ran and what it ran on. A role that was not run is written down
+     as "not checked" (rule 16), never assumed. If the QA tester did the check in its place, the
+     report says so, and the role still counts as not run.
+   - **A release whose required role did not run does not ship**, unless the operator is told which
+     role is missing and says to release without it.
 8. **Run fix rounds until the reviewer passes it.** Returned work goes back to its owner with what
    failed. The reviewer checks again. The manager does not overrule the reviewer. A defect found by
    the operator or a user is fixed together with a test that fails on the old code and passes on
@@ -49,7 +89,8 @@ report through the board.
    At any step, when a role is stuck, a problem came back after two rounds, or two roles disagree,
    open a consultation with the expert advisor: "Consulting the expert advisor" in `decisions.md`
    lists every case and how to ask.
-9. **Clear every "not checked" line.** Read the review reports. Each "not checked" on something
+9. **Clear every "not checked" line.** Before each release the mobile tester checks it on phones and
+   hands over a list for a real device that takes two minutes. Read the review reports. Each "not checked" on something
    the user touches is either checked now, or put to the operator, who decides explicitly whether
    to release without it (rule 16). The manager never makes that decision for the operator.
 10. **Stop for the operator** before a deploy to production or a push to the public repository
