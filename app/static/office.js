@@ -602,13 +602,39 @@ function makeStick(pad, push, glyph) {
     push.x = x; push.y = y; drawIt();
     if (world) { world.wake(); }
   };
-  const release = (event) => { if (event.pointerId === pointer) { pointer = null; push.x = push.y = 0; drawIt(); } };
-  pad.addEventListener("pointerdown", (event) => { pointer = event.pointerId; try { pad.setPointerCapture(event.pointerId); } catch (error) { /* the push still follows while the finger is on the pad */ } set(event); });
-  pad.addEventListener("pointermove", (event) => { if (event.pointerId === pointer) { set(event); } });
-  pad.addEventListener("pointerup", release); pad.addEventListener("pointercancel", release);
+  // The whole pad takes the finger, the word under the stick included (a thumb rests low). On an
+  // iPhone a press held on text starts a selection and the system's menu, and the browser can cancel
+  // the pointer in mid-hold (the operator's phone, 2026-12-29: the stick did not move). So nothing
+  // here is left to the browser: the default of every start is prevented, the finger is followed by
+  // touch events as well as pointer events, and whichever of them ends last puts the stick to rest.
+  const area = pad.parentElement;
+  let finger = null;
+  const rest = () => { pointer = null; finger = null; push.x = push.y = 0; drawIt(); };
+  area.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    pointer = event.pointerId;
+    try { area.setPointerCapture(event.pointerId); } catch (error) { /* the push still follows while the finger is on the pad */ }
+    set(event);
+  });
+  area.addEventListener("pointermove", (event) => { if (event.pointerId === pointer) { event.preventDefault(); set(event); } });
+  const lifted = (event) => { if (event.pointerId === pointer) { pointer = null; if (finger === null) { rest(); } } };
+  area.addEventListener("pointerup", lifted); area.addEventListener("pointercancel", lifted);
+  const touchOf = (event) => [...event.changedTouches].find((touch) => touch.identifier === finger);
+  area.addEventListener("touchstart", (event) => {
+    event.preventDefault();
+    if (finger === null) { finger = event.changedTouches[0].identifier; set(event.changedTouches[0]); }
+  }, { passive: false });
+  area.addEventListener("touchmove", (event) => { event.preventDefault(); const touch = touchOf(event); if (touch) { set(touch); } }, { passive: false });
+  const touchOver = (event) => { if (touchOf(event)) { rest(); } };
+  area.addEventListener("touchend", touchOver); area.addEventListener("touchcancel", touchOver);
   return drawIt;
 }
 const drawStick = makeStick(stickPad, stick, "walk"), drawLook = makeStick(lookPad, look, "look");
+// Nothing on the scene is text to select or a picture to save: no selection, no long-press menu.
+[canvas, stickPad.closest(".pads"), $(".hud--top"), $(".hud--bottom")].forEach((part) => {
+  part.addEventListener("selectstart", (event) => event.preventDefault());
+  part.addEventListener("contextmenu", (event) => event.preventDefault());
+});
 function setMove(mode, remember) {
   stick.on = mode === "stick"; stick.x = stick.y = look.x = look.y = 0;
   document.querySelectorAll('input[name="move"]').forEach((input) => { input.checked = input.value === (stick.on ? "stick" : "tap"); });
@@ -739,7 +765,7 @@ function buildWorld(THREE) {
     [0, 3.2, 5.9, 6.1], [4.8, 14.2, 5.9, 6.1], [15.8, 25.2, 5.9, 6.1], [26.8, 30, 5.9, 6.1], [7.9, 8.1, 0, 6], [21.9, 22.1, 0, 6],
   ];
   const FIXED = [[3.3, 4.7, 2.2, 2.9], [22.5, 29.5, 0.2, 0.8]];     // the CEO desk and the counter
-  let solids = [];
+  let solids = [], drawnStatic = [];
 
   function canvasTexture(width, height) {
     const picture = document.createElement("canvas");
@@ -764,7 +790,7 @@ function buildWorld(THREE) {
     ctx.direction = /^[A-Za-z]/.test(text) ? "ltr" : "rtl";
     ctx.fillText(text, 256, 68, 480);
     const mesh = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
-    mesh.center.set(0.5, 0); mesh.scale.set(2.6, 0.65, 1); mesh.position.set(x, 2.1, z); mesh.home = mesh.position.clone(); mesh.renderOrder = 5; mesh.text = text;
+    mesh.center.set(0.5, 0); mesh.scale.set(2.6, 0.65, 1); mesh.position.set(x, 1.3, z); mesh.home = mesh.position.clone(); mesh.renderOrder = 5; mesh.text = text;       // 1.3: just over the walls (1.2 m), not in the air above them
     scene.add(mesh); labels.push(mesh);
   }
   function disposeMesh(mesh) {
@@ -784,6 +810,7 @@ function buildWorld(THREE) {
     pieces.push([box(3.3, 4.7, 0, 0.75, 2.2, 2.9), deskTone]);                        // CEO desk
     pieces.push([box(22.5, 29.5, 0, 0.9, 0.2, 0.8), deskTone]);                       // counter
     pieces.push([box(11, 19, 0.5, 1.15, 0.1, 0.14), colors.line.three]);              // the hall's plain board
+    drawnStatic = pieces.map(([geometry]) => { geometry.computeBoundingBox(); const b = geometry.boundingBox; return b.min.y < 1 ? [b.min.x, b.max.x, b.min.z, b.max.z] : null; }).filter(Boolean);
     const shell = new THREE.Mesh(merged(pieces), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
     const hemisphere = new THREE.HemisphereLight(0xffffff, 0xcfcfcf, 2.3);
     const sun = new THREE.DirectionalLight(0xffffff, 0.8);
@@ -817,11 +844,19 @@ function buildWorld(THREE) {
       put(seats, i, desk.x, 0.44, desk.seat, colors["scene-chair"].three);
       put(backs, i, desk.x, 0.665, desk.seat + away * 0.2, colors["scene-chair"].three);
     });
+    // What stops the visitor is exactly what is drawn: each desk, each chair, each divider. (It used
+    // to be one box over a department's whole block, 8 m by 2.6 m, however few desks stood in it:
+    // open floor that could not be walked on. The operator's phone, 2026-12-29: "cannot pass here".)
     solids = WALLS.concat(FIXED);
+    plan.desks.forEach((desk) => {
+      const away = desk.row === 0 ? -1 : 1, back = desk.seat + away * 0.225;
+      solids.push([desk.x - 0.7, desk.x + 0.7, desk.desk - 0.35, desk.desk + 0.35]);
+      solids.push([desk.x - 0.225, desk.x + 0.225, Math.min(desk.seat - away * 0.225, back), Math.max(desk.seat - away * 0.225, back)]);
+    });
     plan.zones.forEach((zone, i) => {
       const X = zone.cell[0] * 10, Z = 8 + zone.cell[1] * 5;
       put(dividers, i * 2, X + 1, 0.45, Z + 2.5, colors["scene-wall"].three); put(dividers, i * 2 + 1, X + 9, 0.45, Z + 2.5, colors["scene-wall"].three);
-      solids.push([X + 1, X + 9, Z + 1.2, Z + 3.8]);
+      solids.push([X + 0.95, X + 1.05, Z + 1.2, Z + 3.8], [X + 8.95, X + 9.05, Z + 1.2, Z + 3.8]);
       sign(zone.name, X + 5, Z + 2.5);
     });
     sign(t("office_ceo_go"), DOORS.ceo, 6); sign(t("office_room_meeting"), DOORS.meeting, 6); sign(t("office_room_break"), DOORS.break, 6);
@@ -1234,11 +1269,15 @@ function buildWorld(THREE) {
   }
 
   // ---- the visitor (spec section 5) ----
-  function blocked(x, z) {
-    return solids.some(([x0, x1, z0, z1]) => x > x0 - 0.3 && x < x1 + 0.3 && z > z0 - 0.3 && z < z1 + 0.3);
+  function blocked(x, z, room) {       // `room`: extra clearance, for planning a way that does not graze a corner
+    const r = 0.3 + (room || 0);
+    return solids.some(([x0, x1, z0, z1]) => x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r);
   }
   function moveVisitor(dx, dz) {
     const nx = Math.min(29.7, Math.max(0.3, visitor.x + dx));
+    const straight = Math.min(23.7, Math.max(0.3, visitor.z + dz));
+    if (!blocked(nx, straight)) { visitor.x = nx; visitor.z = straight; return; }       // the step itself is free: take it whole (a way past a corner is)
+    // otherwise each direction on its own, so the visitor slides along what is in the way
     if (!blocked(nx, visitor.z)) { visitor.x = nx; }
     const nz = Math.min(23.7, Math.max(0.3, visitor.z + dz));
     if (!blocked(visitor.x, nz)) { visitor.z = nz; }
@@ -1273,20 +1312,21 @@ function buildWorld(THREE) {
     const ndc = new THREE.Vector2((clientX - box.left) / box.width * 2 - 1, -((clientY - box.top) / box.height * 2 - 1));
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, camera);
-    let best = null, bestDistance = above() ? 200 : 14;
+    let best = null, byLabel = false, bestDistance = above() ? 200 : 14;
     figures.forEach((figure) => {
       const distance = Math.hypot(figure.x - visitor.x, figure.z - visitor.z, visitor.y - EYE);
       if (distance > bestDistance) { return; }
       const hit = ray.ray.intersectsBox(new THREE.Box3(new THREE.Vector3(figure.x - 0.4, 0, figure.z - 0.4), new THREE.Vector3(figure.x + 0.4, 1.9, figure.z + 0.4)));
       const onBubble = Boolean(figure.rect) && Math.abs(ndc.x - figure.rect.x) <= figure.rect.halfWidth && Math.abs(ndc.y - figure.rect.y) <= figure.rect.halfHeight;
-      if (hit || onBubble) { best = figure.id; bestDistance = distance; }
+      if (hit || onBubble) { best = figure.id; bestDistance = distance; byLabel = onBubble; }
     });
-    return { id: best, ray: ray.ray };
+    return { id: best, byLabel, ray: ray.ray };
   }
   function tap(clientX, clientY) {
     const found = figureAt(clientX, clientY);
-    if (found.id) { openCard(found.id, canvas); return; }
+    if (found.id && found.byLabel) { openCard(found.id, canvas); return; }       // its own label first
     // A tap on a sign goes to what it names: into the room (its sign hangs at its door), or to the department's desks.
+    // A sign that is seen over a figure's head is the sign, not the figure: a label, a sign, then a body.
     const box = canvas.getBoundingClientRect(), nx = (clientX - box.left) / box.width * 2 - 1, ny = -((clientY - box.top) / box.height * 2 - 1);
     const named = labels.find((label) => label.visible && label.rect && Math.abs(nx - label.rect.x) <= label.rect.halfWidth && Math.abs(ny - label.rect.y) <= label.rect.halfHeight);
     if (named) {
@@ -1296,6 +1336,7 @@ function buildWorld(THREE) {
       if (way.length) { walkTo = { ...way[0], rest: way.slice(1), stuck: 0 }; if (reducedMotion.matches) { for (let i = 0; i < 1200 && walkTo; i++) { walkStep(0.05); } walkTo = null; } invalidate(); }
       return;
     }
+    if (found.id) { openCard(found.id, canvas); return; }
     if (above()) {                  // from above, a tap on the floor goes down to that spot
       const spot = found.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
       if (spot && spot.x > -1 && spot.x < 31 && spot.z > -1 && spot.z < 25) { toFloor(spot.x, spot.z); }
@@ -1321,10 +1362,10 @@ function buildWorld(THREE) {
   const CELL = 0.4, COLS = 75, ROWS = 60;
   const middle = (cell) => ({ x: (cell % COLS + 0.5) * CELL, z: (Math.floor(cell / COLS) + 0.5) * CELL });
   const cellOf = (x, z) => Math.min(ROWS - 1, Math.max(0, Math.floor(z / CELL))) * COLS + Math.min(COLS - 1, Math.max(0, Math.floor(x / CELL)));
-  const standable = (cell) => { const m = middle(cell); return m.x >= 0.3 && m.x <= 29.7 && m.z >= 0.3 && m.z <= 23.7 && !blocked(m.x, m.z); };
+  const standable = (cell) => { const m = middle(cell); return m.x >= 0.3 && m.x <= 29.7 && m.z >= 0.3 && m.z <= 23.7 && !blocked(m.x, m.z, 0.04); };
   function clearLine(a, b) {
     const length = Math.hypot(b.x - a.x, b.z - a.z), steps = Math.max(1, Math.ceil(length / 0.12));
-    for (let i = 1; i <= steps; i++) { if (blocked(a.x + (b.x - a.x) * i / steps, a.z + (b.z - a.z) * i / steps)) { return false; } }
+    for (let i = 1; i <= steps; i++) { if (blocked(a.x + (b.x - a.x) * i / steps, a.z + (b.z - a.z) * i / steps, 0.04)) { return false; } }
     return true;
   }
   function spread(first, wanted) {       // breadth first from one square: over free squares, or over any square to the nearest free one
@@ -1691,8 +1732,29 @@ function buildWorld(THREE) {
     floorTone: () => [colors["scene-floor"].css, colors["scene-wall"].css, colors["scene-desk"].css],
     visitor: () => ({ ...visitor, inCeoRoom: inCeoRoom(), above: above() }),
     way: (x, z) => findWay(visitor, { x, z }),
+    // For the tests: what is drawn, read back from the meshes themselves, against what stops the
+    // visitor. Every point of a grid over the plan must be free to stand on exactly when nothing
+    // drawn is within the visitor's radius of it.
+    walkCheck: (step) => {
+      const drawn = drawnStatic.slice(), at = new THREE.Vector3(), matrix = new THREE.Matrix4();
+      (furniture || []).forEach((mesh) => {
+        mesh.geometry.computeBoundingBox(); const b = mesh.geometry.boundingBox;
+        for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, matrix); at.setFromMatrixPosition(matrix); drawn.push([at.x + b.min.x, at.x + b.max.x, at.z + b.min.z, at.z + b.max.z]); }
+      });
+      const within = (x, z, grow) => drawn.some(([x0, x1, z0, z1]) => x > x0 - grow && x < x1 + grow && z > z0 - grow && z < z1 + grow);
+      const out = { points: 0, blockedWithNothingDrawn: [], freeInsideSomethingDrawn: [], drawn: drawn.length };
+      for (let x = 0.35; x <= 29.65; x += step) {
+        for (let z = 0.35; z <= 23.65; z += step) {
+          out.points += 1;
+          const stopped = blocked(x, z);
+          if (stopped && !within(x, z, 0.3 + 0.02)) { out.blockedWithNothingDrawn.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100]); }
+          if (!stopped && within(x, z, 0.3 - 0.06)) { out.freeInsideSomethingDrawn.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100]); }
+        }
+      }
+      return out;
+    },
     turnTo: (yaw) => { visitor.yaw = yaw; invalidate(); },
-    stats: () => ({ ...lastInfo, pixelRatio, lost, restored, mode: stick.on ? "stick" : "tap", invert: drag.invert, walking: Boolean(walkTo), figures: figures.size, desks: plan.desks.length, zones: plan.zones.map((zone) => zone.name), notShown: plan.notShown, drawing: Boolean(frame) }),
+    stats: () => ({ ...lastInfo, pixelRatio, lost, restored, mode: stick.on ? "stick" : "tap", push: [stick.x, stick.y], invert: drag.invert, walking: Boolean(walkTo), figures: figures.size, desks: plan.desks.length, zones: plan.zones.map((zone) => zone.name), notShown: plan.notShown, drawing: Boolean(frame) }),
     screen: (id) => { const f = figures.get(id); updateCamera(); camera.updateMatrixWorld(); return f ? toScreen(f.x, f.sit >= 0.5 ? 0.9 : 1.0, f.z) : null; },
     floor: (x, z) => { updateCamera(); camera.updateMatrixWorld(); return toScreen(x, 0, z); },
     focused: () => focusId,

@@ -1009,3 +1009,104 @@ def test_y4_a_second_tap_at_the_end_of_the_glide_is_ignored_in_every_browser(gap
     with Office() as office:
         result = office.run([{"goto": "/office"}, {"doubleTouch": ["#view-toggle", gap], "wait": 700, "waitStill": 20000, "snap": "after"}], TOUCH="1")
     assert result["snaps"]["after"]["visitor"]["above"] is False
+
+
+# ---- the operator's phone again: a finger held on a joystick selected its word and brought up the system's menu ----
+
+STICKS = [{"goto": "/office"}, {"click": "#move-open"}, {"click": 'input[name="move"][value="stick"]'}, {"press": "Escape"},
+          {"click": "#view-toggle", "wait": 1300}]
+
+
+def test_nothing_on_the_scene_can_be_selected_or_long_pressed():
+    """Fails on c955fb5 by its first assertion: there the scene's parts had `user-select: auto` and nothing stopped
+    `selectstart` or `contextmenu`. (`-webkit-touch-callout` exists only on an iPhone; neither test engine reports
+    it, so its presence is checked in the stylesheet, in tests/test_office.py.)"""
+    with Office() as office:
+        result = office.run([*STICKS, {"snap": "sticks"}, {"click": "#ceo-go", "wait": 900, "snap": "list"}], TOUCH="1")
+    styles, prevented = result["snaps"]["sticks"]["styles"], result["snaps"]["sticks"]["prevented"]
+    for part in ("scene", "stick", "pad", "word", "ceo", "move"):
+        assert styles[part]["select"] == "none", part                           # no text selection by a held finger
+    assert styles["scene"]["touch"] == "none" and styles["stick"]["touch"] == "none" and styles["pad"]["touch"] == "none"
+    assert styles["ceo"]["touch"] == "manipulation" and styles["move"]["touch"] == "manipulation"      # no double-tap zoom on a button
+    assert styles["word"]["pointer"] == "none"                                  # the word is not a target of its own
+    for part in ("scene", "stick", "word", "ceo"):
+        assert prevented[part] == [True, True], part                            # selectstart and contextmenu go nowhere
+    assert result["snaps"]["list"]["styles"]["row"]["select"] != "none"        # the text of a sheet can still be selected
+
+
+@pytest.mark.parametrize("start", [[0, 0], [0, 78]])
+def test_a_finger_held_on_the_walking_stick_or_on_its_word_walks_and_selects_nothing(start):
+    """[0, 78] is the word under the stick, where the operator's thumb rested: the hold selected the word and the
+    stick did not move. Fails on c955fb5 for the word (it was not part of the stick)."""
+    with Office() as office:
+        result = office.run([*STICKS, {"snap": "before"},
+                             {"fingerHold": {"on": "#stick", "from": start, "to": [0, -40], "ms": 1500}, "snap": "after"}], TOUCH="1")
+    before, after = result["snaps"]["before"]["visitor"], result["snaps"]["after"]["visitor"]
+    assert result["snaps"]["after"]["selection"] == ""
+    assert before["z"] - after["z"] > 2.5 and abs(after["x"] - before["x"]) < 0.5      # 1.5 s forward from the entrance, facing north
+    assert result["snaps"]["after"]["stats"]["push"] == [0, 0]                         # at rest again once the finger lifted
+    assert clean(result) == []
+
+
+def test_a_cancelled_touch_puts_the_stick_to_rest_and_the_next_hold_works():
+    with Office() as office:
+        result = office.run([*STICKS, {"fingerHold": {"on": "#stick", "from": [0, 0], "to": [0, -40], "ms": 500, "cancel": True}, "snap": "cancelled"},
+                             {"wait": 600, "snap": "later"},
+                             {"fingerHold": {"on": "#stick", "from": [0, 0], "to": [0, -40], "ms": 800}, "snap": "again"}], TOUCH="1")
+    s = result["snaps"]
+    assert s["cancelled"]["stats"]["push"] == [0, 0]
+    assert near(s["later"]["visitor"]["z"], s["cancelled"]["visitor"]["z"], 0.05)      # not walking on by itself
+    assert s["later"]["visitor"]["z"] - s["again"]["visitor"]["z"] > 1.2               # and the stick is not dead
+
+
+def test_a_long_press_on_the_scene_selects_nothing():
+    with Office() as office:
+        result = office.run([*STICKS, {"fingerHold": {"on": "#scene", "from": [0, -60], "to": [0, -60], "ms": 1200}, "snap": "held"}], TOUCH="1")
+    assert result["snaps"]["held"]["selection"] == "" and result["snaps"]["held"]["card"] is None
+
+
+# ---- the operator's phone: "cannot pass here", open floor beside the desks that could not be walked on ----
+
+@pytest.mark.parametrize("count, departments", [(4, 3), (10, 4), (12, 4), (28, 9)])
+def test_what_stops_the_visitor_is_exactly_what_is_drawn(count, departments):
+    """The drawn boxes are read back from the meshes; a grid of points 0.25 m apart over the whole plan is free to
+    stand on exactly where nothing drawn is within the visitor's radius. The check is new, so on c955fb5 this stops
+    at the missing check; the walk below is what fails there by its own assertion."""
+    with Office(agents=None if count == 4 else big_board(count, departments)) as office:
+        result = office.run([{"goto": "/office"}, {"probe": "window.__office.walkCheck(0.25)"}])
+    check = result["probes"][0]
+    assert check["points"] > 10000 and check["drawn"] >= 20
+    assert check["blockedWithNothingDrawn"] == []          # nothing invisible stops the visitor
+    assert check["freeInsideSomethingDrawn"] == []         # and nothing drawn can be walked through
+
+
+PLACES = {"the floor beside the developer's desks (the operator's spot)": [7, 10.5], "the CEO room": [4, 4.3], "the meeting hall": [15, 3],
+          "the break corner": [26, 3], "in front of the first department": [5, 8.5], "in front of the second": [15, 8.5],
+          "in front of the third": [25, 8.5], "behind the desks": [15, 13]}
+
+
+@pytest.mark.parametrize("place", list(PLACES))
+def test_every_room_and_department_is_reached_from_the_entrance_with_the_walking_stick_alone(place):
+    """On c955fb5 the first of these fails by its own assertion: the stick stops at the edge of the department's block."""
+    x, z = PLACES[place]
+    with Office() as office:
+        result = office.run([*STICKS, {"stickTo": [x, z], "snap": "there"}, {"probe": f"window.__office.way({x}, {z}).length"}], TOUCH="1")
+    there = result["snaps"]["there"]["visitor"]
+    assert math.hypot(there["x"] - x, there["z"] - z) < 0.6, there
+    assert clean(result) == []
+
+
+@pytest.mark.parametrize("place", list(PLACES))
+def test_tap_to_walk_has_a_way_from_the_entrance_to_every_room_and_department(place):
+    x, z = PLACES[place]
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, {"click": "#view-toggle", "wait": 1300},
+                             {"probe": f"(() => {{ const way = window.__office.way({x}, {z}); const end = way[way.length - 1]; return end ? Math.hypot(end.x - {x}, end.z - {z}) : null; }})()"}])
+    assert result["probes"][0] is not None and result["probes"][0] < 0.3
+
+
+def test_pushing_the_stick_into_a_wall_slides_along_it():
+    with Office() as office:
+        result = office.run([*STICKS, {"snap": "start"}, {"dragEl": ["#stick", 28, 28, 1200], "snap": "pushed"}], TOUCH="1")      # back and to the right, into the south wall
+    start, pushed = result["snaps"]["start"]["visitor"], result["snaps"]["pushed"]["visitor"]
+    assert pushed["x"] - start["x"] > 1.5 and abs(pushed["z"] - start["z"]) < 0.8      # stopped by the wall one way, still moving the other

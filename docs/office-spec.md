@@ -420,3 +420,11 @@ Each is walked end to end by touch at 390x844 by one test (`test_journey_*` in `
 - **A sheet that takes no press yet shows it** (Y2): its rows and buttons are dimmed for the quiet time and brighten when it ends.
 - **The zoom from above** (Y3) stays between the opening distance (the whole plan) and four times closer; a further notch at either end changes nothing.
 - **The two toggles** (Y4) ignore a press until the move they started has ended and 0.45 s more, in every browser.
+
+### After the operator used the joysticks on his phone (2026-12-29)
+
+- **Nothing on the scene can be selected or long-pressed.** The scene, the joysticks and their words, the rows of buttons, the notices line and the question about moving have `user-select: none` and `-webkit-touch-callout: none`; `selectstart` and `contextmenu` are stopped on them; the page does not bounce (`overscroll-behavior: none`). The scene and the joysticks have `touch-action: none`, the buttons `touch-action: manipulation`. The text inside the sheets and the card stays selectable. (On an iPhone a finger held on the walking stick selected the word under it and brought up the system's menu; the stick did not move.)
+- **A joystick is its whole pad**, the word under it included: the word is not a target of its own, so a thumb resting on it drives the stick. The pad prevents the default of every touch that starts on it, follows the finger by touch events as well as pointer events, and goes to rest when the touch ends or is cancelled, whichever is reported; a cancelled touch never leaves it dead or stuck.
+- **What stops the visitor is exactly what is drawn** (this replaces "one box per used zone" in the collision row of section 5): the walls, the CEO desk, the counter, each desk (1.4 x 0.7), each chair and each divider, each with the visitor's radius of 0.3. The floor beside a department's desks, where no desk stands, is open. A test reads the drawn boxes back from the meshes and checks a grid of points over the whole plan both ways. Pushing into something slides along it.
+- **Every room and every department is reached from the entrance** with the walking stick alone and by tap to walk; a test walks to each.
+- **Signs sit just over the walls** (1.3 m, the walls are 1.2 m), over their room's door or their department's desks, not in the air above them.

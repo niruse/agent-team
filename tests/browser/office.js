@@ -35,6 +35,15 @@ async function snapshot(page, requests) {
       signs: office ? office.signs() : null, planCorners: office && office.planCorners ? office.planCorners() : null, wall: office ? office.wall() : null, tones: office ? office.floorTone() : null,
       notices: { visible: visible(q('#notices')), open: q('#notices').open, summary: q('#notices summary').textContent, cut: q('#notices summary').scrollWidth > q('#notices summary').clientWidth + 1, height: q('#notices').getBoundingClientRect().height,
         full: q('#notices').open ? all('#banners .banner').filter(visible).map((b) => b.textContent) : [] },
+      selection: String(window.getSelection()),
+      styles: Object.fromEntries([['scene', '#scene'], ['stick', '#stick'], ['pad', '.pad'], ['word', '.pad span'], ['ceo', '#ceo-go'], ['move', '#move-open'], ['row', '#panel-h']].map(([name, sel]) => {
+        const el = q(sel), cs = el ? getComputedStyle(el) : null;
+        return [name, cs ? { select: cs.userSelect || cs.webkitUserSelect, touch: cs.touchAction, pointer: cs.pointerEvents } : null];
+      })),
+      prevented: Object.fromEntries([['scene', '#scene'], ['stick', '#stick'], ['word', '.pad span'], ['ceo', '#ceo-go']].map(([name, sel]) => {
+        const el = q(sel); if (!el) { return [name, null]; }
+        return [name, ['selectstart', 'contextmenu'].map((type) => { const e = new Event(type, { bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; })];
+      })),
       dragInvert: q('#drag-invert') ? q('#drag-invert').checked : null,
       viewButton: text(q('#view-toggle')), moveButton: text(q('#move-open')), settings: q('#settings').open,
       below: text(q('#panel .sheet__rest')), quiet: all('dialog[open].sheet--quiet').length > 0, rowsShown: panel.open && q('#panel .sheet__rest') ? all('.row', panel).filter((r) => r.getBoundingClientRect().bottom <= q('#panel .sheet__rest').getBoundingClientRect().top + 1 && r.getBoundingClientRect().bottom > panel.getBoundingClientRect().top).length : null,
@@ -106,6 +115,43 @@ async function snapshot(page, requests) {
       const [selector, dx, dy, hold] = step.dragEl; const box = await page.locator(selector).boundingBox();
       const x = box.x + box.width / 2, y = box.y + box.height / 2;
       await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 5 }); await page.waitForTimeout(hold); await page.mouse.up(); await page.waitForTimeout(200);
+    }
+    if (step.stickTo) {          // walk to a spot with the walking stick alone: the stick is held and steered toward the next corner of the way
+      const [x, z] = step.stickTo; const box = await page.locator('#stick').boundingBox();
+      const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+      await page.mouse.move(cx, cy); await page.mouse.down();
+      for (let i = 0; i < 400; i++) {
+        const now = await page.evaluate(([x, z]) => { const v = window.__office.visitor(), way = window.__office.way(x, z); return { v, next: way[0] || { x, z }, left: Math.hypot(v.x - x, v.z - z) }; }, [x, z]);
+        if (now.left < 0.45) { break; }
+        const dx = now.next.x - now.v.x, dz = now.next.z - now.v.z, length = Math.hypot(dx, dz) || 1, yaw = now.v.yaw;
+        const ahead = (dx * -Math.sin(yaw) + dz * -Math.cos(yaw)) / length, side = (dx * Math.cos(yaw) + dz * -Math.sin(yaw)) / length;
+        await page.mouse.move(cx + side * 36, cy - ahead * 36); await page.waitForTimeout(70);
+      }
+      await page.mouse.up(); await page.waitForTimeout(150);
+    }
+    if (step.fingerHold) {       // a finger put down at an offset from the middle of a stick, slid to another, held, then lifted or cancelled
+      const { on, from, to, ms, cancel } = step.fingerHold; const box = await page.locator(on).boundingBox();
+      const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+      const real = (process.env.ENGINE || 'chromium') === 'chromium';
+      if (real) {
+        const cdp = await context.newCDPSession(page);
+        const send = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' || type === 'touchCancel' ? [] : [{ x, y, id: 0 }] });
+        await send('touchStart', cx + from[0], cy + from[1]);
+        for (let i = 1; i <= 6; i++) { await send('touchMove', cx + from[0] + (to[0] - from[0]) * i / 6, cy + from[1] + (to[1] - from[1]) * i / 6); await page.waitForTimeout(15); }
+        await page.waitForTimeout(ms);
+        await send(cancel ? 'touchCancel' : 'touchEnd');
+        await cdp.detach();
+      } else {
+        const fire = (type, x, y) => page.evaluate(({ type, x, y }) => {
+          if (type === 'pointerdown') { window.__held = document.elementFromPoint(x, y); }
+          window.__held.dispatchEvent(new PointerEvent(type, { pointerId: 950, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, bubbles: true, cancelable: true, buttons: type === 'pointerdown' || type === 'pointermove' ? 1 : 0 }));
+        }, { type, x, y });
+        await fire('pointerdown', cx + from[0], cy + from[1]);
+        for (let i = 1; i <= 6; i++) { await fire('pointermove', cx + from[0] + (to[0] - from[0]) * i / 6, cy + from[1] + (to[1] - from[1]) * i / 6); await page.waitForTimeout(15); }
+        await page.waitForTimeout(ms);
+        await fire(cancel ? 'pointercancel' : 'pointerup', cx + to[0], cy + to[1]);
+      }
+      await page.waitForTimeout(150);
     }
     if (step.touchDrag || step.pinch) {
       // Chromium: real touch events through the browser's own input pipeline (its protocol), so that

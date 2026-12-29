@@ -141,6 +141,8 @@ the office does.
   shows the choice and opens the movement sheet, which also holds "invert drag". At eye level the
   view turns toward the drag; from above the plan moves with the finger and two fingers zoom. A tap
   on a room's sign walks into that room. The choices are remembered in the browser's `localStorage`.
+  Only what is drawn stops the visitor (walls, desks, chairs, dividers). Nothing on the scene can be
+  selected or long-pressed, so a finger held on a joystick drives it.
 - **User journeys.** The ten things a visitor does in the office are written in
   `docs/office-spec.md` section 15, and each is walked end to end by touch at phone size by its own test.
 - **When 3D is not available** (no WebGL, or the library fails to load) the page shows one plain

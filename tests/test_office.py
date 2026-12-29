@@ -257,3 +257,13 @@ def test_the_spec_does_not_mention_any_other_project():
     spec = (ROOT / "docs" / "office-spec.md").read_text(encoding="utf-8").lower()
     for phrase in ("walk-through of his own", "earlier walk-through", "that material is private", "the owner already"):
         assert phrase not in spec, phrase
+
+
+def test_the_scene_cannot_be_selected_or_long_pressed_on_an_iphone():
+    """`-webkit-touch-callout` exists only on iOS, so no test browser reports it: it is checked where it is written."""
+    css = (ROOT / "app" / "static" / "office.css").read_text(encoding="utf-8")
+    rule = re.search(r"#scene, \.pads, [^{]*\{([^}]*)\}", css)
+    assert rule and all(part in rule.group(0) for part in ("#scene", ".pad span", ".hud .btn", "#notices summary", ".ask"))
+    for line in ("-webkit-user-select: none", "user-select: none", "-webkit-touch-callout: none"):
+        assert line in rule.group(1)
+    assert "overscroll-behavior: none" in css and "touch-action: manipulation" in css

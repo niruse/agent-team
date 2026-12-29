@@ -11,7 +11,14 @@
 @media (prefers-color-scheme: dark) {
   :root { --jacket: #56657F; --scene-floor: #252C28; --scene-wall: #56635B; --scene-desk: #8C9A91; --scene-chair: #B9C2BB; }
 }
-body.office { padding: 0; overflow: hidden; block-size: 100dvh; }
+body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behavior: none; }
+/* The scene and what lies on it are for pressing and dragging, not for selecting: a held finger
+   must not start a text selection, the system's menu or a magnifier (an iPhone does all three).
+   The text inside the sheets and the card stays selectable. */
+#scene, .pads, .pad, .pad canvas, .pad span, .hud, .hud .btn, #notices summary, .ask, .ask span {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.hud .btn, #notices summary { touch-action: manipulation; }
 #stage { position: fixed; inset: 0; }
 #scene { display: block; inline-size: 100%; block-size: 100%; touch-action: none; outline-offset: -3px; }
 /* One skeleton, shaped like the scene to come: a horizon. */
@@ -49,7 +56,8 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; }
    laid out in the same direction (dir on the element), walking first. Each has its word under it. */
 .pads { position: fixed; z-index: 2; inset-inline: var(--s4); inset-block-end: calc(var(--s4) + var(--target) + var(--s3)); display: flex; justify-content: space-between; pointer-events: none; }
 .pads[hidden] { display: none; }
-.pad { display: grid; justify-items: center; gap: 2px; pointer-events: auto; }
+.pad { display: grid; justify-items: center; gap: 2px; pointer-events: auto; touch-action: none; padding-block-end: var(--s1); }
+.pad span { pointer-events: none; }       /* the word is not a target: a thumb on it drives the stick */
 .pad canvas { display: block; inline-size: 132px; block-size: 132px; touch-action: none; }
 .pad span { background: var(--surface); color: var(--text); border-radius: var(--r-sm); padding: 0 var(--s2); font-size: var(--fs-sm); font-weight: 600; }
 /* The one-line question about how to move: a row of its own above the bottom buttons. */
