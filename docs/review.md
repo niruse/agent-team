@@ -683,3 +683,113 @@ the new one being the usability tester; the README's counts match. Nothing priva
 8. **Screen readers**, and colour contrast of name tags and joysticks.
 
 Also not checked, not touched by the user: the README line by line; real Google Drive; a real deployment.
+
+---
+
+# Eighth review (T-021): the phone fix in two engines
+
+Reviewer: tester, also acting as usability tester. 2026-12-29. Commit `d79f348` on top of `87a2401`.
+
+**Verdict. Chromium: PASS WITH LOWS. WebKit (Playwright's build 2359, iPhone 13 profile): PASS WITH
+LOWS, for everything that is a tap; drags and pinches there were sent as events made by the page,
+not by a finger, so what the browser itself does during a real drag is still unverified.** X1 to X7
+are fixed in both engines. The lows and the rule 16 list are below. None of this is a real iPhone.
+
+Method: the full suite in both engines; my own runs on a twelve-agent board with the iPhone 13
+profile (390x664, the height a phone browser leaves between its bars) in WebKit and in Chromium;
+taps are real touch taps in both engines.
+
+## The suite
+
+539 passed with every check required and my own deny list, every browser test once in Chromium and
+once in WebKit, in one run of 23 minutes 34 seconds while my own browser runs were going on beside it.
+
+## The seventh review's findings, in both engines
+
+| Finding | Chromium | WebKit | What I saw |
+|---|---|---|---|
+| X1 two taps on the CEO room button | Fixed | Fixed | Second tap after 450, 700 and 1000 ms, three taps 300 ms and 500 ms apart, and taps 150 then 700 ms apart: every time the visitor is in the room with the list open and no card. One tap sends exactly one click. |
+| X2 a tap on a desk from above does nothing | Fixed | Fixed | Four spots inside a desk block, the CEO desk and the counter: each goes down to free floor beside it, 0.9 to 1.4 m away. |
+| X3 rule 17 | Fixed, with notes | same tests | See "Rule 17" below. |
+| X4 landing faces a blank wall | Fixed | Fixed | After going down onto the middle aisle, 3 of 10 figures are in view. |
+| X5 joysticks unlabelled, sides reversed | Fixed | Fixed | Walking on the left with its word and a four-way mark, looking on the right with its word and an eye; 35 px above the bottom buttons. |
+| X6 the view button's guard | Fixed | Fixed | See Y4 for one difference between the engines. |
+| X7 weak wheel zoom | Fixed | Fixed | See Y3. |
+
+## As a person: the quiet time and the empty strip
+
+- **The 0.6 seconds.** A row tapped 250 or 450 ms after the list opened is ignored; at 650 ms and later it opens the card. Reading the first name takes longer than that, so the list did not feel dead to me. The ignored tap gives no sign that it was ignored.
+- **The empty strip.** At 390x664 the list shows three rows and then a blank strip the height of the button, and nothing says that eight more rows follow (Y1). It does not look broken, but it does look like the end of the list.
+
+## The ten journeys in WebKit, by touch
+
+All ten were walked in tap mode, and journey 9 and the CEO room again in joystick mode. Every number
+matched Chromium: the plan follows the finger (75 and 57 px for 80 and 60), a pinch grows and shrinks
+the plan (1.55 to 3.94 to 1.42), at eye level 100 px left turns 25.0 degrees left and 80 px down
+tips 14.4 degrees down, the invert setting flips both and is remembered, a tap on a figure opens its
+card from above and at eye level, the CEO room button works from the entrance, from beside a desk,
+150 ms after closing a card and straight after a quick drag, a row takes the visitor 2.5 m in front
+of the employee, and the list link leaves for the list page. Both joysticks work, also together:
+walking forward while looking right moved 3.2 m and turned 111 degrees in 1.5 seconds.
+
+Differences from Chromium:
+
+- Looking right with the stick for one second turned 86 degrees in WebKit and 105 in Chromium (the hold is timed by the test, not by the page; the spec says 90 a second).
+- Y4 below.
+- WebKit's console shows one "refused to apply a stylesheet" line each time a screenshot is taken. It comes from the test tool, not the page: there were none after loading or after a data refresh, and one after a single screenshot.
+
+Journey 4 was again walked by floor taps and sign taps, not exactly as written.
+
+## Real fingers in WebKit: the developer's claim
+
+Confirmed. Playwright's touch screen has one method in both engines, a tap. Chromium also accepts
+touch points through its own protocol, which is how a real drag is sent there; in WebKit that door
+does not exist ("only available in Chromium"), and a mouse drag arrives as a mouse, not a finger.
+So in WebKit a drag or a pinch can only be pointer events dispatched inside the page. They reach the
+page's handlers, which is why the numbers match, but they do not pass through the browser. Left
+unverified by that, in WebKit: whether the browser scrolls, bounces or zooms the page during a real
+drag or pinch; whether it cancels the page's pointer stream when it decides a gesture is its own;
+and what it does with the tap that follows a real drag.
+
+## Rule 17
+
+With the app code of `5d8f8e9` and this commit's tests, in Chromium: 18 cases failed and 6 passed.
+
+- 16 of the 18 fail by their own assertion: the drag direction by touch, the two taps on the CEO room button (three timings), a press straight after a quick drag (three buttons), two clicks for one press, the walk into the CEO room, labels clear of the page's buttons (two sizes), the bubble's size, and a tap on a desk from above (four spots).
+- 2 fail because the looking joystick does not exist in the old page. Acceptable: its absence was the report.
+- Passing on the old code: the drag direction by mouse (it was already right; only the finger was reversed): acceptable. One of the five desk spots: acceptable, the other four fail. Two taps on the view button, two timings: acceptable as a guard, it was a low. The CEO room button pressed once by touch, from above and at eye level: acceptable only as a guard, and it should be named as one. It still means what the seventh review said: a single press already worked in Chromium, so what stopped it on the operator's phone is not known, and only that phone can show whether it is fixed.
+
+Answer: yes, with that one reservation.
+
+## Rules 9 and 13 to 17
+
+| # | Rule | Answer | Evidence |
+|---|---|---|---|
+| 9 | The new engine | yes | `docs/packages.md` records WebKit as Playwright's build 2359 for Playwright 1.63.0, its source, why it is needed and who approved it, and says it is not a phone's browser. The installed Playwright lists exactly that build. Nothing of it is in `app/`, the requirements, the locks or the blueprint. See Y5. |
+| 13 | Nothing private | yes | 358 objects, all reachable, nothing unreachable or dangling, no stash. Every object searched: only the scanner's samples, the demo address and a tool path. Neutral author and committer on every commit. |
+| 14 | Two engines, one of them WebKit | yes | The suite above. WebKit here is the Linux build, not a phone. |
+| 15 | Journeys written and walked by touch | yes | Ten journeys, ten tests in each engine, and my own walk in each engine. |
+| 16 | "Not checked" on what the user touches | for the operator | The list below. |
+| 17 | Reported defects become tests that fail on the old code | yes | Above. |
+
+## Lows
+
+- **Y1.** At a phone browser's real height the list shows three rows and a blank strip, with no hint that it scrolls; and the first row of wall tiles is partly under the two buttons at the top.
+- **Y2.** A tap ignored during the quiet time gives no sign.
+- **Y3.** The wheel now zooms from above up to about thirty times: one more notch after 6.9 jumps to 51.7, where one figure is in view. Zooming all the way out ends a little smaller than the opening view (1.54 against 1.72); going down and up again restores it.
+- **Y4.** Two taps on the view button 600 ms apart: WebKit stays at eye level, Chromium goes back up. The second tap falls right at the end of the move, and the two engines land on different sides of it.
+- **Y5.** `docs/packages.md` gives WebKit's build number but not Chromium's (1243).
+
+## Not checked, and the user touches it (rule 16)
+
+1. **A real iPhone.** Everything above is Playwright's WebKit for Linux with a phone profile.
+2. **Real finger drags and pinches in WebKit:** the browser's own part in them, as described above. This is the area the operator's first complaint was about.
+3. **The single press of the CEO room button on the operator's phone:** the cause of the original failure was never reproduced in any engine here.
+4. **The browser's bars, the home indicator and the notch:** whether the bottom buttons and joysticks sit clear of them, and what happens when the bars hide and show while dragging.
+5. **Both joysticks with two real thumbs** (done here with made events only).
+6. **Journey 4 exactly as written.**
+7. **A phone on its side**, and screens narrower than 390 px.
+8. **Frame rate, heat and battery**; coming back from the background on a real phone.
+9. **Screen readers**; contrast of name tags and joystick marks.
+
+Also not checked, not touched by the user: the README line by line; real Google Drive; a real deployment.
