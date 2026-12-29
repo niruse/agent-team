@@ -26,6 +26,7 @@ CACHE_DEFAULT, CACHE_MIN, CACHE_MAX = 10, 5, 3600
 RATE_DEFAULT, RATE_MIN, RATE_MAX = 60, 10, 6000
 TOKEN_MAX = 200          # longer than any sane token; also the longest one accepted from a visitor
 TOKEN_WEAK = 16
+SECRET_WEAK = 32
 TRUE, FALSE = ("1", "true", "yes", "on"), ("0", "false", "no", "off")
 
 
@@ -34,7 +35,9 @@ class Settings:
     service_account: dict | None = None
     board_folder_id: str = ""
     board_source: str = "demo"           # which class in sources.py reads the board
-    view_token: str = ""                 # empty: the page is open to anyone who has the address
+    view_token: str = ""                 # empty: a real board stays closed, unless open_board says otherwise
+    open_board: bool = False             # a real board may be read by anyone who has the address
+    proxy_secret: str = ""               # set: only requests that come through the operator's own proxy are answered
     cache_seconds: int = CACHE_DEFAULT
     allowed_hosts: tuple[str, ...] = ()  # empty: any host
     client_ip_header: str = ""
@@ -52,6 +55,11 @@ class Settings:
     @property
     def demo(self) -> bool:
         return self.board_source == "demo"
+
+    @property
+    def closed(self) -> bool:
+        """A real board without a token, and nobody said that it is meant to be open: a lost setting must not publish it."""
+        return not (self.demo or self.view_token or self.open_board)
 
 
 def _flag(env: Mapping[str, str], name: str, default: bool, notes: list[str]) -> bool:
@@ -130,6 +138,12 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     elif token and len(token) < TOKEN_WEAK:
         notes.append(f"VIEW_TOKEN is shorter than {TOKEN_WEAK} characters; it is used, but it is weak")
 
+    proxy_secret = env.get("PROXY_SECRET", "").strip()
+    if len(proxy_secret) > TOKEN_MAX or not proxy_secret.isascii():
+        notes.append(f"PROXY_SECRET is longer than {TOKEN_MAX} characters or has other than plain ones; every request will be refused")
+    elif proxy_secret and len(proxy_secret) < SECRET_WEAK:
+        notes.append(f"PROXY_SECRET is shorter than {SECRET_WEAK} characters; it is used, but it is weak")
+
     hosts: list[str] = []
     for host in env.get("ALLOWED_HOSTS", "").split(","):
         host = host.strip().lower()
@@ -161,6 +175,8 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         board_folder_id=folder,
         board_source=source,
         view_token=token,
+        open_board=_flag(env, "OPEN_BOARD", False, notes),
+        proxy_secret=proxy_secret,
         cache_seconds=_number(env, "CACHE_SECONDS", CACHE_DEFAULT, CACHE_MIN, CACHE_MAX, notes),
         allowed_hosts=tuple(hosts),
         client_ip_header=header,

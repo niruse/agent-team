@@ -99,7 +99,7 @@ class FakeDrive:
 
 
 def live_settings(**over) -> Settings:
-    base = {"service_account": ACCOUNT, "board_folder_id": FOLDER_ID, "board_source": "drive", "default_lang": HE}
+    base = {"service_account": ACCOUNT, "board_folder_id": FOLDER_ID, "board_source": "drive", "default_lang": HE, "open_board": True}
     base.update(over)
     return Settings(**base)
 

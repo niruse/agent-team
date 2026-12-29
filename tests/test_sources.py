@@ -83,7 +83,7 @@ def test_a_third_source_plugs_in_without_touching_the_rest(monkeypatch):
                     "tasks": [{"name": "T-900 מקור שלישי", "description": json.dumps(task)}] if tasks else []}
 
     monkeypatch.setitem(sources.SOURCES, "notebook", NotebookSource)
-    settings = load_settings({"BOARD_SOURCE": "notebook"})
+    settings = load_settings({"BOARD_SOURCE": "notebook", "OPEN_BOARD": "on"})
     assert settings.board_source == "notebook"
     client = make_client(settings, clock=Clock())
     data = client.get("/api/board").json()

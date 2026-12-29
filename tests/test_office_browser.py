@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from app import sources, strings
+from app import sources, strings, team
 from tests.conftest import he, agent_file, task_file
 from tests.test_browser import PLAYWRIGHT, USABLE, FOUND_VERSION, PLAYWRIGHT_VERSION, Server, iso
 
@@ -886,7 +886,7 @@ def test_journey_1_arriving_shows_the_whole_office_from_above(_spoken):
 
 @both_languages
 def test_journey_2_looking_around_from_above(_spoken):
-    s = journey([{"goto": "/office", "snap": "start"}, {"touchDrag": [250, 420, -80, 60], "snap": "moved"}, {"pinch": [195, 420, 80, 220], "snap": "closer"},
+    s = journey([{"goto": "/office", "snap": "start"}, {"touchDrag": [250, 420, -80, 60], "snap": "moved"}, {"pinch": [195, 420, 80, 170], "snap": "closer"},
                  {"touchFigure": "manager", "wait": 600, "snap": "card"}, {"touchEl": "#card [data-close]", "snap": "closed"}])
     assert plan_x(s["moved"]) < plan_x(s["start"]) - 0.2 and plan_y(s["moved"]) < plan_y(s["start"]) - 0.05
     assert s["closer"]["visitor"]["y"] < 0.6 * s["moved"]["visitor"]["y"] and s["closer"]["visitor"]["above"]
@@ -1272,15 +1272,19 @@ def test_z6_from_the_entrance_no_sign_hides_a_persons_head(board, viewport):
 
 # ---- the whole team in the office (T-026): the demo board, and the same board with nine more people ----
 
+PRESENT = [role for role in sources.DEMO_TEAM if team.COMPUTER.get(role) != "all"]       # a role that waits for a computer is off (rule 21)
+
+
 def whole_team(extra=0):
     """The demo board, whatever its size, in the language of the test; `extra` more people who are free."""
     board = sources.demo_files(datetime.now(timezone.utc), SPOKEN["lang"])
+    board["agents"] = [a for a in board["agents"] if a["name"] in PRESENT]
     more = [agent_file(name=f"extra-{i}", role=f"{say('state_idle')} {i}", dept=json.loads(board["agents"][-1]["description"])["dept"],
                        state="idle", task=None, doing="", updated=iso(-60)) for i in range(extra)]
     return {"agents": board["agents"] + more, "tasks": board["tasks"]}
 
 
-TO_45 = 45 - len(sources.DEMO_TEAM)
+TO_45 = 45 - len(PRESENT)
 sizes = pytest.mark.parametrize("extra", [0, TO_45], ids=["the team", "45 people"])
 
 
@@ -1351,7 +1355,7 @@ def test_the_budget_holds_for_the_whole_team(extra):
     with Office(**whole_team(extra)) as office:
         result = office.run([{"goto": "/office", "frameTime": 60, "snap": "start"}])
     stats = result["snaps"]["start"]["stats"]
-    assert stats["figures"] == min(40, len(sources.DEMO_TEAM) + extra)
+    assert stats["figures"] == min(40, len(PRESENT) + extra)
     assert stats["triangles"] <= 30000 and stats["calls"] <= 220, stats
     assert result["frameTime"] < 33, result["frameTime"]
     print(f"\nBUDGET whole team +{extra}: triangles={stats['triangles']} calls={stats['calls']} frame_ms={result['frameTime']:.2f}")
@@ -1362,7 +1366,7 @@ def test_z2_after_visiting_anybody_of_the_whole_team_the_visitor_can_walk_away(e
     with Office(**whole_team(extra)) as office:
         result = office.run([{"goto": "/office"}, {"probe": VISIT_ALL}], viewport="1280x800", REDUCED="1")
     visits = result["probes"][0]
-    assert len(visits) == min(40, len(sources.DEMO_TEAM) + extra)
+    assert len(visits) == min(40, len(PRESENT) + extra)
     assert [v for v in visits if v["moved"] <= 0.25] == []
     assert [v for v in visits if v["above"] or not 1.3 <= v["away"] <= 6] == []
 
@@ -1428,7 +1432,7 @@ def test_a_tap_on_the_person_just_visited_opens_that_persons_card(extra, viewpor
     with Office(**whole_team(extra)) as office:
         result = office.run([{"goto": "/office"}, {"probe": TAP_ALL % where}], viewport=viewport, TOUCH="1", REDUCED="1")
     taps = result["probes"][0]
-    assert len(taps) == min(40, len(sources.DEMO_TEAM) + extra)
+    assert len(taps) == min(40, len(PRESENT) + extra)
     assert [tap for tap in taps if tap["opened"] != tap["who"] or tap["walked"]] == []
 
 
@@ -1497,7 +1501,7 @@ def test_h1_the_row_that_has_the_focus_is_never_under_the_strip_at_the_foot_of_t
     })()"""
     with Office(**whole_team()) as office:
         count, hidden = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 1000}, {"probe": walk}], viewport=viewport)["probes"][0]
-    assert count == len(sources.DEMO_TEAM) and hidden == []
+    assert count == len(PRESENT) and hidden == []
 
 
 # ---- buttons that share the screen: 400% zoom (accessibility review, WCAG 1.4.10) and a phone held sideways (mobile review, M2) ----

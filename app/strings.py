@@ -191,6 +191,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "error_bad_request": "The request is not valid.",
         "error_not_found": "The page was not found.",
         "error_method": "This action is not supported.",
+        "error_closed": "This board is closed: a setting is missing. Whoever runs it finds the reason in the log.",
         "error_server": "Something went wrong on the server. Error number:",
         # the language switch, the error page and dates
         "lang_label": "Language",
@@ -374,6 +375,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "error_bad_request": "הבקשה אינה תקינה.",
         "error_not_found": "הדף לא נמצא.",
         "error_method": "הפעולה אינה נתמכת.",
+        "error_closed": "הלוח סגור: חסרה הגדרה. הסיבה כתובה ביומן, למי שמפעיל את השירות.",
         "error_server": "משהו השתבש בשרת. מספר התקלה:",
         # the language switch, the error page and dates
         "lang_label": "שפה",

@@ -212,9 +212,11 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `BOARD_SOURCE` | `drive` when the key and the folder id are both set, otherwise `demo` | Which board source to read: `drive`, `demo`, or a name you registered. With `demo` the Drive code is never loaded and any key that was set is dropped. An unknown name falls back to `demo`. |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | none | For `drive`: the service account key (JSON). Missing or unreadable: demo mode, and the page says so. |
 | `BOARD_FOLDER_ID` | none | For `drive`: the board's root folder id. It must contain folders named `agents` and `tasks`. |
-| `VIEW_TOKEN` | none (page is open) | When set, the page and the API need it. Open `/?token=...` once: the server sets a cookie (HttpOnly, Secure, SameSite=Lax, 30 days) and redirects to the clean address. No token: 401. Wrong: 403. A token of 32 characters or more is always checked, so wrong tries by others can never lock the operator out. A shorter token is protected by a lockout instead: after ten wrong tries from one client, every `?token=` from that client (even the right one) answers 429 until 15 minutes have passed since the first of those tries. **Known limit:** that lockout counts by address, so everyone behind the same address (a shared office or mobile network, or all visitors when `CLIENT_IP_HEADER` is not set) is locked out together for those 15 minutes. Use a long random token, which has no lockout. |
+| `VIEW_TOKEN` | none (the demo is open, a real board is closed) | The page and the API need it. Without it a real board (any source but the demo) answers 503 to everything except `/healthz`, so a lost setting never publishes it; `OPEN_BOARD` is the only way round that. Open `/?token=...` once: the server sets a cookie (HttpOnly, Secure, SameSite=Lax, 30 days) and redirects to the clean address. No token: 401. Wrong: 403. A token of 32 characters or more is always checked, so wrong tries by others can never lock the operator out. A shorter token is protected by a lockout instead: after ten wrong tries from one client, every `?token=` from that client (even the right one) answers 429 until 15 minutes have passed since the first of those tries. **Known limit:** that lockout counts by address, so everyone behind the same address (a shared office or mobile network, or all visitors when `CLIENT_IP_HEADER` is not set) is locked out together for those 15 minutes. Use a long random token, which has no lockout. |
 | `CACHE_SECONDS` | `10` | How long a snapshot is kept before the source is read again. Minimum 5, maximum 3600. |
 | `ALLOWED_HOSTS` | any host | Comma-separated host names the service answers to. |
+| `OPEN_BOARD` | `off` | `on`: a real board without a `VIEW_TOKEN` may be read by anyone who has the address. |
+| `PROXY_SECRET` | none | For a service that stands behind a proxy of your own (see "Behind a proxy of your own"): every request except `/healthz` must carry it, or is refused with 403. At least 32 random characters. |
 | `CLIENT_IP_HEADER` | none (peer address) | The request header that carries the visitor's address when the service is behind a proxy. Without it, behind a proxy, all visitors share one address and therefore one rate limit and one wrong-token count; the server logs a warning at start when `VIEW_TOKEN` is set and this is not. |
 | `RATE_LIMIT_PER_MINUTE` | `60` | Page and API requests one client may make in a minute (10 to 6000). Static files: 300. Over the limit: 429 with `Retry-After`, and one log line per client per minute. At most 20,000 clients are remembered at a time; beyond that, new clients share one counter. **Known limit:** someone who sends requests from 20,000 or more addresses within a minute fills the table, and every new visitor then shares that one counter and can be refused for up to a minute. Clients already in the table are not affected. |
 | `FEATURE_AGENTS` | `on` | Feature flag. `off`: the team section is not rendered and that part of the source is not read. |
@@ -231,6 +233,25 @@ Flags accept `on/off`, `true/false`, `yes/no`, `1/0`. A bad value in any variabl
 server: it falls back to the safe default and a `config:` line in the log names the variable (never
 its value). Secrets live only in environment variables; none is in the code or in `render.yaml`.
 
+## Behind a proxy of your own
+
+When a proxy that you run signs people in before they reach the service, the service's own address still
+answers whoever knows it. `PROXY_SECRET` closes that way: the proxy adds the header `X-Proxy-Secret` with the
+same value to every request, and a request without it is refused before anything else is looked at (compared in
+constant time; one line in the log each quarter of an hour, without the value).
+
+- The proxy must **remove** any `X-Proxy-Secret` and `X-Proxy-Client` that a visitor sends.
+- Every request then comes from the proxy's one address. For the rate limit to count people and not the proxy, the
+  proxy may add `X-Proxy-Client` with the visitor's address. It is believed only beside the right secret.
+- `VIEW_TOKEN` keeps working as before, in addition.
+- To change the secret: change it in the proxy and here; in between, everything is refused.
+
+## Static files
+
+Every page names its scripts and styles under an address that changes with their content
+(`/static/r-<hash>/...`), so a browser may keep them for a year and still gets new ones right after a release. The
+plain address `/static/...` works too and is asked about every time (`no-cache`).
+
 ## Run locally
 
 ```bash
@@ -242,7 +263,7 @@ curl http://127.0.0.1:8000/api/board
 ```
 
 Open http://127.0.0.1:8000/ for the page. To read a real board, set `GOOGLE_SERVICE_ACCOUNT_JSON` and
-`BOARD_FOLDER_ID` in the shell first. The sign-in cookie is `Secure`, so try `VIEW_TOKEN` over HTTPS.
+`BOARD_FOLDER_ID` in the shell first, and `OPEN_BOARD=on` (without a token a real board is closed). The sign-in cookie is `Secure`, so try `VIEW_TOKEN` over HTTPS.
 
 ## Run the tests
 

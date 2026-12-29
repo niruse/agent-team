@@ -41,6 +41,9 @@ STRONG_TOKEN = 32          # a token this long cannot be guessed, so the lockout
 MAX_CLIENTS = 20_000       # how many clients one limiter remembers at a time
 SHARED = "(everyone else)"  # the one counter for clients that arrive while the table is full
 UNKNOWN = "(unknown)"      # the one counter for anything that is not an address
+# What the operator's own proxy adds to every request (README, "Behind a proxy of your own"). The address is believed
+# only beside the right secret.
+PROXY_SECRET_HEADER, PROXY_CLIENT_HEADER = "x-proxy-secret", "x-proxy-client"
 EXEMPT_PATHS = frozenset({"/healthz"})  # the host's health check
 
 
@@ -170,6 +173,12 @@ def same(a: str, b: str) -> bool:
 
 def token_ok(token: str, offered: object) -> bool:
     return isinstance(offered, str) and 0 < len(offered) <= MAX_TOKEN and same(token, offered)
+
+
+def through_proxy(secret: str, headers) -> bool:
+    """The request carries the operator's own proxy's secret, exactly once. `headers`: a mapping with getlist()."""
+    offered = headers.getlist(PROXY_SECRET_HEADER)
+    return len(offered) == 1 and token_ok(secret, offered[0])
 
 
 def cookie_ok(token: str, offered: object) -> bool:
