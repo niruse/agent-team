@@ -227,7 +227,7 @@
   function newAgent(key) {
     return el("li", "card agent", { "data-id": key },
       el("div", "card__head", {}, el("h3", "card__title", {}, el("bdi")), newBadges(false)),
-      el("p", "card__doing", { dir: "auto" }),
+      el("p", "card__doing", {}, el("bdi")),
       el("p", "card__meta", {},
         el("span", "meta__state"),
         el("span", "meta__dept", {}, el("bdi")),
@@ -243,11 +243,11 @@
     setAttr(card, "data-state", state);
     show(card, !capped);
     setAttr(card, "data-invalid", invalid ? "true" : null);
-    setSaid($(".card__title bdi", card), invalid ? a.id : (a.role || a.id));
+    setSaid($(".card__title bdi", card), a.role || a.id);
     setBadge(card, invalid ? "invalid" : (state === "blocked" ? "blocked" : ""),
       invalid ? t("chip_invalid") : (state === "blocked" ? t("state_blocked") : ""));
     var doing = invalid || state === "off" ? "" : (a.doing || "");
-    setSaid($(".card__doing", card), doing); show($(".card__doing", card), doing);
+    setSaid($(".card__doing bdi", card), doing); show($(".card__doing", card), doing);
     show($(".card__meta", card), !invalid);
     setText($(".meta__state", card), plain ? t("state_" + state) : ""); show($(".meta__state", card), plain);
     setSaid($(".meta__dept bdi", card), a.dept || ""); show($(".meta__dept", card), a.dept);
@@ -267,7 +267,7 @@
       el("div", "card__head", {},
         el("h3", "card__title", {}, el("bdi", "id"), document.createTextNode(" "), el("span", "title__text", { dir: "auto" })),
         newBadges(true)),
-      el("p", "card__doing", { dir: "auto" }),
+      el("p", "card__doing", {}, el("bdi")),
       el("dl", "facts", {},
         fact("status", el("dd")),
         fact("deadline", el("dd", "", {}, el("time", "", { dir: "ltr" }))),
@@ -296,7 +296,7 @@
     setBadge(card, invalid ? "invalid" : (status === "blocked" ? "blocked" : ""),
       invalid ? t("chip_invalid") : (status === "blocked" ? t("status_blocked") : ""));
     var doing = invalid ? "" : (task.doing || "");
-    setSaid($(".card__doing", card), doing); show($(".card__doing", card), doing);
+    setSaid($(".card__doing bdi", card), doing); show($(".card__doing", card), doing);
     show($(".facts", card), !invalid);
     setText($(".fact--status dt", card), t("label_status"));
     setText($(".fact--status dd", card), plain ? t("status_" + status) : ""); show($(".fact--status", card), plain);
@@ -371,7 +371,7 @@
     shown = next;
     if (!changes.length) { return; }
     var text = changes.slice(0, 2).join(". ");
-    if (changes.length > 2) { text += ". " + fill(t("live_more"), "n", changes.length - 2); }
+    if (changes.length > 2) { text += ". " + countText("live_more", changes.length - 2); }
     tell(text);
   }
 
@@ -390,8 +390,10 @@
       var staleClock = stale && !isNaN(snapshot);
       var template = around(staleClock ? t("updated_stale") : t("updated_at"), staleClock ? "time" : "rel");
       var time = $("time", updated);
-      setText($(".pre", updated), template[0]); setText($(".post", updated), template[1]);
-      setText(time, staleClock ? clock(snapshot, nowMs) : rel(snapshot, nowMs));
+      // nothing read yet: a sentence of its own, "updated" and "at an unknown time" do not join in every language
+      var unknown = !staleClock && rel(snapshot, nowMs) === t("rel_unknown");
+      setText($(".pre", updated), unknown ? "" : template[0]); setText($(".post", updated), unknown ? "" : template[1]);
+      setText(time, unknown ? t("updated_unknown") : (staleClock ? clock(snapshot, nowMs) : rel(snapshot, nowMs)));
       setAttr(time, "datetime", board.snapshot_at || ""); setAttr(time, "title", absolute(snapshot));
       setAttr(time, "dir", staleClock ? "ltr" : null);
     }

@@ -114,7 +114,7 @@ def test_ids_are_isolated_for_right_to_left():
     p = page()
     ids = p.find("bdi", cls="id")
     assert len(ids) == DEMO_TASKS and all(e["attrs"].get("dir") == "ltr" for e in ids)
-    assert all(e["attrs"].get("dir") == "auto" for e in p.find("p", cls="card__doing"))
+    assert all("dir" not in e["attrs"] for e in p.find("p", cls="card__doing"))        # the line starts at the page's side; its text is in a <bdi>
 
 
 # --- the design changes C1 to C12 --------------------------------------------------------------

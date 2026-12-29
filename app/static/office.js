@@ -175,7 +175,7 @@ function derive(nowMs) {
     const late = own.length ? Math.max(...own.map((task) => task.late_min)) : -1;
     const state = a.invalid ? null : (a.state || null);
     const order = late >= 0 ? 0 : (state === "blocked" ? 1 : (a.invalid ? 2 : 3 + (TROUBLE.includes(state) ? TROUBLE.indexOf(state) : 1.5)));
-    return { ...a, state, late, lateTasks: own, spot: spots[a.id], order, name: a.invalid ? a.id : (a.role || a.id) };
+    return { ...a, state, late, lateTasks: own, spot: spots[a.id], order, name: a.role || a.id };
   });
   people.sort((a, b) => a.order - b.order || (a.order === 0 ? b.late - a.late : 0) || byCode(a.id, b.id));       // by id and not by name, so the order is the same in every language
   return { tasks, people };
@@ -400,7 +400,7 @@ function drawCard(nowMs) {
   setSaid($("#card-h bdi"), p.name);
   badgesFor(p, $(".badge--late", card), $(".badge--state", card));
   const doing = p.invalid || p.state === "off" ? "" : (p.doing || "");
-  setSaid($(".card__doing", card), doing); show($(".card__doing", card), doing);
+  setSaid($(".card__doing bdi", card), doing); show($(".card__doing", card), doing);
   const meta = $(".card__meta", card), updated = parse(p.updated);
   const bits = p.invalid ? [] : [p.state === "blocked" ? "" : stateWord(p), t(p.rank === "manager" ? "rank_manager" : "rank_worker"), p.dept || "", rel(updated, nowMs),
     (p.state === "working" && !isNaN(updated) && nowMs - updated > QUIET_MS) ? t("agent_quiet") : ""].filter(Boolean);
@@ -474,7 +474,7 @@ function announce(stale) {
   shownState = next;
   if (!changes.length) { return; }
   let text = changes.slice(0, 2).join(". ");
-  if (changes.length > 2) { text += ". " + fill(t("live_more"), "n", changes.length - 2); }
+  if (changes.length > 2) { text += ". " + countText("live_more", changes.length - 2); }
   tell(text);
 }
 
@@ -485,8 +485,10 @@ function drawPage() {
   const snapshot = parse(board.snapshot_at), stale = Boolean(board.stale);
   const updated = $("#updated"), staleClock = stale && !isNaN(snapshot);
   const template = around(staleClock ? t("updated_stale") : t("updated_at"), staleClock ? "time" : "rel");
-  setText($(".pre", updated), template[0]); setText($(".post", updated), template[1]);
-  setText($("time", updated), staleClock ? clock(snapshot, nowMs) : rel(snapshot, nowMs));
+  // nothing read yet: a sentence of its own, "updated" and "at an unknown time" do not join in every language
+  const unknown = !staleClock && rel(snapshot, nowMs) === t("rel_unknown");
+  setText($(".pre", updated), unknown ? "" : template[0]); setText($(".post", updated), unknown ? "" : template[1]);
+  setText($("time", updated), unknown ? t("updated_unknown") : (staleClock ? clock(snapshot, nowMs) : rel(snapshot, nowMs)));
   setAttr($("time", updated), "datetime", board.snapshot_at || ""); setAttr($("time", updated), "title", absolute(snapshot));
   const polling = features.auto_refresh && !paused && !stopped;
   setText($("#refresh-state"), polling ? (slowed ? t("refresh_slow") : "") : t("refresh_off"));

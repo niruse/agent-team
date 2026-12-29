@@ -107,8 +107,8 @@ def test_the_scene_draws_and_everyone_is_where_the_data_says():
     assert pixels["top"] == BG                                                 # the sky is exactly the page's --bg
     assert pixels["middle"] != pixels["top"]                                   # the floor plan, in the middle of the view
     assert start["stats"]["triangles"] > 500 and start["stats"]["figures"] == 4 and start["stats"]["drawing"] is False
-    assert start["stats"]["zones"] == ["ביקורת", "בנייה", "הנהלה"] and start["stats"]["desks"] == 4
-    # zone cells in order (1,0), (0,0), (2,0); within בנייה, designer has slot 0 and developer slot 1
+    assert start["stats"]["zones"] == ["ביקורת", "פיתוח", "הנהלה"] and start["stats"]["desks"] == 4
+    # zone cells in order (1,0), (0,0), (2,0); within פיתוח (written "בנייה" on this old board), designer has slot 0 and developer slot 1
     developer, designer, tester, manager = (figure(start, n) for n in ("developer", "designer", "tester", "manager"))
     assert developer["place"] == "seat" and developer["sitting"] and near(developer["x"], 4) and near(developer["z"], 9.45)
     assert tester["place"] == "approach" and not tester["sitting"] and near(tester["x"], 12) and near(tester["z"], 8.9)

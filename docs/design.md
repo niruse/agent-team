@@ -68,15 +68,15 @@ If any task is overdue, the summary line (which shows nothing else, and is hidde
   </div>
   <p class="card__doing">כותב את הקריאה מהדרייב</p>                    doing (hidden when empty)
   <p class="card__meta">
-    <span class="meta__state">עובד</span><span class="meta__dept">בנייה</span><span class="meta__task">משימה <bdi dir="ltr">T-002</bdi></span><time datetime="...">לפני 2 דקות</time><span class="meta__quiet">
+    <span class="meta__state">עובד</span><span class="meta__dept">פיתוח</span><span class="meta__task">משימה <bdi dir="ltr">T-002</bdi></span><time datetime="...">לפני 2 דקות</time><span class="meta__quiet">
   </p>
   <p class="card__fault" hidden>שדה לא תקין: <bdi>זמן העדכון</bdi></p>
 </li>
 ```
 
-- Line 1: role (`--fs-md`, weight 600) at inline start. A badge at inline end only when the agent is `blocked` ("תקוע") or the record is unreadable ("לא קריא").
+- Line 1: role (`--fs-md`, weight 600) at inline start. A badge at inline end only when the agent is `blocked` ("תקוע") or the record is unreadable ("לא קריא"). An unreadable record of an id the team's table knows still has its name, in the page's language; any other shows its id.
 - Line 2: `doing`, `--fs-base`, whole, on as many lines as it needs. (It was cut at two lines, and nothing on the page opened the rest.)
-- Line 3 (`--fs-sm`, `--muted`): state as plain text (`working`, `idle`, `off`; weight 600, text colour) · department · task id (omitted when `task` is null) · relative `updated`. The separators are CSS `::after` content. Result: "עובד · בנייה · משימה T-002 · לפני דקה".
+- Line 3 (`--fs-sm`, `--muted`): state as plain text (`working`, `idle`, `off`; weight 600, text colour) · department · task id (omitted when `task` is null) · relative `updated`. The separators are CSS `::after` content. Result: "עובד · פיתוח · משימה T-002 · לפני דקה".
 - `off`: whole card at `--muted` text colour, no doing line. `blocked`: the state word is not repeated in the meta line; `doing` shown in full, it is the reason.
 - An agent whose `updated` is older than 30 minutes while `working` gets the muted suffix `agent_quiet` after the time.
 - A faulty field (see section 8) is named on a last muted line, `card_fault`; the rest of the card stands.
@@ -251,6 +251,7 @@ Not checked and so not allowed: `--muted` on any `-bg` other than `--late-bg`; `
 | `title_late_prefix` | ({n} late) | ({n} באיחור) |
 | `skip_to_content` | Skip to content | דילוג לתוכן |
 | `updated_at` | Updated {rel} | עודכן {rel} |
+| `updated_unknown` (nothing read yet) | Updated at an unknown time | זמן העדכון לא ידוע |
 | `updated_stale` | Data from {time} | נתונים מ-{time} |
 | `refresh_off` | Auto refresh is off | רענון אוטומטי כבוי |
 | `refresh_slow` | Too many requests from here, refreshing more slowly | יותר מדי בקשות מכאן, הרענון מואט |
@@ -336,6 +337,7 @@ Not checked and so not allowed: `--muted` on any `-bg` other than `--late-bg`; `
 | `live_stale` | The data is old, no connection to the board source | הנתונים ישנים, אין חיבור למקור הלוח |
 | `live_fresh` | The connection is back, the data is up to date | החיבור חזר, הנתונים מעודכנים |
 | `live_more` | and {n} more changes | ועוד {n} שינויים |
+| `live_more_one` | and 1 more change | ועוד שינוי אחד |
 
 Rules for the helpers:
 - **Relative time** (`rel_*`), from seconds since the timestamp: under 60s `rel_now`; 1 min `rel_min_one`; 2 to 59 min `rel_min`; 60 to 119 min `rel_hour_one`; 120 to 179 min `rel_hour_two`; 3 to 23 h `rel_hours`; 24 to 47 h `rel_yesterday`; then `rel_days`. Missing or unparseable timestamp, or one in the future by more than a minute: `rel_unknown`. Always inside `<time datetime>` with the absolute time in the `title` attribute.

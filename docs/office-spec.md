@@ -32,7 +32,7 @@ All five agent fields are validated and cleaned like the existing ones; a bad va
 ### 1.2 Derived on the page
 
 - **Late agent**: an agent that owns (`owner == agent.id`) at least one task with `overdue == true`. Its late text uses the largest `late_min` among them (`task_late` / `task_late_soon`).
-- **Trouble order** (used by the wall and the panel): late (largest `late_min` first), `blocked`, unreadable, `working`, `meeting`, `idle`, `off`; ties by `role`, then `id`.
+- **Trouble order** (used by the wall and the panel): late (largest `late_min` first), `blocked`, unreadable, `working`, `meeting`, `idle`, `off`; ties by `id`, so the order is the same in every language.
 - **Spot number**: an agent's index in the list of all agents sorted by `id` in plain code-unit order.
 
 ## 2. Floor plan
@@ -215,7 +215,7 @@ Order, top to bottom:
 
 1. Head: `<h2 id="card-h" tabindex="-1">` the role; the badges (late, blocked, unreadable); the close button `card_close`.
 2. The `doing` sentence in full (`dir="auto"`), omitted when empty.
-3. The meta line: "עובד · דרג עובד · בנייה · לפני 2 דקות" (state word, the rank in words: `rank_manager` or `rank_worker`, department, relative update time; `agent_quiet` when it applies).
+3. The meta line: "עובד · דרג עובד · פיתוח · לפני 2 דקות" (state word, the rank in words: `rank_manager` or `rank_worker`, department, relative update time; `agent_quiet` when it applies).
 4. `<h3>` `h_tasks` ("משימות") and a list: the agent's current task first, then its other late tasks, at most 3 lines. Each line: `<bdi dir="ltr">T-003</bdi>` title · "דדליין" clock time · the late badge when that task is overdue. Omitted when there is nothing to list.
 5. `<dl class="facts">`, three facts. A fact whose value is `null` or absent is left out; if all three are, the `dl` is left out.
 
@@ -228,7 +228,7 @@ Order, top to bottom:
 6. `<h3>` `h_lessons` ("לשיפור") and a `<ul>` of the lessons, each `dir="auto"`. Omitted when `lessons` is empty.
 7. `card_fault` line, as on the list page, when the record has faulty fields.
 
-An unreadable agent's card has only the head with its badge.
+An unreadable agent's card has only the head with its badge: the name the team's table has for that id, in the page's language, or the id when the table does not know it.
 
 **Opening and closing.**
 - Opens from: a tap or click on a figure or bubble; Enter or Space on the canvas; a row of the panel; the address `#a-{id}`. Each sets the address to `#a-{id}`.

@@ -60,7 +60,7 @@ def test_order_and_groups_are_the_same_in_every_language_whatever_the_board_was_
 def test_an_id_the_table_does_not_know_uses_the_files_own_names_and_then_what_is_written():
     own = dict(role="גנן", dept="חצר", role_en="Gardener", dept_en="Yard")
     files = [agent_file(name="gardener", **own), agent_file(name="painter", role="צבע", dept="בנייה"), agent_file(name="plain", role="Runner", dept="Track")]
-    for lang, wanted in {"en": [("Gardener", "Yard"), ("צבע", "Build"), ("Runner", "Track")], "he": [("גנן", "חצר"), ("צבע", "בנייה"), ("Runner", "Track")]}.items():
+    for lang, wanted in {"en": [("Gardener", "Yard"), ("צבע", "Development"), ("Runner", "Track")], "he": [("גנן", "חצר"), ("צבע", "פיתוח"), ("Runner", "Track")]}.items():
         api, page = seen({"agents": files, "tasks": []}, lang)
         assert [(a["role"], a["dept"]) for a in api["agents"]] == wanted         # a department the table knows is translated for anybody
         assert [a["dept_key"] for a in api["agents"]] == ["99 חצר", "02 build", "99 Track"]
@@ -72,8 +72,8 @@ def test_the_boards_own_words_win_when_they_are_in_the_visitors_language():
     files = [agent_file(name="manager", role="המנהלת הראשית", dept="הנהלה ומוצר"), agent_file(name="ui-ux-designer", role="UI מעצבת", dept="בנייה"),
              agent_file(name="qa-tester", role="Head of quality", dept="Quality"), agent_file(name="sales", role=None, dept=None),
              agent_file(name="devops", role="תפעול", dept="תשתיות", role_en="Release captain")]
-    wanted = {"he": {"manager": ("המנהלת הראשית", "הנהלה ומוצר"), "ui-ux-designer": ("UI מעצבת", "בנייה"), "qa-tester": ("בדיקות איכות", "ביקורת"), "sales": ("מכירות", "עסקים"), "devops": ("תפעול", "תשתיות")},
-              "en": {"manager": ("VP", "Management"), "ui-ux-designer": ("UI/UX designer", "Build"), "qa-tester": ("Head of quality", "Quality"), "sales": ("Sales", "Business"), "devops": ("Release captain", "Infrastructure")}}
+    wanted = {"he": {"manager": ("המנהלת הראשית", "הנהלה ומוצר"), "ui-ux-designer": ("UI מעצבת", "פיתוח"), "qa-tester": ("בדיקות איכות", "ביקורת"), "sales": ("מכירות", "עסקים"), "devops": ("תפעול", "תשתיות")},
+              "en": {"manager": ("VP", "Management"), "ui-ux-designer": ("UI/UX designer", "Development"), "qa-tester": ("Head of quality", "Quality"), "sales": ("Sales", "Business"), "devops": ("Release captain", "Infrastructure")}}
     keys = []
     for lang, names in wanted.items():
         api, _ = seen({"agents": files, "tasks": []}, lang)
@@ -86,7 +86,7 @@ def test_what_people_wrote_stays_and_is_marked_with_its_own_language():
     _, page = seen(written_in("he"), "en")
     title = page.one("span", cls="title__text")
     assert title["text"] == "טופס הזמנה" and title["attrs"]["lang"] == "he" and title["attrs"]["dir"] == "auto"
-    assert [e["attrs"].get("lang") for e in page.find("p", cls="card__doing") if e["text"] == "כותבת"] == ["he"]
+    assert [e["attrs"].get("lang") for e in page.find("bdi") if e["text"] == "כותבת"] == ["he"]
     _, same = seen(written_in("he"), "he")
     assert "lang" not in same.one("span", cls="title__text")["attrs"]
 
@@ -113,3 +113,35 @@ def test_a_tasks_people_have_names_also_without_an_agent_file(lang, owner, revie
     shown = {(e["text"]) for cls in ("fact--owner", "fact--reviewer") for e in page.find("div", cls=cls)}
     assert not any("tester" in text or "documentation-writer" in text for text in shown)
     assert any(owner in text for text in shown) and any(reviewer in text for text in shown)
+
+
+# --- the rest of the translator's review for this release, and the department's new name -----------------
+
+@pytest.mark.parametrize("lang, name", [("en", "QA tester"), ("he", "בדיקות איכות")])
+def test_an_unreadable_file_of_a_known_role_is_still_called_by_name(lang, name):
+    broken = [{"name": "qa-tester", "description": "not json"}, {"name": "stranger", "description": "not json"}]
+    api, page = seen({"agents": broken, "tasks": []}, lang)
+    assert [(a["role"], a["dept"], a["dept_key"], a["invalid"]) for a in api["agents"]] == [(name, None, "", True), (None, None, "", True)]
+    assert [e["text"] for e in page.find("h3", cls="card__title")] == [name, "stranger"]
+    assert [e["text"] for e in page.shown("span", cls="badge--state")] == [strings.t("chip_invalid", lang)] * 2
+
+
+@pytest.mark.parametrize("lang, wanted", [("en", "Updated at an unknown time"), ("he", "זמן העדכון לא ידוע")])
+def test_the_header_before_anything_was_read_is_one_whole_sentence(lang, wanted):
+    from app.sources import SourceError
+    source = FakeDrive(agents=[], tasks=[])
+    source.error = SourceError("down", 503)
+    page = Page(make_client(live_settings(), source).get(f"/?lang={lang}").text)
+    assert page.one("span", id="updated")["text"].strip() == wanted
+
+
+OLD_AND_NEW = ["בנייה", "פיתוח", "Build", "Development", "BUILD"]
+
+
+@pytest.mark.parametrize("lang, wanted", [("en", "Development"), ("he", "פיתוח")])
+def test_a_department_that_was_renamed_is_one_department_whatever_the_files_say(lang, wanted):
+    """Boards are not changed on the day of a release: "Build" and "בנייה" stand with "Development" and "פיתוח"."""
+    files = [agent_file(name=f"p{n}", role="x", dept=dept) for n, dept in enumerate(OLD_AND_NEW)]
+    files += [agent_file(name="backend-developer", dept="בנייה"), agent_file(name="ui-ux-designer", dept="פיתוח"), agent_file(name="stranger", role="x", dept=None, dept_he="בנייה", dept_en="Build")]
+    api, _ = seen({"agents": files, "tasks": []}, lang)
+    assert {(a["dept"], a["dept_key"]) for a in api["agents"]} == {(wanted, "02 build")}

@@ -1,7 +1,7 @@
 # Mobile developer
 
 - **Id:** `mobile-developer`
-- **Department:** Build
+- **Department:** Development
 - **Rank:** `worker`
 - **Purpose:** Builds the mobile apps.
 

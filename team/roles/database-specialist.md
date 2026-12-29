@@ -1,7 +1,7 @@
 # Database specialist
 
 - **Id:** `database-specialist`
-- **Department:** Build
+- **Department:** Development
 - **Rank:** `worker`
 - **Purpose:** Owns the data model, queries, backups and migrations.
 

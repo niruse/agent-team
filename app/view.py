@@ -135,7 +135,7 @@ def _agent(s: dict, key: str, a: dict, now: datetime) -> dict:
         "badge_kind": "invalid" if invalid else ("blocked" if state == "blocked" else ""),
         "badge_text": s["chip_invalid"] if invalid else (s["state_blocked"] if state == "blocked" else ""),
         "state_text": s[f"state_{state}"] if plain else "",
-        "title": a["id"] if invalid else (a.get("role") or a["id"]),
+        "title": a.get("role") or a["id"],
         "doing": "" if invalid or state == "off" else (a.get("doing") or ""),
         "dept": a.get("dept") or "", "task": a.get("task") or "",
         "updated": a.get("updated") or "", "updated_rel": rel(s, updated, now),
@@ -241,8 +241,11 @@ def build(board: dict, lang: str = strings.DEFAULT_LANG) -> dict:
     stale = bool(board.get("stale"))
     sections = int(features["agents"]) + int(features["tasks"])
 
+    unknown = rel(s, snapshot, now) == s["rel_unknown"]
     if stale and snapshot:
         updated = {**around(s["updated_stale"], "time"), "text": clock(s, snapshot, now), "ltr": True}
+    elif unknown:       # a sentence of its own: "updated" and "at an unknown time" do not join in every language
+        updated = {"pre": "", "post": "", "text": s["updated_unknown"], "ltr": False}
     else:
         updated = {**around(s["updated_at"], "rel"), "text": rel(s, snapshot, now), "ltr": False}
     stale_parts = label_rest(s["banner_stale"] if snapshot else s["banner_stale_never"])

@@ -21,6 +21,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "title_late_prefix": "({n} late)",
         "skip_to_content": "Skip to content",
         "updated_at": "Updated {rel}",
+        "updated_unknown": "Updated at an unknown time",
         "updated_stale": "Data from {time}",
         "refresh_off": "Auto refresh is off",
         "refresh_slow": "Too many requests from here, refreshing more slowly",
@@ -164,6 +165,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "live_fresh": "The connection is back, the data is up to date",
         "live_fixed": "The fault in the page has passed, the data is shown again",
         "live_more": "and {n} more changes",
+        "live_more_one": "and 1 more change",
         # problems[] messages in the API (not shown on the page, which only counts them)
         "problem_missing": "The file has no description",
         "problem_unreadable": "The file cannot be read",
@@ -199,6 +201,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "title_late_prefix": "({n} באיחור)",
         "skip_to_content": "דילוג לתוכן",
         "updated_at": "עודכן {rel}",
+        "updated_unknown": "זמן העדכון לא ידוע",
         "updated_stale": "נתונים מ-{time}",
         "refresh_off": "רענון אוטומטי כבוי",
         "refresh_slow": "יותר מדי בקשות מכאן, הרענון מואט",
@@ -342,6 +345,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "live_fresh": "החיבור חזר, הנתונים מעודכנים",
         "live_fixed": "התקלה בדף חלפה, הנתונים מוצגים שוב",
         "live_more": "ועוד {n} שינויים",
+        "live_more_one": "ועוד שינוי אחד",
         # problems[] messages in the API (not shown on the page, which only counts them)
         "problem_missing": "אין תיאור בקובץ",
         "problem_unreadable": "הקובץ לא ניתן לקריאה",

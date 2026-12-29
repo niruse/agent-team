@@ -1,7 +1,7 @@
 # Reverse engineering specialist
 
 - **Id:** `reverse-engineer`
-- **Department:** Build
+- **Department:** Development
 - **Rank:** `worker`
 - **Purpose:** Works out how something undocumented behaves, so the team can connect to it or maintain it.
 

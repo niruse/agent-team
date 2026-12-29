@@ -10,7 +10,7 @@ pytestmark = pytest.mark.skipif(not USABLE, reason=f"needs node and playwright {
 
 OTHER = {"en": "he", "he": "en"}
 LIST = """[...document.querySelectorAll('.agent .card__title bdi, .meta__dept, .fact--owner bdi, .fact--reviewer bdi')].map((e) => e.textContent).filter(Boolean)"""
-MARKS = """[...document.querySelectorAll('.title__text, .card__doing')].filter((e) => e.textContent).map((e) => [e.lang, getComputedStyle(e).direction])"""
+MARKS = """[...document.querySelectorAll('.title__text, .card__doing bdi')].filter((e) => e.textContent).map((e) => [e.lang, getComputedStyle(e).direction])"""
 CARD = """[document.querySelector('#card-h bdi').textContent, ...[...document.querySelectorAll('#card .card__meta span')].map((e) => e.textContent)]"""
 
 
@@ -102,3 +102,70 @@ def test_the_dots_between_the_parts_keep_the_pages_direction(opened, where):
     assert line["dots"] and set(line["dots"]) == {"SPAN"} and len(line["at"]) >= 3
     first = [spot[1] for spot in line["at"] if spot[0] == line["at"][0][0]]
     assert first == sorted(first, reverse=line["rtl"])
+
+
+def test_unreadable_known_roles_say_the_same_after_a_refresh(opened):
+    title = "[document.querySelector('.agent .card__title').textContent, document.querySelector('.agent .badge--state').textContent]"
+    with Office(agents=[{"name": "qa-tester", "description": "not json"}], tasks=[]) as office:
+        result = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 900, "snap": "list"}, {"probe": f"(() => {{ window.location.href = '/?lang={opened}'; }})()", "wait": 1500},
+                             {"probe": title}, {"waitPoll": True}, {"probe": title}])
+    name = {"en": "QA tester", "he": "בדיקות איכות"}[opened]
+    assert result["snaps"]["list"]["panel"]["rows"][0]["name"] == name
+    assert result["probes"][1] == result["probes"][2] == [name, office_tests.say("chip_invalid")]
+
+
+def test_the_header_with_nothing_read_yet_after_a_refresh(opened):
+    from app.sources import SourceError
+    text = "document.querySelector('#updated').textContent.trim()"
+    with Office(agents=[], tasks=[]) as office:
+        office.source.error = SourceError("down", 503)
+        result = office.run([{"goto": "/office"}, {"probe": text}, {"probe": f"(() => {{ window.location.href = '/?lang={opened}'; }})()", "wait": 1500}, {"probe": text}, {"waitPoll": True}, {"probe": text}])
+    wanted = {"en": "Updated at an unknown time", "he": "זמן העדכון לא ידוע"}[opened]
+    assert [result["probes"][n] for n in (0, 2, 3)] == [wanted] * 3
+
+
+@pytest.mark.parametrize("page", ["list", "office"])
+@pytest.mark.parametrize("count", [3, 4])
+def test_three_changes_at_once_are_said_in_the_singular(opened, page, count):
+    from tests.conftest import task_file
+    from tests.test_browser import iso
+
+    def tasks(status):
+        return [task_file(name=f"T-50{n} משימה", status=status, deadline=iso(3600), updated=iso(-60)) for n in range(count)]
+
+    class Changing(Office):
+        def control(self, what):
+            self.source.tasks = tasks(what)
+
+    with Changing(agents=[], tasks=tasks("todo")) as office:
+        steps = [{"goto": "/office"}] + ([{"probe": f"(() => {{ window.location.href = '/?lang={opened}'; }})()", "wait": 1500}] if page == "list" else [])
+        live = office.run([*steps, {"control": "doing"}, {"waitPoll": True}, {"wait": 5200}, {"probe": "document.querySelector('#live').textContent"}])["probes"][-1]
+    last = {3: {"en": "and 1 more change", "he": "ועוד שינוי אחד"}, 4: {"en": "and 2 more changes", "he": "ועוד 2 שינויים"}}[count][opened]
+    assert live.endswith(". " + last), live
+
+
+def test_a_doing_text_in_the_other_language_starts_at_the_pages_side(opened):
+    """Like the title above it. It stood at the other side of the card, and not in the same way in both engines."""
+    from tests.conftest import agent_file, task_file
+    from tests.test_browser import iso
+    text = {"en": "כותבת בדיקות", "he": "Writing the tests"}[opened]
+    board = {"agents": [agent_file(name="qa-tester", doing=text, updated=iso(-60))], "tasks": [task_file(name="T-501 " + text, doing=text, deadline=iso(3600), updated=iso(-60))]}
+    gaps = """((roots) => roots.flatMap((root) => [...document.querySelectorAll(root)]).map((line) => {
+      const range = document.createRange(); range.selectNodeContents(line); const r = range.getBoundingClientRect(), b = line.getBoundingClientRect(), page = document.documentElement.dir;
+      return Math.round(page === 'rtl' ? b.right - r.right : r.left - b.left); }))(%s)"""
+    with Office(**board) as office:
+        result = office.run([{"goto": "/office"}, {"probe": "(() => { window.location.hash = '#a-qa-tester'; })()", "wait": 900}, {"probe": gaps % "['#card .card__doing']"},
+                             {"probe": f"(() => {{ window.location.href = '/?lang={opened}'; }})()", "wait": 1500}, {"probe": gaps % "['.agent .card__doing', '.task .card__doing']"}], viewport="1280x800")
+    assert result["probes"][1] == [0] and result["probes"][3] == [0, 0]
+
+
+def test_a_renamed_department_has_one_sign_and_one_block(opened):
+    from tests.conftest import agent_file
+    from tests.test_browser import iso
+    from tests.test_names import OLD_AND_NEW
+    people = [agent_file(name=f"p{n}", role=str(n), dept=dept, state="working", task=None, doing="", updated=iso(-60)) for n, dept in enumerate(OLD_AND_NEW)]
+    with Office(agents=people, tasks=[]) as office:
+        snap = office.run([{"goto": "/office", "snap": "start"}])["snaps"]["start"]
+    name = {"en": "Development", "he": "פיתוח"}[opened]
+    assert snap["stats"]["zones"] == [name] and [s["text"] for s in snap["signs"]].count(name) == 1
+    assert len({f["look"]["dept"] for f in snap["figures"]}) == 1

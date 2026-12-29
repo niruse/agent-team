@@ -1,7 +1,7 @@
 # Frontend developer
 
 - **Id:** `frontend-developer`
-- **Department:** Build
+- **Department:** Development
 - **Rank:** `worker`
 - **Purpose:** Builds what runs in the browser.
 

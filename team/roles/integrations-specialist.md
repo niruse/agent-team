@@ -1,7 +1,7 @@
 # Integrations specialist
 
 - **Id:** `integrations-specialist`
-- **Department:** Build
+- **Department:** Development
 - **Rank:** `worker`
 - **Purpose:** Connects outside services and other parties' APIs.
 

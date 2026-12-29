@@ -64,7 +64,7 @@ have a veto, and so does the translator, on language.
 | Department | Roles |
 |---|---|
 | Management and product | `manager`, `product-manager`, `architect`, `hr-manager`, `expert-advisor` (on call, serves all departments) |
-| Build | `backend-developer`, `frontend-developer`, `ui-ux-designer`, `game-designer`, `database-specialist`, `mobile-developer`, `integrations-specialist`, `reverse-engineer` |
+| Development | `backend-developer`, `frontend-developer`, `ui-ux-designer`, `game-designer`, `database-specialist`, `mobile-developer`, `integrations-specialist`, `reverse-engineer` |
 | Infrastructure | `infrastructure-specialist`, `devops`, `sysadmin`, `cloud-specialist`, `network-specialist`, `storage-specialist` |
 | Review (veto) | `qa-tester`, `code-reviewers`, `usability-tester`, `performance-tester`, `mobile-tester`, `accessibility-and-privacy` |
 | Security (veto) | `security-defender`, `penetration-tester`, `vulnerability-researcher` |

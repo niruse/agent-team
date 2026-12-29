@@ -70,7 +70,8 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
   deadline (for a `done` task: how late it finished, 0 if on time).
 - `refresh_seconds`: how often the page asks again; 0 when auto refresh is off.
 - `invalid: true`: the record cannot be read at all (no description, not JSON, not a JSON object,
-  too long, or a name that is not an id). It is still listed, with nothing but its id.
+  too long, or a name that is not an id). It is still listed, with nothing but its id, and
+  for an id of the team its name from the table.
 - `faults`: the names of fields that were faulty (wrong type, unknown value, bad date, missing
   deadline, a text that had to be shortened, a text cut in the middle of a character). Only those
   fields are `null` (a long text is shortened, not removed); everything else stands. In particular a
@@ -431,7 +432,7 @@ active.
 | Department | Roles |
 |---|---|
 | Management and product | [VP](team/roles/manager.md), [Product manager](team/roles/product-manager.md), [Architect](team/roles/architect.md), [HR manager](team/roles/hr-manager.md), [Expert advisor](team/roles/expert-advisor.md) |
-| Build | [Backend developer](team/roles/backend-developer.md), [Frontend developer](team/roles/frontend-developer.md), [UI/UX designer](team/roles/ui-ux-designer.md), [Game designer](team/roles/game-designer.md), [Database specialist](team/roles/database-specialist.md), [Mobile developer](team/roles/mobile-developer.md), [Integrations specialist](team/roles/integrations-specialist.md), [Reverse engineering specialist](team/roles/reverse-engineer.md) |
+| Development | [Backend developer](team/roles/backend-developer.md), [Frontend developer](team/roles/frontend-developer.md), [UI/UX designer](team/roles/ui-ux-designer.md), [Game designer](team/roles/game-designer.md), [Database specialist](team/roles/database-specialist.md), [Mobile developer](team/roles/mobile-developer.md), [Integrations specialist](team/roles/integrations-specialist.md), [Reverse engineering specialist](team/roles/reverse-engineer.md) |
 | Infrastructure | [Infrastructure specialist](team/roles/infrastructure-specialist.md), [DevOps](team/roles/devops.md), [System administrator](team/roles/sysadmin.md), [Cloud specialist](team/roles/cloud-specialist.md), [Network specialist](team/roles/network-specialist.md), [Storage specialist](team/roles/storage-specialist.md) |
 | Review (veto) | [QA tester](team/roles/qa-tester.md), [Code reviewers](team/roles/code-reviewers.md), [Usability tester](team/roles/usability-tester.md), [Performance tester](team/roles/performance-tester.md), [Mobile tester](team/roles/mobile-tester.md), [Accessibility and privacy](team/roles/accessibility-and-privacy.md) |
 | Security (veto) | [Security defender](team/roles/security-defender.md), [Penetration tester](team/roles/penetration-tester.md), [Vulnerability researcher](team/roles/vulnerability-researcher.md) |

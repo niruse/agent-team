@@ -26,13 +26,13 @@ the fixed part (what the role or the task is) and the description is the part th
 File name = the agent id, for example `developer`.
 
 ```json
-{"role":"Developer","dept":"Build","rank":"worker","state":"working","task":"T-007","doing":"Writing the tests for the export button","updated":"2030-03-04T10:15:00+00:00","tokens":48200,"actions":61,"returns":1,"lessons":["Run the whole test suite before handing over, not only the new tests"]}
+{"role":"Developer","dept":"Development","rank":"worker","state":"working","task":"T-007","doing":"Writing the tests for the export button","updated":"2030-03-04T10:15:00+00:00","tokens":48200,"actions":61,"returns":1,"lessons":["Run the whole test suite before handing over, not only the new tests"]}
 ```
 
 | Field | Meaning |
 |---|---|
 | `role` | The role's name, as the operator reads it. |
-| `dept` | The department. |
+| `dept` | The department. "Development" was called "Build" (in Hebrew "בנייה") before; a file that still says so stands in the same block and is shown with the new name. |
 | `role_en`, `role_he`, `dept_en`, `dept_he` | Optional. The same two in English and in Hebrew. Each goes before `role` and `dept` for a visitor in that language. Without them the page shows `role` and `dept` as written when they are in the visitor's language, and otherwise takes both names from its own table for the team's ids. So they are needed only for an id that has no file in `roles/`, or for your own wording in the second language. |
 | `rank` | `manager` or `worker`. |
 | `state` | `idle`, `working`, `blocked`, `meeting` or `off`. |

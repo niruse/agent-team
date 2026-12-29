@@ -58,7 +58,7 @@
 {% for a in view.agents %}
 <li class="card agent" data-id="{{ a.key }}" data-state="{{ a.state }}"{% if a.invalid %} data-invalid="true"{% endif %}{% if a.capped %} hidden{% endif %}>
 <div class="card__head"><h3 class="card__title"><bdi{{ a.title | tongue(lang) }}>{{ a.title }}</bdi></h3><span class="badges">{{ badge(a.badge_kind, a.badge_text) }}</span></div>
-<p class="card__doing" dir="auto"{{ a.doing | tongue(lang) }}{% if not a.doing %} hidden{% endif %}>{{ a.doing }}</p>
+<p class="card__doing"{% if not a.doing %} hidden{% endif %}><bdi{{ a.doing | tongue(lang) }}>{{ a.doing }}</bdi></p>
 <p class="card__meta"{% if a.invalid %} hidden{% endif %}><span class="meta__state"{% if not a.state_text %} hidden{% endif %}>{{ a.state_text }}</span><span class="meta__dept"{% if not a.dept %} hidden{% endif %}><bdi{{ a.dept | tongue(lang) }}>{{ a.dept }}</bdi></span><span class="meta__task"{% if not a.task %} hidden{% endif %}><span class="pre">{{ view.agent_task.pre }}</span><bdi dir="ltr">{{ a.task }}</bdi><span class="post">{{ view.agent_task.post }}</span></span><time class="meta__time" datetime="{{ a.updated }}" title="{{ a.updated_abs }}">{{ a.updated_rel }}</time><span class="meta__quiet"{% if not a.quiet %} hidden{% endif %}>{{ s.agent_quiet }}</span></p>
 {{ fault(a.fault) }}
 </li>
@@ -75,7 +75,7 @@
 {% for task in view.tasks %}
 <li class="card task" data-id="{{ task.key }}" data-status="{{ task.status }}" data-overdue="{{ 'true' if task.overdue else 'false' }}"{% if task.invalid %} data-invalid="true"{% endif %}{% if task.capped %} hidden{% endif %}>
 <div class="card__head"><h3 class="card__title"><bdi class="id"{% if not task.invalid %} dir="ltr"{% endif %}>{{ task.id }}</bdi> <span class="title__text" dir="auto"{{ task.title | tongue(lang) }}>{{ task.title }}</span></h3><span class="badges"><span class="badge badge--late"{% if not task.overdue %} hidden{% endif %}>{{ task.late_text }}</span>{{ badge(task.badge_kind, task.badge_text) }}</span></div>
-<p class="card__doing" dir="auto"{{ task.doing | tongue(lang) }}{% if not task.doing %} hidden{% endif %}>{{ task.doing }}</p>
+<p class="card__doing"{% if not task.doing %} hidden{% endif %}><bdi{{ task.doing | tongue(lang) }}>{{ task.doing }}</bdi></p>
 <dl class="facts"{% if task.invalid %} hidden{% endif %}>
 <div class="fact fact--status"{% if not task.status_text %} hidden{% endif %}><dt>{{ s.label_status }}</dt><dd>{{ task.status_text }}</dd></div>
 <div class="fact fact--deadline"><dt>{{ s.label_deadline }}</dt><dd><time dir="ltr" datetime="{{ task.deadline }}" title="{{ task.deadline_abs }}">{{ task.deadline_text }}</time></dd></div>

@@ -18,7 +18,7 @@ Text = tuple[str, str]
 DEPARTMENTS: dict[str, Text] = {
     "security": ("Security", "אבטחה"),
     "review": ("Review", "ביקורת"),
-    "build": ("Build", "בנייה"),
+    "build": ("Development", "פיתוח"),
     "management": ("Management", "הנהלה"),
     "knowledge": ("Knowledge", "ידע"),
     "legal": ("Legal", "משפטים"),
@@ -26,6 +26,8 @@ DEPARTMENTS: dict[str, Text] = {
     "support": ("Support", "תמיכה"),
     "infrastructure": ("Infrastructure", "תשתיות"),
 }
+# What a department was called before. A board that still says it stands in the same block and shows the new name.
+FORMER: dict[str, tuple[Text, ...]] = {"build": (("Build", "בנייה"),)}
 # One line for every file in team/roles/ (tests/test_demo_team.py compares the two): id, department, name.
 ROLES: dict[str, tuple[str, Text]] = {
     "manager": ("management", ("VP", "סמנכ״ל")),
@@ -76,6 +78,7 @@ SHORT_IDS: dict[str, tuple[str, Text]] = {
 }
 KNOWN = {**ROLES, **SHORT_IDS}
 _DEPARTMENT_OF = {name.casefold(): key for key, pair in DEPARTMENTS.items() for name in (key, *pair)}
+_RENAMED = {old.casefold(): new for key, pairs in FORMER.items() for pair in pairs for old, new in zip(pair, DEPARTMENTS[key])}
 
 
 def _written_in(text: str | None) -> str:
@@ -95,21 +98,24 @@ def _name(agent: dict, field: str, lang: str, table: Text | None) -> str | None:
     return table[LANGS.index(lang)]
 
 
+def _renamed(text: str | None) -> str | None:
+    return _RENAMED.get((text or "").casefold(), text)
+
+
 def spoken(agent: dict, lang: str) -> dict:
     """An agent as the page in `lang` shows it. `dept_key` is the department's own key, the same in every
     language: agents are grouped by it, and the departments stand in its order."""
     out = {name: value for name, value in agent.items() if name != "names"}
-    if agent.get("invalid"):
-        return {**out, "dept_key": ""}
-    known, dept = KNOWN.get(agent["id"]), agent.get("dept")
-    key = known[0] if known else _DEPARTMENT_OF.get((dept or "").casefold(), "")
+    known = KNOWN.get(agent["id"])
+    if agent.get("invalid"):       # nothing of the file is used, but whose file it is can still be said
+        return {**out, "role": known[1][LANGS.index(lang)] if known else None, "dept": None, "dept_key": ""}
+    names = {field: _renamed(text) if field.startswith("dept_") else text for field, text in (agent.get("names") or {}).items()}
+    agent = {**agent, "dept": _renamed(agent.get("dept")), "names": names}
+    written = [text for text in (agent["dept"], *(names.get(f"dept_{code}") for code in LANGS)) if text]
+    key = known[0] if known else next((_DEPARTMENT_OF[text.casefold()] for text in written if text.casefold() in _DEPARTMENT_OF), "")
     out["role"] = _name(agent, "role", lang, known[1] if known else None)
     out["dept"] = _name(agent, "dept", lang, DEPARTMENTS[key] if key else None)
-    if key:
-        out["dept_key"] = f"{list(DEPARTMENTS).index(key):02d} {key}"
-    else:
-        first = dept or next((text for code in LANGS if (text := (agent.get("names") or {}).get(f"dept_{code}"))), "")
-        out["dept_key"] = f"99 {first}" if first else ""
+    out["dept_key"] = f"{list(DEPARTMENTS).index(key):02d} {key}" if key else (f"99 {written[0]}" if written else "")
     return out
 
 
