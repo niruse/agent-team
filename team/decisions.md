@@ -13,7 +13,8 @@ which technology to use, how the data is structured, whether to add a feature.
 variable.
 
 - The manager classifies.
-- When in doubt, it is a decision and goes to the arena.
+- When in doubt, it is a decision and goes to the arena. A small task (see "Size the task" in
+  `runbook.md`) does not go to the arena.
 - Carrying out a decision already made does **not** go back to the arena. It is checked by review
   and security, like every change. For anything with a screen, review includes the usability
   tester's walk through the user journeys and browser tests in two engines (rules 14 and 15).

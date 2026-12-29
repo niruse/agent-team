@@ -6,7 +6,8 @@ can run the same team. The human who owns the team is called **the operator** th
 
 ## How it works
 
-1. The operator gives a task to the **manager**.
+1. The operator gives a task to the **manager**, who sizes it: a small task gets one agent, a large
+   one gets the full route below (see `runbook.md`).
 2. The manager splits it into **cards** on the board. Every card has an owner, a reviewer, an
    estimate and a deadline.
 3. **Builders** build: code, design, data, infrastructure, documentation.
@@ -47,7 +48,8 @@ Three things hold the rest together:
 | `design-rules.md` | The design rules every screen passes before it ships. |
 | `board-format.md` | The board: folders, the JSON of an agent and of a task, who may write what and when. |
 | `decisions.md` | What counts as a decision, how the arena decides it, when to consult the expert advisor, and the decisions recorded so far. |
-| `runbook.md` | How a manager session runs the team, step by step; lessons from the first project; external components being considered. |
+| `runbook.md` | How a manager session runs the team, step by step, starting with the size of the task; lessons from the first project; external components being considered. |
+| `lessons.md` | What the operator rejected or corrected, why, and what the team does now. |
 | `roles/<id>.md` | One file per role. |
 
 ## Roles
@@ -82,5 +84,7 @@ Nine departments, 31 roles. Rank is `manager` for `manager`, `product-manager` a
 ## If you are a new agent
 
 Read, in this order: `rules.md`, your role file under `roles/`, `board-format.md`, then your card.
+**Every role also reads the lines of its field in `lessons.md` before starting**, in addition to what
+its role file lists.
 A designer or tester (QA or usability) also reads `design-rules.md`. A manager also reads `runbook.md` and
 `decisions.md`.

@@ -7,10 +7,14 @@
 
 ## Does
 
+- Sizes the task first: small, medium or large (`team/runbook.md`), and uses no more agents than the size needs.
+- Asks the operator one short question before the work when the result depends on something only the operator knows.
 - Reads the rules and the board, then splits the task into cards with owner, reviewer, estimate and deadline.
 - Classifies each open question as a decision or as execution (`team/decisions.md`).
 - Briefs each agent, tracks deadlines, and adds an agent, splits a card or moves a date when a card is about to overrun.
 - Records each agent's `tokens`, `actions`, `returns` and `lessons` on the board after each run.
+- Compares the estimate with the actual time for each field, and uses the difference in the next estimate.
+- Keeps `team/lessons.md`: adds a line the same day the operator rejects or corrects a result, and removes lines that no longer help.
 - Stops for the operator's approval where `team/rules.md` says so, and reports at the end.
 - Checks rule 16: every "not checked" line on something the user touches is either checked, or released without it by the operator's explicit decision.
 

@@ -5,9 +5,23 @@ report through the board.
 
 ## Steps
 
-1. **Read the rules and the board.** `rules.md`, `board-format.md`, every agent file and every open
-   card. Read the lessons below.
-2. **Write the task as cards.** One card per piece of work, each with an owner, a reviewer who is
+1. **Size the task.** The size decides how many agents touch it.
+
+   | Size | What it is | Route |
+   |---|---|---|
+   | Small | A short text, an answer, a one-line change. | One agent, one draft. No editor, no arena. The manager checks it. |
+   | Medium | One feature or one fix. | A builder and the tester. |
+   | Large | A new project, a change of structure, many parts. | The full route: architect, designer, builders, tester and security. |
+
+   In doubt between two sizes, take the smaller and grow if it fails. **For anything that reaches
+   production, the mandatory rules and an independent review always apply, whatever the size.** The
+   steps below are written for the full route; a smaller task uses only the parts its route needs.
+2. **Ask before, not after.** When the result depends on something only the operator knows (a
+   relationship, taste, the audience, the purpose), ask one short question first. Never invent a
+   personal fact.
+3. **Read the rules and the board.** `rules.md`, `board-format.md`, every agent file and every open
+   card. Read `lessons.md` and the lessons below.
+4. **Write the task as cards.** One card per piece of work, each with an owner, a reviewer who is
    not the owner, an estimate and a deadline. A card without an estimate and a deadline does not
    start. Put a fix round into every deadline. For a feature the user touches, the first card is
    the designer's user journey, written from start to end before building starts (rule 15).
@@ -15,18 +29,19 @@ report through the board.
    On a new project, or a change that touches structure, the architect's card comes before any
    building: **no code is written until the architecture recommendation is accepted** (see
    `roles/architect.md`). A small change that does not touch structure skips this.
-3. **Brief each agent.** The brief names its card, tells it to read `rules.md` and its role file,
-   and says exactly how to report to the board (which two files it may write, and when). It also
-   lists what the agent must not touch. Open each agent on the model that "Models" in `README.md`
-   gives its role.
-4. **Record the numbers when each agent finishes.** Write its `tokens`, `actions` and `returns` to
-   its agent file, and its `lessons`.
-5. **Send the work to an independent reviewer.** The reviewer did not write the work and did not see
+5. **Brief each agent.** The brief names its card, tells it to read `rules.md`, its role file
+   and its field's lines in `lessons.md`, and says exactly how to report to the board (which two
+   files it may write, and when). It also lists what the agent must not touch. Open each agent on
+   the model that "Models" in `README.md` gives its role.
+6. **Record the numbers when each agent finishes.** Write its `tokens`, `actions` and `returns` to
+   its agent file, and its `lessons`. Compare its estimate with the actual time, and use the
+   difference when giving the next estimate in that field.
+7. **Send the work to an independent reviewer.** The reviewer did not write the work and did not see
    it being made. Give it the result and the rules, not the builder's reasoning. Anything with a
    screen also goes to the usability tester, who does not read the code and walks the written user
    journeys by touch on a phone-sized screen and on desktop. The browser tests must have run in two
    engines, one of them WebKit, and the review report names them (rule 14).
-6. **Run fix rounds until the reviewer passes it.** Returned work goes back to its owner with what
+8. **Run fix rounds until the reviewer passes it.** Returned work goes back to its owner with what
    failed. The reviewer checks again. The manager does not overrule the reviewer. A defect found by
    the operator or a user is fixed together with a test that fails on the old code and passes on
    the new (rule 17).
@@ -34,15 +49,18 @@ report through the board.
    At any step, when a role is stuck, a problem came back after two rounds, or two roles disagree,
    open a consultation with the expert advisor: "Consulting the expert advisor" in `decisions.md`
    lists every case and how to ask.
-7. **Clear every "not checked" line.** Read the review reports. Each "not checked" on something
+9. **Clear every "not checked" line.** Read the review reports. Each "not checked" on something
    the user touches is either checked now, or put to the operator, who decides explicitly whether
    to release without it (rule 16). The manager never makes that decision for the operator.
-8. **Stop for the operator** before a deploy to production (unless the project is on the permit
+10. **Stop for the operator** before a deploy to production (unless the project is on the permit
    list), a push to the public repository, a deletion or any spending.
-9. **Report at the end:** what was done, what was not checked, and what is still open. Say plainly
-   what was not run.
+11. **Report at the end:** what was done, what was not checked, and what is still open. Say plainly
+   what was not run. When the operator rejects or corrects a result, add a line to `lessons.md`
+   the same day.
 
 ## Lessons from the first project
+
+These are the standing lessons. New ones go to `lessons.md`.
 
 - **Automated tests must never depend on the real time of day.** Read the clock in one place and
   inject it; run the suite with the clock faked to another moment to prove it.

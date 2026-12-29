@@ -379,7 +379,7 @@ render.yaml       the two Render services
 ## The team
 
 This repository is built by a team of AI agents working for one human operator. How the team works
-(its rules, its design rules, the board format, the decisions taken so far, a runbook, and one file
+(its rules, its design rules, the board format, the decisions taken so far, the lessons, a runbook, and one file
 per role) is in `team/`; start at `team/README.md`. The model that each role runs on is listed there too.
 
 ## Rules for contributors
