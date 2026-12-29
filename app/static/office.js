@@ -2101,10 +2101,10 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const sprites = labels.concat(...[...figures.values()].map((f) => [f.bubble && f.bubble.sprite, f.tag && f.tag.sprite].filter(Boolean)));
       updateCamera(); camera.updateMatrixWorld(); sprites.forEach((sprite) => { sprite.visible = false; });
       renderer.render(scene, camera);
-      const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, data = new Uint8Array(4 * 81);
-      const found = places.map(([x, y, z]) => {
-        const at = new THREE.Vector3(x, y, z).project(camera), seen = {};
-        gl.readPixels(Math.round((at.x + 1) / 2 * w) - 4, Math.round((at.y + 1) / 2 * h) - 4, 9, 9, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, side = (reach) => 2 * reach + 1;
+      const found = places.map(([x, y, z, reach = 4]) => {       // `reach`: pixels to each side of the place
+        const at = new THREE.Vector3(x, y, z).project(camera), seen = {}, wide = side(reach), data = new Uint8Array(4 * wide * wide);
+        gl.readPixels(Math.round((at.x + 1) / 2 * w) - reach, Math.round((at.y + 1) / 2 * h) - reach, wide, wide, gl.RGBA, gl.UNSIGNED_BYTE, data);
         for (let i = 0; i < data.length; i += 4) { const key = [data[i], data[i + 1], data[i + 2]].join(); seen[key] = (seen[key] || 0) + 1; }
         return Object.entries(seen).sort((a, b) => b[1] - a[1])[0][0].split(",").map(Number);
       });

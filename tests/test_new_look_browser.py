@@ -68,14 +68,15 @@ def ratio(one, two):
     return (a + 0.05) / (b + 0.05)
 
 
-# places in the room: open floor (two spots), the top of the north wall, the same wall's face below it, and outside the plan
-TONES = "window.__office.tonesAt([[18.5, 0, 18.4], [11.5, 0, 13.5], [9.5, 1.2, 0], [9.5, 0.8, 0.11]])"
+# places in the room: open floor (two spots), then the top of the outer wall nearest to the visitor and its face: the south wall, or the east one on a phone
+TONES = {"1280x800": "window.__office.tonesAt([[18.5, 0, 18.4], [11.5, 0, 13.5], [8, 1.2, 24, 1], [8, 0.6, 24.1, 1]])",
+         "390x844": "window.__office.tonesAt([[18.5, 0, 18.4], [11.5, 0, 13.5], [30, 1.2, 12, 1], [30.1, 0.6, 12, 1]])"}
 
 
 @pytest.mark.parametrize("viewport", ["390x844", "1280x800"])
 def test_the_materials_come_out_as_the_spec_says_by_day(viewport):
     with Office() as office:
-        result = office.run([{"goto": "/office", "snap": "start"}, {"probe": TONES}], viewport=viewport)
+        result = office.run([{"goto": "/office", "snap": "start"}, {"probe": TONES[viewport]}], viewport=viewport)
     floor, other, cap, face = result["probes"][0]
     for patch in (floor, other):
         assert all(abs(seen - token) <= 20 for seen, token in zip(patch, rgb("#E9C894"))), patch      # 8% of 255
@@ -87,7 +88,7 @@ def test_the_materials_come_out_as_the_spec_says_by_day(viewport):
 @pytest.mark.parametrize("viewport", ["390x844", "1280x800"])
 def test_the_evening_office_is_not_a_black_room(viewport):
     with Office() as office:
-        result = office.run([{"goto": "/office", "snap": "start"}, {"probe": TONES}], viewport=viewport, SCHEME="dark")
+        result = office.run([{"goto": "/office", "snap": "start"}, {"probe": TONES[viewport]}], viewport=viewport, SCHEME="dark")
     floor, other, cap, face = result["probes"][0]
     assert min(luminance(floor), luminance(other)) >= luminance(rgb("#3A2816")), (floor, other)
     assert luminance(face) >= luminance(rgb("#A89E8C")), face
