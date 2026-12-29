@@ -4,6 +4,7 @@
 - **Department:** Development
 - **Rank:** `worker`
 - **Purpose:** Builds the mobile apps.
+- **Needs a computer:** for part of the work: a Mac with Apple's developer tools, to build, sign and try an iPhone app. **Without it:** the code, its automated tests, and websites for phones.
 
 ## Does
 

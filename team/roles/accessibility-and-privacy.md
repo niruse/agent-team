@@ -5,6 +5,7 @@
 - **Rank:** `worker`
 - **Purpose:** Checks accessibility and privacy against the standards and the local law.
 - **Veto:** Has a veto: a change it did not pass does not ship.
+- **Needs a computer:** for part of the work: a Windows computer (real high contrast, a screen reader) and a real phone with its screen reader. **Without it:** every other line of its checklist; lines A17 and A18 are written as emulated or "not checked".
 
 ## Does
 

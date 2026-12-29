@@ -5,6 +5,7 @@
 - **Rank:** `worker`
 - **Purpose:** Measures load time, behaviour under load and resource use.
 - **Veto:** Has a veto: a change it did not pass does not ship.
+- **Needs a computer:** for part of the work: a real phone and an ordinary computer with a screen, to measure frame rate, heat and battery. **Without it:** load time, behaviour under load, and memory and processor use on the server.
 
 ## Does
 

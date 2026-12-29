@@ -221,6 +221,7 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `FEATURE_OFFICE` | `on` | Feature flag. `off`: `/office` answers 404 and the list page has no link to it. The office also needs `FEATURE_AGENTS`. |
 | `FEATURE_LANG_SWITCH` | `on` | Feature flag. `off`: every page is in `DEFAULT_LANG`, there is no switch, `/lang` answers 404, and the cookie and `?lang=` are ignored. |
 | `DEFAULT_LANG` | `en` | The language before a visitor chooses one: `en` or `he`. |
+| `COMPUTER_ROLES` | empty | The roles that may use somebody's own computer or phone: a comma-separated list of role ids. Empty: none of them. The manager follows it when starting a role. Which roles these are, and what works without them, is under "Roles that need your computer". |
 | `PYTHON_VERSION` | set in `render.yaml` | Read by Render only, to pick the Python version. The app does not read it. |
 
 Flags accept `on/off`, `true/false`, `yes/no`, `1/0`. A bad value in any variable never stops the
@@ -298,6 +299,9 @@ Steps for the real one:
 4. Type the secrets of `agent-team` in the dashboard. For `VIEW_TOKEN` use a long random string, for
    example `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
 5. Open `https://<host>/?token=<VIEW_TOKEN>` once.
+
+`COMPUTER_ROLES` stays empty on both services unless you want a role to use your own computer or phone; then
+name it there (see "Roles that need your computer"). The demo never needs it.
 
 The free plan sleeps after a while without visits; the first load after that is slow.
 
@@ -434,6 +438,32 @@ are enough to run the same team; start at [team/README.md](team/README.md).
 Every role below is defined; a role is started when the work needs it, and the board shows who is
 active.
 
+### Roles that need your computer
+
+**Everything else runs in the cloud. The roles in this table need a computer or a phone of your own, and
+that is off until you switch it on.** The setting is `COMPUTER_ROLES`: a comma-separated list of role ids,
+empty by default, for example `COMPUTER_ROLES=video-maker,mobile-tester`.
+
+- **Yes:** the role is not started at all until its id is in the list.
+- **For part of the work:** the role runs as usual in the cloud. Only the part named here waits until its
+  id is in the list.
+
+| Role | Needs it | What it needs | Without it |
+|---|---|---|---|
+| `video-maker` | **Yes** | A desktop computer with a strong graphics card, and the rendering program the operator approved | No films and no rendered pictures; the designer can still use plain screenshots of the demo |
+| `manager` | For part of the work | The operator's own browser, signed in to the image tool, when concept images are made that way (`team/design-rules.md`) | Everything else; the image is made with a tool that runs in the cloud, or the operator is told that there is none |
+| `mobile-developer` | For part of the work | A Mac with Apple's developer tools, to build, sign and try an iPhone app | The code, its automated tests, and websites for phones |
+| `mobile-tester` | For part of the work | A real iPhone and a real Android phone, for the short list at the end of each check | Every check in the phones' browser engines; the list for the real phone stays "not checked" (rule 16) until somebody walks it |
+| `performance-tester` | For part of the work | A real phone and an ordinary computer with a screen, to measure frame rate, heat and battery | Load time, behaviour under load, and memory and processor use on the server |
+| `accessibility-and-privacy` | For part of the work | A Windows computer (real high contrast, a screen reader) and a real phone with its screen reader | Every other line of its checklist; lines A17 and A18 are written as emulated or "not checked" |
+| `reverse-engineer` | For part of the work | The device itself, and a computer near it with Bluetooth or on the same network, to record what it sends | Reading files, apps and recordings that were already made |
+| `storage-specialist` | For part of the work | Access to the machine that holds the disks, for local disks and network storage | Cloud storage, plans, and the design of backups |
+
+No other role may quietly depend on a computer: a task that turns out to need one stops and says so (rule
+21 in [team/rules.md](team/rules.md)).
+
+### All the roles
+
 | Department | Roles |
 |---|---|
 | Management and product | [VP](team/roles/manager.md), [Product manager](team/roles/product-manager.md), [Architect](team/roles/architect.md), [HR manager](team/roles/hr-manager.md), [Expert advisor](team/roles/expert-advisor.md) |
@@ -444,7 +474,7 @@ active.
 | Support | [Documentation writer](team/roles/documentation-writer.md), [Support](team/roles/support.md), [Translator](team/roles/translator.md) |
 | Legal | [Legal advisor](team/roles/legal-advisor.md) |
 | Knowledge | [Librarian](team/roles/librarian.md) |
-| Business | [Business analyst](team/roles/business-analyst.md), [Finance officer](team/roles/finance-officer.md), [Sales](team/roles/sales.md), [Marketing](team/roles/marketing.md), [Advertising specialist](team/roles/advertising-specialist.md) |
+| Business | [Business analyst](team/roles/business-analyst.md), [Finance officer](team/roles/finance-officer.md), [Sales](team/roles/sales.md), [Marketing](team/roles/marketing.md), [Advertising specialist](team/roles/advertising-specialist.md), [Video and 3D maker](team/roles/video-maker.md) (dormant until the operator asks) |
 
 **How a task is sized.** A small one (a short text, a one-line change) gets one agent and one draft. A
 medium one (a feature or a fix) gets a builder and a tester. A large one (a new project, a change of
@@ -466,8 +496,9 @@ checking role runs in its own field. The steps are in
 - **Screens:** tested in two browser engines, one of them WebKit; every feature has a written user
   journey that a test walks by touch on a phone-sized screen; every site has an accessibility menu, in
   addition to being accessible by itself.
-- **Upkeep:** documentation changes with the code; everything runs in the cloud; every addition is
-  translated to all the system's languages.
+- **Upkeep:** documentation changes with the code; everything runs in the cloud, and what needs somebody's
+  own computer is off until it is switched on by name; every addition is translated to all the system's
+  languages.
 - **People:** no role contacts a human being before the operator has approved the text and the recipient.
 
 **What no role does on its own.** Spend money, delete data, or contact people: the team always stops
@@ -507,3 +538,6 @@ replace either, with another vendor's model too ([the table](team/README.md#mode
   stopping motion, more as needed). It is an addition and never replaces a site that is accessible by
   itself to WCAG 2.2 AA. **This app does not have the menu yet: it is being built.** What is checked,
   and how, is in `team/checklists/accessibility-and-privacy.md`.
+- **Rule 21: a role that needs somebody's own computer is off by default** and is switched on by name in
+  `COMPUTER_ROLES`. Its role file says "Needs a computer", what it needs and what works without it, and it is
+  in the table "Roles that need your computer". `tests/test_computer_roles.py` fails when the two differ.
