@@ -41,7 +41,8 @@ report through the board.
    its field's lines in `lessons.md` and the skills its role file names, and says exactly how to report to the board (which two
    files it may write, and when). It also lists what the agent must not touch, and names each tool that
    is on for the task, with its exact version and its limit; any other tool is off. Open each agent on
-   the model that "Models" in `README.md` gives its role.
+   the model that "Models" in `README.md` gives its role, and write its state on the board in the same step
+   ("When to write" in `board-format.md`); the same when it ends.
 6. **Record the numbers when each agent finishes.** Write its `tokens`, `actions` and `returns` to
    its agent file, and its `lessons`. Compare its estimate with the actual time, and use the
    difference when giving the next estimate in that field.
