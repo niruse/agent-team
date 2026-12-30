@@ -124,7 +124,8 @@ def early(tool: dict, wait: int, urgent: Mapping) -> str | None:
     """None: its version had been out long enough when it was checked. Otherwise the advisory that lets it in sooner, or ""."""
     if tool["Kind"] != "package" or (tool["checked"] - tool["published"]).days >= wait:
         return None
-    return urgent.get((tool["Id"], tool["Version"]), "")
+    row = urgent.get((tool["Id"], tool["Version"]))
+    return row.advisory if row else ""
 
 
 def allow(asked: list[str], tools: dict[str, dict], today: date, wait: int = package_wait.DEFAULT, urgent: Mapping = {}) -> list[dict]:

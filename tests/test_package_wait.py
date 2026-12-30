@@ -96,7 +96,7 @@ class Index:
         self.asked.append((name, version))
         if self.answers is not True:
             raise self.answers
-        found = [one for (package, at), listed in self.known.items() if package == name and version in (None, at) for one in listed]
+        found = [one for (package, at), listed in self.known.items() if package == name and version == at for one in listed]
         return io.BytesIO(json.dumps({"vulns": found} if found else {}).encode())
 
     def lock(self, version: str, header: str = "") -> str:
@@ -195,7 +195,7 @@ def test_an_urgent_fix_is_taken_printed_and_written_and_later_runs_find_it(index
     lock.main(["--urgent", "in-direct==2.2", FIX], NOW)
     book = (index[1] / "docs" / "packages.md").read_text(encoding="utf-8")
     assert locked(index[1]) == "2.2" and f"URGENT: In.direct 2.2 is used before its waiting time is over, for {FIX}." in capsys.readouterr().out
-    assert book == BOOK.replace(wait.HEADING[1] + "\n", wait.HEADING[1] + f"\n| in-direct | 2.2 | {FIX} | 2030-03-10 |\n")
+    assert book == BOOK.replace(wait.HEADING[1] + "\n", wait.HEADING[1] + f"\n| in-direct | 2.2 | 2.0 | {FIX} | 2030-03-10 |\n")
     lock.main([], NOW)
     assert locked(index[1]) == "2.2" and "URGENT: In.direct 2.2" in capsys.readouterr().out
     lock.main(["--urgent", "in-direct==2.2", FIX], NOW)
@@ -208,7 +208,7 @@ def test_an_urgent_fix_is_taken_printed_and_written_and_later_runs_find_it(index
 @pytest.mark.parametrize("pin, advisory, message", [
     ("in-direct==2.2", "urgent", "an advisory number is needed"), ("in-direct==2.2", "", "an advisory number is needed"),
     ("in-direct", FIX, "is not one version"), ("in-direct>=2.2", FIX, "is not one version"), ("*==*", FIX, "is not one version"), ("in-direct==2.*", FIX, "is not one version"),
-    ("other==1.0", FIX, "would not be used"), ("in-direct==2.1", FIX, None), ("direct==1.0", FIX, "needs no exception"),
+    ("other==1.0", FIX, "is not locked yet"), ("in-direct==2.3", FIX, "would not be used"), ("in-direct==2.1", FIX, None), ("direct==1.0", FIX, "needs no exception"),
 ])
 def test_an_exception_names_one_version_and_its_advisory(index, pin, advisory, message):
     before = index.lock("2.0")
@@ -221,8 +221,8 @@ def test_an_exception_names_one_version_and_its_advisory(index, pin, advisory, m
     assert index.text() == before and (index[1] / "docs" / "packages.md").read_text(encoding="utf-8") == BOOK
 
 
-@pytest.mark.parametrize("row", ["| in-direct | 2.2 | soon | 2030-03-10 |", "| in-direct | | " + FIX + " | 2030-03-10 |", "| * | 2.2 | " + FIX + " | 2030-03-10 |", "| in-direct | 2.2 |",
-                                 "in-direct | 2.2 | " + FIX + " | 2030-03-10 |", "  | in-direct | 2.2 | " + FIX + " | 2030-03-10 |"])
+@pytest.mark.parametrize("row", ["| in-direct | 2.2 | 2.0 | soon | 2030-03-10 |", "| in-direct | 2.2 | " + FIX + " | 2030-03-10 |", "| in-direct | 2.2 | - | " + FIX + " | 2030-03-10 |", "| in-direct | | 2.0 | " + FIX + " | 2030-03-10 |", "| * | 2.2 | 2.0 | " + FIX + " | 2030-03-10 |", "| in-direct | 2.2 |",
+                                 "in-direct | 2.2 | 2.0 | " + FIX + " | 2030-03-10 |", "  | in-direct | 2.2 | 2.0 | " + FIX + " | 2030-03-10 |"])
 def test_a_row_that_cannot_be_read_stops_the_tool(index, row):
     book = index[1] / "docs" / "packages.md"
     book.write_text(BOOK.replace(wait.HEADING[1] + "\n", wait.HEADING[1] + "\n" + row + "\n"), encoding="utf-8")
@@ -364,18 +364,39 @@ def test_an_advisory_is_found_by_any_of_its_numbers(index, number):
 
 
 def test_a_row_written_by_hand_is_asked_about_too_until_its_time_is_over(index):
-    row = "| in-direct | 2.2 | GHSA-made-made-made | 2030-03-10 |"
+    row = "| in-direct | 2.2 | 2.0 | GHSA-made-made-made | 2030-03-10 |"
     index.book(row)
     refused(index, [], "GHSA-made-made-made is not listed by OSV for In.direct 2.0")
-    refused(index, [], r"GHSA-made-made-made is not listed by OSV for In.direct \(any version\)", version="2.2")
+    refused(index, [], "GHSA-made-made-made is not listed by OSV for In.direct 2.0", version="2.2")
     index.ages["In.direct", "2.2"], index.asked = [7], []
     lock.main([], NOW)
     assert locked(index.folder) == "2.2" and index.asked == []
 
 
 def test_a_package_that_we_do_not_have_yet_is_never_urgent(index):
-    with pytest.raises(SystemExit, match="In.direct 2.2: the package is not locked yet"):
+    with pytest.raises(SystemExit, match="in-direct is not locked yet"):
         lock.main(URGENT, NOW)
+    index.book(f"| in-direct | 2.2 | 2.0 | {FIX} | 2030-03-10 |")
+    with pytest.raises(SystemExit, match="In.direct 2.2: the package is not locked yet"):
+        lock.main([], NOW)
+
+
+def test_an_old_advisory_that_our_earlier_version_did_not_have_is_refused(index):
+    """The review of 652831c2: once the new version was locked, an advisory of any version of the package was enough."""
+    index.known = {("in-direct", "1.0"): [{"id": "GHSA-oldd-oldd-oldd"}]}
+    index.book("| in-direct | 2.2 | 2.0 | GHSA-oldd-oldd-oldd | 2030-03-10 |")
+    refused(index, [], "GHSA-oldd-oldd-oldd is not listed by OSV for In.direct 2.0", version="2.2")
+    assert index.asked == [("in-direct", "2.0")]
+
+
+def test_a_row_has_to_name_the_version_that_was_locked(index):
+    index.book(f"| in-direct | 2.2 | 1.0 | {FIX} | 2030-03-10 |")
+    refused(index, [], "says it is used instead of 1.0, and 2.0 is locked")
+
+
+def test_a_row_is_not_overruled_by_another_number(index):
+    index.book(f"| in-direct | 2.2 | 2.0 | {FIX} | 2030-03-10 |")
+    refused(index, ["--urgent", "in-direct==2.2", "CVE-2030-11111"], f"stands in docs/packages.md for {FIX}")
 
 
 WARNING = "WARNING: the waiting time is {} days, less than the default 7. Only the operator may lower it."
@@ -418,7 +439,7 @@ def test_who_may_change_the_number_is_written_everywhere():
 def test_the_real_document_has_the_table():
     text = (ROOT / "docs" / "packages.md").read_text(encoding="utf-8")
     before = wait.urgent(text)
-    assert wait.urgent(wait.with_row(text, "some-package", "1.2.3", FIX, NOW.date())) == before | {("some-package", "1.2.3"): FIX}
+    assert wait.urgent(wait.with_row(text, "some-package", "1.2.3", wait.Urgent(FIX, "1.2.2"), NOW.date())) == before | {("some-package", "1.2.3"): wait.Urgent(FIX, "1.2.2")}
 
 
 # ---- tools/toolbox.py ----
@@ -449,12 +470,12 @@ def test_a_tool_that_was_too_new_at_its_check_is_refused(tmp_path, monkeypatch, 
 
 
 def test_an_urgent_tool_is_let_in_by_its_own_row_only(tmp_path, monkeypatch, capsys):
-    code, out, _ = ask(tmp_path, monkeypatch, capsys, "2030-03-07", rows=f"| new-tool | 1.2.3 | {FIX} | 2030-03-08 |\n")
+    code, out, _ = ask(tmp_path, monkeypatch, capsys, "2030-03-07", rows=f"| new-tool | 1.2.3 | 1.2.2 | {FIX} | 2030-03-08 |\n")
     assert code == 0 and f"URGENT: new-tool 1.2.3 is used before its waiting time is over, for {FIX}." in out
     assert "The vulnerability researcher confirmed that number; this command works offline and did not." in out
-    for row in (f"| new-tool | 1.2.4 | {FIX} | 2030-03-08 |\n", f"| old-tool | 1.2.3 | {FIX} | 2030-03-08 |\n"):
+    for row in (f"| new-tool | 1.2.4 | 1.2.2 | {FIX} | 2030-03-08 |\n", f"| old-tool | 1.2.3 | 1.2.2 | {FIX} | 2030-03-08 |\n"):
         assert ask(tmp_path, monkeypatch, capsys, "2030-03-07", rows=row)[0] == 1
-    code, _, err = ask(tmp_path, monkeypatch, capsys, "2030-03-07", rows="| new-tool | 1.2.3 | soon | 2030-03-08 |\n")
+    code, _, err = ask(tmp_path, monkeypatch, capsys, "2030-03-07", rows="| new-tool | 1.2.3 | 1.2.2 | soon | 2030-03-08 |\n")
     assert code == 1 and "an advisory number is needed" in err
 
 

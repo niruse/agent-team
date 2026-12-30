@@ -1,23 +1,29 @@
 """How long a new version waits before we use it (rule 9): the one place that reads PACKAGE_WAIT_DAYS.
 
 Used by tools/lock.py and tools/toolbox.py. The board service does not read it. An urgent security fix may be used
-sooner, one at a time: by a row in docs/packages.md that names the package, the version and the advisory.
+sooner, one at a time: by a row in docs/packages.md that names the package, the version, the one it replaces and the advisory.
 """
 import os
 import re
 from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
+from typing import NamedTuple
 
 NAME, DEFAULT, MOST = "PACKAGE_WAIT_DAYS", 7, 90
 DOCUMENT = Path(__file__).resolve().parent.parent / "docs" / "packages.md"
 SECTION = "## Used before the waiting time was over\n"
-HEADING = ("| Package | Version | Advisory | Written on |", "|---|---|---|---|")
+HEADING = ("| Package | Version | Instead of | Advisory | Written on |", "|---|---|---|---|---|")
 ADVISORY = re.compile(r"GHSA(?:-[0-9a-z]{4}){3}|CVE-\d{4}-\d{4,}|(?:PYSEC|RUSTSEC)-\d{4}-\d+")
-ROW = re.compile(r"\| ([A-Za-z0-9][A-Za-z0-9._-]*) \| ([0-9][^\s|]*) \| (\S+) \| \d{4}-\d\d-\d\d \|")
+ROW = re.compile(r"\| ([A-Za-z0-9][A-Za-z0-9._-]*) \| ([0-9][^\s|]*) \| ([0-9][^\s|]*) \| (\S+) \| \d{4}-\d\d-\d\d \|")
 
 
 HEADER = "# Every version here had been out for {} days or more (PACKAGE_WAIT_DAYS), except the urgent ones in docs/packages.md."
+
+
+class Urgent(NamedTuple):
+    advisory: str
+    instead_of: str        # the version that we had, which the advisory is about
 
 
 class Invalid(Exception):
@@ -49,24 +55,24 @@ def entry(name: str, version: str, advisory: str) -> tuple[tuple[str, str], str]
     return (plain(name), version), advisory
 
 
-def urgent(document: str) -> dict[tuple[str, str], str]:
-    """{(package, version): advisory} of the rows in docs/packages.md."""
+def urgent(document: str) -> dict[tuple[str, str], Urgent]:
+    """{(package, version): why, and instead of what} of the rows in docs/packages.md."""
     found = {}
     for line in document.partition(SECTION)[2].split("\n## ")[0].splitlines():
         if "|" in line and line not in HEADING:
             row = ROW.fullmatch(line)
             if not row:
                 raise Invalid(f'docs/packages.md, "{SECTION[3:].strip()}": this row cannot be read: {line}')
-            key, advisory = entry(row[1], row[2], row[3])
-            found[key] = advisory
+            key, advisory = entry(row[1], row[2], row[4])
+            found[key] = Urgent(advisory, row[3])
     return found
 
 
-def with_row(document: str, name: str, version: str, advisory: str, today: date) -> str:
+def with_row(document: str, name: str, version: str, why: Urgent, today: date) -> str:
     """The document with one more row at the end of the table."""
     before, section, after = document.partition(SECTION)
     table, heading, rows = after.partition("\n".join(HEADING) + "\n")
     if not section or not heading:
         raise Invalid(f'docs/packages.md has no table under "{SECTION[3:].strip()}".')
     kept = re.match(r"(?:\|.*\n)*", rows)[0]
-    return before + section + table + heading + kept + f"| {name} | {version} | {advisory} | {today} |\n" + rows[len(kept):]
+    return before + section + table + heading + kept + f"| {name} | {version} | {why.instead_of} | {why.advisory} | {today} |\n" + rows[len(kept):]

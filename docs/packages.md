@@ -49,8 +49,9 @@ test fails when that is less than 7.
 - An urgent security fix may be used sooner, one version of one package at a time:
   `python tools/lock.py --urgent some-package==1.2.3 GHSA-xxxx-xxxx-xxxx`. It is an exception inside
   rule 9: the vulnerability researcher confirms it, and it is named in the report to the operator. The tool asks OSV
-  (osv.dev), at every run until the waiting time is over: the number has to be listed for the version we had, and not for the new one;
-  without an answer it stops. It is printed each time and written in the table below. For a tool of `team/toolbox.md` the
+  (osv.dev), at every run until the waiting time is over: the number has to be listed for the version
+  that was locked before, which the row keeps under "Instead of", and not for the new one; without an answer it stops. A
+  row without that version cannot be read, and stops it too. It is printed each time and written in the table below. For a tool of `team/toolbox.md` the
   row is written by hand, with the tool's id; that command works offline, so there only the researcher confirms the number. There is no switch that turns the waiting off for
   everything, other than the number itself.
 
@@ -58,8 +59,8 @@ test fails when that is less than 7.
 
 Only security fixes, each with its advisory. An empty table means none.
 
-| Package | Version | Advisory | Written on |
-|---|---|---|---|
+| Package | Version | Instead of | Advisory | Written on |
+|---|---|---|---|---|
 
 ## Vendored for the browser (`app/static/vendor/`)
 
