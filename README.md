@@ -665,7 +665,7 @@ Details and check results: [team/toolbox.md](team/toolbox.md).
 | Outside services | Services that need an account or send data out | `perplexity`, `firecrawl`, `posthog`, `composio`, `claude-octopus` |
 | Rejected | Not to be used; the reason is kept so that nobody checks them again by mistake | `agent-reach`, `omniroute`, `headroom`, `claude-mem`, `craft-anything`, `sellbird`, `linkedin-skills` |
 
-To ask whether a tool may be switched on (it installs nothing): `python3 tools/toolbox.py <id>`, or
+To ask whether a tool may be switched on (it installs nothing): `python3 tools/toolbox.py -- <id>`, or
 `python3 tools/toolbox.py --list games` for the tools of a field.
 
 ## Rules for contributors

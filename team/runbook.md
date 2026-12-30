@@ -30,7 +30,7 @@ report through the board.
    the designer's user journey, written from start to end before building starts (rule 15).
 
    When a task would gain from an optional outside tool, choose the fewest it needs, run
-   `python3 tools/toolbox.py` with their ids, and write the entries it accepts in the card's `tools` field
+   `python3 tools/toolbox.py --task <number> --` with their ids, and write the entries it accepts in the card's `tools` field
    (`toolbox.md`, rule 22). A tool that needs a computer, money or sending data out waits for the
    operator's yes, which covers one task unless the operator writes otherwise.
 

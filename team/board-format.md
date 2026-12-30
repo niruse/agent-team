@@ -63,7 +63,7 @@ File name = the id, a space, and the title, for example `T-007 Export button`. I
 | `started`, `finished` | When work began and when it was handed to review; `null` until then. |
 | `actual_min` | Minutes actually spent, recorded at the end beside the estimate. |
 | `doing` | One short sentence: where the card stands. |
-| `tools` | Optional. The outside tools that are on for this task, as a list of entries: `["markitdown"]`, or with the operator's yes and its date, `["chrome-devtools-mcp approved 2030-03-04"]`. Without the field, none. Only the manager writes it, after `tools/toolbox.py` accepted every entry (`toolbox.md`); whoever rewrites the card keeps it as it is. The board does not show it. |
+| `tools` | Optional. The outside tools that are on for this task, as a list of entries: `["markitdown"]`, or with the operator's yes, its date and the task it is for, `["chrome-devtools-mcp approved 2030-03-04 for T-007"]`. Without the field, none. Only the manager writes it, after `tools/toolbox.py` accepted every entry (`toolbox.md`); whoever rewrites the card keeps it as it is. The board does not show it. |
 | `updated` | When this JSON was written. |
 
 The values above are made up.
