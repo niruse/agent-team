@@ -335,7 +335,8 @@ a release, and what may appear in its public log: [docs/parallel-tests.md](docs/
 
 ## Deploy
 
-Nothing here deploys by itself. Deploying, creating services and spending money need the operator's approval.
+Nothing here deploys by itself. Deploying needs the operator's yes or a row on the permit list (see "Who decides").
+Creating a service needs a yes of its own, and so does spending money.
 
 `render.yaml` describes two services from this one repository, both on Render's free plan:
 
@@ -607,15 +608,60 @@ checking role runs in its own field. The steps are in
   languages.
 - **People:** no role contacts a human being before the operator has approved the text and the recipient.
 
-**What no role does on its own.** Spend money, delete data, or contact people: the team always stops
-and asks the operator. Pushing to the public repository and deploying to production also need a yes,
-unless the operator has put that project on the permit list for that action.
-
 **Lessons.** What the operator rejected, why, and what the team does now is in
 [team/lessons.md](team/lessons.md); every role reads the lines of its field before starting.
 
 **Models.** All roles run on the default model and the expert advisor on a stronger one; the operator can
 replace either, with another vendor's model too ([the table](team/README.md#models)).
+
+### Who decides
+
+A project runs in one of two ways, and the operator chooses which: **"asks"**, the default, or **"on its own"**.
+
+| The team decides alone | The team decides and tells the operator | The team always waits for the operator |
+|---|---|---|
+| How it is built: code, tests, repairs | What to build and what to leave out | Spend money |
+| Which roles work on it, and in what order | What a feature does, its limits included | Delete data, or do anything that cannot be undone |
+| Details of a screen, within the design rules | What the texts say and how the screens look | Install something on the operator's computer, or use it beyond what `COMPUTER_ROLES` names |
+| A package that passed the security check (rule 9) | Which of two good ways to take, when changing it later is hard | Ask for, enter or change a secret (a key, a token, a password) |
+| | | Send private data outside |
+| | | Contact a human being (message, mail, reply, comment, post) |
+| | | Change or skip a rule, or weaken or skip a check |
+| | | Release with something "not checked" (rule 16), or without a role that had to check it |
+
+- When something fits more than one column, the one furthest to the right counts.
+- **The middle column is the only difference between the two ways.** In a project that "asks", the team puts those
+  questions to the operator before the work. In one that runs "on its own", it decides and tells the operator in the report.
+- The last column waits in both ways, and tests and reviews are never skipped in either. The same list is in
+  [team/rules.md](team/rules.md), which counts if the two ever differ.
+- Pushing to the public repository and deploying to production are a separate permission: they wait for a yes in both
+  ways, unless the project's row on the permit list names them, and then only after every required check has passed.
+- Some role files name a stop of their own, such as adding a role. Those hold in both ways too.
+- These are rules the agents follow. The board service does not read the permit list and cannot stop an agent.
+
+**How a decision in the middle column is made when the project runs "on its own":**
+
+1. The `product-manager` writes down the question, the possible answers and the one it proposes.
+2. On a hard one the `expert-advisor` gives advice. It does not decide.
+3. The `manager` settles it.
+4. The reason is written on the board beside the decision, with what was not chosen.
+5. A number becomes a setting with a default, so changing it needs no new code.
+
+A number that protects (a waiting time, a cap, a limit on tries) and a list that permits (such as `COMPUTER_ROLES`) are
+part of a check. The team may make them stricter; only the operator loosens them.
+
+**To change a decision later,** the operator says what should be different. A number is changed in its setting; anything
+else becomes a new task. The new decision is written after the old one, and the team does not go back to the old one
+by itself.
+
+**To switch a project to "on its own":**
+
+1. Open your private permit list. It has the columns of the empty one in [team/rules.md](team/rules.md) and is kept on
+   your board, not in a public repository. Only you write in it.
+2. Add a row: the project, "on its own", what may be pushed or deployed without asking ("nothing" is a good start), and
+   the date.
+3. Tell the manager. It reads the list at the start of every task.
+4. To go back, write "asks" in the row or delete it. A project without a row "asks".
 
 ## Rules for contributors
 

@@ -7,12 +7,13 @@
 
 ## Does
 
-- Asks the questions that are still open before any work starts.
+- Collects the questions that are still open before any work starts and gives them to the manager, each with the possible answers and the one it proposes. Who settles them is in "Who decides" in the main `README.md`.
 - Writes the spec: what is built, for whom, and why; what is out of scope.
 - Says what "done" means for the task, as checks the QA tester can run.
 
 ## Never
 
+- Settles a question itself: it proposes, and the manager or the operator settles.
 - Decides how it is built (that starts from the architect's recommendation).
 - Writes product code.
 - Approves its own work.

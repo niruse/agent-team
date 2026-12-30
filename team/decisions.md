@@ -1,8 +1,8 @@
 # Decisions
 
 **Status: the arena described here is planned and not built yet.** Until it exists, the manager
-writes down each decision with the options it weighed and the reason, and anything hard to undo goes
-to the operator.
+writes down each decision with the options it weighed and the reason. Who settles it, in a project that
+"asks" and in one that runs "on its own", is in "Who decides" in the main `README.md`.
 
 ## What counts as a decision
 
@@ -19,7 +19,7 @@ variable.
   and security, like every change. For anything with a screen, review includes the usability
   tester's walk through the user journeys and browser tests in two engines (rules 14 and 15).
 - The architect recommends the architecture; it does not decide it. A choice that is hard to undo
-  goes to the arena (until it exists: to the operator, through the manager), and anything that costs
+  goes to the arena (until it exists: see "Who decides" in the main `README.md`), and anything that costs
   money always goes to the operator. No code on a new project before the recommendation is accepted.
 - The arena cannot bypass a rule in `rules.md`. A winning solution that breaks a rule is stopped by
   veto like any other.
@@ -57,8 +57,8 @@ model than the other roles: see "Models" in `README.md`.
 ## After the arena
 
 - The manager records the question, the winner and the reason on the board.
-- A large feature proposed by the business analyst goes to the arena and then to the operator for
-  approval; the arena's answer is a recommendation, not an approval.
+- A large feature proposed by the business analyst goes to the arena and is then settled as "Who decides"
+  in the main `README.md` says; the arena's answer is a recommendation, not an approval.
 - The Arena skill is an external component. It must pass rule 9 before it is used (see
   `runbook.md`).
 
@@ -72,7 +72,7 @@ consultation, with a reason, through the manager.**
 
 - A problem came back after two rounds of fixing, or its cause is still unknown.
 - A choice is hard to undo, and the arena does not exist yet. Once it exists, the expert advisor may
-  be one voice in it. The advice does not replace the operator's say on such a choice.
+  be one voice in it. The advice does not replace whoever settles such a choice ("Who decides" in the main `README.md`).
 - A question the role responsible for it cannot settle.
 - Two roles disagree. The advice does not cancel a veto.
 

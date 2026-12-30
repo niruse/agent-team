@@ -25,9 +25,8 @@ Three things hold the rest together:
   did not watch it being made.
 - **The rules are not negotiable.** `rules.md` lists twenty-two rules, each with a yes/no check. Only
   the operator changes them.
-- **The team stops for the operator** before deploying to production, pushing to the public
-  repository, deleting data, spending money or contacting a human being. Only a row the operator put
-  on the permit list in `rules.md` lets a project be pushed or deployed without asking each time.
+- **The team stops for the operator** where `rules.md` says so ("Stop for the operator's approval"). Which other
+  questions it asks and which it settles depends on the way the project runs: "Who decides" in the main `README.md`.
 
 ## What exists today
 
