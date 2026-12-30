@@ -47,7 +47,8 @@ DEPENDENCIES = ("requirements*", "app/static/vendor/*")
 INPUT = ("app/main.py", "app/security.py", "app/config.py", "app/language.py", "app/board.py", "app/drive.py", VIEW, "render.yaml", ".github/*", *DEPENDENCIES)
 CODE = ("app/*", "tests/*", "tools/*", ".github/*", "render.yaml", "requirements*")
 DOCS = ("*.md", "docs/*")
-PACKAGES = ("tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md")      # what decides which packages and outside tools are let in
+PACKAGES = ("tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md",
+            "tests/android/machine.env", "tests/android/terms.py", "tests/android/emulator.sh")      # what decides which packages and outside tools are let in
 BINDING = ("team/rules.md", "team/toolbox.md", "docs/packages.md")       # documents that permit or forbid: a change in one is never "documentation only"
 RECORDS = ("docs/checks/*", "docs/review*.md")       # what the checkers themselves write: it never calls for a check
 
@@ -68,7 +69,7 @@ VERSION = {
     **{role: files for role, files in FIX.values()},
     "vulnerability-researcher": (*INPUT, *PACKAGES, "tests/browser/vendor/*", "tests/browser/playwright.sha512"),
 }
-LEGAL = ("legal-advisor", (*TEXTS, *DATA, *DEPENDENCIES, "LICENSE*", "docs/packages.md"))
+LEGAL = ("legal-advisor", (*TEXTS, *DATA, *DEPENDENCIES, "LICENSE*", "docs/packages.md", "tests/android/machine.env", "tests/android/terms.py"))
 ANSWERS_FOR = {**VERSION, LEGAL[0]: LEGAL[1]}
 TESTS = ".github/workflows/tests.yml"
 LAST_JOB = "every test ran once"          # the job of that workflow that proves nothing was left out

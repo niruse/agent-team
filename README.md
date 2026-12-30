@@ -336,6 +336,13 @@ A push to a branch named `test/...` runs all of this, except three tests that ne
 GitHub's free machines, in 17 jobs side by side, and a last job fails when any test was left out (`.github/workflows/tests.yml`, `tools/parts.py`). How to start it, how a run counts in
 a release, and what may appear in its public log: [docs/parallel-tests.md](docs/parallel-tests.md).
 
+### On Android
+
+A small set of journeys in a real Chrome on an Android emulator, on GitHub's free machines, in a workflow of its own
+(`.github/workflows/android.yml`). **It is off, and has never run yet.** It needs two things: the operator's own acceptance of Google's terms for
+the Android SDK, and the repository variable `ANDROID_CHECKS` set to `on`. An emulator is not a phone; what it does not show, and how a real
+phone on a cable could follow: [docs/android.md](docs/android.md).
+
 ## Deploy
 
 Nothing here deploys by itself. Deploying needs the operator's yes or a row on the permit list (see "Who decides").
@@ -501,6 +508,7 @@ tools/lock.py     regenerates the hashed lock files
 tools/package_wait.py  how long a new version waits before those two tools accept it
 tools/parts.py    splits the tests over several machines and checks that none was left out
 .github/workflows/tests.yml   all the tests on GitHub's machines
+.github/workflows/android.yml, tests/android/   the Android checks, off by default (docs/android.md)
 tools/release_check.py, tools/hooks/       was a release checked by every role that has to (see "Release")
 docs/             design spec and its change list, the office spec, review, packages, screenshots
 requirements.txt, requirements-dev.txt     the direct packages, pinned
@@ -636,7 +644,7 @@ empty by default, for example `COMPUTER_ROLES=video-maker,mobile-tester`.
 | `video-maker` | **Yes** | A desktop computer with a strong graphics card, and the rendering program the operator approved | No films and no rendered pictures; the designer can still use plain screenshots of the demo |
 | `manager` | For part of the work | The operator's own browser, signed in to the image tool, when concept images are made that way (`team/design-rules.md`) | Everything else; the image is made with a tool that runs in the cloud, or the operator is told that there is none |
 | `mobile-developer` | For part of the work | A Mac with Apple's developer tools, to build, sign and try an iPhone app | The code, its automated tests, and websites for phones |
-| `mobile-tester` | For part of the work | A real iPhone and a real Android phone, for the short list at the end of each check | Every check in the phones' browser engines; the list for the real phone stays "not checked" (rule 16) until somebody walks it |
+| `mobile-tester` | For part of the work | A real iPhone and a real Android phone, for the short list at the end of each check; the Android phone on a USB cable to the operator's computer, if the operator wants that (`docs/android.md`) | Every check in the phones' browser engines, and in an Android emulator once it is switched on; the list for the real phone stays "not checked" (rule 16) until somebody walks it |
 | `performance-tester` | For part of the work | A real phone and an ordinary computer with a screen, to measure frame rate, heat and battery | Load time, behaviour under load, and memory and processor use on the server |
 | `accessibility-and-privacy` | For part of the work | A Windows computer (real high contrast, a screen reader) and a real phone with its screen reader | Every other line of its checklist; lines A17 and A18 are written as emulated or "not checked" |
 | `reverse-engineer` | For part of the work | The device itself, and a computer near it with Bluetooth or on the same network, to record what it sends | Reading files, apps and recordings that were already made |
@@ -662,7 +670,7 @@ Details and check results: [team/toolbox.md](team/toolbox.md).
 | Field | What it is for | Tools |
 |---|---|---|
 | Way of working | How the team plans, reviews, reads and writes | `elephant-goldfish-model`, `ponytail`, `superpowers`, `claude-code-setup`, `graphify`, `markitdown`, `humanizer`, `everything-claude-code`, `spec-kit` |
-| Design and screens | How screens look, and checking them in a browser | `web-design-guidelines`, `taste-skill`, `impeccable`, `hallmark`, `chrome-devtools-mcp` |
+| Design and screens | How screens look, and checking them in a browser | `web-design-guidelines`, `taste-skill`, `impeccable`, `hallmark`, `chrome-devtools-mcp`, `android-emulator` |
 | Security | Testing our own systems | `strix` |
 | Business | Search engines, advertising and new products | `claude-seo`, `claude-ads`, `marketing-skills`, `founder-skill` |
 | Games: browser and general | 3D, movement, physics and effects | `recast-navigation`, `meshoptimizer`, `fastnoiselite`, `jolt-physics`, `effekseer`, `material-maker`, `ozz-animation`, `bgfx`, `terrain3d`, `voxel-tools`, `bob` |
