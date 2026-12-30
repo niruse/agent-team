@@ -1386,7 +1386,7 @@ In both engines (one of them WebKit), by touch, in both languages, in both looks
 - **With a clear view (section 22)** the sheet `#settings` is the menu, `#menu`, and under any open sheet the quick button, the joysticks and the view buttons are hidden, sideways too; the accessibility button and the menu's stay in sight.
 - **Where the code is.** `app/static/sheets.js` and `sheets.css` hold everything a sheet shows about itself, on every page. The script watches the sheets (the `open` attribute, `scroll`, a `ResizeObserver`) and is called by nobody. The slide is in `office.js` (`wayClear`, `slideTo`, `pushPicture`). The head's two buttons and the foot are `sheet_buttons.html` and `sheet_rest.html`, the same in all four sheets.
 - **The files stay as they are.** Tried in Chromium on a slow line (300 ms, 1.6 Mbit/s, five loadings each): the styles joined into fewer files, `sheets.css` out of the head, and the scripts at low priority. The first picture came after 0.97 to 1.14 s against 0.99 s, so nothing was won: with fewer styles the large scripts take their place on the line.
-- **Closing is an X** (the operator's wish after using it on his iPhone, 2026-12-30), in every sheet of every page, in place of a button with the word. It is always in the same corner, at the end of the head's first line, 44 x 44 px, and 56 from 150% text on. The word is its name for a screen reader and its tooltip. The title has the rest of the line and flows round the buttons, so they never go to a second line. When a title is so long that it scrolls away, the buttons stay in the corner. The menu that stands beside a wide picture covers nothing and keeps its arrow. Escape and a tap outside close as before.
+- **Closing is an X** (the operator's wish after using it on his iPhone, 2026-12-30), in every sheet of every page, in place of a button with the word. It is always in the same corner, at the end of the head's first line, 44 x 44 px, and 56 from 150% text on. The word is its name for a screen reader and its tooltip. The title has the rest of the line and flows round the buttons, so they never go to a second line. When a title is so long that it scrolls away, the buttons stay in the corner. The menu that stands beside a wide picture has it too (it had an arrow at first). Escape and a tap outside close as before.
 - **In a low window** the list's filter is one line of words that can be moved sideways, and head and rows are lower, so that two people are seen whole.
 - **The "↑"** under the head stands in the sheet's own margin, on no word.
 - **The words of the foot keep their place** when they are not shown, so that the foot is as high with them as without, also with large text.
@@ -1444,7 +1444,7 @@ One sheet, `#menu`, built like the others and with the heights and signs of sect
 |---|---|---|
 | Notices, only when there are any | one line, "2 notices", which opens them in full words. What cannot wait is read above it at once | stays |
 | **Go to** | View from above / Enter the office · CEO room / Back to the office (the primary one) · All employees · List view | the menu closes and it happens |
-| **Movement** | Joysticks / Tap to walk · Main hand: right / left · Joystick size: small, medium, large · Joystick visibility: outline, half, full · Invert the drag direction | stays, and shows at once |
+| **Movement** | Joysticks / Tap to walk · Main hand: right / left · Joystick size: small, medium, large · Joystick visibility: outline, half, full · Move the joysticks · Invert the drag direction | stays, and shows at once |
 | **Names** | Automatic · All · Few · Late and stuck only | stays |
 | **Clear view** | Hide everything | the menu closes |
 | **Language** | the languages, each by its own name | the page loads |
@@ -1452,20 +1452,25 @@ One sheet, `#menu`, built like the others and with the heights and signs of sect
 
 - So the quick button is one press, and everything else two. **The first row of "Go to" is seen without scrolling,** also sideways with notices and an alert.
 - Sound comes later as a group between Names and Clear view (the spec of the sound; its button in the top row goes there). Until it exists there is no empty place for it.
-- **On a window of 1200 px or more, at least 600 high,** the menu may stand open beside the picture: not modal, 300 px, and the scene is drawn in what is left, so it covers nothing. It is open the first time; the arrow in its head closes and opens it, and the choice is kept.
+- **On a window of 1200 px or more, at least 600 high,** the menu may stand open beside the picture: not modal, 300 px, and the scene is drawn in what is left, so it covers nothing. It is open the first time; the X in its head closes it, the menu's button opens and closes it, and the choice is kept.
 - "Main hand: left" puts walking on the right and looking on the left. Nothing else moves.
 - With tapping chosen, the hand decides the corner of the view buttons, and joystick size and visibility are not shown.
 
 **Hide everything.** Joysticks, names, signs, quick button and accessibility button go; the Menu button stays, half see-through with a strong edge (as an outline alone it was not found), with its name "Show everything". One press on it, or any key, brings all back. Tapping and dragging go on working. An alert always shows. It is not kept: a reload shows everything again.
 
-**Kept in this browser,** one entry `office-display` (hand, size, strength, names, menu open), inside try/catch; unknown values are ignored. "Reset the display" returns these and the way of moving to their first values. It does not touch the accessibility choices, the language or the paused refresh, so it says "The display was reset", not "All options".
+**Kept in this browser,** one entry `office-display` (hand, size, strength, names, menu open, the joysticks' places), inside try/catch; unknown values are ignored. "Reset the display" returns these and the way of moving to their first values. It does not touch the accessibility choices, the language or the paused refresh, so it says "The display was reset", not "All options".
 
 ### 22.4 The joysticks
 
 - **At rest** only a ring and its mark (four arrows, an eye), with nothing behind them, so the office is seen through. The lines are double, light beside dark, which gives at least 3:1 on any background: thin, but never faint.
 - **Touched:** the pad fills and the knob shows, at once; back 0.3 s after letting go.
 - "Half" and "full" fill the pad at rest too, to 50% and 100%.
-- They stay in one place. The word under a joystick is gone from the picture; the names are in the menu and are read aloud.
+- **To start with they stand at the bottom,** one in each corner, 8 px from the edges or as far as the phone's safe area asks, upright and sideways (the operator, on his iPhone, 2026-12-30: "in most games they are at the bottom").
+- **The visitor can move them:** "Move the joysticks" in the menu, group Movement. The menu closes, the picture and both joysticks stay, and a bar at the top has "Higher", "Lower", "Back to the bottom" and "Done". A joystick is dragged to its place. Without dragging: a tap on a free place brings the nearer joystick there; "Higher" and "Lower" move both by a tenth of their way; with the keyboard each joystick takes the arrow keys, 16 px a press. Escape is "Done". Outside this mode nothing moves them.
+- **It never leaves the window or lies on another control:** it slides round the buttons and the other joystick, to the nearest free place, 6 px from them. If the window or the buttons change, the same rule finds its place again.
+- **Kept** with the display choices (`place` in `office-display`), apart for an upright and a sideways window, as shares of the way it can go, so that a corner stays a corner in every window. "Back to the bottom" forgets the place for the way the phone is held now, "Reset the display" both. The other hand changes the two places.
+- **The rule of 22.6** counts a moved joystick's size as always, but does not ask whether it stands in the middle: the visitor put it there. Tags go round it. The plan from above and the view of the CEO's wall are framed as if it stood at the bottom.
+- The word under a joystick is gone from the picture; the names are in the menu and are read aloud.
 - Medium is 124 px, large 144, small 96. This is a wish: the rule of 22.6 may make them smaller, never under 88.
 
 ### 22.5 Stepping back while walking
@@ -1608,7 +1613,7 @@ Second step: the same at every size, with `clearView()` and the whole check. Thi
 | `menu` | Menu | תפריט |
 | `menu_n` / `menu_one` | Menu, {n} notices / Menu, 1 notice | תפריט, {n} הודעות / תפריט, הודעה אחת |
 | `menu_alert` | {alert}. Menu | {alert}. תפריט |
-| `menu_hide` (wide screen's arrow) | Close the menu | סגירת התפריט |
+| `menu_hide` (the X on a wide screen) | Close the menu | סגירת התפריט |
 | `walk_hint` | Tap the floor to walk. Joysticks are in the menu. | כדי ללכת נוגעים ברצפה. הג'ויסטיקים בתפריט. |
 | `menu_notices` | Notices | הודעות |
 | `menu_view` | Go to | מעבר אל |
@@ -1625,6 +1630,12 @@ Second step: the same at every size, with `clearView()` and the whole check. Thi
 | `show_controls` | Show everything | הצגת הכול |
 | `display_reset` | Reset the display | איפוס התצוגה |
 | `display_was_reset` | The display was reset | התצוגה אופסה |
+| `place_sticks` | Move the joysticks | הזזת הג'ויסטיקים |
+| `place_says` | Drag a joystick, or tap where you want it. | גוררים ג'ויסטיק, או נוגעים במקום הרצוי. |
+| `place_higher` / `place_lower` | Higher / Lower | גבוה יותר / נמוך יותר |
+| `place_bottom` / `place_done` | Back to the bottom / Done | חזרה לתחתית / סיום |
+| `place_walk` / `place_look` | Walk joystick. The arrow keys move it. / Look joystick. The arrow keys move it. | ג'ויסטיק הליכה. מקשי החצים מזיזים אותו. / ג'ויסטיק מבט. מקשי החצים מזיזים אותו. |
+| `place_height` | Height: {n}% | גובה: {n}% |
 | `stick_no_room` | The joysticks do not fit in this window. Tap the floor to walk, drag to look. | הג'ויסטיקים לא נכנסים בחלון הזה. כדי ללכת נוגעים ברצפה, כדי להביט גוררים. |
 
 Used as they are: `move_setting`, `move_tap`, `move_stick`, `drag_invert`, `office_view_over`, `office_view_walk`, `office_ceo_go`, `office_ceo_back`, `office_everyone`, `nav_list`, `lang_label`, `a11y_title`, `card_close`, `stick_walk`, `stick_look`. No longer used: `move_ask`, `stick_walk_word`, `stick_look_word`.
@@ -1646,7 +1657,7 @@ Used as they are: `move_setting`, `move_tap`, `move_stick`, `drag_invert`, `offi
 - **A change of language** loads the page again. Whoever walks about at eye level stays where they are (`office-place` in the tab's `sessionStorage`, for that one loading).
 - **A mark "!"** is moved like a name. In a window so small that no place is free there is none.
 - **How a first-time visitor finds out how to walk.** Tapping is the way to start with. When somebody comes to eye level for the first time on a touch screen, one line stands under the menu's button: "Tap the floor to walk. Joysticks are in the menu." (`walk_hint`; in Hebrew "כדי ללכת נוגעים ברצפה. הג'ויסטיקים בתפריט."). It takes no press, so a tap on it goes to the floor; names keep clear of it. Under an open sheet it is not shown. It goes with the first walk or the first opening of the menu, does not come back, and is not on a timer. Whoever has chosen a way of moving before never sees it.
-- **The menu beside the picture** has no button of its own on the picture: the menu's button opens and closes it, and the arrow in its head closes it. So `menu_show` is not used. It does not take the focus when the page opens. Its choice is kept with the others, and the reset leaves it as it is. Escape closes it from inside it or from its button. While everything is hidden it is closed.
+- **The menu beside the picture** has no button of its own on the picture: the menu's button opens and closes it, and the X in its head closes it, in the same corner as every other X. So `menu_show` is not used. It does not take the focus when the page opens. Its choice is kept with the others, and the reset leaves it as it is. Escape closes it from inside it or from its button. While everything is hidden it is closed.
 - **Stepping back:** walking by the arrow keys does not count, since a keyboard asks for a steady picture anyway. After a touch at the top the quick button stays until the visitor has stopped once.
 - **"Hide everything":** Enter or Space on the outlined button only brings everything back; other keys also do what they always do. A press on an alert brings everything back and opens the menu.
 - **"Few"** halves the number of names, and of signs at eye level. Where all names may show, it is half of the people. "All" lifts the numbers and the share, but a name still moves no further than 22.7 says.

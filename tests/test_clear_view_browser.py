@@ -11,7 +11,7 @@ from tests.conftest import agent_file, task_file
 from tests.test_axe_browser import board, faults, keep, lang  # noqa: F401  (`lang`: the page's language, a fixture)
 from tests.test_browser import FOUND_VERSION, PLAYWRIGHT_VERSION, USABLE, iso
 from tests.test_office_browser import (  # noqa: F401  (these run once more here, with one menu instead of the rows)
-    Office, clean, say, whole_team, _spoken,
+    Office, clean, near, say, whole_team, _spoken,
     test_journey_1_arriving_shows_the_whole_office_from_above, test_journey_2_looking_around_from_above, test_journey_4_walking_to_a_desk_round_whatever_is_in_the_way,
     test_journey_5_opening_a_figures_card_and_closing_it, test_journey_6_going_to_the_ceo_room_and_back, test_journey_7_the_list_of_everyone_in_the_ceo_room,
     test_journey_8_a_card_from_the_list_and_back_to_the_room, test_journey_10_back_to_the_list_page,
@@ -81,7 +81,8 @@ def wrong(v: dict, names: bool = True) -> list:
     if not v["sheet"] and not v["hidden"] and abs(share - v["share"]) > 0.006:
         out.append(("the rule counts another share", round(share, 3), round(v["share"], 3)))
     middle = {"left": 0.2 * w, "right": 0.8 * w, "top": 0.22 * h, "bottom": h} if kind == "low" else {"left": 0, "right": w, "top": 0.12 * h, "bottom": 0.75 * h}
-    out += [("in the middle", c["name"]) for c in v["own"] if c["name"] not in ("a11y-open", "menu-open") and over(c, middle)]
+    moved = [{"walk": "stick", "look": "look-stick"}[name] for name in v["display"]["place"].get("upright" if h > w else "sideways", {})]       # the visitor put it there (22.4)
+    out += [("in the middle", c["name"]) for c in v["own"] if c["name"] not in ("a11y-open", "menu-open", *moved) and over(c, middle)]
     boxes = [(c["name"], c) for c in v["own"]] + [("sheet", v["sheet"])] * bool(v["sheet"])
     written = [("name of " + n["id"], n) for n in v["names"]] + [("sign " + str(n["id"]), n) for n in v["signs"]]
     if v["sheet"]:                            # the accessibility button and the menu's may lie behind a sheet that covers the window
@@ -720,3 +721,116 @@ def test_without_3d_the_menu_still_leads_everywhere_else(lang, viewport):
         result = office.run([{"goto": "/office"}, *([{"click": "#menu-open"}] if viewport == "390x844" else [{"click": "#menu [data-fold]"}, {"click": "#menu-open"}]), {"probe": "[...document.querySelectorAll('#menu button, #menu a')].filter((e) => e.checkVisibility()).map((e) => e.id || e.className)"}, {"probe": "document.querySelector('#quick').checkVisibility()"}], viewport=viewport, NOWEBGL="1")
     shown, quick = result["probes"]
     assert "nav-list" in shown and "menu-a11y" in shown and "view-toggle" not in shown and "ceo-go" not in shown and quick is False
+
+
+# ---- the joysticks: at the bottom to start with, and where the visitor puts them (22.4) ----
+
+STICKS = """(() => { const at = (q) => { const e = document.querySelector(q), r = e && e.checkVisibility() && getComputedStyle(e).visibility !== 'hidden' ? e.getBoundingClientRect() : null; return r && r.width ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom } : null; };
+  const bar = document.querySelector('.placing__bar'), stage = at('#stage');
+  return { walk: at('#stick'), look: at('#look-stick'), wide: stage.right, high: innerHeight, bar: at('.placing__bar'), open: document.querySelector('#placing').open, handles: [at('[data-stick="walk"]'), at('[data-stick="look"]')], says: document.querySelector('#placing .sheet__live').textContent,
+    buttons: [...bar.querySelectorAll('button')].map((b) => { const r = b.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }), kept: (JSON.parse(localStorage.getItem('office-display') || '{}').place) || {}, focus: document.activeElement.id || document.activeElement.dataset.place || document.activeElement.dataset.stick || '' }; })()"""
+FOUR = ["390x664", "390x844", "750x295", "844x390"]
+MOVING = [{"touchEl": "#place-sticks", "wait": 400}]
+
+
+def placed(*steps, viewport="390x664", choice=None, enter=True, **env):
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, *([keep(choice)] if choice else []), *BY_STICK, *([ENTER] if enter else []), *steps], viewport=viewport, TOUCH="1", **env)
+    assert clean(result) == [] and result["failed"] == []
+    return [one for one in result["probes"] if one is not None]
+
+
+def at_the_foot(box, high):
+    return abs(high - box["bottom"] - 8) <= 1
+
+
+def carry(name, dx, dy, **more):
+    """One joystick carried by hand; the step looks while it is still held."""
+    return {"pull": {"on": f'[data-stick="{name}"]', "y": 40, "by": dy, "across": dx, "ms": 200, "mouse": True, "probe": STICKS, **more}}
+
+
+@pytest.mark.parametrize("hand", ["right", "left"])
+@pytest.mark.parametrize("viewport", FOUR)
+def test_the_joysticks_stand_at_the_bottom_in_the_corners(look, viewport, hand):
+    """As a first visitor finds them: chosen in the menu, with the demo's notices, at eye level and from above."""
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, {"touchEl": '#move-setting input[value="stick"]'}, {"touchEl": f'input[name="hand"][value="{hand}"]'}, {"touchEl": "#menu [data-close]", "wait": 300}, {"probe": STICKS}, ENTER, {"probe": STICKS}], viewport=viewport, TOUCH="1")
+    above, inside = result["probes"][0], result["probes"][-1]
+    assert clean(result) == [] and at_the_foot(above["walk"], above["high"]) and at_the_foot(inside["walk"], inside["high"]) and at_the_foot(inside["look"], inside["high"])
+    first, second = (inside["walk"], inside["look"]) if hand == "right" else (inside["look"], inside["walk"])
+    assert abs(first["left"] - 8) <= 1 and abs(inside["wide"] - second["right"] - 8) <= 1 and inside["kept"] == {}
+
+
+def test_journey_moving_the_joysticks(lang, look):
+    """Carried up, still there after a reload; the phone turned: at the foot, for that is another place; turned back: there again; and the reset brings the corners back."""
+    held, let_go, done, reloaded, sideways, back, reset = placed(*MOVING, carry("walk", 60, -200, after=STICKS), {"touchEl": '[data-place="done"]', "wait": 300}, {"probe": STICKS}, {"goto": "/office"}, ENTER, {"probe": STICKS}, {"size": [844, 390]}, {"wait": 500}, {"probe": STICKS},
+                                                                 {"size": [390, 664]}, {"wait": 500}, {"probe": STICKS}, {"touchEl": "#display-reset"}, {"touchEl": '#move-setting input[value="stick"]'}, {"touchEl": "#menu [data-close]", "wait": 300}, {"probe": STICKS})
+    assert held["open"] and abs(held["high"] - held["walk"]["bottom"] - 208) <= 2 and abs(held["walk"]["left"] - 68) <= 2 and at_the_foot(held["look"], 664)
+    assert near(held["handles"][0]["top"], held["walk"]["top"], 1) and not done["open"] and done["focus"] == "menu-open"
+    for one in (done, reloaded, back):
+        assert near(one["walk"]["top"], let_go["walk"]["top"], 2) and near(one["walk"]["left"], let_go["walk"]["left"], 2)
+    assert at_the_foot(sideways["walk"], 390) and list(back["kept"]) == ["upright"]
+    assert at_the_foot(reset["walk"], 664) and abs(reset["walk"]["left"] - 8) <= 1 and reset["kept"] == {}
+
+
+@REAL_FINGER
+def test_the_joysticks_are_carried_by_a_real_finger():
+    held, let_go = placed(*MOVING, carry("look", -40, -150, mouse=False, rest=150, after=STICKS))
+    assert abs(held["high"] - held["look"]["bottom"] - 158) <= 2 and near(let_go["look"]["top"], held["look"]["top"], 1) and let_go["kept"]["upright"].keys() == {"look"}
+
+
+@pytest.mark.parametrize("viewport", FOUR)
+def test_without_a_drag_by_the_buttons_by_a_tap_and_by_keys(lang, viewport):
+    width, height = map(int, viewport.split("x"))
+    first, up, down, foot, tapped, keys, closed = placed(*MOVING, {"probe": STICKS}, {"touchEl": '[data-place="higher"]'}, {"touchEl": '[data-place="higher"]'}, {"probe": STICKS}, {"touchEl": '[data-place="lower"]'}, {"probe": STICKS}, {"touchEl": '[data-place="bottom"]'}, {"probe": STICKS},
+                                                         {"touch": [width * 0.35, height * 0.7]}, {"probe": STICKS}, {"focus": '[data-stick="look"]'}, {"press": ["ArrowUp", "ArrowUp", "ArrowLeft"]}, {"probe": STICKS}, {"press": "Escape", "wait": 300}, {"probe": STICKS}, viewport=viewport)
+    assert first["focus"] == "placing-h" and first["walk"]["top"] - up["walk"]["top"] > 25 and near(up["walk"]["top"], up["look"]["top"], 1) and up["says"].strip()
+    assert up["walk"]["top"] < down["walk"]["top"] < first["walk"]["top"] and near(foot["walk"]["top"], first["walk"]["top"], 1) and foot["kept"] == {}
+    middle = [(tapped["walk"]["left"] + tapped["walk"]["right"]) / 2, (tapped["walk"]["top"] + tapped["walk"]["bottom"]) / 2]
+    assert abs(middle[0] - width * 0.35) <= 2 and abs(middle[1] - height * 0.7) <= 40 and at_the_foot(tapped["look"], height)       # (in a low window half a joystick above the edge)
+    assert near(tapped["look"]["top"] - keys["look"]["top"], 32, 1) and near(tapped["look"]["left"] - keys["look"]["left"], 16, 1)
+    assert not closed["open"] and near(closed["look"]["top"], keys["look"]["top"], 1) and closed["focus"] == "menu-open"
+
+
+def test_outside_that_mode_no_tap_and_no_drag_moves_them():
+    box = "#stick"
+    before, _, after = placed({"probe": STICKS}, {"touchEl": box}, {"pull": {"on": box, "y": 40, "by": -120, "ms": 200, "rest": 200, "mouse": True, "probe": STICKS}}, {"probe": STICKS})
+    assert before["walk"] == after["walk"] and before["look"] == after["look"] and after["kept"] == {}
+
+
+@pytest.mark.parametrize("viewport, choice", [("390x664", "{}"), ("750x295", "{}"), ("320x568", '{"text": 200, "spacing": true}'), ("1280x800", "{}")])
+def test_a_joystick_carried_onto_something_stands_beside_it(viewport, choice):
+    """Onto the menu's corner, over the other joystick and out of the window: always whole, inside, and on nothing."""
+    width, height = map(int, viewport.split("x"))
+    found = placed(*MOVING, carry("walk", 20, -height), carry("walk", width - 200, height), carry("look", width, height), {"probe": STICKS}, {"touchEl": '[data-place="done"]', "wait": 300}, *([{"click": "#menu [data-fold]", "wait": 500}] if width >= 1200 else []), {"probe": VIEW}, viewport=viewport, choice=choice)
+    for one in found[:-1]:
+        for box in (one["walk"], one["look"]):
+            assert box["left"] >= 7 and box["right"] <= one["wide"] - 7 and box["top"] >= 7 and box["bottom"] <= height - 7 and not over(box, one["bar"])
+        assert not over(one["walk"], one["look"]) and all(b["left"] >= 0 and b["right"] <= one["wide"] and b["bottom"] <= one["bar"]["bottom"] and b["bottom"] - b["top"] >= 43.5 for b in one["buttons"])
+    assert wrong(found[-1], names=choice == "{}") == []
+
+
+@pytest.mark.parametrize("size", [[320, 568], [844, 340], [430, 834], [390, 664]])
+def test_a_kept_place_fits_every_window_and_tags_go_round_it(look, size):
+    """In the middle of the picture, with ten people late: no tag lies under a joystick, and nobody late is without one."""
+    place = json.dumps({"place": {turned: {"walk": [0.3, 0.55], "look": [1, 0.6]} for turned in ("upright", "sideways")}})
+    with Office(**crowd(36, 10)) as office:
+        result = office.run([{"goto": "/office"}, {"probe": f"(() => {{ localStorage.setItem('office-display', {json.dumps(place)}); }})()"}, *BY_STICK, {"probe": VIEW}, ENTER, {"probe": VIEW}], viewport="x".join(map(str, size)), TOUCH="1")
+    above, inside = [one for one in result["probes"] if one is not None]
+    assert clean(result) == [] and wrong(inside) == [] and inside["display"]["place"]["upright"]["walk"] == [0.3, 0.55]
+    assert [one for one in wrong(above) if one[0] != "late or stuck and nothing says so"] == []
+    stick = next(c for c in inside["own"] if c["name"] == "stick")
+    assert size[1] - stick["bottom"] > 60 or size[1] < 460
+
+
+def test_the_other_hand_changes_the_places_too():
+    place = json.dumps({"place": {"upright": {"walk": [0, 0.5]}}})
+    one, other = placed({"probe": f"(() => {{ localStorage.setItem('office-display', {json.dumps(place)}); }})()"}, {"goto": "/office"}, ENTER, {"probe": STICKS}, {"touchEl": 'input[name="hand"][value="left"]'}, {"touchEl": "#menu [data-close]", "wait": 300}, {"probe": STICKS})
+    assert near(one["walk"]["top"], other["look"]["top"], 1) and near(one["walk"]["left"], other["look"]["left"], 1) and at_the_foot(other["walk"], 664) and other["kept"] == {"upright": {"look": [0, 0.5]}}
+
+
+@pytest.mark.parametrize("viewport", ["390x844", "750x295"])
+def test_no_fault_for_the_accessibility_checker_while_the_joysticks_are_moved(lang, viewport):
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, *BY_STICK, ENTER, *MOVING, {"axe": "moving"}], viewport=viewport, TOUCH="1")
+    assert faults(result) == {} and clean(result) == []

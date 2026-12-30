@@ -84,10 +84,10 @@ def test_the_numbers_of_the_rule_are_in_one_place():
 
 @needs_node
 def test_only_known_values_are_taken_from_what_was_kept():
-    first = {"hand": "right", "size": "medium", "strength": "outline", "names": "auto", "beside": True, "walked": False, "quick": False}
-    kept = [None, 7, "text", [], {}, {"hand": "both", "size": 144, "strength": None, "names": "<b>", "beside": "no", "walked": 1, "quick": "yes", "other": 1}, {"hand": "left", "size": "large", "strength": "full", "names": "few", "beside": False, "walked": True, "quick": True}]
+    first = {"hand": "right", "size": "medium", "strength": "outline", "names": "auto", "beside": True, "walked": False, "quick": False, "place": {}}
+    kept = [None, 7, "text", [], {}, {"hand": "both", "size": 144, "strength": None, "names": "<b>", "beside": "no", "walked": 1, "quick": "yes", "place": [1], "other": 1}, {"hand": "left", "size": "large", "strength": "full", "names": "few", "beside": False, "walked": True, "quick": True, "place": {"upright": {"look": [1, 0.25]}}}]
     *odd, good = node(f"console.log(JSON.stringify({json.dumps(kept)}.map(globalThis.officeClear.clean)));")
-    assert odd == [first] * 6 and good == {"hand": "left", "size": "large", "strength": "full", "names": "few", "beside": False, "walked": True, "quick": True}
+    assert odd == [first] * 6 and good == {"hand": "left", "size": "large", "strength": "full", "names": "few", "beside": False, "walked": True, "quick": True, "place": {"upright": {"look": [1, 0.25]}}}
 
 
 @needs_node
@@ -181,3 +181,28 @@ def test_a_control_in_the_middle_does_not_fit_however_small_it_is():
     code = """const r = globalThis.officeClear, at = (left, top, name = 'x') => () => [{ name, left, top, right: left + 10, bottom: top + 10 }], none = () => null;
       console.log(JSON.stringify([r.choose(800, 300, at(400, 200), none).step, r.choose(800, 300, at(400, 20), none).step, r.choose(800, 300, at(100, 200), none).step, r.choose(400, 800, at(10, 400), none).step, r.choose(400, 800, at(10, 700), none).step, r.choose(800, 300, at(400, 200, 'menu'), none).step]));"""
     assert node(code) == [6, 1, 1, 6, 1, 1]
+
+
+# ---- a joystick the visitor moves (22.4) ----
+
+@needs_node
+@pytest.mark.parametrize("bad", ['7', '{"upright": 3}', '{"upright": {"walk": [0.5]}}', '{"upright": {"walk": [2, 0]}}', '{"upright": {"walk": ["0", 0]}}', '{"flat": {"walk": [0, 0]}}', '{"upright": {"other": [0, 0]}}'])
+def test_a_kept_place_counts_only_when_it_is_one(bad):
+    assert node(f"console.log(JSON.stringify(globalThis.officeClear.clean({{ place: {bad} }}).place));") == {}
+
+
+@needs_node
+def test_the_nearest_free_place_is_free_inside_and_the_nearest():
+    """Against a slow search over every whole pixel, in many windows made by chance (always the same ones)."""
+    found = node("""const { nearest, PLACE } = globalThis.officeClear; let seed = 7; const any = (n) => { seed = (seed * 16807) % 2147483647; return seed % n; };
+      const out = { bad: 0, none: 0, tried: 0 };
+      for (let round = 0; round < 60; round++) {
+        const room = { left: 8, right: 160 + any(200), top: 8, bottom: 160 + any(200) }, size = 40 + any(50), taken = Array.from({ length: 1 + any(3) }, () => { const left = any(300), top = any(300); return { left, top, right: left + 30 + any(90), bottom: top + 30 + any(90) }; });
+        const x = any(400) - 20, y = any(400) - 20, at = nearest(x, y, size, room, taken); let best = Infinity;
+        const free = (l, t) => l >= room.left && t >= room.top && l + size <= room.right && t + size <= room.bottom && !taken.some((b) => l < b.right + PLACE.gap && l + size > b.left - PLACE.gap && t < b.bottom + PLACE.gap && t + size > b.top - PLACE.gap);
+        for (let l = 8; l < 360; l++) { for (let t = 8; t < 360; t++) { if (free(l, t)) { best = Math.min(best, Math.hypot(l - x, t - y)); } } }
+        out.tried += 1; if (!at) { out.none += 1; if (best < Infinity) { out.bad += 1; } continue; }
+        if (!free(at.left, at.top) || Math.abs(Math.hypot(at.left - x, at.top - y) - best) > 1) { out.bad += 1; }
+      }
+      console.log(JSON.stringify(out));""")
+    assert found["bad"] == 0 and found["tried"] == 60 and found["none"] < 30
