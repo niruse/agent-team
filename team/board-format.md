@@ -16,6 +16,7 @@ Agents write to the board. The web service only reads it.
 | `permission-uses`, `permissions-ended` | Optional. One file for each use, and one for each ending ("Permissions"). |
 | `meetings` | Optional. One file per planning meeting, and one for each line written in it ("Meetings"). |
 | `projects` | Optional. The operator's settings ("Settings"). |
+| `runs` | Optional. The work log: one line for each run of each worker, written by a tool ("Runs"). |
 | `library` | Short dated summaries per field, written by the librarian and the vulnerability researcher, the finance officer's cost list, and the sales leads. |
 
 ## Where the state lives
@@ -149,6 +150,33 @@ Something new is planned in a meeting (`skills/planning-something-new/SKILL.md`)
 - A line that was said is not changed. A correction is a new line.
 - The **operator's lines** are written by the manager, word for word.
 - No secrets in any line. What goes from a meeting into a public repository is written again without private data (rule 13).
+
+## Runs
+
+The work log says who worked on what, from when to when, and how it ended. `tools/worklog.py` reads it from the AI tool's own
+record; nobody types a time or a number. How it works and how to switch it on: `docs/work-log.md`. **The web service does not
+read it yet.** One file holds about ten runs of one session. Its name is the day, four characters that stand for the
+session, and a number: `2030-03-04-7f3a-01`. The example is made up:
+
+```json
+{"runs":[{"id":"R-20300304-7f3a-12","who":"developer","task":"T-007","did":"Tests for the export button","start":"2030-03-04T10:05:00+00:00","end":"2030-03-04T10:41:00+00:00","result":"done","version":"1a2b3c4","tokens":{"new":41200,"cached":2100000},"from":"tool"}]}
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | The day, the session and a counter in that session. Never used again. |
+| `who`, `task`, `did` | From the brief's first line. All three are `null` when the brief did not say. `task` is `none` for work without a card; `who` may then be `null`. |
+| `start`, `end` | In UTC, and so is the day in the names. `end` is `null` while the run goes on. A worker who is woken again gets a new line. |
+| `result` | What the report's first line says: `done`, `passed` or `sent back`. `stopped` when the worker was stopped, `not said` when the report does not say. `null` while the run goes on. |
+| `version` | The commit that the report names, or `null`. |
+| `tokens` | `new`: read for the first time, and written. `cached`: read again. `null` when not known. |
+| `from` | `tool`, or `hand` when somebody started and ended the line with the command. |
+
+- The **manager** writes what the tool prints, word for word, and only files of its own session. On a board in a local folder the
+  tool writes them itself.
+- **Nothing is filled in afterwards.** What was not recorded stays empty.
+- `did` follows the same rule as `doing`: nothing private that is not needed. The brief, the report, paths and names of people never stand here.
+- Nobody is judged by time or tokens alone.
 
 ## Settings
 

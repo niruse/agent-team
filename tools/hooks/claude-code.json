@@ -1,0 +1,27 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Agent|SendMessage",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "tool=\"${AGENT_TEAM_DIR:-/nowhere}/tools/worklog.py\"; [ -f \"$tool\" ] || exit 0; exec python3 -I \"$tool\" check-brief",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "tool=\"${AGENT_TEAM_DIR:-/nowhere}/tools/worklog.py\"; [ -f \"$tool\" ] || exit 0; exec python3 -I \"$tool\" before-stop",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

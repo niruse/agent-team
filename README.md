@@ -252,6 +252,11 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `DEFAULT_LANG` | `en` | The language before a visitor chooses one: `en` or `he`. |
 | `COMPUTER_ROLES` | empty | The roles that may use somebody's own computer or phone: a comma-separated list of role ids. Empty: none of them. The manager follows it when starting a role, and the board shows it. A name that is not such a role is an error in the log and is ignored. Which roles these are, and what works without them, is under "Roles that need your computer". |
 | `PACKAGE_WAIT_DAYS` | `7` | For the team's tools, not for the service, which does not read it: how many days a new version of a package must have been out before `tools/lock.py` and `tools/toolbox.py` accept it (rule 9). A whole number from 0 to 90. The team may raise the number; only the operator lowers it. Below 7 both tools print a warning, and a test fails on the lock files. Set it in the shell that runs them. A value that is not one stops them with an error. |
+| `WORK_LOG` | `on` | For the team's tools, not for the service, as are the next four: `off` switches the two hooks of the work log off (see `docs/work-log.md`). The commands still work. |
+| `WORK_LOG_DIR` | `.agent-team-work-log` in the home folder | Where the work log keeps its own copy. Never inside a repository: then the tool stops. |
+| `WORK_LOG_FROM` | empty | A day such as `2030-03-04`: runs that started before it are left out. Empty: every run of the session. |
+| `WORK_LOG_AGENTS` | empty | Ids of your board's own agents, with commas between them, that have no file in `team/roles/`. A brief to any other name is refused. |
+| `AGENT_TEAM_DIR` | empty | Where this repository stands, for the two hooks. Empty: they do nothing. |
 | `PYTHON_VERSION` | set in `render.yaml` | Read by Render only, to pick the Python version. The app does not read it. |
 
 Flags accept `on/off`, `true/false`, `yes/no`, `1/0`. A bad value in any variable never stops the
@@ -327,6 +332,7 @@ The tests use no network: the source is a fake, and Drive's HTTP calls are a fak
   listed in a public repository, so that part reads them from `PRIVATE_DENY_LIST` (comma separated)
   and is skipped without it; set `REQUIRE_DENY_LIST=1` to make a missing list a failure.
   The list is used only where the project is worked on, before every push: never on GitHub's machines, whose logs are public.
+- **The work log** (`tests/test_worklog.py`) is tested on invented transcripts only. A real one never enters this repository.
 - **Copied code** (`tests/test_original_code.py`) compares `app/`, in the working tree and in every
   commit, with another project when `OTHER_PROJECT_DIR` points at it, and is skipped otherwise.
 
@@ -499,6 +505,8 @@ tests/            pytest tests (tests/browser/run.js, office.js and lang.js driv
 team/             the team itself: rules, permissions, design rules, board format, decisions, runbook, toolbox, threat checklist, role files
 tools/toolbox.py  may an outside tool be switched on (see "The toolbox")
 tools/lock.py     regenerates the hashed lock files
+tools/worklog.py  the work log: who worked on what, and for how long (docs/work-log.md)
+tools/hooks/claude-code.json   its two hooks, to be put in place by hand
 tools/package_wait.py  how long a new version waits before those two tools accept it
 tools/parts.py    splits the tests over several machines and checks that none was left out
 .github/workflows/tests.yml   all the tests on GitHub's machines
