@@ -229,7 +229,9 @@ async function snapshot(page, requests) {
       const x = box.x + box.width / 2, y = box.y + box.height / 2;
       await page.touchscreen.tap(x, y); await page.waitForTimeout(gap); await page.touchscreen.tap(x, y); await page.waitForTimeout(300);
     }
-    if (step.touchElIf && await reach(step.touchElIf, touchOn)) {         // a control that only some versions of the page have, or that shows only sometimes
+    // (nor is a control behind an open sheet there to be pressed)
+    const behind = step.touchElIf && await page.evaluate((s) => { const sheet = document.querySelector('dialog[open]:not([data-beside])'), one = document.querySelector(s); return Boolean(sheet && one && !sheet.contains(one)); }, step.touchElIf);
+    if (step.touchElIf && !behind && await reach(step.touchElIf, touchOn)) {         // a control that only some versions of the page have, or that shows only sometimes
       const box = await page.locator(step.touchElIf).boundingBox().catch(() => null);
       if (box) { await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); await page.waitForTimeout(500); }
     }

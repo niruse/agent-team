@@ -446,6 +446,40 @@ def test_sideways_from_above_the_plan_fills_the_picture(look):
     assert (max(xs) - min(xs)) / 2 >= (0.6 if look else 0.45) and (max(ys) - min(ys)) / 2 >= 0.7 and max(map(abs, xs + ys)) <= 1
 
 
+@pytest.mark.parametrize("name", ["menu", "a11y", "panel", "card"])
+@pytest.mark.parametrize("viewport, choice", [("750x295", "{}"), ("750x295", '{"text": 200, "spacing": true}'), ("1280x800", '{"text": 150, "spacing": true}'), ("1280x800", '{"text": 200, "spacing": true}'), ("320x568", '{"text": 200, "spacing": true}')])
+def test_close_stays_in_reach_however_far_a_sheet_is_scrolled(lang, name, viewport, choice):
+    """With large text the head of a sheet scrolled away, and "Close" with it."""
+    press = {"panel": {"touchEl": "#everyone"}, "menu": {"touchEl": "#menu-open"}, "a11y": {"touchEl": "#a11y-open"}, "card": {"probe": "(() => { location.hash = '#a-accessibility-and-privacy'; })()", "wait": 1200}}[name]
+    seen = """(async () => { const s = document.querySelector('dialog[open]:not([data-beside])'); if (!s) { return null; } const out = [], b = s.querySelector('[data-close]');
+      for (const part of [0, 0.5, 1]) { s.scrollTop = part * (s.scrollHeight - s.clientHeight); await new Promise((done) => setTimeout(done, 120)); const r = b.getBoundingClientRect(), at = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+        out.push([r.top >= -1 && r.bottom <= innerHeight + 1 && r.left >= -1 && r.right <= innerWidth + 1 && b.contains(at), 'loose' in s.dataset]); } return { out, sideways: s.scrollWidth - s.clientWidth }; })()"""
+    with Office(**whole_team()) as office:
+        result = office.run([{"goto": "/office"}, keep(choice), {"goto": "/office"}, press, {"probe": seen}], viewport=viewport, TOUCH="1")
+    if viewport == "1280x800" and name == "menu":
+        return                                             # (there it stands beside the picture, and the arrow in its head closes it)
+    found = result["probes"][-1]
+    assert [one[0] for one in found["out"]] == [True] * 3 and len({one[1] for one in found["out"]}) == 1 and found["sideways"] <= 0, found
+
+
+def test_the_hint_how_to_walk_does_not_lie_on_the_person_of_a_card(look):
+    """Seen on a picture at 200%: straight to a person by the address, and the hint covered the face and the name."""
+    look_ = "(() => ({ hint: getComputedStyle(document.querySelector('#walk-hint')).visibility, there: !document.querySelector('#walk-hint').hidden }))()"
+    with Office(**whole_team()) as office:
+        carded, view, closed = office.run([{"goto": "/office"}, keep('{"text": 200, "spacing": true}'), {"goto": "/office"}, {"probe": "(() => { location.hash = '#a-backend-developer'; })()", "wait": 1500}, {"probe": look_}, {"probe": VIEW}, {"press": "Escape", "wait": 400}, {"probe": look_}], viewport="320x568", TOUCH="1")["probes"][-3:]
+    ahead = next(one for one in view["people"] if one["ahead"])
+    assert carded == {"hint": "hidden", "there": True} and closed == {"hint": "visible", "there": True}
+    assert any(one["id"] == "backend-developer" and not one["mark"] for one in view["names"]) and not over(ahead["face"], view["sheet"])
+
+
+def test_a_change_of_language_leaves_the_visitor_where_they_stand():
+    where = "(({ x, z, yaw, above }) => [x, z, yaw, above])(window.__office.visitor())"
+    press = {"probe": "(() => { document.querySelector('.lang__option[lang=\"he\"]').click(); })()", "wait": 2500}
+    with Office() as office:
+        before, _, after, _, again = office.run([{"goto": "/office"}, ENTER, {"probe": "(() => { window.__office.put(12, 14, 1); })()", "wait": 300}, {"probe": where}, press, {"probe": where}, {"probe": "sessionStorage.length"}, {"goto": "/office"}, {"probe": where}], TOUCH="1")["probes"][2:]
+    assert before[:3] == after[:3] and after[3] is False and again[3] is True
+
+
 def test_no_name_is_cut_by_the_menu_once_it_is_open(look):
     """Seen on a picture: the names stayed where they were until something else moved."""
     with Office(**whole_team()) as office:

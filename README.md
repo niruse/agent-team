@@ -130,6 +130,7 @@ strength, names, whether the menu stands open, whether the hint how to walk was 
 value (`office-a11y`); the cookie `board-lang`, which holds `en` or `he` and
 nothing else, set only when the visitor uses the language switch (HttpOnly, SameSite=Lax, Secure over
 HTTPS, one year); and the sign-in cookie when `VIEW_TOKEN` is set.
+In `sessionStorage`, only while the language is being changed in the office: where the visitor stands (`office-place`).
 
 Every piece of text comes from `app/strings.py`; the script receives the same table from the page.
 

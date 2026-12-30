@@ -9,8 +9,10 @@
   position: sticky; inset-block-start: 0; z-index: 1; background: var(--surface);
   margin: 0 calc(-1 * var(--s4)); padding: var(--s3) var(--s4) var(--s2);
 }
-.sheet[data-loose] .sheet__head { position: relative; }       /* a head that takes too much of the sheet scrolls away */
-.sheet[data-loose] { scroll-padding-block-start: 4px; }
+/* A head that takes too much of the sheet scrolls away, all but its buttons: "Close" stays in reach (usability review, L4). */
+.sheet[data-loose] .sheet__head { display: contents; }
+.sheet[data-loose] .sheet__head h2 { margin-block-start: var(--s3); }
+.sheet[data-loose] .sheet__buttons { display: flex; position: sticky; inset-block: 0 var(--sheet-rest, 2rem); z-index: 2; inline-size: fit-content; margin-inline: auto calc(-1 * var(--s2)); padding: var(--s2); background: var(--surface); border-end-start-radius: var(--r-sm); }
 .sheet__buttons { display: inline-flex; flex: none; gap: var(--s2); margin-inline-start: auto; }
 .sheet__buttons [data-tall] { display: none; padding: 0; min-inline-size: var(--target); font-size: 1.25rem; line-height: 1; }
 .sheet__buttons [data-tall][aria-disabled="true"] { opacity: 0.55; cursor: default; }
@@ -18,7 +20,7 @@
 /* More above: a line under the head with an arrow in its middle, over the content, so that it takes no room. */
 .sheet[data-more~="above"]:not([data-loose]) .sheet__head::after {
   content: "↑" / ""; position: absolute; inset-block-start: 100%; inset-inline: 0; pointer-events: none; text-align: center;
-  color: var(--muted); font-size: var(--fs-sm); font-weight: 600; line-height: 1.1; border-block-start: 1px solid var(--line);
+  color: var(--muted); font-size: var(--fs-sm); font-weight: 600; line-height: 1.1; border-block-start: var(--edge, 1px) solid var(--line);
   background: linear-gradient(var(--surface), var(--surface)) center / 2em 100% no-repeat;
 }
 
@@ -32,8 +34,8 @@
 /* The words keep their place when they are not shown, so that nothing jumps. The list says how many instead. */
 .sheet__rest:empty::after { content: attr(data-words); visibility: hidden; }
 .sheet[data-more~="below"] .sheet__rest:empty::after { visibility: visible; }
-.sheet[data-more~="below"] .sheet__rest::before { content: ""; position: absolute; inset-block-start: 0; inset-inline: 0; border-block-start: 1px solid var(--line); }
-[data-contrast] .sheet .sheet__head::after, [data-contrast] .sheet .sheet__rest::before { border-block-start-width: 2px; }
+.sheet[data-more~="below"] .sheet__rest::before { content: ""; position: absolute; inset-block-start: 0; inset-inline: 0; border-block-start: var(--edge, 1px) solid var(--line); }
+[data-contrast] .sheet { --edge: 2px; }
 
 @media (max-width: 899px), (max-height: 459px) { html:has(dialog[open]) { overflow: hidden; } }       /* the page behind stays where it is */
 

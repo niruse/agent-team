@@ -3,7 +3,7 @@
 // needs to know nothing of this. How it looks is in sheets.css; its texts are in the page.
 (function () {
   "use strict";
-  var root = document.documentElement, byKey = false;
+  var root = document.documentElement, byKey = false, measured = new WeakMap();
   var fromBottom = window.matchMedia("(max-width: 899px) and (min-height: 460px)");
   function set(node, name, value) { if (node.getAttribute(name) !== value) { node.setAttribute(name, value); } }
   function size(sheet, name, pixels) { var value = Math.ceil(pixels) + "px"; if (sheet.style.getPropertyValue(name) !== value) { sheet.style.setProperty(name, value); } }
@@ -15,8 +15,13 @@
     if (sheet.scrollTop > 2) { more.push("above"); }
     set(sheet, "data-more", more.join(" "));
     // A head that would leave too little of the sheet to read does not stick.
-    if (head.offsetHeight > 0.4 * view) { set(sheet, "data-loose", ""); } else { sheet.removeAttribute("data-loose"); }
-    size(sheet, "--sheet-head", head.offsetHeight); size(sheet, "--sheet-rest", rest.offsetHeight);
+    // Its buttons do, on their own (sheets.css). It is measured whole, and only when something that decides about it changed.
+    var now = [sheet.clientWidth, view, root.getAttribute("data-text"), root.hasAttribute("data-spacing"), head.textContent].join("|");
+    if (measured.get(sheet) !== now) {
+      measured.set(sheet, now); sheet.removeAttribute("data-loose");
+      if (head.offsetHeight > 0.4 * view) { set(sheet, "data-loose", ""); }
+    }
+    size(sheet, "--sheet-head", (sheet.hasAttribute("data-loose") ? sheet.querySelector(".sheet__buttons") : head).offsetHeight); size(sheet, "--sheet-rest", rest.offsetHeight);
     if (!button) { return; }
     // The button says what it will do. When all of the content fits in the lower height there is nothing for it to do.
     var tall = sheet.getAttribute("data-size") === "tall";
@@ -29,7 +34,7 @@
   // Every opening starts at the lower height; with text this large, at the higher one (as in sheets.css, which has it from the first
   // moment). Not the card: it opens low at every size, so that its person stays in sight.
   function opened(sheet) {
-    if (!sheet.open) { ["data-size", "data-more", "data-loose", "data-by"].forEach(function (name) { sheet.removeAttribute(name); }); return; }
+    if (!sheet.open) { ["data-size", "data-more", "data-loose", "data-by"].forEach(function (name) { sheet.removeAttribute(name); }); measured.delete(sheet); return; }
     set(sheet, "data-by", byKey ? "key" : "");
     if (sheet.querySelector("[data-tall]")) { set(sheet, "data-size", sheet.id !== "card" && Number(root.getAttribute("data-text")) >= 150 ? "tall" : "half"); }
     draw(sheet);

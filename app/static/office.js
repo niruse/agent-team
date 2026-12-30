@@ -405,7 +405,7 @@ const look = { x: 0, y: 0 };                  // the looking joystick's push
 let asked = false;                            // whether the way of moving was ever chosen on this device
 try { const kept = window.localStorage.getItem(MOVE_KEY); stick.on = kept === "stick"; asked = kept === "stick" || kept === "tap"; } catch (error) { stick.on = false; }
 // What the visitor set for the picture itself (section 22.3), kept in this browser only.
-const DISPLAY_KEY = "office-display";
+const DISPLAY_KEY = "office-display", PLACE_KEY = "office-place";
 let display = null, hidden = false;       // `hidden`: "Hide everything" holds now; it is never kept
 try { display = clearRule && clearRule.clean(JSON.parse(window.localStorage.getItem(DISPLAY_KEY) || "{}")); } catch (error) { display = clearRule && clearRule.clean({}); }
 function keepDisplay() { try { window.localStorage.setItem(DISPLAY_KEY, JSON.stringify(display)); } catch (error) { /* it holds for this page */ } }
@@ -856,7 +856,7 @@ function makeStick(pad, push, glyph) {
     set(event);
   });
   area.addEventListener("pointermove", (event) => { if (event.pointerId === pointer) { event.preventDefault(); set(event); } });
-  const lifted = (event) => { if (event.pointerId === pointer) { pointer = null; if (finger === null) { rest(); } } };
+  const lifted = (event) => { if (event.pointerId !== pointer) { return; } if (finger === null) { rest(); } else { pointer = null; } };
   area.addEventListener("pointerup", lifted); area.addEventListener("pointercancel", lifted);
   const touchOf = (event) => [...event.changedTouches].find((touch) => touch.identifier === finger);
   area.addEventListener("touchstart", (event) => {
@@ -1827,7 +1827,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const placed = [];
     // With a clear view there are no rows: names and signs stay clear of each control where it really is, and of an open sheet.
     const pageBox = (keep) => { placed.push({ x: ((keep.left + keep.right) / 2 - box.left) / W * 2 - 1, y: 1 - ((keep.top + keep.bottom) / 2 - box.top) / H * 2, halfWidth: (keep.right - keep.left + 4) / W, halfHeight: (keep.bottom - keep.top + 4) / H, page: true }); };
-    if (clearRule) { controlBoxes(true).forEach(pageBox); if (!hint.hidden) { pageBox(hint.getBoundingClientRect()); } SHEETS.filter(over).forEach((sheet) => pageBox(sheet.getBoundingClientRect())); }
+    if (clearRule) { controlBoxes(true).forEach(pageBox); if (!hint.hidden && getComputedStyle(hint).visibility !== "hidden") { pageBox(hint.getBoundingClientRect()); } SHEETS.filter(over).forEach((sheet) => pageBox(sheet.getBoundingClientRect())); }
     if (!clearRule && viewBox && !viewBox.hidden && !bare) {       // the view buttons are the page's: nothing is written under them
       const keep = viewBox.getBoundingClientRect();
       placed.push({ x: (keep.left + keep.width / 2 - box.left) / W * 2 - 1, y: 1 - (keep.top + keep.height / 2 - box.top) / H * 2, halfWidth: (keep.width + 8) / W, halfHeight: (keep.height + 8) / H, page: true });
@@ -1927,8 +1927,11 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     // moved clear of a label or a nearer sign it would cover, and hidden where its
     // place is outside the view, or where there is no free room for it.
     // At eye level it also gives way to the people themselves: a sign never hides somebody's head (review Z6).
-    const heads = above() ? [] : all.map(({ figure }) => {
-      const p = person(figure.id), low = new THREE.Vector3(figure.x, 1.15 - 0.33 * figure.sit, figure.z), depth = -low.clone().applyMatrix4(camera.matrixWorldInverse).z;
+    // From above, on a small plan, it gives way to whoever is late or stuck: under a sign they could be neither seen nor tapped.
+    const heads = above() && !clearRule ? [] : all.map(({ figure }) => {
+      const p = person(figure.id), high = above();
+      if (high && (!p || (p.late < 0 && p.state !== "blocked"))) { return null; }
+      const low = new THREE.Vector3(figure.x, high ? 0.3 : 1.15 - 0.33 * figure.sit, figure.z), depth = -low.clone().applyMatrix4(camera.matrixWorldInverse).z;
       if (!p || p.state === "off" || depth < 0.5) { return null; }
       const bottom = low.project(camera), top = new THREE.Vector3(figure.x, 1.75 - 0.33 * figure.sit, figure.z).project(camera);
       return Math.abs(bottom.x) > 1.1 ? null : { x: bottom.x, y: (bottom.y + top.y) / 2, halfWidth: 0.3 / (depth * viewWidth) * 2, halfHeight: Math.abs(top.y - bottom.y) / 2 };
@@ -2581,11 +2584,23 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         if (walksIn) { made.place = { ...place, kind: "door", sit: false, anchor: { x: 15, z: 23 }, via: EXIT }; made.target = made.place; send(made, place, false); }
       } else { dress(figure, p); send(figure, place, false); }
     });
-    if (firstSync && !startedAbove) { startedAbove = true; resize(); toOverview(true); }
+    if (firstSync && !startedAbove) { startedAbove = true; resize(); const spot = whereLeft(); if (spot) { Object.assign(visitor, spot); } else { toOverview(true); } }
     firstSync = false;
     invalidate();
   }
   let startedAbove = false;
+  // The language is changed by loading the page again: whoever walks about stays where they are (usability review). Kept in this
+  // tab for that one loading only, and only a spot where one can stand counts.
+  function whereLeft() {
+    let spot = null;
+    try { spot = JSON.parse(window.sessionStorage.getItem(PLACE_KEY)); window.sessionStorage.removeItem(PLACE_KEY); } catch (error) { return null; }
+    const good = spot && ["x", "z", "yaw", "pitch"].every((name) => Number.isFinite(spot[name])) && Math.abs(spot.pitch) <= 1 && spot.x >= 0.3 && spot.x <= EAST && spot.z >= 0.3 && spot.z <= 23.7 && !blocked(spot.x, spot.z);
+    return good ? { x: spot.x, y: EYE, z: spot.z, yaw: spot.yaw, pitch: spot.pitch } : null;
+  }
+  document.addEventListener("click", (event) => {
+    if (above() || !event.target.closest || !event.target.closest(".lang__option")) { return; }
+    try { window.sessionStorage.setItem(PLACE_KEY, JSON.stringify({ x: visitor.x, z: visitor.z, yaw: visitor.yaw, pitch: visitor.pitch })); } catch (error) { /* then the page opens from above, as always */ }
+  });
   let firstSync = true;
   function settle() { figures.forEach((figure) => { if (figure.phase !== "still" || figure.leaving) { snap(figure); } }); invalidate(); }
   function buildPeople() {
@@ -2807,7 +2822,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       corners: [[0, 0], [3.2, 0], [0, 2], [3.2, 2], [6, 0], [6, 2]].map(([u, v]) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z)) } : null),
     texts: () => ({ scale: scale(), tags: [...figures.values()].filter((f) => f.tagShown).map((f) => ({ id: f.id, px: f.tag.sprite.scale.y / viewWidth * camera.aspect * (canvas.clientHeight || window.innerHeight), lines: f.tag.tall > 72 ? 2 : 1 })), font: TEXT_FONT(), colors: Object.fromEntries(Object.entries(colors).map(([name, tone]) => [name, tone.css])) }),
     viewMode: () => viewMode(),
-    stray: () => [...figures.values()].filter((f) => !f.rect && [f.bubble, f.tag, f.mark].some((one) => one && one.sprite.visible)).map((f) => f.id),       // names that are drawn and have no place
+    stray: () => [...figures.values()].filter((f) => !f.rect && [f.bubble, f.tag, f.mark].some((one) => one && one.sprite.visible)
+      || (f.tagShown && Math.hypot(f.tag.sprite.position.x - f.x, f.tag.sprite.position.z - f.z) > 12)).map((f) => f.id),       // names that are drawn and have no place, or stand far from their person
     // Everything the check of section 22.9 asks for: what the rule said, and what is on the screen where, in pixels.
     view: () => {
       if (!clearRule) { return null; }

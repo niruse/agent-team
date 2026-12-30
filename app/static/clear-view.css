@@ -34,7 +34,7 @@
 .clear-view .view[data-line] > * { grid-area: auto; }
 
 /* Under an open sheet they do nothing. Accessibility and the menu stay in sight. */
-.clear-view:has(dialog[open]:not([data-beside])) :is(.dock, #quick) { visibility: hidden; }
+.clear-view:has(dialog[open]:not([data-beside])) :is(.dock, #quick, .hint) { visibility: hidden; }
 
 /* ---- what the visitor set (section 22.3) ---- */
 .clear-view[data-hand="left"] .pads { flex-direction: row-reverse; }
