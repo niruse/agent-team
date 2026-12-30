@@ -20,15 +20,22 @@ The check file: one per release, docs/checks/<name>.md, added in the release its
     | qa-tester | 1a2b3c4 | pass | 2026-12-30 |
     | mobile-tester | - | not checked, accepted by the operator | 2026-12-30 |
 
+    - Tests: run 12345678901 on 1a2b3c4
+
+The line "Tests" names a run of .github/workflows/tests.yml (docs/parallel-tests.md). GitHub is asked about it, and it
+counts only when it ran this release's own code, all of it, and passed.
+
 Without "Kind: fix" and a reason a release is a version, and every checking role is required. A verdict counts
 when it is "pass", "pass with lows" or "pass with findings" and nothing that role answers for has changed since the commit it was given on.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
+import urllib.request
 from fnmatch import fnmatch
 from pathlib import Path
 
@@ -37,8 +44,8 @@ SCREENS = ("app/static/*", "app/templates/*", VIEW)
 TEXTS = ("app/strings.py", "app/team.py", "app/sources.py", "app/templates/*", VIEW)
 DATA = ("app/board.py", "app/store.py", "app/drive.py")
 DEPENDENCIES = ("requirements*", "app/static/vendor/*")
-INPUT = ("app/main.py", "app/security.py", "app/config.py", "app/language.py", "app/board.py", "app/drive.py", VIEW, "render.yaml", *DEPENDENCIES)
-CODE = ("app/*", "tests/*", "tools/*", "render.yaml", "requirements*")
+INPUT = ("app/main.py", "app/security.py", "app/config.py", "app/language.py", "app/board.py", "app/drive.py", VIEW, "render.yaml", ".github/*", *DEPENDENCIES)
+CODE = ("app/*", "tests/*", "tools/*", ".github/*", "render.yaml", "requirements*")
 DOCS = ("*.md", "docs/*")
 RECORDS = ("docs/checks/*", "docs/review*.md")       # what the checkers themselves write: it never calls for a check
 
@@ -58,6 +65,9 @@ VERSION = {
 }
 LEGAL = ("legal-advisor", (*TEXTS, *DATA, *DEPENDENCIES, "LICENSE*", "docs/packages.md"))
 ANSWERS_FOR = {**VERSION, LEGAL[0]: LEGAL[1]}
+TESTS = ".github/workflows/tests.yml"
+LAST_JOB = "every test ran once"          # the job of that workflow that proves nothing was left out
+RUN_NEEDED = False                        # True: a release without a "Tests" line is stopped. Only the operator changes this
 ACCEPTED = "accepted by the operator"
 GOOD = ("pass", "pass with lows", "pass with findings")       # word for word: "pass, no: failed" is not one of them
 
@@ -110,11 +120,11 @@ def required(files: list[str], kind: str) -> list[str]:
     return ["qa-tester", *(role for role, patterns in FIX.values() if strange or matching(files, patterns))]       # a file nobody placed: ask everybody
 
 
-def read_record(base: str, commit: str) -> tuple[str, dict[str, tuple[str, str]], list[str]]:
-    """(kind, {role: (commit, verdict)}, what is wrong with the file)."""
+def read_record(base: str, commit: str) -> tuple[str, dict[str, tuple[str, str]], list[str], str]:
+    """(kind, {role: (commit, verdict)}, what is wrong with the file, its "Tests" line)."""
     records = [name for name in names("--diff-filter=AM", base, commit, "--", "docs/checks") if name.endswith(".md") and not name.endswith("/README.md")]
     if len(records) != 1:
-        return "version", {}, [f"one check file is needed in docs/checks/, found {len(records)}"]
+        return "version", {}, [f"one check file is needed in docs/checks/, found {len(records)}"], ""
     text = git("show", f"{commit}:{records[0]}")
     field = lambda name: (re.search(rf"^- {name}:\s*(.*\S)", text, flags=re.MULTILINE) or [None, ""])[1]
     kind, wrong = field("Kind").lower() or "version", []
@@ -131,7 +141,51 @@ def read_record(base: str, commit: str) -> tuple[str, dict[str, tuple[str, str]]
             if cells[0] in rows:
                 wrong.append(f"{cells[0]}: two lines")
             rows[cells[0]] = (cells[1], cells[2].lower())
-    return kind, rows, wrong
+    return kind, rows, wrong, field("Tests")
+
+
+def ask(path: str) -> dict:
+    """GitHub's public answer about a public repository: no key is used, and none is needed."""
+    with urllib.request.urlopen(urllib.request.Request(f"https://api.github.com/repos/{path}", headers={"Accept": "application/vnd.github+json"}), timeout=30) as answer:
+        return json.load(answer)
+
+
+def tests_run(said: str, commit: str) -> tuple[list[str], list[str]]:
+    """(why the named run of the tests does not count, what else to say about it)."""
+    if not said:
+        return (["no run of the tests is named"] if RUN_NEEDED else []), ([] if RUN_NEEDED else ["note: no run of the tests on GitHub is named"])
+    named = re.fullmatch(r"run (\d{1,20}) on ([0-9a-f]{7,40})", said)
+    if not named:
+        return [f'the line is "run <number> on <commit>", not "{said}"'], []
+    number, given_on = named.groups()
+    if subprocess.run(["git", "merge-base", "--is-ancestor", given_on, commit], capture_output=True).returncode:
+        return [f"its commit ({given_on}) is not part of this release"], []
+    if later := changed(given_on, commit):
+        return [f"ran on {given_on[:7]}, and since then changed: {', '.join(later[:4])}{' ...' if len(later) > 4 else ''}"], []
+    full = git("rev-parse", "--verify", f"{given_on}^{{commit}}").strip()
+    place = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", git("remote", "get-url", "origin").strip())
+    if not place:
+        return ["origin is not a repository on GitHub"], []
+    try:
+        run = ask(f"{place[1]}/actions/runs/{number}")
+        jobs = ask(f"{place[1]}/actions/runs/{number}/jobs?per_page=100")["jobs"]
+        others = ask(f"{place[1]}/actions/runs?head_sha={full}&per_page=100")["workflow_runs"]
+        faults = [f"run {number}: {what} is {got}, not {wanted}" for what, got, wanted in (
+            ("its commit", run["head_sha"], full),
+            ("its workflow", run["path"].split("@")[0], TESTS),
+            ("its repository", run["head_repository"]["full_name"].lower(), place[1].lower()),
+            ("its state", run["status"], "completed"),
+            ("its result", run["conclusion"], "success"),
+            ("its attempt", run["run_attempt"], 1),          # a run repeated until it is green says nothing: start a new one
+            (f'the job "{LAST_JOB}"', [job["conclusion"] for job in jobs if job["name"] == LAST_JOB], ["success"]),
+        ) if got != wanted]
+        if run["event"] not in ("push", "workflow_dispatch"):
+            faults.append(f"run {number}: started by {run['event']}")
+        faults += [f"run {number}: the job {job['name']} ended with {job['conclusion']}" for job in jobs if job["conclusion"] != "success" and job["name"] != LAST_JOB]
+        failed = [str(one["id"]) for one in others if one["path"].split("@")[0] == TESTS and one["conclusion"] == "failure" and str(one["id"]) != number]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        return [f"GitHub could not be asked about run {number} ({type(error).__name__}: {error})"], []
+    return faults, [f"note: on the same commit these runs failed: {', '.join(failed)}. Say why in the check file"] if failed else []
 
 
 def missing(role: str, row: tuple[str, str] | None, commit: str) -> str:
@@ -158,18 +212,19 @@ def check(base: str, commit: str) -> tuple[bool, list[str]]:
         return True, ["nothing to check: only records changed"]
     if not required(files, "version"):
         return True, ["documentation only: no role is required; run tests/test_no_private_data.py"]
-    kind, rows, wrong = read_record(base, commit)
+    kind, rows, wrong, run = read_record(base, commit)
     lines = []
     grown = too_big_for_a_fix(base, commit) if kind == "fix" else []
     if grown:
         kind = "version"
         lines.append(f"declared a fix, treated as a version: it adds {', '.join(grown)}")
     roles = required(files, kind)
-    faults = wrong + [f"{role}: {why}" for role in roles if (why := missing(role, rows.get(role), commit))]
+    refused, notes = tests_run(run, commit)
+    faults = wrong + [f"tests: {why}" for why in refused] + [f"{role}: {why}" for role in roles if (why := missing(role, rows.get(role), commit))]
     lines.append(f"{kind}, {len(files)} files, {len(roles)} roles required: {', '.join(roles)}")
     lines += [f"MISSING  {fault}" for fault in faults]
     lines += [f"note: {role} was not checked, {ACCEPTED}" for role in roles if role in rows and rows[role][1].startswith("not checked") and ACCEPTED in rows[role][1]]
-    return not faults, lines
+    return not faults, lines + notes
 
 
 def install_hook() -> str:

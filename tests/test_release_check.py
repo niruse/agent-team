@@ -227,3 +227,103 @@ def test_the_table_is_the_one_in_the_runbook():
 
 def test_every_role_of_the_gate_exists():
     assert set(gate.ANSWERS_FOR) <= set(team.ROLES)
+
+
+# ---- the run of the tests on GitHub (docs/parallel-tests.md) ----
+
+@pytest.fixture
+def github(repo, monkeypatch):
+    """GitHub's answers about one run, which each test spoils in its own way. Nothing is asked over the network."""
+    monkeypatch.chdir(repo.path)
+    repo.git("remote", "add", "origin", "https://github.com/example/board.git")
+    commit = repo.change({"tests/test_x.py": "b"})
+    run = {"id": 77, "head_sha": commit, "path": gate.TESTS, "status": "completed", "conclusion": "success", "run_attempt": 1, "event": "push", "head_repository": {"full_name": "example/board"}}
+    jobs, others = [{"name": "light", "conclusion": "success"}, {"name": gate.LAST_JOB, "conclusion": "success"}], [run]
+
+    def ask(path):
+        assert path.startswith("example/board/actions/runs")
+        return {"jobs": jobs} if "/jobs" in path else {"workflow_runs": others} if "head_sha=" in path else run
+    monkeypatch.setattr(gate, "ask", ask)
+
+    def record(line):
+        return repo.record({"qa-tester": (commit, "pass")}, f"{FIX}\n- Tests: {line}")
+    return commit, run, jobs, others, record
+
+
+def verdict(repo) -> tuple[bool, str]:
+    good, lines = gate.check(repo.base, "HEAD")
+    return good, "\n".join(lines)
+
+
+def test_a_run_of_this_code_counts(repo, github):
+    commit, *_, record = github
+    record(f"run 77 on {commit[:7]}")
+    assert verdict(repo)[0] is True
+
+
+def test_a_run_of_another_commit_never_counts(repo, github):
+    commit, run, *_, record = github
+    record(f"run 77 on {commit}")
+    run["head_sha"] = repo.base                                         # the number of a run that tested something else
+    good, said = verdict(repo)
+    assert not good and "its commit is" in said
+    run["head_sha"] = commit
+    repo.change({"README.md": "changed after the run"})                 # documents are tested too
+    good, said = verdict(repo)
+    assert not good and "since then changed: README.md" in said
+    record("run 77 on " + "0" * 40)
+    good, said = verdict(repo)
+    assert not good and "not part of this release" in said
+
+
+@pytest.mark.parametrize("field, value", [("conclusion", "failure"), ("conclusion", None), ("status", "in_progress"), ("path", ".github/workflows/other.yml"), ("event", "pull_request"),
+                                          ("run_attempt", 2), ("head_repository", {"full_name": "stranger/board"}), ("head_repository", None)])
+def test_what_makes_a_run_not_count(repo, github, field, value):
+    commit, run, *_, record = github
+    record(f"run 77 on {commit}")
+    run[field] = value
+    good, said = verdict(repo)
+    assert not good and "MISSING  tests: " in said
+
+
+def test_a_run_without_its_last_job_or_with_a_skipped_one_does_not_count(repo, github):
+    commit, _, jobs, _, record = github
+    record(f"run 77 on {commit}")
+    jobs[0]["conclusion"] = "skipped"
+    assert "the job light ended with skipped" in verdict(repo)[1]
+    jobs[0]["conclusion"] = "success"
+    jobs.pop()
+    good, said = verdict(repo)
+    assert not good and gate.LAST_JOB in said
+
+
+def test_when_github_does_not_answer_the_release_stops(repo, github, monkeypatch):
+    commit, *_, record = github
+    record(f"run 77 on {commit}")
+
+    def down(path):
+        raise OSError("down")
+    monkeypatch.setattr(gate, "ask", down)
+    good, said = verdict(repo)
+    assert not good and "could not be asked" in said
+
+
+def test_a_failed_run_of_the_same_commit_is_said(repo, github):
+    commit, run, _, others, record = github
+    record(f"run 77 on {commit}")
+    others.append({**run, "id": 76, "conclusion": "failure"})
+    good, said = verdict(repo)
+    assert good and "these runs failed: 76" in said
+
+
+def test_without_a_run_the_gate_says_so_and_stops_only_when_told_to(repo, github, monkeypatch):
+    commit, *_ = github
+    repo.record({"qa-tester": (commit, "pass")}, FIX)
+    good, said = verdict(repo)
+    assert good and "no run of the tests on GitHub is named" in said
+    monkeypatch.setattr(gate, "RUN_NEEDED", True)
+    assert verdict(repo)[0] is False
+
+
+def test_a_change_of_the_workflow_calls_for_the_security_defender():
+    assert gate.required([gate.TESTS], "fix") == ["qa-tester", "security-defender"]

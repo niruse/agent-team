@@ -1,0 +1,126 @@
+# All the tests, split over several of GitHub's free machines (docs/parallel-tests.md).
+# This repository is public, and so is everything a run prints or uploads: no secret may ever be used here.
+name: Tests
+
+on:
+  push:
+    branches: ["test/**"]        # only somebody who may write to this repository can push one
+  workflow_dispatch:             # by hand; works once this file is on the default branch
+  # Never pull_request or pull_request_target: a stranger's code does not run here.
+
+permissions:
+  contents: read                 # everything that is not named is "none"
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true       # a newer push to the same branch takes the place of the older run
+
+defaults:
+  run:
+    shell: bash                  # stops at the first error, inside a pipe too
+
+jobs:
+  part:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-24.04        # a standard machine: free for a public repository. Never a larger one, those cost money
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false           # one failure does not hide the others
+      matrix:
+        part:
+          - light
+          - chromium-1-of-8
+          - chromium-2-of-8
+          - chromium-3-of-8
+          - chromium-4-of-8
+          - chromium-5-of-8
+          - chromium-6-of-8
+          - chromium-7-of-8
+          - chromium-8-of-8
+          - webkit-1-of-8
+          - webkit-2-of-8
+          - webkit-3-of-8
+          - webkit-4-of-8
+          - webkit-5-of-8
+          - webkit-6-of-8
+          - webkit-7-of-8
+          - webkit-8-of-8
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      # No "ref" here: what is tested is always the commit the run belongs to.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The private-data test reads the history: this number is git's word for all of it. Not 0, which brings every
+          # other branch too, and then what somebody else pushed decides whether this commit passes.
+          fetch-depth: ${{ matrix.part == 'light' && '2147483647' || '1' }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13.18"
+      # Everything is put outside the repository's folder: the private-data test reads every file in it.
+      - name: Python packages, by their hashes
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet --no-cache-dir --only-binary :all: --require-hashes -r requirements-dev.lock
+      - name: Playwright, by its hashes, and one browser
+        if: matrix.part != 'light'
+        run: |
+          list="$GITHUB_WORKSPACE/tests/browser/playwright.sha512"
+          cd "$RUNNER_TEMP"
+          while read -r _ file; do
+            name="${file%-[0-9]*.tgz}"
+            curl --fail --silent --show-error --location --retry 3 --output "$file" "https://registry.npmjs.org/$name/-/$file"
+          done < "$list"
+          sha512sum --check --strict "$list"
+          while read -r _ file; do
+            name="${file%-[0-9]*.tgz}"
+            mkdir -p "node_modules/$name"
+            tar -xzf "$file" --strip-components=1 -C "node_modules/$name"
+          done < "$list"
+          node --version
+          node node_modules/playwright/cli.js install --with-deps "${PART%%-*}"
+          fc-match system-ui; fc-match system-ui:lang=he; fc-match Arial        # the pages' letters: the first thing to compare when a layout test fails only here
+      - name: The tests of this part
+        env:
+          PLAYWRIGHT_PATH: ${{ runner.temp }}/node_modules/playwright
+        run: |
+          if [ "$PART" != light ]; then export REQUIRE_BROWSER_TESTS=1; fi
+          mkdir "$RUNNER_TEMP/results"
+          "$RUNNER_TEMP/venv/bin/python" -m pytest -q -p no:cacheprovider -p tools.parts --part "$PART" --part-results="$RUNNER_TEMP/results/$PART.json"
+      # Names of tests, how each ended and how long it took. Nothing else is uploaded, no picture of a page either.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: result-${{ matrix.part }}
+          path: ${{ runner.temp }}/results/${{ matrix.part }}.json
+          if-no-files-found: error
+          retention-days: 7
+
+  every-test-ran-once:
+    name: every test ran once      # tools/release_check.py looks for a job of this name
+    needs: part
+    if: ${{ always() }}            # also when a part failed or was skipped: then this job fails and says so
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13.18"
+      - name: The list of all tests, made here and not taken from the parts
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet --no-cache-dir --only-binary :all: --require-hashes -r requirements-dev.lock
+          "$RUNNER_TEMP/venv/bin/python" -m pytest -q -p no:cacheprovider -p tools.parts --collect-only --part-results="$RUNNER_TEMP/expected.json" | tail -n 1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: result-*
+          path: ${{ runner.temp }}/results
+          merge-multiple: true
+      - name: Every test ran exactly once in each engine, on this commit, and passed
+        env:
+          JOBS: ${{ needs.part.result }}
+        run: python tools/parts.py --expected "$RUNNER_TEMP/expected.json" --results "$RUNNER_TEMP/results" --commit "$GITHUB_SHA" --jobs "$JOBS"
