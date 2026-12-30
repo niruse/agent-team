@@ -51,7 +51,8 @@ PACKAGES = ("tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/
             "tests/android/machine.env", "tests/android/terms.py", "tests/android/emulator.sh", "tests/android/alone.py", "tests/android/adb.py",
             "tests/browser/playwright.sha512", "tests/browser/vendor/*")      # what decides which packages and outside tools are let in
 GATE = ("team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "tools/permissions.py", "tools/worklog.py", "tools/release_check.py", "tools/hooks/*",
-        "tools/parts.py", "tests/conftest.py", "pytest.ini")       # what the team may do alone, and what stops a release; the last three decide which tests there are: one left out there is missing from the full run, and it is green
+        "tools/parts.py", "tests/conftest.py", "pytest.ini",       # these three decide which tests there are: one left out there is missing from the full run, and it is green
+        "tests/android/alone.py", "tests/android/emulator.sh")       # what the team may do alone, and what stops a release; the last two cut the phone's network off and prove it
 BINDING = ("team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "team/toolbox.md", "docs/packages.md")       # documents that permit or forbid: a change in one is never "documentation only"
 RECORDS = ("docs/checks/*", "docs/review*.md")       # what the checkers themselves write: it never calls for a check
 

@@ -152,7 +152,8 @@ def test_what_lets_a_package_or_a_tool_in_is_the_vulnerability_researchers(repo,
     first = repo.change({name: "a"})
     repo.record({}, FIX)
     code, said = repo.gate()
-    assert code == 1 and set(re.findall(r"MISSING  ([a-z-]+):", said)) == {"qa-tester", "vulnerability-researcher"}
+    both = {"security-defender"} if name in gate.GATE else set()         # the two that cut the phone's network off are the defender's too
+    assert code == 1 and set(re.findall(r"MISSING  ([a-z-]+):", said)) == {"qa-tester", "vulnerability-researcher"} | both
     second = repo.change({name: "b"})
     repo.record({**{role: (second, "pass") for role in (*gate.VERSION, "legal-advisor")}, "vulnerability-researcher": (first, "pass")})
     code, said = repo.gate()
@@ -297,12 +298,19 @@ def test_the_table_is_the_one_in_the_runbook():
 def test_no_entry_of_the_lists_gets_lost():
     """Several branches add to these lists, and a merge that takes one side drops the other's. Whoever adds or removes one does it here too."""
     assert set(gate.GATE) == {"team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "tools/permissions.py",
-                              "tools/worklog.py", "tools/release_check.py", "tools/hooks/*", "tools/parts.py", "tests/conftest.py", "pytest.ini"}
+                              "tools/worklog.py", "tools/release_check.py", "tools/hooks/*", "tools/parts.py", "tests/conftest.py", "pytest.ini",
+                              "tests/android/alone.py", "tests/android/emulator.sh"}
     assert set(gate.BINDING) == {"team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "team/toolbox.md", "docs/packages.md"}
     assert set(gate.PACKAGES) == {"tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md",
                                   "tests/android/machine.env", "tests/android/terms.py", "tests/android/emulator.sh", "tests/android/alone.py", "tests/android/adb.py",
                                   "tests/browser/playwright.sha512", "tests/browser/vendor/*"}
-    assert set(gate.DATA) == {"app/board.py", "app/store.py", "app/drive.py", "app/folder.py"} and {"app/folder.py", ".github/*", "render.yaml"} < set(gate.INPUT)
+    data, view = {"app/board.py", "app/store.py", "app/drive.py", "app/folder.py"}, "app/view.py"
+    packages = {"requirements*", "app/static/vendor/*"}
+    texts = {"app/strings.py", "app/team.py", "app/sources.py", "app/templates/*", view}
+    assert set(gate.LEGAL[1]) == {*texts, *data, *packages, "LICENSE*", "docs/packages.md", "tests/android/machine.env", "tests/android/terms.py"}
+    assert set(gate.INPUT) == {"app/main.py", "app/security.py", "app/config.py", "app/language.py", "app/board.py", "app/drive.py", "app/folder.py", view, "render.yaml", ".github/*", *packages}
+    assert set(gate.TEXTS) == texts and set(gate.SCREENS) == {"app/static/*", "app/templates/*", view} and set(gate.DATA) == data and set(gate.DEPENDENCIES) == packages
+    assert set(gate.CODE) == {"app/*", "tests/*", "tools/*", ".github/*", "render.yaml", "requirements*", "pytest.ini"}
 
 
 @pytest.mark.parametrize("name", ["tools/parts.py", "tests/conftest.py", "pytest.ini"])

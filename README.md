@@ -261,7 +261,7 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `FEATURE_TASKS` | `on` | Feature flag. `off`: the tasks section is not rendered and that part of the source is not read. |
 | `FEATURE_AUTO_REFRESH` | `on` | Feature flag. `off`: the page does not poll; it shows a "refresh now" button. |
 | `FEATURE_OFFICE` | `on` | Feature flag. `off`: `/office` answers 404 and the list page has no link to it. The office also needs `FEATURE_AGENTS`. |
-| `FEATURE_NEW_LOOK` | `off` | Feature flag. `on`: the 3D office in its new look (wood floor, warm light, an evening scheme, a room for the VP, a break corner for 72, and a screen in the CEO room that says what needs attention, who is working on what and who is free, with four filters; `docs/office-spec.md` section 16). `off`: today's look, and nothing of the new one is loaded. A page that is open reloads by itself when the flag changes. |
+| `FEATURE_NEW_LOOK` | `off` | Feature flag. `on`: the 3D office in its new look (wood floor, warm light, an evening scheme, a room for the VP, a break corner for 72, and a screen in the CEO room that says what needs attention, who is working on what and who is free, with four filters; `docs/office-spec.md` section 16), and the expected finish of a task on its card, in the office and on the list page. `off`: today's look, and nothing of the new one is loaded. A page that is open reloads by itself when the flag changes. |
 | `FEATURE_LANG_SWITCH` | `on` | Feature flag. `off`: every page is in `DEFAULT_LANG`, there is no switch, `/lang` answers 404, and the cookie and `?lang=` are ignored. |
 | `FEATURE_A11Y_MENU` | `on` | Feature flag. `off`: no accessibility menu on any page, and no choice made in it is applied. What the device itself asks for (less motion, more contrast, its own colours) always is. |
 | `FEATURE_VIEW_BUTTONS` | `on` | Feature flag. `off`: the office has no buttons for zooming, moving the plan and turning; keys, fingers and the mouse still do. |
@@ -277,7 +277,7 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `WORK_LOG_DIR` | `.agent-team-work-log` in the home folder | Where the work log keeps its own copy. Never inside a repository: then the tool stops. |
 | `WORK_LOG_FROM` | empty | A day such as `2030-03-04`: runs that started before it are left out. Empty: every run of the session. |
 | `WORK_LOG_AGENTS` | empty | Ids of your board's own agents, with commas between them, that have no file in `team/roles/`. A brief to any other name is refused. |
-| `AGENT_TEAM_DIR` | empty | Where this repository stands, for the two hooks. Empty: they do nothing. |
+| `AGENT_TEAM_DIR` | empty | A clone of its own for the hooks, at the commit of a release, in which no agent works (`docs/work-log.md`). Empty: they do nothing. |
 | `PYTHON_VERSION` | set in `render.yaml` | Read by Render only, to pick the Python version. The app does not read it. |
 
 Flags accept `on/off`, `true/false`, `yes/no`, `1/0`. A bad value in any variable never stops the

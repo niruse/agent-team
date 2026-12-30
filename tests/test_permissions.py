@@ -180,7 +180,7 @@ def test_the_planning_settings_count_in_both_ways_and_both_say_so():
 def test_the_standing_decision_keeps_counting():
     text = (ROOT / "team" / "decisions.md").read_text(encoding="utf-8")
     assert "It keeps counting beside `ASK_NOT_CHECKED` until the operator ends it; \"stop\" without a number ends it too. Anything else that was not checked still waits." in text
-    assert "**For this project only, the board in this repository; another project starts without it.**" in text and "ends with the first accepted run of the emulator check" in text
+    assert "**For this project only, the board in this repository; another project starts without it.**" in text and "**that ended with run 52813415834 on 47c862b, accepted by the manager on 2026-12-30 at 21:08.**" in text
 
 
 def written_forms() -> list[tuple[str, str, str]]:

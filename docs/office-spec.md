@@ -876,7 +876,7 @@ A new optional task field, `expected`: date and time with its offset, like `dead
   2. `expected` present but already past: "Finish time not known", because the estimate has run out and nobody has renewed it;
   3. `expected` missing: `started` plus `estimate_min`, when that is still ahead;
   4. otherwise "Finish time not known".
-- **Where:** the finish line on the wall (the large card and the "Needs me" cards), and the employee's card, in the task's line after the deadline. In the employee's card only cases 1 and 3 are shown; an unknown finish is said there only for a late task. A finish that is not today has its date first, as deadlines have.
+- **Where:** the finish line on the wall (the large card and the "Needs me" cards); the employee's card, in the task's line after the deadline, also where there is no 3D; and the task's card on the list page, as its last line. On both cards only cases 1 and 3 are shown; an unknown finish is said there only for a late task. A finish that is not today has its date first, as deadlines have.
 - "Still ahead" is measured on the page's clock (the server's time plus the time passed since), so the line changes on time between refreshes.
 - **In `team/board-format.md`**, one line in the table of task fields: | `expected` | Optional. Date and time of the finish as the owner honestly expects it now. The owner sets it as soon as the task will not finish by its deadline, and renews it when it changes; the deadline stays as it is. |
 
