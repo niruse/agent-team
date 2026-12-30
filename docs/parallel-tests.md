@@ -73,14 +73,20 @@ something private does get out: delete the run and the branch, and treat it as p
 
 ## How long it takes
 
-| | On the shared machine, one after another | 17 jobs side by side (estimate) |
-|---|---|---|
-| Chromium, 562 tests | 72 minutes (measured, in two runs) | about 9 minutes in each part |
-| WebKit, 562 tests | 79 minutes (measured) | about 10 minutes in each part |
-| The light tests | a few minutes | a few minutes |
-| Set-up and the last job | - | 3 to 5 minutes |
-| **Together** | **about 2 hours 35 minutes** | **15 to 25 minutes** |
+The first run, on commit `5f3e756` (2026-12-30, 1,860 tests), took **13 minutes** from the push to the last job:
 
-The measured numbers are of a commit a little before this one, with other work on the machine. The estimate takes the
-same speed for each test, 25% for uneven parts, and at its upper end machines that are half as slow again. No run has
-been made yet: replace it with the numbers that the last job prints.
+| | All its tests, one after another | Side by side |
+|---|---|---|
+| Chromium, 601 tests | 75 minutes | 8 to 11 minutes in each of 8 parts |
+| WebKit, 601 tests | 81 minutes | 9 to 11 minutes in each of 8 parts |
+| The light tests, 658 | half a minute | the same |
+| Setting up a machine | - | about 1 minute |
+| The last job | - | under 1 minute |
+| **Together** | **about 2 hours 40 minutes** | **13 minutes** |
+
+The middle column is the sum of what the parts measured. On the shared machine the same tests take about as long, and
+everybody else waits meanwhile. Nine parts for each engine is the most that fits in 20
+jobs, so there is little more to gain.
+
+All the tests ran, and none of those in the table of time above failed. Four tests failed, each in both engines and with the same numbers. The
+most likely cause is the letters: DejaVu Sans there, which is wider, and Inter on the shared machine.
