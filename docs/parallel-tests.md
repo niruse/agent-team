@@ -73,14 +73,11 @@ something private does get out: delete the run and the branch, and treat it as p
 
 ## How long it takes
 
-| | On the shared machine, one after another | 17 jobs side by side (estimate) |
-|---|---|---|
-| Chromium, 562 tests | 72 minutes (measured, in two runs) | about 9 minutes in each part |
-| WebKit, 562 tests | 79 minutes (measured) | about 10 minutes in each part |
-| The light tests | a few minutes | a few minutes |
-| Set-up and the last job | - | 3 to 5 minutes |
-| **Together** | **about 2 hours 35 minutes** | **15 to 25 minutes** |
+About a quarter of an hour, with the jobs side by side. One after another on a shared machine the browser tests alone took
+about two and a half hours, when there were fewer of them.
 
-The measured numbers are of a commit a little before this one, with other work on the machine. The estimate takes the
-same speed for each test, 25% for uneven parts, and at its upper end machines that are half as slow again. No run has
-been made yet: replace it with the numbers that the last job prints.
+The slowest part decides. Each browser part takes about 9 to 13 minutes, set-up not counted, the light tests less than a
+minute, and the last job less than half a minute. An example: run 52718351798 (2026-12-30), 1906 tests, 14 minutes from start to end.
+
+The last job prints the numbers of its own run: how many tests, how long each part took, and the slowest tests. Look there
+for today's numbers, not here.

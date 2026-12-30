@@ -61,6 +61,11 @@ the released code: 31 passed. Every file named `test_*browser.py` now runs in bo
 - a real phone
 - high contrast on a real Windows computer
 
+**Blocked and corrected.** The accessibility reviewer blocked 0ec25dd (M9): choosing "Large cursor" made the browser fetch
+its picture, which no other browser did, so the choice could be seen from outside. Every page with the menu now fetches it
+for everybody. The older test counted no request for a static file and never chose that option; now the requests are
+counted at the server, for every option and on every kind of page.
+
 **For the next version**
 
 - The gate prints `FEATURE_A` for `FEATURE_A11Y_MENU`: the name of a flag stops at a digit. Only the message is wrong.

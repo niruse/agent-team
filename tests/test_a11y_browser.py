@@ -47,6 +47,38 @@ def pick(option: str, value: str | None = None) -> dict:
     return {"click": f'#a11y [data-option="{option}"]' + ("" if value is None else f'[data-value="{value}"]')}
 
 
+class Counted(Office):
+    """The app, and every request that reached it, in order. The step {"control": "mark"} starts a new part of the list.
+    The regular question for the board (every few seconds, whatever is chosen) is kept apart: how many fall in a part is chance."""
+
+    def __init__(self, *args, **settings) -> None:
+        super().__init__(*args, **settings)
+        self.parts, self.polls = [[]], set()
+
+    def control(self, what: str) -> None:
+        if what == "mark":
+            self.parts.append([])
+        else:
+            super().control(what)
+
+    async def asgi(self, scope, receive, send):
+        if scope["type"] == "http" and scope["path"] != "/__control":
+            address = scope["path"] + "?" + scope["query_string"].decode() + "".join(f" {k.decode()}: {v.decode()}" for k, v in scope["headers"] if k == b"cookie")
+            if scope["path"] == "/api/board":
+                self.polls.add(address)
+            else:
+                self.parts[-1].append(address)
+        await super().asgi(scope, receive, send)
+
+
+MARK = {"control": "mark"}
+PAGES = pytest.mark.parametrize("page", ["/", "/office", "/nothing"], ids=["list", "office", "message"])
+
+
+def cursors(asked: list) -> int:
+    return sum("/cursor.png?" in address for address in asked)
+
+
 # ---- the menu itself ----
 
 @pytest.mark.parametrize("page", ["/office", "/", "/nothing"])
@@ -70,19 +102,52 @@ def test_the_menu_takes_the_place_of_another_sheet_and_never_opens_from_a_text_f
 
 def test_every_change_is_said_once_kept_in_this_browser_only_and_undone_by_reset(lang):
     s = lambda key: say(key)
-    steps = [{"goto": "/office"}, {"click": "#a11y-open"}, {"click": '[data-step="1"]'}, {"probe": SAID}, pick("contrast", "dark"), {"probe": SAID}, pick("links"), {"probe": SAID}, pick("links"), {"probe": SAID}, pick("font"), {"probe": MENU},
-             {"probe": "[JSON.parse(localStorage.getItem('office-a11y')), document.cookie, location.href.replace(location.origin, ''), performance.getEntriesByType('resource').filter((r) => !/api.board|static/.test(r.name)).length]"},
+    steps = [{"goto": "/office"}, MARK, {"click": "#a11y-open"}, {"click": '[data-step="1"]'}, {"probe": SAID}, pick("contrast", "dark"), {"probe": SAID}, pick("links"), {"probe": SAID}, pick("links"), {"probe": SAID}, pick("font"), pick("cursor"), {"probe": MENU},
+             {"probe": "[JSON.parse(localStorage.getItem('office-a11y')), document.cookie, location.href.replace(location.origin, '')]"}, MARK,
              {"press": "Escape"}, LIST, {"probe": "['data-text', 'data-contrast', 'data-font', 'data-links'].map((n) => document.documentElement.getAttribute(n))"},
              {"click": "#a11y-open"}, {"probe": MENU}, {"click": "#a11y [data-reset]"}, {"probe": SAID}, {"probe": MENU}, {"probe": "[localStorage.getItem('office-a11y'), document.documentElement.getAttributeNames().sort()]"}]
-    with Office(**board()) as office:
+    with Counted(**board()) as office:
         result = office.run(steps, viewport="1280x800")
     larger, dark, on, off, now, stored, _, attributes, there, said, after, cleared = result["probes"]
     assert larger == s("a11y_size_now").replace("{n}", "115") and dark == f"{s('a11y_contrast')}: {s('a11y_contrast_dark')}"
     assert on == s("a11y_on").replace("{name}", s("a11y_links")) and off == s("a11y_off").replace("{name}", s("a11y_links")) and said == s("a11y_was_reset")
-    assert stored == [{"text": 115, "contrast": "dark", "font": True}, "", "/office", 0] and attributes == ["115", "dark", "", None]
+    assert stored == [{"text": 115, "contrast": "dark", "font": True, "cursor": True}, "", "/office"] and attributes == ["115", "dark", "", None]
     chosen = {name for name, pressed in now.items() if pressed}
-    assert chosen == {name for name, pressed in there.items() if pressed} == {"contrast:dark", "font"}
+    assert chosen == {name for name, pressed in there.items() if pressed} == {"contrast:dark", "font", "cursor"} and office.parts[1] == []       # no request while choosing
     assert {name for name, pressed in after.items() if pressed} == {"contrast:"} and cleared == [None, ["data-a11y", "dir", "lang"]] and clean(result) == []
+
+
+@PAGES
+def test_choosing_an_option_causes_no_request(page):
+    """Accessibility review, M9: the large cursor's picture was fetched when it was chosen, so the server could tell who chose it."""
+    every = [pick("spacing"), pick("font"), pick("still"), pick("links"), pick("cursor"), {"click": '[data-step="1"]'}, {"click": '[data-step="-1"]'}, pick("contrast", "light"), pick("contrast", "dark"), pick("contrast", "")]
+    with Counted(**board()) as office:
+        result = office.run([{"goto": page, "wait": 500}, MARK, {"click": "#a11y-open"}, *[{**step, "wait": 300} for step in every], {"probe": "getComputedStyle(document.body).cursor.includes('cursor.png')"},
+                             {"click": "#a11y [data-reset]", "wait": 300}, {**pick("cursor"), "wait": 300}, {"press": "Escape", "wait": 300}], viewport="1280x800")
+    opened, choosing = office.parts
+    assert cursors(opened) == 1, opened                                        # asked for with nothing chosen
+    assert result["probes"] == [True] and choosing == [] and len(office.polls) <= 1, (choosing, office.polls)
+
+
+@PAGES
+def test_a_page_asks_for_the_same_whatever_was_chosen_before(page):
+    """With an empty cache: every run is a new browser. The way of moving, the drag and the paused refresh are kept in the browser too."""
+    kept = {"nothing": {}, "cursor": {"office-a11y": '{"cursor": true}'}, "light": {"office-a11y": STRONGEST % "light"}, "dark": {"office-a11y": STRONGEST % "dark"},
+            "joysticks": {"office-move": "stick", "office-drag": "invert"}, "tap": {"office-move": "tap"}, "paused": {"board-refresh-paused": "1"}}
+    asked, polls = {}, {}
+    for name, entries in kept.items():
+        with Counted(**board()) as office:
+            result = office.run([{"goto": "/healthz"}, {"probe": f"Object.entries({json.dumps(entries)}).forEach(([key, value]) => localStorage.setItem(key, value))"}, MARK, {"goto": page, "wait": 700}, {"probe": "Object.keys(localStorage).sort()"}], viewport="1280x800")
+        assert result["probes"][-1] == sorted(entries), name
+        asked[name], polls[name] = sorted(office.parts[1]), office.polls
+    assert cursors(asked["nothing"]) == 1 and [name for name in kept if asked[name] != asked["nothing"]] == [], asked
+    assert len(set().union(*polls.values())) <= 1, polls                       # the question for the board carries no choice either
+
+
+def test_with_the_menu_switched_off_the_cursors_picture_is_never_fetched():
+    with Counted(feature_a11y_menu=False) as office:
+        office.run([{"goto": "/healthz"}, keep('{"cursor": true}'), *[{"goto": page, "wait": 500} for page in ("/", "/office", "/nothing")]], viewport="1280x800")
+    assert len(office.parts[0]) > 5 and cursors(office.parts[0]) == 0
 
 
 def test_another_tab_follows_and_bad_or_blocked_storage_harms_nothing():

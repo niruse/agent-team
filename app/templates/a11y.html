@@ -13,4 +13,6 @@
 {% include "sheet_rest.html" %}
 <p class="sr-only" id="a11y-said" role="status" aria-live="polite" aria-atomic="true"></p>
 <p class="sr-only sheet__live" role="status" aria-live="polite" aria-atomic="true"></p>
+{# The large cursor's picture, asked for by every page whatever is chosen: choosing it must cause no request that shows it. #}
+<img src="{{ static('cursor.png') }}" alt="" hidden>
 </dialog>{% endif %}
