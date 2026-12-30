@@ -342,9 +342,9 @@ def test_a_sheet_is_dragged_and_a_touch_outside_closes_it_and_nothing_else(phone
         assert page.js(f"[{OPEN}, scrollY]") == ["panel", 0]              # the page behind it does not move
         assert box["top"] > 40, "no room beside the sheet to touch"
         phone.tap(box["x"], box["top"] / 2)
-        page.wait(f"!{OPEN} && {STILL}")
-        after = page.js(VISITOR)
-        assert abs(after["x"] - before["x"]) < 0.01 and abs(after["z"] - before["z"]) < 0.01 and after["inCeoRoom"]
+        # In the new look closing the list lets the visitor glide back, and that begins a moment later: so it is waited for.
+        page.wait(f"!{OPEN} && {STILL} && {VISITOR}.inCeoRoom && Math.hypot({VISITOR}.x - {before['x']}, {VISITOR}.z - {before['z']}) < 0.01", 10)
+        assert page.js(f"new Promise((done) => setTimeout(() => done({STILL} && Math.hypot({VISITOR}.x - {before['x']}, {VISITOR}.z - {before['z']}) < 0.01), 700))"), "it walks away after the touch"
 
 
 def test_the_back_button_closes_the_sheet_and_then_leaves_the_office(phone, look):
