@@ -2449,7 +2449,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       } else if (everyoneButton && built) { show(viewButton, !inCeoRoom()); show(everyoneButton, inCeoRoom()); }
       if (clearRule) {
         const walking = !above() && (Boolean(walkTo) || (stick.on && Boolean(stick.x || stick.y)));
-        walks(walking, dt); walkHint(!above()); if (walking) { hintDone(); }
+        walks(walking, dt); walkHint(!above() && !(built && inCeoRoom()));       // (it would lie on the CEO's screen; it is said on the first way out)
+        if (walking) { hintDone(); }
       }
       askHowToMove(!above() && !(built && inCeoRoom()));       // (in front of the new screen there is something to read first)
       drawView();

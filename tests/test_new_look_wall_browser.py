@@ -188,11 +188,12 @@ def _one_menu(monkeypatch):
     monkeypatch.setitem(CLEAR, "on", True)
 
 
-@pytest.mark.parametrize("move", ["tap", "stick"])
+@pytest.mark.parametrize("move", ["never asked", "tap", "stick"])
 @both_languages
 def test_with_one_menu_the_screen_is_whole_and_clear_on_arrival_at_every_size(_spoken, _one_menu, move):
-    """The table of 16.14 once more, from the menu's button and with the controls of section 22, and a phone that is turned."""
-    steps = [{"goto": "/office"}, {"probe": f"localStorage.setItem('office-move', '{move}')"}, {"goto": "/office", "wait": 300}, {"click": "#ceo-go", "wait": 1500}]
+    """The table of 16.14 once more, from the menu's button and with the controls of section 22, and a phone that is turned.
+    Whoever comes for the first time is told how to walk only outside this room: the line would lie on the screen."""
+    steps = [{"goto": "/office"}, {"probe": f"localStorage.setItem('office-move', '{move}')" if move != "never asked" else "1"}, {"goto": "/office", "wait": 300}, {"click": "#ceo-go", "wait": 1500}]
     for size in SIZES:
         steps += [{"size": size, "wait": 1500}, SCREEN, {"probe": ON_PICTURE}, {"snap": "x".join(map(str, size))}]
     with Office(**team()) as office:
