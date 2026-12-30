@@ -11,29 +11,33 @@
 {%- macro fault(f) -%}
 <p class="card__fault"{% if not f.show %} hidden{% endif %}><span class="pre">{{ f.pre }}</span><bdi>{{ f.fields }}</bdi><span class="post">{{ f.post }}</span></p>
 {%- endmacro -%}
-<html lang="{{ lang }}" dir="{{ direction }}">
+<html lang="{{ lang }}" dir="{{ direction }}"{% if a11y_menu %} data-a11y="on"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="light dark">
 <title>{{ view.title }}</title>
+<script src="{{ static('a11y-first.js') }}"></script>
 <link rel="stylesheet" href="{{ static('board.css') }}">
+<link rel="stylesheet" href="{{ static('a11y.css') }}">
 <script src="{{ static('board.js') }}" defer></script>
-</head>
+{% if a11y_menu %}<script src="{{ static('a11y.js') }}" defer></script>
+{% endif %}</head>
 <body data-sections="{{ view.sections }}" data-strings="{{ strings_json }}" data-board="{{ board_json }}">
 <a class="skip" href="#main">{{ s.skip_to_content }}</a>
 <header class="top">
 <h1>{{ s.app_title }}</h1>
 <p class="top__meta"><span id="updated"><span class="pre">{{ view.updated.pre }}</span><time datetime="{{ view.updated.iso }}" title="{{ view.updated.abs }}"{% if view.updated.ltr %} dir="ltr"{% endif %}>{{ view.updated.text }}</time><span class="post">{{ view.updated.post }}</span></span><span id="refresh-state"{% if not view.refresh_text %} hidden{% endif %}>{{ view.refresh_text }}</span></p>
 <div class="top__actions">
+{% set a11y_word = true %}{% include "a11y_button.html" %}
 {% if features.office %}<a class="btn btn--link" id="nav-office" href="/office{{ carried }}">{{ s.nav_office }}</a>{% endif %}
 {% if features.auto_refresh %}<button class="btn" id="refresh-toggle" type="button" aria-pressed="false" hidden>{{ s.refresh_pause }}</button>{% endif %}
 <button class="btn" id="refresh-now" type="button" hidden>{{ s.refresh_now }}</button>
 {% include "lang.html" %}
 </div>
 </header>
-<div id="banners">
+<div id="banners" role="region" aria-label="{{ s.notices_label }}">
 {{ banner("script", view.banners.script, false) }}
 {{ banner("offline", view.banners.offline, false) }}
 {{ banner("auth", view.banners.auth, false) }}
@@ -98,5 +102,6 @@
 {% endif %}
 </main>
 <p id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+{% include "a11y.html" %}
 </body>
 </html>

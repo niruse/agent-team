@@ -234,12 +234,14 @@ Not checked and so not allowed: `--muted` on any `-bg` other than `--late-bg`; `
 ## 11. Accessibility
 
 - One `h1`; each section an `h2` tied to its `<section>` with `aria-labelledby`; each card title an `h3`. Lists are real `<ul>`/`<li>`; task facts are a `<dl>`.
+- **The accessibility menu** is on every page (`docs/office-spec.md`, section 20). It is an addition: this section holds with the menu untouched.
 - Skip link `skip_to_content` as the first focusable element, visible on focus.
 - **Live region:** the lists are not live regions. `#live` (`role="status"`, polite, atomic, visually hidden) exists in the HTML from the first render. After each refresh the JS compares the new snapshot with the previous one and writes one short sentence only if something changed: a task changed status (`live_task_status`), a task became late (`live_task_late`), data became stale or recovered (`live_stale`, `live_fresh`). Several changes in one refresh: the first two joined by a period, then `live_more`. No change: leave the region untouched. Nothing is announced on the first load.
 - Focus: `:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }` on every interactive element; never `outline: none`. Sticky column must not cover focused items (`scroll-margin-block-start: var(--s6)` on cards and headings).
 - Target size: buttons and the summary link at least 44x44px (`--target`), which exceeds the 24px AA minimum. Cards are not clickable.
 - Motion: none by default except a 150ms background fade when a card's status changes; inside `@media (prefers-reduced-motion: reduce)` set `transition: none; animation: none; scroll-behavior: auto`.
 - Text resizes to 200% and reflows at 320px with no horizontal scroll: no fixed heights on cards, `overflow-wrap: anywhere` on free text, sizes in `rem`.
+- An automatic check (axe-core) runs on every page and state in both engines (`tests/test_axe_browser.py`).
 - `.sr-only`: `position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path: inset(50%); white-space:nowrap;`.
 - `<title>` = `app_title`; when any task is late, prefix `title_late_prefix` so the browser tab shows it too.
 

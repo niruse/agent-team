@@ -42,6 +42,8 @@ FAKE_ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345"   # the made-up id this file's own
 VENDORED = {
     "app/static/vendor/three.module.min.js": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7",
     "app/static/vendor/LICENSE.three.txt": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454",
+    "tests/browser/vendor/axe.min.js": "29348999450cdf2849a8e70b7912fc2da85a849da39c0d0d5394f51d4a9ed95c",
+    "tests/browser/vendor/LICENSE.axe.txt": "af175b9d96ee93c21a036152e1b905b0b95304d4ae8c2c921c7609100ba8df7e",
 }
 HOME_PATH = re.compile(r"(?:/home/|/Users/|/root/|[A-Za-z]:\\+Users\\+)[A-Za-z0-9._-]+")     # names a user and a machine
 LOCK_FILES = ("requirements.lock", "requirements-dev.lock")      # the only files skipped for being lock files, by exact path
@@ -216,7 +218,7 @@ def test_vendored_files_are_exactly_the_checked_ones():
     """Review O6: a file that is not scanned must not be able to change. One added byte fails this."""
     for name, digest in VENDORED.items():
         assert hashlib.sha256((ROOT / name).read_bytes()).hexdigest() == digest, name
-    vendor = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "app" / "static" / "vendor").iterdir())
+    vendor = sorted(str(p.relative_to(ROOT)) for p in [*(ROOT / "app" / "static" / "vendor").iterdir(), *(ROOT / "tests" / "browser" / "vendor").iterdir()])
     assert vendor == sorted(VENDORED)
 
 

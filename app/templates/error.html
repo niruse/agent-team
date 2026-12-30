@@ -1,20 +1,24 @@
 <!doctype html>
 {# What a visitor sees instead of a page: no access, too many requests, not found, a server error.
    It says what happened and nothing else, in the visitor's language. #}
-<html lang="{{ lang }}" dir="{{ direction }}">
+<html lang="{{ lang }}" dir="{{ direction }}"{% if a11y_menu %} data-a11y="on"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="light dark">
 <title>{{ s.app_title }}</title>
+<script src="{{ static('a11y-first.js') }}"></script>
 <link rel="stylesheet" href="{{ static('board.css') }}">
-</head>
+<link rel="stylesheet" href="{{ static('a11y.css') }}">
+{% if a11y_menu %}<script src="{{ static('a11y.js') }}" defer></script>
+{% endif %}</head>
 <body class="error">
 <header class="top">
 <h1>{{ s.error_title }}</h1>
-<div class="top__actions">{% include "lang.html" %}</div>
+<div class="top__actions">{% set a11y_word = true %}{% include "a11y_button.html" %}{% include "lang.html" %}</div>
 </header>
 <main id="main"><p class="error__text">{{ message }}</p></main>
+{% include "a11y.html" %}
 </body>
 </html>

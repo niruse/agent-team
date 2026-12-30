@@ -84,14 +84,14 @@ def test_structure_matches_the_spec():
     assert live_region["attrs"]["role"] == "status" and live_region["attrs"]["aria-live"] == "polite"
     assert live_region["text"] == ""                       # nothing is announced on the first load
     assert len(p.find("li", cls="agent")) == DEMO_AGENTS and len(p.find("li", cls="task")) == DEMO_TASKS
-    assert len(p.find("h3")) == DEMO_AGENTS + DEMO_TASKS and len(p.find("dl", cls="facts")) == DEMO_TASKS
+    assert len(p.find("h3")) == DEMO_AGENTS + DEMO_TASKS + 5 and len(p.find("dl", cls="facts")) == DEMO_TASKS
 
 
 def test_no_inline_script_or_style_anywhere():
     for settings in (he_settings(), he_settings(feature_auto_refresh=False), he_settings(feature_agents=False)):
         p = page(settings)
         scripts = p.find("script")
-        assert len(scripts) == 1 and re.fullmatch("/static/r-[0-9a-f]{12}/board.js", scripts[0]["attrs"]["src"]) and scripts[0]["text"] == ""
+        assert [re.sub("^/static/r-[0-9a-f]{12}/", "", one["attrs"]["src"]) for one in scripts] == ["a11y-first.js", "board.js", "a11y.js"] and {one["text"] for one in scripts} == {""}
         assert p.find("style") == []
         for element in p.elements:
             assert "style" not in element["attrs"], element["tag"]

@@ -525,7 +525,7 @@
   // ---- refresh ---------------------------------------------------------------------------
   function sameFeatures(a, b) {
     return a && b && a.agents === b.agents && a.tasks === b.tasks && a.auto_refresh === b.auto_refresh &&
-      Boolean(a.office) === Boolean(b.office);
+      ["office", "a11y_menu", "view_buttons"].every(function (name) { return Boolean(a[name]) === Boolean(b[name]); });
   }
   // Three different things can go wrong and they are told apart: the server cannot be reached or
   // answers with an error (offline banner, keep trying); the answer is not a board (a fault,

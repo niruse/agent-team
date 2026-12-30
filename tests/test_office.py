@@ -62,7 +62,7 @@ def test_office_page_is_served_with_its_frame():
 def test_office_page_has_nothing_inline_and_loads_only_from_this_server():
     p = Page(make_client().get("/office").text)
     scripts = p.find("script")
-    assert [(re.sub("r-[0-9a-f]{12}/", "", s["attrs"].get("src")), s["attrs"].get("type"), s["text"]) for s in scripts] == [("/static/office.js", "module", "")]
+    assert [(re.sub("r-[0-9a-f]{12}/", "", s["attrs"].get("src")), s["attrs"].get("type"), s["text"]) for s in scripts] == [("/static/a11y-first.js", None, ""), ("/static/office.js", "module", ""), ("/static/a11y.js", None, "")]
     assert p.find("style") == []
     for element in p.elements:
         assert "style" not in element["attrs"] and not any(name.startswith("on") for name in element["attrs"]), element["tag"]

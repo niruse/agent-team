@@ -52,6 +52,16 @@ Checks done by the developer (2026-12-29), to be repeated by the reviewer:
   any load from another host.
 - Not done: reading the library's source.
 
+## Vendored for the tests (`tests/browser/vendor/`)
+
+| | |
+|---|---|
+| Package | `axe-core`, version **4.14.1**, licence MPL-2.0 (`tests/browser/vendor/LICENSE.axe.txt`) |
+| Why | Finds accessibility faults a machine can find, on every page and state, in every test run (`tests/test_axe_browser.py`). It is never served: nothing in `app/` knows it. |
+| Source | The npm registry, https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz (repository: github.com/dequelabs/axe-core) |
+| File kept | `axe.min.js` from that package, unchanged |
+| sha256 of the file and the licence | in `tests/test_no_private_data.py` (`VENDORED`), which fails when a byte differs. A missing file fails the test; it is never skipped. |
+
 ## Development only (`requirements-dev.txt`)
 
 | Package | Version | Why it is needed | Source |

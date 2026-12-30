@@ -102,7 +102,8 @@ class BoardStore:
             "snapshot_at": _iso(good_at) if good_at else None,  # the last good read from the source
             "features": {"agents": s.feature_agents, "tasks": s.feature_tasks,
                          "auto_refresh": s.feature_auto_refresh,
-                         "office": s.feature_office and s.feature_agents},
+                         "office": s.feature_office and s.feature_agents,
+                         "a11y_menu": s.feature_a11y_menu, "view_buttons": s.feature_view_buttons},
             "refresh_seconds": s.cache_seconds if s.feature_auto_refresh else 0,
             "agents": agents,
             "tasks": tasks,

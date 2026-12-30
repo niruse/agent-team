@@ -69,6 +69,7 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
     past_proxy = security.WindowLimiter(1, security.AUTH_WINDOW)       # only for the log: one line in a quarter of an hour
     files = StaticFilesByRelease(HERE / "static")
     templates.env.globals["static"] = files.address
+    templates.env.globals["a11y_menu"] = settings.feature_a11y_menu
 
     # No interactive docs and no schema: nothing to explore here but three GET routes.
     # No redirect to add or drop a trailing slash either: such a redirect would be built from the

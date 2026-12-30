@@ -250,7 +250,7 @@ An unreadable agent's card has only the head with its badge: the name the team's
 | Zero agents | The rooms and aisles are drawn, no desks; the line `empty_agents` at the top. The panel shows the same line. |
 | More agents than the cap | See section 9. |
 
-Links between the two pages: the list page's header gets the link `nav_office` to `/office` when `features.office` is true; the office has `nav_list` to `/`. The list page is meant to be the accessible equivalent of the office. It does not yet show an employee's rank, tokens, actions, returns and what to improve; that is completed in the next version.
+Links between the two pages: the list page's header gets the link `nav_office` to `/office` when `features.office` is true; the office has `nav_list` to `/`. The list page is the accessible equivalent and says everything the office does: the rank in the meta line, and the numbers and what to improve under "More details" (`card_more`).
 
 Screen readers: the same `#live` region and rules as the list page, plus `live_agent_state` when an agent's state changes. Page title: `office_title`, with `title_late_prefix` when a task is late.
 
@@ -281,7 +281,7 @@ For page tests: the script exposes one read-only handle, `window.__office`, with
 | `office_title` | The office | המשרד |
 | `nav_office` | The office in 3D | המשרד בתלת ממד |
 | `nav_list` | List view | תצוגת רשימה |
-| `office_keys` | Arrows: walk and turn. Enter: the card of the employee in front of you. | חצים: הליכה וסיבוב. Enter: כרטיס העובד שמולך. |
+| `office_keys` | Arrows: walk and turn. Shift and arrows: look around, or move the plan from above. Plus and minus: zoom from above. Enter: the card of the employee in front of you. | חצים: הליכה וסיבוב. Shift וחצים: מבט לצדדים, למעלה ולמטה, ומלמעלה הזזת התוכנית. פלוס ומינוס: זום מלמעלה. Enter: כרטיס העובד שמולך. |
 | `office_ceo_go` | CEO room | חדר המנכ״ל |
 | `office_ceo_back` | Back to the office | חזרה למשרד |
 | `office_everyone` | All employees | כל העובדים |
@@ -759,3 +759,243 @@ The demo board holds everybody who has a file in `team/roles/`, so most of the p
 - **Visiting somebody in a crowd** puts the visitor at least 0.5 m from everybody else and, where such a place exists, with nobody within 0.35 m of the line between the two.
 - **A tap opens what is seen under the finger:** a name tag (and from above a sign) first, because it is drawn over everything; then the nearest of the bodies, bubbles and signs that are really there, so nobody and no sign standing behind takes the tap; and only when there is none, the person whose place is within a finger's width (22 px, or their 0.8 m of floor), so somebody alone or far away is easy to press.
 - **Draw calls.** Somebody who stands still is drawn in one piece instead of five. With 40 figures the scene takes about 100 calls (it was about 230), against the limit of 220.
+
+## 20. The accessibility menu (T-044)
+
+**Built** (2026-12-30), for today's look; the parts that belong to the new look (16) come with it. How the open points were read is in 20.12. It holds for the list page, the office and the sign-in page with every other plain message page (`error.html`). `docs/design.md`, section 11, points here.
+
+The site passes WCAG 2.2 AA with the menu untouched; the menu is an addition and repairs nothing (rule 20). That is why the buttons for zooming and turning (20.7) are on the scene for everybody and are not an option of the menu.
+
+Two flags, both on by default: `FEATURE_A11Y_MENU` (the button, the sheet and the options; off means no choice is applied either) and `FEATURE_VIEW_BUTTONS` (20.7).
+
+### 20.1 The button
+
+One button, `#a11y-open`, on every page. Its icon is a plain drawing of a person in a circle, made for this project, as inline SVG in `currentColor`, 24 px. Its name is `a11y_title`; it has `aria-haspopup="dialog"`. It never moves and never shows a count or a mark for "something is on".
+
+| Page | Where | What it shows |
+|---|---|---|
+| List | first of the buttons in the header, `.top__actions` | icon and word |
+| Sign-in and message pages | first in the header's row, before the language switch | icon and word |
+| Office, upright and sideways | first in the top row, at the start of the line (right in Hebrew, left in English), before the notices | icon alone, 44 x 44 |
+
+- **Nothing is covered.** In the office it is an ordinary item of the top row, which signs, labels, the wall and the sticks already stay clear of (sections 14, 15, 16.14). At 390 px it fits in the first of the two rows there are today: 44 + notices + movement come to about 340 of 374 px. At 844 and 667 px sideways everything is one row. The sticks and the view buttons are at the bottom.
+- **Tab order.** List: the skip link, then this button. Office: this button, the notices, the movement button, the list link, the languages, and only then the scene; for that `.hud--top` moves before `#stage` in the HTML. Message pages: it is the first stop.
+- **Alt+A** opens it from anywhere except a text field. It is written in the sheet's last line.
+- Without the script the button stays `hidden`; the pages work as they do now.
+
+### 20.2 The sheet
+
+`<dialog id="a11y" class="sheet">`, the sheet the office already has, now on all pages: from the bottom on a phone (at most 70% of the height), a column at the inline end from 900 px and on a screen lower than 460 px. The page behind is not dimmed, so every change is seen at once. All rules of a sheet hold: focus on the title when it opens and back to the opener when it closes, Escape, a tap outside, no press during the quiet time, never two sheets at once.
+
+```
+Accessibility                          [Close]
+Text size        [ − ]   115%   [ + ]
+Contrast         (✓ Site colours) (Light) (Dark)
+Text             [Text spacing] [Readable font]
+Movement         [Stop motion]
+Finding things   [Highlight links and buttons] [Large cursor]
+[Reset all]
+Kept in this browser only. Keyboard: Alt+A.
+```
+
+- An option is a real button with `aria-pressed`; its label never changes. When it is on it is filled, bold and has "✓" before the word, so the state is not colour alone and survives forced colours. Contrast is a group of three, one always chosen. Groups are `role="group"` with a visible heading. Buttons are at least 44 px high.
+- The size buttons are disabled at the ends. A size change keeps the pressed button where it was on the screen, by scrolling the sheet.
+- One status line (`role="status"`) says each change once: "Text size 130%", "Stop motion: on".
+
+### 20.3 The options
+
+| Option | Values | Ordinary HTML | The 3D scene and everything drawn |
+|---|---|---|---|
+| **Text size** | 100, 115, 130, 150, 175, 200% | The root font size, as a percentage, so it multiplies the reader's own browser size. All type is already in `rem`. | Name tags, signs and bubbles are drawn and shown larger by the same factor; see 20.4. |
+| **Contrast** | Site colours, Light, Dark | The page's tokens get the values of 20.5: 7:1 or more for all text, 2 px edges on buttons, cards and badges. | The scene is recoloured the way it is when day turns to evening: the `--o-*` tokens of 20.5, no planks, no light pools. Tags, signs, bubbles and the CEO wall use the same black and white. |
+| **Text spacing** | on, off | The values of WCAG 1.4.12: line height 1.5 or more, 2 em after a paragraph, letters 0.12 em, words 0.16 em. | The same in drawn text: line height 1.5, letter and word spacing where the canvas supports them; elsewhere the words are placed one by one with the wider gap. Texts are measured after spacing, so they wrap and never run out. |
+| **Readable font** | on, off | Arial and the like for everything, task ids included; weight 500 for running text; nothing smaller than 14 px; second lines in the full text colour. | The same family and weight; second lines in the full text colour. |
+| **Stop motion** | on, off | No transition, no animation, no smooth scrolling. | Exactly what `prefers-reduced-motion` does today (section 5), through one function: people are in their new place and pose at once; going to a room, to a person, up or down, tap to walk and the view buttons are cuts. Walking and turning by keys or stick stay: the visitor drives them. |
+| **Highlight links and buttons** | on, off | Links and buttons get an underline and a 2 px outline; the focus ring is 5 px. | What can be pressed gets a 3 px outline in `--accent`: tags, bubbles, signs, and on the wall the filter, the cards and "and n more". The keyboard's current figure gets 6 px. |
+| **Large cursor** | on, off | A black arrow 48 px high with a white edge, seen on any background. One small PNG in `app/static/`, drawn for this project (Safari takes no SVG cursor). | The same, set on the canvas. |
+| **Reset all** | | Every option back to its first value. | The same. It does not touch the language, the way of moving, the paused refresh or the wall's filter: those are not options of this menu. |
+
+- **Large cursor** is offered only where there is a mouse or a trackpad (`any-pointer: fine`); on a touch phone it would do nothing.
+- **On the sign-in and message pages** the same menu is shown in full, so a choice can be made before getting in; it is kept for the next page.
+
+**Left out, and why:**
+
+| Option | Why not |
+|---|---|
+| Black and white | No meaning here is carried by colour alone, and the two contrast choices already give a scene almost without colour. Phones and computers have it as their own setting. |
+| Reading guide, highlighted headings, text aligned to the start | For long articles. Here are short cards; text is aligned to the start already and headings are few. |
+| Picture descriptions | There are no pictures. The scene has the list page as its equal. |
+| Bold text | Part of "Readable font". |
+| Pause refresh, way of moving | They exist (20.6). |
+| Reading aloud | The phone's and the computer's own screen reader does it on the list page, better. |
+
+### 20.4 Drawn text and the text size
+
+- **Tags and signs** are 24 and 18 to 30 px high at 100% and grow by the factor. A tag is never wider than 90% of the view: a longer role goes on two lines. From 115% on, the crowded-room rule of 16.6 holds in every room, its 24 px multiplied too: whoever is neither late nor blocked has a tag only where it fits near its own place. Late and blocked people and the person being visited always have theirs. Whoever has no tag can be tapped and is in the list.
+- **Bubbles:** the picture is made larger, not stretched, up to three lines of `doing` from 150% on, and at most 82% of the view's width as today. From 150% on, the three nearest people have a bubble instead of six.
+- **The CEO wall** is laid out again with every text and button height multiplied, by at most 1.5: beyond that the first part cannot hold the counts, the filter and one card. From 130% on, the filter's four buttons stand two by two and the counts may take two rows. What no longer fits goes in this order: the free departments, the bubbles of the first part, the second line of a card; each time with "and n more". The large card for what needs the CEO never goes. The list has the full 200%.
+- **The buttons on the scene** grow with the text, and their rows wrap. The scene keeps at least 40% of the screen's height free of controls: when a size would take more, the buttons' text stays at the largest size that does not. From 130% on the movement button says "Movement" without the current choice. The sheets and cards always get the whole size.
+
+### 20.5 The two contrast sets
+
+| Token | Light | Dark |
+|---|---|---|
+| `--bg`, `--surface` and every `-bg` | `#FFFFFF` | `#000000` |
+| `--text`, `--line`, `--hair` | `#000000` | `#FFFFFF` |
+| `--muted` | `#333333` (12.6) | `#D9D9D9` (14.9) |
+| `--accent` | `#00308F` (11.5) | `#FFE14D` (16.1) |
+| `--late` | `#8B0000` (10.0) | `#FF9A9A` (10.3) |
+| `--block` | `#5C3700` (10.5) | `#FFC15E` (13.0) |
+| `--warn` | `#4D3800` (11.2) | `#FFE08A` (16.3) |
+| `--o-floor`, `--o-plank` | `#FFFFFF` | `#000000` |
+| `--o-wall` / `--o-wall-top` | `#D9D9D9` / `#000000` | `#8C8C8C` / `#FFFFFF` |
+| furniture (`--o-desk`, `--o-wood`, `--o-leg`, `--o-pot`, `--o-leaf`) | `#5A5A5A` (6.9 on the floor) | `#B5B5B5` (10.2) |
+| `--o-trousers` | `#2C3440` (12.6) | `#C8CED8` (13.3) |
+| `--dept-0..8` | the light values of 16.2 (at least 5.0) | the dark values of 16.2 (at least 8.0) |
+| `--o-sign` / `--o-sign-text` | `#000000` / `#FFFFFF` | `#FFFFFF` / `#000000` |
+| wall: `--w-ground`, `--w-card` / `--w-text`, `--w-muted`, `--w-line` | `#FFFFFF` / `#000000` | `#000000` / `#FFFFFF` |
+| wall: `--w-work` | `#FFFFFF`, 2 px black edge | `#000000`, 2 px white edge |
+| wall: `--w-late`, `--w-stuck` | `--late`, `--block`, with white text | `--late`, `--block`, with black text |
+
+In brackets: contrast against the page or the floor. Colour stays only where it helps to find something: links, late, stuck, warnings, shirts. A link is also underlined, and late, stuck and warnings have their word. A chosen filter or option is the text colour filled, with "✓". `color-scheme` is set to `light` or `dark` to match, so the browser's own parts follow.
+
+### 20.6 One source of truth
+
+One small script, `app/static/a11y.js`, on all pages, owns the choices and works out what holds now. Nothing else reads the storage or asks the system. It puts the result on `<html>` as attributes (`data-text="130"`, `data-contrast="dark"`, `data-spacing`, `data-font`, `data-still`, `data-links`, `data-cursor`) and sends one event, `a11y:change`. The office's `reducedMotion` and its question about day and evening are replaced by the answers of this script, and on the event it recolours, measures and draws again once.
+
+| What holds | Is worked out so |
+|---|---|
+| Still or moving | still when the option **or** the system's reduced motion says so. When the system does, the option is shown on and disabled, with "Set on this device" under it. |
+| Contrast | 1. forced colours: the browser's own colours, the three choices disabled with "Set on this device"; the scene, which the browser cannot recolour, takes Dark or Light, as the system's scheme is. 2. otherwise the visitor's choice of Light or Dark, also against the system's scheme. 3. otherwise, with "Site colours", the system's scheme; and if the system asks for more contrast (`prefers-contrast: more`), the matching set of 20.5. |
+| Text size | the option times the browser's own font size times the browser's zoom. None replaces another. |
+
+- **Controls that exist stay where they are, and only there.** "Pause refresh" stops new data and stays in the list's header and at the foot of the office's list. "Stop motion" stops gliding and does not stop the data. The way of moving and the drag direction stay in the movement sheet. The menu has none of these, and says nothing about them.
+- Options do not switch each other on or off. When two touch the same thing, contrast decides colours, readable font decides the family and weight, spacing decides distances, size multiplies last.
+- **With today's look** (`FEATURE_NEW_LOOK` off) the same options work; the scene then takes its four `--scene-*` tokens from the floor, wall and furniture rows of 20.5.
+
+### 20.7 Zooming, moving the plan and turning by buttons
+
+For everybody, always there, so that nothing in the office needs a drag, a pinch or a wheel (finding M4 of the accessibility review). It takes the corner where the looking stick is, which is empty when the visitor walks by tapping.
+
+```
+from above            from above, zoomed in      at eye level
+[ − ] [ + ]           [ − ] [ ↑ ] [ + ]                [ ↑ ]
+                      [ ← ] [ ↓ ] [ → ]          [ ← ] [ ↓ ] [ → ]
+```
+
+- Each button is 44 x 44 with 4 px between; the group is 140 x 92, bottom right in every language (as the stick is), just above the bottom row. The group is a page control: labels, signs and the wall's arrival rule stay clear of it. It has the group name `view_buttons`.
+- **One press, one step:**
+
+| Where | Button | Step |
+|---|---|---|
+| From above | + and − | 1.4 times closer or further, between the whole plan and four times closer (so four or five presses), about the middle of the view |
+| From above, zoomed in | arrows | the view moves over the plan by a third of its width or height, and stops at the plan's edge |
+| Eye level | left, right | the visitor turns 30 degrees |
+| Eye level | up, down | the look rises or drops 10 degrees, within the pitch limits |
+
+- A step takes 0.2 s; with motion stopped it is a cut. A press during a step adds the next one. There is no need to hold a button. A button that can do no more is `aria-disabled` and keeps its place and the focus. The arrows of the plan appear and go with the zoom; when they go while one has the focus, the focus moves to "+".
+- **With joysticks chosen:** at eye level the looking stick has this corner and the arrows are not shown. From above, "−" and "+" stand over the looking stick on an upright phone and beside it, toward the middle, on one held sideways; the stick moves over the plan.
+- **Sideways without sticks** the group is in the same corner. It ends at least 60 px below the top row at 331 px of height.
+- Walking needs no new button: a single tap on the floor or on a sign walks, and the arrow keys walk.
+- **Keyboard,** with the focus on the scene: "+" and "−" zoom from above; Shift with an arrow moves the plan from above, and at eye level looks up, down or turns by the same steps. The plain arrows walk and turn as now. They work only while the scene has the focus. `office_keys` is extended.
+- Hidden, like the sticks, while a sheet or card is open.
+
+### 20.8 Where the choice is kept
+
+- In this browser only: `localStorage`, one entry `office-a11y` holding only the options that are not at their first value, inside try/catch; without storage the choice holds for the page. Never in a cookie, the address, a request or the log. Values that are not on the lists of 20.3 are ignored.
+- `app/static/a11y-first.js`, a few lines in `<head>` before the stylesheet, puts the attributes on `<html>` before anything is drawn, so nothing flashes or jumps. Both are files of this server; the content policy does not change, and there is no inline script or style.
+- Another open tab follows at once (the `storage` event).
+- The README's list of what is kept in the browser gets this entry in the same change.
+
+### 20.9 Nothing breaks
+
+These hold for every option alone and for all of them together at their strongest, on every page, in both directions:
+- at 320 px, and at browser zoom 200% and 400% on 1280 px: no sideways scroll, nothing cut, nothing covering something else, except inside the scene, whose equal is the list page;
+- all of 1.4.12 with 200% text: cards and sheets grow in height; rows of buttons wrap; a table of facts goes to one column when two do not fit;
+- only logical properties; the icon, "+" and "−" are not mirrored; the arrows of 20.7 mean the screen's directions and are not mirrored; the percentage and "Alt+A" are isolated left to right;
+- focus stays visible: 3 px, or 5 px with the highlight, at least 3:1 in both contrast sets;
+- the budget of 16.7: no draw call and no triangle is added. Larger tags use larger pictures only from 130% on.
+
+### 20.10 Texts
+
+For the translator to check. Names of the options are what is read aloud.
+
+| id | English | Hebrew |
+|---|---|---|
+| `a11y_title` | Accessibility | נגישות |
+| `a11y_size` | Text size | גודל הטקסט |
+| `a11y_size_up` | Larger text | הגדלת הטקסט |
+| `a11y_size_down` | Smaller text | הקטנת הטקסט |
+| `a11y_contrast` | Contrast | ניגודיות |
+| `a11y_contrast_site` | Site colours | צבעי האתר |
+| `a11y_contrast_light` | Light | בהירה |
+| `a11y_contrast_dark` | Dark | כהה |
+| `a11y_text` | Text | טקסט |
+| `a11y_spacing` | Text spacing | ריווח הטקסט |
+| `a11y_font` | Readable font | גופן קריא |
+| `a11y_motion` | Motion | תנועה על המסך |
+| `a11y_still` | Stop motion | עצירת תנועה |
+| `a11y_find` | Finding things | התמצאות |
+| `a11y_links` | Highlight links and buttons | הדגשת קישורים וכפתורים |
+| `a11y_cursor` | Large cursor | סמן גדול |
+| `a11y_reset` | Reset all | איפוס הכול |
+| `a11y_kept` | Kept in this browser only. Keyboard: Alt+A. | נשמר בדפדפן הזה בלבד. במקלדת: Alt+A. |
+| `a11y_device` | Set on this device | נקבע במכשיר הזה |
+| `a11y_on` / `a11y_off` | {name}: on / {name}: off | {name}: פועל / {name}: כבוי |
+| `a11y_size_now` | Text size {n}% | גודל הטקסט {n}% |
+| `a11y_was_reset` | All options were reset | כל ההתאמות אופסו |
+| `view_buttons` | View | תצוגה |
+| `view_closer` / `view_further` | Zoom in / Zoom out | התקרבות / התרחקות |
+| `view_plan_left` / `_right` / `_up` / `_down` | Move the view left / right / up / down | הזזת התצוגה שמאלה / ימינה / למעלה / למטה |
+| `view_turn_left` / `view_turn_right` | Turn left / Turn right | סיבוב שמאלה / סיבוב ימינה |
+| `view_look_up` / `view_look_down` | Look up / Look down | מבט למעלה / מבט למטה |
+| `office_keys` (changed) | Arrows: walk and turn. Shift and arrows: look around, or move the plan from above. Plus and minus: zoom from above. Enter: the card of the employee in front of you. | חצים: הליכה וסיבוב. Shift וחצים: מבט לצדדים, למעלה ולמטה, ומלמעלה הזזת התוכנית. פלוס ומינוס: זום מלמעלה. Enter: כרטיס העובד שמולך. |
+
+The heading over "Stop motion" is `a11y_motion`, not the word of the movement button (`move_setting`), so the two are not taken for one thing.
+
+### 20.11 Tests
+
+First everything with the menu untouched. Then:
+
+**A. Every option alone.** Each row on every screen marked, in English and Hebrew, at 320 x 568, 390 x 844, 844 x 340 and 1280 x 800, in both engines.
+
+| Option | List | Sign-in and messages | Office, from above | Office, eye level | CEO wall | Card and sheets | What must be seen |
+|---|---|---|---|---|---|---|---|
+| Text size 115, 150, 200 | yes | yes | yes | yes | yes | yes | Text measured larger by the factor (wall: at most 1.5); 20.4; no overflow |
+| Contrast Light, Dark | yes | yes | yes | yes | yes | yes | Every text 7:1, computed also from the canvas's colours; edges 3:1 |
+| Text spacing | yes | yes | yes | yes | yes | yes | The four measures; no text runs out of its place |
+| Readable font | yes | yes | yes | yes | yes | yes | Family and smallest size; ids too |
+| Stop motion | yes | n/a | yes | yes | yes | yes | A state change, a visit, a tap to walk and a view button: no frame in between |
+| Highlight | yes | yes | yes | yes | yes | yes | Every link and button; every tag that can be pressed |
+| Large cursor | 1280 only | 1280 only | 1280 only | 1280 only | 1280 only | 1280 only | The option is absent on a touch-only device |
+| Reset | yes | yes | yes | yes | yes | yes | All values first again; language, way of moving, pause and filter untouched |
+
+**B. Combinations.**
+
+| Combination | Why |
+|---|---|
+| Every pair of options, on the list and in the office at 390 and 1280 | rule 20 |
+| 200% + spacing + readable font, at 320 px, both languages, longest role names | the most text in the least room |
+| All options at their strongest, every page, 320, 844 x 340 and 1280 | nothing cut, no control lost, 40% of the scene free |
+| Contrast Light with the system dark, and Dark with the system light | the choice wins, on the canvas too |
+| Forced colours with each option; and with the chosen state of every toggle | M7; the state still shows |
+| System reduced motion with the option off, on, and after a reset | stays still |
+| `prefers-contrast: more` with "Site colours" | the matching set |
+| Browser zoom 200% and 400% with text size 200% | they multiply, nothing breaks |
+| Contrast Dark + highlight, with a late and a blocked person | red and amber still stand out, with their words |
+| Text size 200% with 60 people | late and blocked keep their tags; anybody can be opened |
+| Joysticks + text size 200%, upright and sideways | sticks, view buttons and rows do not touch |
+| Storage blocked | the menu works, nothing is thrown |
+
+**C. The view buttons and the menu itself.** With a single finger's taps only, and again with the keyboard only: zoom in fully, reach all four corners of the plan, go back; at eye level turn a whole circle, look up and down, walk to the CEO room and open a card. The menu: opened by Tab, by Alt+A and by touch, from every page, with another sheet open; focus and Escape; each change said once; a choice still there on the next page, after a reload and in a second tab; no request, cookie or address change when choosing.
+
+**New user journey** (section 15): *Making it readable.* Sign-in page, menu, 150% and Dark; sign in; the list and then the office are already so; stop motion; go to a person; reset.
+
+### 20.12 How it was built
+
+- **Where the code is.** `app/static/a11y-first.js` works out what holds and puts it on `<html>`; `a11y.js` is the button and the sheet; `a11y.css` is the sheet, the menu and what the choices do to ordinary HTML; the drawn part is in `office.js` (`setFont`, `scale`, `edge`, `restyle`). `a11y-first.js` is loaded with the menu switched off too: what the device itself asks for always holds.
+- **Text spacing.** The space after a paragraph is put after running texts ("doing", messages), not after the one-line facts of a card, which are not paragraphs.
+- **The CEO wall of today's look** has 7 by 6 tiles. With larger text, at any step, it has 5 by 4, 1.45 times larger, and a phone is pointed at the first one instead of the first two; the last tile says "and n more". The rules of 20.4 for the wall of 16.14 come with that wall.
+- **A sign far from its place** is left out when the text is larger than 100% and there is no room for it within 60 px (times the factor): it would name the wrong room.
+- **Low windows.** The view buttons stand in one line where two do not fit, and in a window too low for that (under about 260 px) they wait, like the joysticks. The keys of 20.7 and a tap on a sign do the same there.
+- **Unlike the plan,** the buttons at the bottom also come before the scene in the order of Tab, since both rows are one flow (WCAG 1.4.10).

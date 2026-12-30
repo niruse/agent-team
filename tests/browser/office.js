@@ -77,7 +77,7 @@ async function snapshot(page, requests) {
   const [width, height] = (process.env.VIEWPORT || '390x844').split('x').map(Number);
   const context = await browser.newContext({
     viewport: { width, height }, colorScheme: process.env.SCHEME || 'light', locale: 'he-IL',
-    reducedMotion: process.env.REDUCED === '1' ? 'reduce' : 'no-preference', hasTouch: process.env.TOUCH === '1',
+    reducedMotion: process.env.REDUCED === '1' ? 'reduce' : 'no-preference', forcedColors: process.env.FORCED === '1' ? 'active' : 'none', contrast: process.env.CONTRAST || 'no-preference', hasTouch: process.env.TOUCH === '1',
     ...(process.env.DPR ? { deviceScaleFactor: Number(process.env.DPR), isMobile: true } : {}),       // DPR=3: a phone's pixel density
   });
   const page = await context.newPage();
@@ -103,6 +103,7 @@ async function snapshot(page, requests) {
     if (step.control) { const r = await context.request.get(base + '/__control?do=' + step.control); if (!r.ok()) throw new Error('control ' + step.control); }
     if (step.size) { await page.setViewportSize({ width: step.size[0], height: step.size[1] }); await page.waitForTimeout(400); }       // the phone is turned
     if (step.waitPoll) { await page.waitForResponse((r) => new URL(r.url()).pathname === '/api/board', { timeout: 30000 }); await page.waitForTimeout(300); }
+    if (step.force) { await page.click(step.force, { force: true }); await page.waitForTimeout(250); }       // also a button that says it can do no more
     if (step.click) { await page.click(step.click); await page.waitForTimeout(250); }
     if (step.press) { for (const key of [].concat(step.press)) { await page.keyboard.press(key); await page.waitForTimeout(120); } }
     if (step.hold) { await page.keyboard.down(step.hold[0]); await page.waitForTimeout(step.hold[1]); await page.keyboard.up(step.hold[0]); await page.waitForTimeout(150); }
@@ -218,6 +219,16 @@ async function snapshot(page, requests) {
     if (sheetBefore !== null && !step.doubleTouch) { const now = await openSheet(); if (now && now !== sheetBefore) { await page.waitForTimeout(700); } }
     if (step.waitStill) { await still(step.waitStill === true ? 0 : step.waitStill); }
     if (step.frameTime) { out.frameTime = await page.evaluate((n) => window.__office.frameTime(n), step.frameTime); }
+    if (step.axe) {       // the accessibility checker, over the page as it is now: [state, rule, impact, how many, the first place]
+      await page.evaluate(require('fs').readFileSync(require('path').join(__dirname, 'vendor', 'axe.min.js'), 'utf8'));
+      const found = await page.evaluate(() => window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] } })
+        .then((r) => ({ passes: r.passes.length, faults: r.violations.map((v) => [v.id, v.impact, v.nodes.length, v.nodes[0].target.join(' '), v.nodes[0].failureSummary.slice(0, 200)]) })));
+      (out.axe = out.axe || {})[step.axe] = found;
+    }
+    if (step.tab) {        // the same browser, another tab: open an address there, do something, close it
+      const other = await context.newPage(); await other.goto(base + step.tab[0], { waitUntil: 'load' }); await other.waitForTimeout(400);
+      await other.evaluate(step.tab[1]); await other.waitForTimeout(300); await other.close();
+    }
     if (step.shot) { await page.screenshot({ path: step.shot }); }
     if (step.snap) { out.snaps[step.snap] = await snapshot(page, requests); }
   }

@@ -316,7 +316,9 @@ function route(from, to) {
 // ---- overlays that do not need the 3D library: polling, banners, panel, card -------------------------
 const PAUSE_KEY = "board-refresh-paused";
 const MAX_INTERVAL_MS = 5 * 60 * 1000;
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+// What the accessibility menu and the device ask for, worked out in one place (a11y-first.js; docs/office-spec.md, section 20.6).
+const ways = () => window.officeA11y.holds();
+const still = () => ways().still;
 let features = board ? board.features : {};
 let baseInterval = board ? Math.max(5, Number(board.refresh_seconds) || 10) * 1000 : 10000;
 let interval = baseInterval, paused = false, stopped = false, slowed = false, busy = false, timer = null;
@@ -557,7 +559,7 @@ function load() {
         let data;
         try { data = JSON.parse(text); } catch (error) { faultSeen = true; scriptFault("the server's answer was not JSON", error); return; }
         if (!data || !data.features || !Array.isArray(data.agents) || !Array.isArray(data.tasks)) { faultSeen = true; scriptFault("the server's answer was not a board", data); return; }
-        if (["agents", "tasks", "auto_refresh", "office"].some((name) => Boolean(data.features[name]) !== Boolean(features[name]))) { window.location.reload(); return; }
+        if (["agents", "tasks", "auto_refresh", "office", "a11y_menu", "view_buttons"].some((name) => Boolean(data.features[name]) !== Boolean(features[name]))) { window.location.reload(); return; }
         board = data; receivedAt = performance.now(); slowed = false; goodAnswer = true;
         // the connection is back only when a good answer came, and the data is up to date only when it is not old
         if (!data.stale && !$('[data-banner="offline"]').hidden) { tell(t("live_fresh")); }
@@ -574,7 +576,8 @@ function tick() {
 }
 
 // ---- the sheets: only one is ever open; closing gives the focus back and clears the address ----------
-const SHEETS = [panel, card, settings];
+const SHEETS = [panel, card, settings, $("#a11y")].filter(Boolean);
+if ($("#a11y")) { window.officeA11y.open = (from) => openSheet($("#a11y"), from); }
 // A sheet rises under the finger that opened it. It takes no press until it is up, that finger has
 // lifted and 0.6 s have passed: a press counts only if the finger went down after that moment.
 // (Review X1: a second tap where the button was chose the row that had come up under it.)
@@ -750,16 +753,35 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { let
 });
 // The joysticks stand in one flow with the buttons. Where the window has no room for all of it, the joysticks are the
 // ones that wait, and a tap walks meanwhile: they never lie on a button or on a notice (accessibility review, F2).
+// The buttons for zooming, moving the plan and turning are in the same flow: where there is little room they stand in
+// one line, and in a window too low even for that they wait too (the keys and a tap do the same).
+const viewBox = $("#view-buttons");
 function fitSticks() {
   const pads = stickPad.closest(".pads"), room = $(".huds");
-  const before = pads.hidden;
+  const before = pads.hidden, over = () => $(".dock").getBoundingClientRect().bottom > room.getBoundingClientRect().bottom + 1;
   show(pads, stick.on && Boolean(world));
-  if (!pads.hidden && $(".dock").getBoundingClientRect().bottom > room.getBoundingClientRect().bottom + 1) { show(pads, false); }
+  const mode = world ? world.viewMode() : "";
+  if (viewBox) { setAttr(viewBox, "data-mode", mode); setAttr(viewBox, "data-line", null); show(viewBox, Boolean(world) && !(stick.on && mode === "eye")); }
+  if (viewBox && !viewBox.hidden && over()) { setAttr(viewBox, "data-line", ""); }
+  if (!pads.hidden && over()) { show(pads, false); if (viewBox && mode === "eye") { show(viewBox, true); } }
+  if (viewBox && !viewBox.hidden && over()) { show(viewBox, false); }
   if (pads.hidden && !before) { letGo(); }
+  if (world) { world.wake(); }       // the labels keep clear of where the buttons are now
+}
+// The buttons on the scene grow with the text, as long as the scene keeps 40% of the height free of them.
+function fitButtons() {
+  const room = $(".huds"), sizes = window.officeA11y.sizes, wanted = ways().text;
+  room.style.removeProperty("--hud");
+  for (let i = sizes.indexOf(wanted); i > 0; i--) {
+    room.style.setProperty("--hud", String(sizes[i] / wanted));
+    if ($(".hud--top").offsetHeight + $(".hud--bottom").offsetHeight <= 0.6 * window.innerHeight) { return; }
+    room.style.setProperty("--hud", String(sizes[i - 1] / wanted));
+  }
 }
 const sticksShown = () => stick.on && !stickPad.closest(".pads").hidden;
 new ResizeObserver(() => { fitSticks(); }).observe($(".hud--top"));
-window.addEventListener("resize", () => { fitSticks(); });
+window.addEventListener("resize", () => { fitButtons(); fitSticks(); });
+fitButtons();
 function setMove(mode, remember) {
   stick.on = mode === "stick"; stick.x = stick.y = look.x = look.y = 0;
   document.querySelectorAll('input[name="move"]').forEach((input) => { input.checked = input.value === (stick.on ? "stick" : "tap"); });
@@ -831,11 +853,18 @@ ceoButton.addEventListener("click", once(() => {
   openSheet(panel, ceoButton);
 }));
 
+document.addEventListener("a11y:change", () => {
+  fitButtons(); fitSticks(); countBelow();
+  if (stick.on) { walkStick.draw(); lookStick.draw(); }
+  if (world) { world.restyle(); }
+});
+if (viewBox) { viewBox.addEventListener("click", (event) => { const button = event.target.closest("[data-view]"); if (button && world && button.getAttribute("aria-disabled") !== "true") { world.press(button.getAttribute("data-view")); } }); }
+
 // ---- the scene ------------------------------------------------------------------------------------
 function no3d(why, error) {
   if (error) { console.error("office: " + why, error); }
   show($("#skeleton"), false); show(canvas, false); show($("#no-3d"), true); show(ceoButton, false);
-  show(viewButton, false); show(moveButton, false); show(stickPad.closest(".pads"), false); show(moveAsk, false);
+  show(viewButton, false); show(moveButton, false); show(stickPad.closest(".pads"), false); show(viewBox, false); show(moveAsk, false);
   world = null;
 }
 
@@ -855,6 +884,22 @@ function buildWorld(THREE) {
   let lost = false, restored = 0;
   let viewWidth = 1, keyboardFocus = false, focusId = null, slowFrames = [], lastInfo = { triangles: 0, calls: 0, ms: 0 };
   const TEXT_FONT = () => getComputedStyle(document.documentElement).getPropertyValue("--font").trim() || "sans-serif";
+
+  // Everything written on a canvas follows the menu too: its size, the font and its weight, and the space between
+  // letters and words. `scale`: how much larger; from 130% on the pictures themselves are larger, not stretched.
+  const scale = () => ways().text / 100, sharp = () => (scale() >= 1.3 ? 2 : 1);
+  const SPACES = "letterSpacing" in CanvasRenderingContext2D.prototype;
+  function setFont(ctx, weight, px) {
+    const wide = ways().spacing;
+    ctx.font = (weight < 600 && ways().font ? 500 : weight) + " " + px + "px " + TEXT_FONT();
+    if (SPACES) { ctx.letterSpacing = wide ? px * 0.12 + "px" : "0px"; ctx.wordSpacing = wide ? px * 0.16 + "px" : "0px"; }
+  }
+  // Where the canvas cannot space a text (older Safari), the words at least stand further apart.
+  const spaced = (text) => (ways().spacing && !SPACES ? text.replace(/ /g, " \u2009\u200A") : text);
+  const measure = (ctx, text) => ctx.measureText(spaced(text)).width;
+  // How thick an outline is, in the page's pixels: what can be pressed stands out when the menu says so.
+  const edge = (usual) => (ways().links ? 3 : (ways().contrast ? 2 : usual));
+  const edgeTone = (usual) => (ways().links ? colors.accent.css : usual);
 
   // Colours come from the page's own tokens, as sRGB, so the canvas matches the page.
   function readColors() {
@@ -901,11 +946,11 @@ function buildWorld(THREE) {
     texture.minFilter = THREE.LinearFilter; texture.magFilter = THREE.LinearFilter;
     return { picture, texture, ctx: picture.getContext("2d") };
   }
-  // `edge`: where a line of the page starts, its right edge in Hebrew, its left in English. `whole`: the text this is one line of; its direction is that of all its lines.
-  function drawLine(ctx, text, edge, y, whole) {
+  // `start`: where a line of the page starts, its right edge in Hebrew, its left in English. `whole`: the text this is one line of; its direction is that of all its lines.
+  function drawLine(ctx, text, start, y, whole) {
     ctx.direction = directionOf(whole || text);
     ctx.textAlign = RTL ? "right" : "left";
-    ctx.fillText(text, edge, y);
+    ctx.fillText(spaced(text), start, y);
   }
   // A room's or a department's name on an upright sign that always faces the visitor, so it reads
   // from eye height and from above alike.
@@ -913,10 +958,10 @@ function buildWorld(THREE) {
     const people = room ? plan.rooms[room] : 0, text = people ? fill(fill(t("office_room_count"), "room", name), "n", people) : name;
     const { texture, ctx } = canvasTexture(512, 128);
     ctx.beginPath(); ctx.roundRect(5, 5, 502, 118, 14);       // a border wide enough to stay whole when the sign is 18 px high
-    ctx.fillStyle = colors.surface.css; ctx.fill(); ctx.lineWidth = 9; ctx.strokeStyle = colors.line.css; ctx.stroke();
-    ctx.fillStyle = colors.text.css; ctx.font = "600 60px " + TEXT_FONT(); ctx.textBaseline = "middle"; ctx.textAlign = "center";
+    ctx.fillStyle = colors.surface.css; ctx.fill(); ctx.lineWidth = Math.max(9, edge(0) * 16 / 3 / scale() * 1.4); ctx.strokeStyle = edgeTone(colors.line.css); ctx.stroke();
+    ctx.fillStyle = colors.text.css; setFont(ctx, 600, 60); ctx.textBaseline = "middle"; ctx.textAlign = "center";
     ctx.direction = directionOf(text);
-    ctx.fillText(text, 256, 68, 480);
+    ctx.fillText(spaced(text), 256, 68, 472);
     const mesh = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
     mesh.center.set(0.5, 0); mesh.scale.set(2.6, 0.65, 1); mesh.position.set(x, 1.3, z); mesh.home = mesh.position.clone(); mesh.renderOrder = 5; mesh.text = text; mesh.named = name; mesh.room = room || "";       // 1.3: just over the walls (1.2 m), not in the air above them
     scene.add(mesh); labels.push(mesh);
@@ -995,9 +1040,12 @@ function buildWorld(THREE) {
 
   // The CEO room's screen wall: one picture, redrawn only when what it shows changes.
   let wallKey = "";
+  // With larger text there are fewer and larger tiles; the list beside the wall has everybody.
+  const wallGrid = () => (scale() > 1 ? { cols: 5, rows: 4, k: 1.45 } : { cols: 7, rows: 6, k: 1 });
   function drawWall() {
     // 42 tiles; with more people the last one says how many there are besides
-    const everyone = model.people.filter((p) => !p.invalid), shown = everyone.slice(0, everyone.length > 42 ? 41 : 42), rest = everyone.length - shown.length;
+    const { cols, rows, k } = wallGrid(), most = cols * rows;
+    const everyone = model.people.filter((p) => !p.invalid), shown = everyone.slice(0, everyone.length > most ? most - 1 : most), rest = everyone.length - shown.length;
     const key = JSON.stringify([rest, shown.map((p) => [p.name, p.state, p.late, p.late >= 0 ? lateText(p.late) : ""])]) + colors.bg.css;
     if (!wall) {
       const made = canvasTexture(2048, 614);
@@ -1007,27 +1055,29 @@ function buildWorld(THREE) {
     }
     if (key === wallKey) { return; }
     wallKey = key; wall.people = shown.length; wall.names = shown.map((p) => p.name); wall.besides = rest;
-    const ctx = wall.ctx, W = 2048 / 7, H = 614 / 6, font = TEXT_FONT();
+    const ctx = wall.ctx, W = 2048 / cols, H = 614 / rows;
     ctx.fillStyle = colors.surface.css; ctx.fillRect(0, 0, 2048, 614);
-    const placeOf = (i) => { const x = RTL ? 2048 - (i % 7 + 1) * W : (i % 7) * W; return { x, start: RTL ? x + W - 28 : x + 28, y: Math.floor(i / 7) * H }; };
+    const placeOf = (i) => { const x = RTL ? 2048 - (i % cols + 1) * W : (i % cols) * W; return { x, start: RTL ? x + W - 28 : x + 28, y: Math.floor(i / cols) * H }; };
     if (rest) {
-      const { start, y } = placeOf(41);
-      ctx.fillStyle = colors.text.css; ctx.textBaseline = "middle"; ctx.font = "700 34px " + font;
-      drawLine(ctx, countText("office_wall_more", rest), start, y + 54);
+      const { start, y } = placeOf(most - 1);
+      ctx.fillStyle = colors.text.css; ctx.textBaseline = "middle"; setFont(ctx, 700, 34 * k);
+      drawLine(ctx, countText("office_wall_more", rest), start, y + H / 2);
     }
     shown.forEach((p, i) => {
       const { x, start, y } = placeOf(i), late = p.late >= 0, blocked = p.state === "blocked";
       ctx.fillStyle = late ? colors.late.css : (blocked ? colors["block-bg"].css : colors.surface.css);
       ctx.fillRect(x + 14, y + 6, W - 28, H - 12);       // 8 cm between tiles, so a screen edge can fall between two of them (review U4)
-      ctx.strokeStyle = colors.hair.css; ctx.lineWidth = 2; ctx.strokeRect(x + 14, y + 6, W - 28, H - 12);
+      ctx.strokeStyle = ways().contrast && late ? colors.late.css : (ways().contrast && blocked ? colors.block.css : edgeTone(colors.hair.css)); ctx.lineWidth = ways().contrast || ways().links ? 6 : 2; ctx.strokeRect(x + 14, y + 6, W - 28, H - 12);
       ctx.fillStyle = late ? colors.surface.css : (blocked ? colors.block.css : colors.text.css);
       // a name stays inside its tile: smaller when it is too wide, and then on two lines
-      ctx.textBaseline = "middle"; ctx.font = "700 34px " + font;
-      if (ctx.measureText(p.name).width > W - 48) { ctx.font = "700 27px " + font; }
+      ctx.textBaseline = "middle"; setFont(ctx, 700, 34 * k);
+      if (measure(ctx, p.name) > W - 48) { setFont(ctx, 700, 27 * k); }
       const lines = wrap(ctx, p.name, W - 48), one = lines.length < 2;
-      lines.forEach((line, n) => drawLine(ctx, line, start, y + (one ? 36 : 23 + n * 27), p.name));
-      ctx.font = (one ? "26px " : "23px ") + font;
-      drawLine(ctx, late ? lateText(p.late) : stateWord(p), start, y + (one ? 72 : 78));
+      lines.forEach((line, n) => drawLine(ctx, line, start, y + (one ? 36 : 23 + n * 27) * k, p.name));
+      const second = late ? lateText(p.late) : stateWord(p), usual = (one ? 26 : 23) * k;
+      setFont(ctx, 400, usual);
+      if (measure(ctx, second) > W - 48) { setFont(ctx, 400, Math.floor(usual * (W - 48) / measure(ctx, second))); }
+      drawLine(ctx, second, start, y + (one ? 72 : 78) * k);
     });
     wall.texture.needsUpdate = true;
   }
@@ -1156,7 +1206,7 @@ function buildWorld(THREE) {
   function send(figure, place, leaving) {
     if (!leaving && samePlace(figure.target, place) && !figure.leaving) { figure.target = place; return; }
     figure.target = place; figure.leaving = Boolean(leaving);
-    if (reducedMotion.matches) { snap(figure); return; }
+    if (still()) { snap(figure); return; }
     if (figure.phase === "still") { depart(figure); }       // otherwise it finishes its phase or segment first
     invalidate();
   }
@@ -1221,23 +1271,23 @@ function buildWorld(THREE) {
   }
 
   // ---- bubbles ----
-  function wrap(ctx, text, width) {
+  function wrap(ctx, text, width, most = 2) {
     const words = text.split(/\s+/).filter(Boolean), lines = [];
     let line = "";
     for (const word of words) {
       const tryLine = line ? line + " " + word : word;
-      if (ctx.measureText(tryLine).width <= width || !line) { line = tryLine; continue; }
+      if (measure(ctx, tryLine) <= width || !line) { line = tryLine; continue; }
       lines.push(line); line = word;
-      if (lines.length === 2) { break; }
+      if (lines.length === most) { break; }
     }
-    if (lines.length < 2 && line) { lines.push(line); line = ""; }
-    const cut = lines.length === 2 && (line || words.join(" ").length > lines.join(" ").length);
+    if (lines.length < most && line) { lines.push(line); line = ""; }
+    const cut = lines.length === most && (line || words.join(" ").length > lines.join(" ").length);
     if (cut) {
-      let last = lines[1];
-      while (last && ctx.measureText(last + "…").width > width) { last = last.slice(0, -1); }
-      lines[1] = last.trimEnd() + "…";
+      let last = lines[most - 1];
+      while (last && measure(ctx, last + "…") > width) { last = last.slice(0, -1); }
+      lines[most - 1] = last.trimEnd() + "…";
     }
-    return lines.slice(0, 2);
+    return lines.slice(0, most);
   }
   function bubbleText(p) {
     const late = p.late >= 0, blocked = p.state === "blocked";
@@ -1245,43 +1295,46 @@ function buildWorld(THREE) {
     const second = (late && blocked) ? t("state_blocked") : (p.doing || stateWord(p));
     return { name: p.name, second, strip, late };
   }
+  const BUBBLE = 236;       // the bubble's picture is this high: room for a third line of what somebody is doing
   function drawBubble(figure, p, highlighted) {
     const text = bubbleText(p), key = JSON.stringify([text, highlighted, colors.bg.css]);
     if (!figure.bubble) {
-      const made = canvasTexture(512, 192);
+      const made = canvasTexture(512 * sharp(), BUBBLE * sharp()); made.ctx.scale(sharp(), sharp());
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: made.texture, transparent: true, depthWrite: false }));
-      sprite.center.set(0.5, 0); sprite.scale.set(2, 0.75, 1); sprite.renderOrder = 2;
+      sprite.center.set(0.5, 0); sprite.renderOrder = 2;
       scene.add(sprite); figure.bubble = { ...made, sprite };
     }
     if (figure.text === key) { return; }
     figure.text = key;
-    const ctx = figure.bubble.ctx, font = TEXT_FONT(), line = highlighted ? 8 : 2, top = text.strip ? 44 : 0;
+    const ctx = figure.bubble.ctx, line = highlighted ? (ways().links ? 16 : 8) : Math.max(2, edge(0) * 4 / scale()), top = text.strip ? 44 : 0;
     // The bubble is as large as its text (the operator's phone, 2026-12-29: a wide, half-empty box):
     // measured first, drawn against the edge where a line starts, and only that part is shown.
-    ctx.font = "28px " + font;
-    const lines = text.strip ? wrap(ctx, text.second, 468).slice(0, 2) : wrap(ctx, text.second, 468);
-    let widest = Math.max(0, ...lines.map((piece) => ctx.measureText(piece).width));
-    ctx.font = "600 36px " + font; widest = Math.max(widest, ctx.measureText(text.name).width);
-    if (text.strip) { ctx.font = "700 28px " + font; widest = Math.max(widest, ctx.measureText(text.strip).width); }
+    setFont(ctx, 400, 28);
+    const lines = wrap(ctx, text.second, 464, scale() >= 1.5 ? 3 : 2);
+    let widest = Math.max(0, ...lines.map((piece) => measure(ctx, piece)));
+    let name = 36; setFont(ctx, 600, name);
+    if (measure(ctx, text.name) > 464) { name = Math.max(24, Math.floor(name * 464 / measure(ctx, text.name))); setFont(ctx, 600, name); }
+    widest = Math.max(widest, Math.min(464, measure(ctx, text.name)));
+    if (text.strip) { setFont(ctx, 700, 28); widest = Math.max(widest, measure(ctx, text.strip)); }
     const w = Math.round(Math.min(512, Math.max(170, widest + 48)));
-    const h = Math.min(192, text.strip ? top + (lines.length ? 70 + (lines.length - 1) * 34 + 26 : 60) : (lines.length ? 88 + (lines.length - 1) * 40 + 30 : 68));
+    const h = Math.min(BUBBLE, text.strip ? top + (lines.length ? 70 + (lines.length - 1) * 34 + 26 : 60) : (lines.length ? 88 + (lines.length - 1) * 40 + 30 : 68));
     const x0 = RTL ? 512 - w : 0, start = RTL ? 490 : 22;
     figure.bubble.w = w; figure.bubble.h = h;
-    figure.bubble.texture.repeat.set(w / 512, h / 192); figure.bubble.texture.offset.set(x0 / 512, 1 - h / 192);
-    ctx.clearRect(0, 0, 512, 192);
+    figure.bubble.texture.repeat.set(w / 512, h / BUBBLE); figure.bubble.texture.offset.set(x0 / 512, 1 - h / BUBBLE);
+    ctx.clearRect(0, 0, 512, BUBBLE);
     ctx.beginPath(); ctx.roundRect(x0 + line / 2 + 1, line / 2 + 1, w - 2 - line, h - 2 - line, 16);
     ctx.fillStyle = colors.surface.css; ctx.fill();
     ctx.save(); ctx.clip();
     if (text.strip) {
       ctx.fillStyle = text.late ? colors.late.css : colors["block-bg"].css; ctx.fillRect(x0, 0, w, 46);
-      ctx.fillStyle = text.late ? colors.surface.css : colors.block.css; ctx.font = "700 28px " + font; ctx.textBaseline = "middle";
+      ctx.fillStyle = text.late ? colors.surface.css : colors.block.css; setFont(ctx, 700, 28); ctx.textBaseline = "middle";
       drawLine(ctx, text.strip, start, 24);
     }
     ctx.restore();
-    ctx.lineWidth = line; ctx.strokeStyle = highlighted ? colors.accent.css : colors.line.css; ctx.stroke();
+    ctx.lineWidth = line; ctx.strokeStyle = highlighted ? colors.accent.css : edgeTone(colors.line.css); ctx.stroke();
     ctx.fillStyle = colors.text.css; ctx.textBaseline = "middle";
-    ctx.font = "600 36px " + font; drawLine(ctx, text.name, start, top + (text.strip ? 30 : 38));
-    ctx.font = "28px " + font;
+    setFont(ctx, 600, name); drawLine(ctx, text.name, start, top + (text.strip ? 30 : 38));
+    setFont(ctx, 400, 28);
     lines.forEach((piece, i) => drawLine(ctx, piece, start, top + (text.strip ? 70 : 88) + i * (text.strip ? 34 : 40), text.second));
     figure.bubble.texture.needsUpdate = true;
   }
@@ -1291,25 +1344,34 @@ function buildWorld(THREE) {
     const late = p.late >= 0, blocked = p.state === "blocked";
     const text = isolated(p.name) + (late ? " · " + t("tag_late") : (blocked ? " · " + t("state_blocked") : ""));
     const key = text + colors.bg.css;
+    // One line, squeezed a little when the name is long; with larger or spaced text two lines, the word for late or stuck whole.
+    const word = late ? t("tag_late") : (blocked ? t("state_blocked") : ""), probe = figure.tag ? figure.tag.ctx : document.createElement("canvas").getContext("2d");
+    setFont(probe, 600, 34);
+    const roomy = scale() > 1 || ways().spacing, fitsOne = !roomy || measure(probe, text) <= 348;
+    const lines = fitsOne ? [text] : (word ? [wrap(probe, p.name, 348, 1)[0], word] : wrap(probe, p.name, 348)), tall = lines.length > 1 ? 114 : 72;
+    if (figure.tag && figure.tag.tall !== tall) { disposeMesh(figure.tag.sprite); figure.tag = null; figure.tagText = ""; }
     if (!figure.tag) {
-      const made = canvasTexture(384, 72);
+      const made = canvasTexture(384 * sharp(), tall * sharp()); made.ctx.scale(sharp(), sharp());
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: made.texture, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false }));
       sprite.center.set(0.5, 0); sprite.renderOrder = 3;
-      scene.add(sprite); figure.tag = { ...made, sprite, width: 384 };
+      scene.add(sprite); figure.tag = { ...made, sprite, width: 384, tall };
     }
     if (figure.tagText === key) { return; }
     figure.tagText = key;
-    const ctx = figure.tag.ctx, font = "600 34px " + TEXT_FONT();
-    ctx.font = font;
-    const width = Math.min(384, Math.ceil(ctx.measureText(text).width) + 36);
+    const ctx = figure.tag.ctx;
+    setFont(ctx, 600, 34);
+    const width = Math.min(384, Math.ceil(Math.max(...lines.map((line) => measure(ctx, line)))) + 36), thick = edge(0) ? edge(0) * 3 / scale() : 2;
     figure.tag.width = width;
-    ctx.clearRect(0, 0, 384, 72);
-    ctx.beginPath(); ctx.roundRect((384 - width) / 2 + 2, 6, width - 4, 60, 12);
+    ctx.clearRect(0, 0, 384, tall);
+    ctx.beginPath(); ctx.roundRect((384 - width) / 2 + 2 + thick / 2, 6 + (thick > 2 ? thick / 2 - 4 : 0), width - 4 - thick, tall - 12 - (thick > 2 ? thick - 8 : 0), 12);
     ctx.fillStyle = late ? colors.late.css : (blocked ? colors["block-bg"].css : colors.surface.css); ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = colors.line.css; ctx.stroke();
+    ctx.lineWidth = thick; ctx.strokeStyle = ways().links ? colors.accent.css : (ways().contrast && blocked && !late ? colors.block.css : colors.line.css); ctx.stroke();
     ctx.fillStyle = late ? colors.surface.css : (blocked ? colors.block.css : colors.text.css);
-    ctx.font = font; ctx.textBaseline = "middle"; ctx.textAlign = "center"; ctx.direction = late || blocked ? (RTL ? "rtl" : "ltr") : directionOf(p.name);
-    ctx.fillText(text, 192, 38, 360);
+    setFont(ctx, 600, 34); ctx.textBaseline = "middle"; ctx.textAlign = "center";
+    lines.forEach((line, i) => {
+      ctx.direction = word && (fitsOne || i) ? (RTL ? "rtl" : "ltr") : directionOf(p.name);
+      ctx.fillText(spaced(line), 192, lines.length > 1 ? 36 + i * 42 : 38, 360);
+    });
     figure.tag.texture.needsUpdate = true;
   }
   // Every figure in view gets a label: a full bubble for the six nearest within 9 m, a name tag for
@@ -1318,7 +1380,7 @@ function buildWorld(THREE) {
   function placeBubbles() {
     camera.updateMatrixWorld();
     const W = canvas.clientWidth || window.innerWidth, H = canvas.clientHeight || window.innerHeight;
-    const viewHeight = 2 * Math.tan(camera.fov * Math.PI / 360);
+    const viewHeight = 2 * Math.tan(camera.fov * Math.PI / 360), F = scale(), mostFull = F >= 1.5 ? 3 : FULL_MOST;
     // labels and signs stay clear of the page's own rows of buttons, top and bottom
     const box = canvas.getBoundingClientRect(), bandTop = hudTop.getBoundingClientRect().bottom - box.top, bandBottom = box.bottom - hudBottom.getBoundingClientRect().top;
     const topLimit = 1 - 2 * (Math.max(0, bandTop) + 6) / H, bottomLimit = -1 + 2 * (Math.max(0, bandBottom) + 6) / H;
@@ -1329,10 +1391,14 @@ function buildWorld(THREE) {
     // signs keep a readable size: on the screen never smaller than 18 px high and never larger than 30
     labels.forEach((label) => {
       const depth = -label.home.clone().applyMatrix4(camera.matrixWorldInverse).z;
-      const pixelsPerMetre = H / (Math.max(0.5, depth) * viewHeight), size = Math.max(18, Math.min(SIGN_MOST, 0.65 * pixelsPerMetre)) / (0.65 * pixelsPerMetre);
+      const pixelsPerMetre = H / (Math.max(0.5, depth) * viewHeight), size = Math.max(18 * F, Math.min(SIGN_MOST * F, 0.65 * pixelsPerMetre)) / (0.65 * pixelsPerMetre);
       label.scale.set(2.6 * size, 0.65 * size, 1);
     });
     const placed = [];
+    if (viewBox && !viewBox.hidden) {       // the view buttons are the page's: nothing is written under them
+      const keep = viewBox.getBoundingClientRect();
+      placed.push({ x: (keep.left + keep.width / 2 - box.left) / W * 2 - 1, y: 1 - (keep.top + keep.height / 2 - box.top) / H * 2, halfWidth: (keep.width + 8) / W, halfHeight: (keep.height + 8) / H });
+    }
     let fullCount = 0;
     // A crowded room (spec section 19). Somebody there who is neither late nor blocked is named only where the
     // name fits beside its own figure; the room's sign says how many are there. The order of placing: the
@@ -1341,7 +1407,7 @@ function buildWorld(THREE) {
     if (guest && !glide && Math.hypot(visitor.x - guest.x, visitor.z - guest.z) > 0.6) { guest = null; }
     const optional = ({ figure }) => {
       const p = person(figure.id), kind = figure.phase === "still" ? figure.place.kind : "";
-      return Boolean(p) && p.late < 0 && p.state !== "blocked" && (plan.rooms[kind] || 0) >= CROWD && figure.id !== focusId && !(guest && guest.id === figure.id);
+      return Boolean(p) && p.late < 0 && p.state !== "blocked" && (F >= 1.15 || (plan.rooms[kind] || 0) >= CROWD) && figure.id !== focusId && !(guest && guest.id === figure.id);
     };
     const first = ({ figure }) => (figure.id === focusId || (guest && guest.id === figure.id) ? 0 : 1);
     const musts = all.filter((item) => !optional(item) || item.distance < 5).sort((a, b) => first(a) - first(b));
@@ -1354,14 +1420,14 @@ function buildWorld(THREE) {
       const at = base.clone().project(camera);
       if (Math.abs(at.x) > 1.15 || Math.abs(at.y) > 1.15) { return; }       // well outside the view
       // a full bubble only for a near figure, and only where it has room: a nearer figure's label is never covered by it
-      let full = item.distance <= FULL_NEAR && fullCount < FULL_MOST, halfWidth = 0, halfHeight = 0, sprite, wide = 0, tall = 0;
+      let full = item.distance <= FULL_NEAR && fullCount < mostFull, halfWidth = 0, halfHeight = 0, sprite, wide = 0, tall = 0;
       const clampX = (half) => Math.max(-0.98 + half, Math.min(0.98 - half, at.x));
       const covers = (cx, cy) => placed.some((r) => Math.abs(r.x - cx) < r.halfWidth + halfWidth && Math.abs(r.y - cy) < r.halfHeight + halfHeight);
       if (full) {
         drawBubble(figure, p, figure.id === focusId);
         // in metres: 2 x 0.75 for the widest text, less for less; close up it is drawn smaller so it fits a narrow screen
-        const natural = 2 * figure.bubble.w / 512, fits = Math.min(1, Math.max(0.3, depth * viewWidth * 0.8 / (2 * natural)));
-        wide = natural * fits; tall = 0.75 * figure.bubble.h / 192 * fits;
+        const natural = 2 * F * figure.bubble.w / 512, fits = Math.min(1, Math.max(0.3, depth * viewWidth * 0.8 / (2 * natural)));
+        wide = natural * fits; tall = 0.75 * F * figure.bubble.h / 192 * fits;
         halfWidth = wide / (depth * viewWidth); halfHeight = tall / (depth * viewHeight);
         full = at.y + 2 * halfHeight <= topLimit && !covers(clampX(halfWidth), at.y + halfHeight);
       }
@@ -1370,9 +1436,9 @@ function buildWorld(THREE) {
         sprite = figure.bubble.sprite; sprite.scale.set(wide, tall, 1);
       } else {
         drawTag(figure, p);
-        const widthPx = TAG_PX * 384 / 72, shownPx = TAG_PX * figure.tag.width / 72;
-        sprite = figure.tag.sprite; sprite.scale.set(widthPx / W * viewWidth, TAG_PX / H * viewHeight, 1);
-        halfWidth = shownPx / W; halfHeight = TAG_PX / H;
+        const widthPx = TAG_PX * F * 384 / 72, shownPx = TAG_PX * F * figure.tag.width / 72, highPx = TAG_PX * F * figure.tag.tall / 72;
+        sprite = figure.tag.sprite; sprite.scale.set(widthPx / W * viewWidth, highPx / H * viewHeight, 1);
+        halfWidth = shownPx / W; halfHeight = highPx / H;
       }
       let x = clampX(halfWidth), y = Math.min(topLimit - halfHeight, at.y + halfHeight);
       for (let tries = 0; tries < 12; tries++) {
@@ -1388,7 +1454,7 @@ function buildWorld(THREE) {
           y = over.y - over.halfHeight - halfHeight - 0.006;
         }
       }
-      if (fits24 && !full && (Math.abs(y - Math.min(topLimit - halfHeight, at.y + halfHeight)) * H / 2 > 24
+      if (fits24 && !full && (Math.abs(y - Math.min(topLimit - halfHeight, at.y + halfHeight)) * H / 2 > 24 * F
         || placed.some((r) => Math.abs(r.x - x) < r.halfWidth + halfWidth && Math.abs(r.y - y) < r.halfHeight + halfHeight))) { return; }
       placed.push({ x, y, halfWidth, halfHeight, full });
       sprite.position.copy(base).addScaledVector(right, (x - at.x) * depth * viewWidth / 2).addScaledVector(up, (y - halfHeight - at.y) * depth * viewHeight / 2);
@@ -1434,7 +1500,7 @@ function buildWorld(THREE) {
         };
         // From above a sign goes under the name tag it would cover; at eye level it goes up, clear of the figures.
         const y = above() ? (seek(-1) ?? seek(1)) : (seek(1) ?? seek(-1));
-        if (y === null) { return; }
+        if (y === null || (F > 1 && Math.abs(y - start) * H / 2 > 60 * F)) { return; }       // large text: a sign far from its place would name the wrong one
         label.position.addScaledVector(right, (x - at.x) * depth * viewWidth / 2).addScaledVector(up, (y - first) * depth * viewHeight / 2);
         label.visible = true; label.rect = { x, y, halfWidth, halfHeight };
         placed.push(label.rect);
@@ -1461,7 +1527,7 @@ function buildWorld(THREE) {
   // A jump sets the position directly; it is not a step and collision does not touch it.
   function jump(to, done, framed) {       // `framed`: which framed view this is ("above", "ceo"), so that it can be framed again
     walkTo = null; frameOf = framed ? { name: framed, pose: { x: to.x, y: to.y, z: to.z, yaw: to.yaw, pitch: to.pitch } } : null;
-    if (reducedMotion.matches) { Object.assign(visitor, to); glide = null; if (done) { done(); } invalidate(); return; }
+    if (still()) { Object.assign(visitor, to); glide = null; if (done) { done(); } invalidate(); return; }
     glide = { from: { ...visitor }, to, clock: 0, done }; invalidate();
   }
   function facing() {       // the figure closest to the centre of the view, within 6 m and 15 degrees
@@ -1542,7 +1608,7 @@ function buildWorld(THREE) {
       const named = found.sign, spot = { x: named.home.x, z: Math.abs(named.home.z - 6) < 0.01 ? 3.8 : named.home.z };
       if (above()) { toFloor(spot.x, spot.z); return; }
       const way = findWay(visitor, spot);
-      if (way.length) { walkTo = { ...way[0], rest: way.slice(1), stuck: 0 }; if (reducedMotion.matches) { for (let i = 0; i < 1200 && walkTo; i++) { walkStep(0.05); } walkTo = null; } invalidate(); }
+      if (way.length) { walkTo = { ...way[0], rest: way.slice(1), stuck: 0 }; if (still()) { for (let i = 0; i < 1200 && walkTo; i++) { walkStep(0.05); } walkTo = null; } invalidate(); }
       return;
     }
     if (above()) {                  // from above, a tap on the floor goes down to that spot
@@ -1558,7 +1624,7 @@ function buildWorld(THREE) {
     const way = findWay(visitor, { x: Math.min(29.7, Math.max(0.3, point.x)), z: Math.min(23.7, Math.max(0.3, point.z)) });
     if (!way.length) { return; }
     walkTo = { ...way[0], rest: way.slice(1), stuck: 0 };
-    if (reducedMotion.matches) {      // an instant cut, to the nearest free point on the way
+    if (still()) {      // an instant cut, to the nearest free point on the way
       for (let i = 0; i < 1200 && walkTo; i++) { walkStep(0.05); }
       walkTo = null;
     }
@@ -1667,28 +1733,69 @@ function buildWorld(THREE) {
   const touches = new Map();
   let apartBefore = 0;
   const fingersApart = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-  const lookDown = () => Math.max(0.2, Math.sin(-visitor.pitch));
-  function groundCentre() {       // the spot on the floor in the middle of the view from above
-    const reach = visitor.y / Math.tan(Math.max(0.2, -visitor.pitch));
-    return { x: visitor.x - Math.sin(visitor.yaw) * reach, z: visitor.z - Math.cos(visitor.yaw) * reach, reach };
+  const lookDown = (v) => Math.max(0.2, Math.sin(-v.pitch));
+  function groundCentre(v) {       // the spot on the floor in the middle of the view from above
+    const reach = v.y / Math.tan(Math.max(0.2, -v.pitch));
+    return { x: v.x - Math.sin(v.yaw) * reach, z: v.z - Math.cos(v.yaw) * reach, reach };
   }
-  function panAbove(dx, dy) {     // move the plan by (dx, dy) pixels on the screen
+  function panned(v, dx, dy) {     // where the visitor is when the plan has moved by (dx, dy) pixels on the screen
     const H = canvas.clientHeight || window.innerHeight;
-    const metres = (visitor.y / lookDown()) * 2 * Math.tan(camera.fov * Math.PI / 360) / H;
-    const sin = Math.sin(visitor.yaw), cos = Math.cos(visitor.yaw), centre = groundCentre();
-    const mx = -cos * dx * metres - sin * dy * metres / lookDown(), mz = sin * dx * metres - cos * dy * metres / lookDown();
+    const metres = (v.y / lookDown(v)) * 2 * Math.tan(camera.fov * Math.PI / 360) / H;
+    const sin = Math.sin(v.yaw), cos = Math.cos(v.yaw), centre = groundCentre(v);
+    const mx = -cos * dx * metres - sin * dy * metres / lookDown(v), mz = sin * dx * metres - cos * dy * metres / lookDown(v);
     const x = Math.min(30, Math.max(0, centre.x + mx)), z = Math.min(24, Math.max(0, centre.z + mz));       // the plan never leaves the view
-    visitor.x += x - centre.x; visitor.z += z - centre.z;
-    glide = null; invalidate();
+    return { ...v, x: v.x + x - centre.x, z: v.z + z - centre.z };
   }
-  function zoomAbove(factor) {    // factor above 1 moves away, below 1 moves closer, the middle of the view stays put
-    const centre = groundCentre(), far = overviewPose();
-    const whole = far.y / Math.sin(-far.pitch);       // from the whole plan in view down to a quarter of that distance
-    const distance = Math.min(whole, Math.max(whole / 4, 3.2 / lookDown(), visitor.y / lookDown() * factor));
-    visitor.y = distance * lookDown();
-    const reach = visitor.y / Math.tan(Math.max(0.2, -visitor.pitch));
-    visitor.x = centre.x + Math.sin(visitor.yaw) * reach; visitor.z = centre.z + Math.cos(visitor.yaw) * reach;
-    glide = null; invalidate();
+  const panAbove = (dx, dy) => { Object.assign(visitor, panned(visitor, dx, dy)); glide = null; invalidate(); };
+  // From the whole plan in view down to a quarter of that distance.
+  function zoomLimits(v) { const far = wholePose(), whole = far.y / Math.sin(-far.pitch); return { whole, least: Math.max(whole / 4, 3.2 / lookDown(v)) }; }
+  function zoomed(v, factor) {    // factor above 1 moves away, below 1 moves closer, the middle of the view stays put
+    const centre = groundCentre(v), { whole, least } = zoomLimits(v);
+    const y = Math.min(whole, Math.max(least, v.y / lookDown(v) * factor)) * lookDown(v), reach = y / Math.tan(Math.max(0.2, -v.pitch));
+    return { ...v, y, x: centre.x + Math.sin(v.yaw) * reach, z: centre.z + Math.cos(v.yaw) * reach };
+  }
+  const zoomAbove = (factor) => { Object.assign(visitor, zoomed(visitor, factor)); glide = null; invalidate(); };
+  // The whole plan's place for this size of the view, worked out once for each size.
+  let wholeFor = 0, wholeAt = null;
+  function wholePose() { if (!wholeAt || wholeFor !== camera.aspect) { wholeFor = camera.aspect; wholeAt = overviewPose(); } return wholeAt; }
+
+  // ---- one press, one step (section 20.7): the buttons in the corner, and the same by keys ----
+  const RAD = Math.PI / 180, PITCH = [-35 * RAD, 20 * RAD];
+  const viewMode = () => { if (!above()) { return "eye"; } const v = glide ? glide.to : visitor; return v.y <= EYE + 0.5 ? "eye" : (v.y / lookDown(v) < zoomLimits(v).whole * 0.985 ? "zoomed" : "whole"); };
+  function stepTo(v, way) {       // where one press leads from `v`
+    const W = canvas.clientWidth || window.innerWidth, H = canvas.clientHeight || window.innerHeight, turn = { left: 1, right: -1 }[way] || 0, tilt = { up: 1, down: -1 }[way] || 0;
+    if (v.y > EYE + 0.5) {
+      if (way === "in") { return zoomed(v, 1 / 1.4); }
+      if (way === "out") { const to = zoomed(v, 1.4); return to.y / lookDown(to) >= zoomLimits(v).whole * 0.985 ? { ...v, ...wholePose() } : to; }
+      return panned(v, turn * W / 3, tilt * H / 3);
+    }
+    return { ...v, yaw: v.yaw + turn * 30 * RAD, pitch: Math.min(PITCH[1], Math.max(PITCH[0], v.pitch + tilt * 10 * RAD)) };
+  }
+  const far = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.z - b.z), Math.abs(a.yaw - b.yaw) * 5, Math.abs(a.pitch - b.pitch) * 5) > 0.05;
+  function press(way) {
+    const from = glide ? glide.to : visitor, to = stepTo(from, way);       // a press during a step adds the next one
+    walkTo = null;
+    if (!far(from, to)) { return; }
+    if (still()) { Object.assign(visitor, to); glide = null; } else { glide = { from: { ...visitor }, to, clock: 0, time: 0.2, small: true, done: glide && glide.done }; }
+    invalidate();
+  }
+  // What each button does now, and which of them can do no more.
+  let viewShown = "";
+  function drawView() {
+    if (!viewBox) { return; }
+    const mode = viewMode(), v = glide ? glide.to : visitor;
+    if (mode !== viewShown) {
+      viewShown = mode;
+      const had = viewBox.contains(document.activeElement) ? document.activeElement : null;
+      viewBox.querySelectorAll("[data-view]").forEach((button) => {
+        const way = button.getAttribute("data-view"), zoom = way === "in" || way === "out";
+        show(button, zoom ? mode !== "eye" : mode !== "whole");
+        if (!zoom) { setAttr(button, "aria-label", t(mode === "eye" ? { left: "view_turn_left", right: "view_turn_right", up: "view_look_up", down: "view_look_down" }[way] : "view_plan_" + way)); }
+      });
+      fitSticks();
+      if (had && had.hidden) { const next = viewBox.querySelector('[data-view="in"]:not([hidden]), [data-view="up"]:not([hidden])'); if (next) { next.focus(); } }
+    }
+    viewBox.querySelectorAll("[data-view]:not([hidden])").forEach((button) => setAttr(button, "aria-disabled", String(!far(v, stepTo(v, button.getAttribute("data-view"))))));
   }
   // The browser's own answer to a finger on the scene (an iPhone's magnifier, a late click) is not
   // wanted. Taps and drags here are pointer events, which this does not stop.
@@ -1741,7 +1848,11 @@ function buildWorld(THREE) {
   canvas.addEventListener("lostpointercapture", (event) => { touches.delete(event.pointerId); if (pointer && pointer.id === event.pointerId) { pointer = null; } });
   const MOVE_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD"];
   canvas.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) { return; }       // the browser's own keys: Alt and an arrow goes back (accessibility review)
     keyboardFocus = true;
+    const way = event.shiftKey ? { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[event.code] : null;
+    const zoom = above() ? { "+": "in", "=": "in", "-": "out", "\u2212": "out" }[event.key] : null;
+    if (way || zoom) { event.preventDefault(); press(way || zoom); return; }
     if (MOVE_KEYS.includes(event.code)) { keys.add(event.code); walkTo = null; event.preventDefault(); invalidate(); }
     if (event.code === "Enter" || event.code === "Space") {
       event.preventDefault();
@@ -1765,11 +1876,11 @@ function buildWorld(THREE) {
     let moving = false;
     if (glide) {
       glide.clock += dt;
-      const k = Math.min(1, glide.clock / 0.6), a = glide.from, b = glide.to;
+      const k = Math.min(1, glide.clock / (glide.time || 0.6)), a = glide.from, b = glide.to;
       const turn = ((b.yaw - a.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
       visitor.x = a.x + (b.x - a.x) * k; visitor.y = a.y + (b.y - a.y) * k; visitor.z = a.z + (b.z - a.z) * k;
       visitor.yaw = a.yaw + turn * k; visitor.pitch = a.pitch + (b.pitch - a.pitch) * k;
-      if (k >= 1) { const done = glide.done; glide = null; glideEnded = performance.now(); if (done) { done(); } }
+      if (k >= 1) { const { done, small } = glide; glide = null; if (!small) { glideEnded = performance.now(); } if (done) { done(); } }
       moving = true;
     } else {
       const ahead = (keys.has("ArrowUp") || keys.has("KeyW") ? 1 : 0) - (keys.has("ArrowDown") || keys.has("KeyS") ? 1 : 0) - (stick.on ? stick.y : 0);
@@ -1806,6 +1917,7 @@ function buildWorld(THREE) {
       setText(ceoButton, inCeoRoom() ? t("office_ceo_back") : t("office_ceo_go"));
       setText(viewButton, above() ? t("office_view_walk") : t("office_view_over"));
       askHowToMove(!above());
+      drawView();
       renderer.render(scene, camera);
       lastInfo = { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, ms: performance.now() - started };
       if (firstFrame) {
@@ -1901,7 +2013,7 @@ function buildWorld(THREE) {
       const figure = figures.get(p.id);
       if (!figure) {
         // on the first load everybody is already in place; later, a newcomer walks in from the door
-        const walksIn = !firstSync && !reducedMotion.matches && !document.hidden;
+        const walksIn = !firstSync && !still() && !document.hidden;
         const made = makeFigure(p, place, walksIn ? EXIT : null);
         figures.set(p.id, made);
         if (walksIn) { made.place = { ...place, kind: "door", sit: false, anchor: { x: 15, z: 23 }, via: EXIT }; made.target = made.place; send(made, place, false); }
@@ -1916,10 +2028,18 @@ function buildWorld(THREE) {
   function settle() { figures.forEach((figure) => { if (figure.phase !== "still" || figure.leaving) { snap(figure); } }); invalidate(); }
   function recolor() { readColors(); buildStatics(); furnitureKey = ""; wallKey = ""; buildGeometries(); [...figures.values()].forEach(removeFigure); firstSync = true; sync(); }
 
+  // A choice in the menu, or something the device asks for, changed: colours, sizes and motion are taken again, once.
+  function restyle() {
+    try {
+      if (still()) { settle(); if (glide) { const { to, done } = glide; Object.assign(visitor, to); glide = null; if (done) { done(); } } }
+      const framed = unmoved() && frameOf.name === "ceo";
+      recolor();
+      if (framed) { ceoView(true); }
+    } catch (error) { scriptFault("the colours could not be changed", error); }
+  }
   readColors(); buildStatics(); buildGeometries(); resize(); updateCamera();
   window.addEventListener("resize", () => { resize(); reframe(); invalidate(); });
   window.addEventListener("pageshow", () => { resize(); invalidate(); });
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { try { recolor(); } catch (error) { scriptFault("the colours could not be changed", error); } });
   let lostTimer = null;
   // A phone drops the 3D context when the tab goes to the background. Coming back, the scene is
   // rebuilt in place; if the context does not return within 3 s the page says so and links to the list.
@@ -1958,7 +2078,7 @@ function buildWorld(THREE) {
     if (bottomSheet) {
       // Review U4: no tile is cut by a screen edge. Stand in front of the first two tiles of each
       // row and as far back as keeps exactly those two, whole, inside the width of the screen.
-      const tile = 6 / 7, near = { x: 7 - tile, y: EYE, z: 3.6, yaw: 0, pitch: -9 * Math.PI / 180 };
+      const { cols } = wallGrid(), tile = 6 / cols, near = { x: 7 - (cols > 5 ? tile : tile / 2), y: EYE, z: 3.6, yaw: 0, pitch: -9 * Math.PI / 180 };
       const H = canvas.clientHeight || window.innerHeight, clear = hudTop.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 8;
       // ... and look up just enough for the first row of tiles to sit below the top row of buttons (review Y1)
       for (let degrees = -9; degrees <= 20; degrees++) {
@@ -1986,13 +2106,13 @@ function buildWorld(THREE) {
     facing(pose);
   }
   const api = {
-    sync, settle, inCeoRoom, wake: invalidate, stop() { walkTo = null; },
+    sync, settle, restyle, press, viewMode, inCeoRoom, wake: invalidate, stop() { walkTo = null; },
     goToCeoRoom() {
       if (!inCeoRoom()) { remembered = unmoved() && frameOf.name === "above" ? { whole: true } : { ...visitor }; }
       ceoView();
     },
     leaveCeoRoom() { if (remembered && !remembered.whole) { jump(remembered); } else { toOverview(); } remembered = null; },
-    gliding: () => Boolean(glide) || performance.now() - glideEnded < 450, above, toOverview, enter() { jump({ ...START }); },       // at the entrance, facing into the office
+    gliding: () => Boolean(glide && !glide.small) || performance.now() - glideEnded < 450, above, toOverview, enter() { jump({ ...START }); },       // at the entrance, facing into the office
     visit(id) {
       const place = plan.places[id];
       if (!place) { return; }
@@ -2054,6 +2174,8 @@ function buildWorld(THREE) {
       for (let i = 0; i < data.length; i += 4) { if (data.slice(i, i + 3).join() !== first) { return true; } }
       return false;
     }),
+    texts: () => ({ scale: scale(), tags: [...figures.values()].filter((f) => f.tagShown).map((f) => ({ id: f.id, px: f.tag.sprite.scale.y / viewWidth * camera.aspect * (canvas.clientHeight || window.innerHeight), lines: f.tag.tall > 72 ? 2 : 1 })), font: TEXT_FONT(), colors: Object.fromEntries(Object.entries(colors).map(([name, tone]) => [name, tone.css])) }),
+    viewMode: () => viewMode(),
     turnTo: (yaw) => { visitor.yaw = yaw; invalidate(); },
     stats: () => ({ ...lastInfo, pixelRatio, lost, restored, mode: stick.on ? "stick" : "tap", push: [stick.x, stick.y], invert: drag.invert, walking: Boolean(walkTo), figures: figures.size, desks: plan.desks.length, zones: plan.zones.map((zone) => zone.name), notShown: plan.notShown, rooms: plan.rooms, drawing: Boolean(frame) }),
     screen: (id) => { const f = figures.get(id); updateCamera(); camera.updateMatrixWorld(); return f ? toScreen(f.x, f.sit >= 0.5 ? 0.9 : 1.0, f.z) : null; },
