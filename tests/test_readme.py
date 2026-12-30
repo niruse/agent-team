@@ -60,7 +60,7 @@ def test_defaults_in_the_readme_are_the_real_defaults():
     rows = dict(re.findall(r"^\| `([A-Z0-9_]+)` \| ([^|]+) \|", README, flags=re.MULTILINE))
     assert rows["CACHE_SECONDS"].strip() == f"`{config.CACHE_DEFAULT}`"
     assert rows["RATE_LIMIT_PER_MINUTE"].strip() == f"`{config.RATE_DEFAULT}`"
-    for flag in ("FEATURE_AGENTS", "FEATURE_TASKS", "FEATURE_AUTO_REFRESH", "FEATURE_OFFICE", "FEATURE_LANG_SWITCH", "FEATURE_A11Y_MENU", "FEATURE_VIEW_BUTTONS", "FEATURE_TALL_SHEETS"):
+    for flag in ("FEATURE_AGENTS", "FEATURE_TASKS", "FEATURE_AUTO_REFRESH", "FEATURE_OFFICE", "FEATURE_LANG_SWITCH", "FEATURE_A11Y_MENU", "FEATURE_VIEW_BUTTONS", "FEATURE_TALL_SHEETS", "FEATURE_CLEAR_VIEW"):
         assert rows[flag].strip() == "`on`" and getattr(config.Settings(), flag.lower()) is True
     assert rows["FEATURE_NEW_LOOK"].strip() == "`off`" and config.Settings().feature_new_look is False
     assert rows["DEFAULT_LANG"].strip() == f"`{config.Settings().default_lang}`" == "`en`"

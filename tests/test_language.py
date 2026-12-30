@@ -66,7 +66,7 @@ SINKS = re.compile(r"(?:setText|drawLine|fillText|sign|createTextNode|strokeText
                    r"\"(?:aria-label|title|alt|placeholder)\"\s*:")
 
 
-MARKUP = {"600 36px ", "aria-label", "aria-disabled", "view_plan_", "data-mode", "data-line", "eye", "whole", "zoomed", "computer_", "meta__computer", "meta__rank", "ltr", "manager", "details", "card__more", "summary", "sr-only", "more__who", "numbers", "dl", "h4", "more__h", "ul", "card__lessons", "returns", "fact fact--", "label_", "h3", "{n}", "actual", "actual__over", "actual__value", "aria-pressed", "auto", "badge badge--late", "bdi", "card__title",
+MARKUP = {"600 36px ", "data-alert", "data-now", "enter", "over", "{alert}", "aria-label", "aria-disabled", "view_plan_", "data-mode", "data-line", "eye", "whole", "zoomed", "computer_", "meta__computer", "meta__rank", "ltr", "manager", "details", "card__more", "summary", "sr-only", "more__who", "numbers", "dl", "h4", "more__h", "ul", "card__lessons", "returns", "fact fact--", "label_", "h3", "{n}", "actual", "actual__over", "actual__value", "aria-pressed", "auto", "badge badge--late", "bdi", "card__title",
           "data-kind", "datetime", "dd", "false", "id", "lang", "office_room_", "span", "state_", "status_", "string", "time", "title", "title__text", "true"}
 
 
@@ -89,7 +89,7 @@ def test_no_template_holds_a_text_of_its_own(path):
     assert template_literals(path.read_text(encoding="utf-8")) == []
 
 
-@pytest.mark.parametrize("name", ["board.js", "office.js", "office-look.js", "office-wall.js", "a11y.js", "a11y-first.js", "sheets.js"])
+@pytest.mark.parametrize("name", ["board.js", "office.js", "office-look.js", "office-wall.js", "a11y.js", "a11y-first.js", "sheets.js", "clear-view.js"])
 def test_no_script_holds_a_text_of_its_own(name):
     assert script_literals((APP / "static" / name).read_text(encoding="utf-8")) == []
 

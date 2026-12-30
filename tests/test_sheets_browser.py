@@ -25,10 +25,16 @@ SHEET = """(() => { const sheet = document.querySelector('dialog[open]'); if (!s
 # The visitor, the lens, the picture, and where the person of the open card is on the screen, with the label.
 SCENE = """((id) => { const o = window.__office, v = o.visitor(), s = o.slide(), f = o.figures().find((one) => one.id === id), box = document.querySelector('#scene').getBoundingClientRect(), y = (n) => box.top + (1 - n) / 2 * box.height, x = (n) => box.left + (n + 1) / 2 * box.width;
   const head = o.point(f.x, 1.7 - 0.33 * f.sitting, f.z), feet = o.point(f.x, 0, f.z), label = f.rect && (f.tag || f.bubble) ? { top: y(f.rect.y + f.rect.halfHeight), bottom: y(f.rect.y - f.rect.halfHeight), left: x(f.rect.x - f.rect.halfWidth), right: x(f.rect.x + f.rect.halfWidth) } : null;
-  return { pose: [v.x, v.y, v.z, v.yaw, v.pitch], fov: s.fov, slide: [s.x, s.y], sliding: s.sliding, head, feet, label, rows: getComputedStyle(document.querySelector('.hud--top')).visibility }; })('%s')"""
+  return { pose: [v.x, v.y, v.z, v.yaw, v.pitch], fov: s.fov, slide: [s.x, s.y], sliding: s.sliding, head, feet, label, rows: getComputedStyle(document.querySelector('.dock')).visibility }; })('%s')"""
 TO = "(() => { const s = document.querySelector('dialog[open]'); s.scrollTop = %s; })()"
-OPEN = {"panel": [{"touchEl": "#ceo-go", "wait": 1300}, {"touchElIf": "#everyone"}], "settings": [{"touchEl": "#move-open"}],
+OPEN = {"panel": [{"touchEl": "#ceo-go", "wait": 1300}, {"touchElIf": "#everyone"}], "menu": [{"touchEl": "#menu-open"}],
         "a11y": [{"touchEl": "#a11y-open"}], "card": [{"probe": "(() => { location.hash = '#a-developer'; })()", "wait": 1200}]}
+
+
+@pytest.fixture(autouse=True)
+def _clear_view(monkeypatch):
+    """As the office comes: with one menu. With the rows of buttons: the last test."""
+    monkeypatch.setitem(office_tests.CLEAR, "on", True)
 
 
 @pytest.fixture(params=[False, True], ids=["today", "new"])
@@ -120,12 +126,12 @@ def test_the_same_with_the_keyboard_alone():
 
 def test_the_ring_is_not_there_for_a_finger():
     with office_with() as office:
-        assert probes(office.run([{"goto": "/office"}, *OPEN["settings"], {"probe": SHEET}], TOUCH="1"))[0]["ring"] == "none"
+        assert probes(office.run([{"goto": "/office"}, *OPEN["menu"], {"probe": SHEET}], TOUCH="1"))[0]["ring"] == "none"
 
 
 def test_a_short_sheet_has_no_sign_and_its_button_waits():
-    with office_with() as office:
-        before, after = probes(office.run([{"goto": "/office"}, *OPEN["settings"], {"probe": SHEET}, {"force": "#settings [data-tall]"}, {"probe": SHEET}], TOUCH="1"))
+    with office_with(feature_clear_view=False) as office:
+        before, after = probes(office.run([{"goto": "/office"}, {"touchEl": "#move-open"}, {"probe": SHEET}, {"force": "#settings [data-tall]"}, {"probe": SHEET}], TOUCH="1"))
     assert before["more"] == [] and before["tall"]["off"] and after["size"] == "half" and near(after["box"]["height"], before["box"]["height"], 1)
 
 
@@ -178,7 +184,7 @@ def both(name="developer"):
     return [{"probe": SHEET}, {"probe": SCENE % name}]
 
 
-def in_the_band(sheet, scene, edge=2):
+def above_the_card(sheet, scene, edge=2):
     assert scene["label"] is None or scene["label"]["top"] >= 8 - edge, scene
     assert 0 < scene["head"]["y"] < sheet["box"]["top"] and (scene["label"] is None or scene["label"]["bottom"] <= sheet["box"]["top"]), scene
     # As much of the body as there is room for: either the feet are clear, or the label is already at the top.
@@ -195,7 +201,7 @@ def same_place(one, other):
 def test_the_person_and_the_label_stand_above_the_card(lang, look, lessons, who, viewport):
     with office_with(lessons=lessons) as office:
         sheet, scene = beside(office.run([{"goto": "/office"}, {"probe": f"(() => {{ location.hash = '#a-{who}'; }})()", "wait": 1500}, *both(who)], viewport=viewport, TOUCH="1"))[0]
-    in_the_band(sheet, scene)
+    above_the_card(sheet, scene)
     assert scene["slide"][0] == 0 and scene["slide"][1] >= 0 and not scene["sliding"] and scene["rows"] == "hidden"
 
 
@@ -206,7 +212,7 @@ def test_only_the_picture_moves_and_closing_brings_it_back(lang, look, above):
         result = office.run([*there, {"probe": SCENE % "developer"}, {"touchFigure": "developer", "wait": 800}, {"probe": SHEET}, {"probe": SCENE % "developer"}, {"touchEl": "#card [data-tall]", "wait": 400}, {"probe": SCENE % "developer"},
                              {"control": "developer_idle"}, {"waitPoll": True}, {"wait": 1500}, {"probe": SCENE % "developer"}, {"touchEl": "#card [data-close]", "wait": 600}, {"probe": SCENE % "developer"}], viewport="390x664", TOUCH="1")
     before, sheet, opened, taller, walked, closed = probes(result)
-    in_the_band(sheet, opened)
+    above_the_card(sheet, opened)
     assert before["slide"] == closed["slide"] == [0, 0] and all(same_place(before, one) for one in (opened, taller, walked, closed))
     assert opened["slide"] == taller["slide"] == walked["slide"] and closed["rows"] == "visible"
 
@@ -216,7 +222,7 @@ def test_from_the_list_to_a_person_is_one_movement(look):
     with office_with() as office:
         result = office.run([{"goto": "/office"}, *OPEN["panel"], {"probe": watch}, {"touchEl": '.row[data-id="developer"] .row__link', "wait": 1500}, {"probe": "window.__seen"}, *both()], viewport="390x664", TOUCH="1")
     seen, sheet, scene = probes(result)
-    in_the_band(sheet, scene)
+    above_the_card(sheet, scene)
     last = lambda column: max(at for (at, *one), (_, *two) in zip(seen[1:], seen) if one[column] != two[column])
     assert scene["slide"][1] == 0 or abs(last(0) - last(2)) < 60                    # both end together
 
@@ -225,7 +231,7 @@ def test_a_phone_held_sideways_slides_the_picture_away_from_the_column(lang, loo
     with office_with() as office:
         sheet, scene = beside(office.run([{"goto": "/office"}, *OPEN["card"], *both()], viewport="844x390", TOUCH="1"))[0]
     left, right = (0, sheet["box"]["left"]) if lang == "en" else (sheet["box"]["right"], 844)
-    assert left <= scene["head"]["x"] <= right and scene["rows"] == "visible" and scene["slide"][1] == 0
+    assert left <= scene["head"]["x"] <= right and scene["rows"] == "hidden" and scene["slide"][1] == 0
     if scene["label"]:
         assert left - 1 <= scene["label"]["left"] and scene["label"]["right"] <= right + 1
 
@@ -233,7 +239,7 @@ def test_a_phone_held_sideways_slides_the_picture_away_from_the_column(lang, loo
 def test_turning_the_phone_with_a_card_open_works_it_out_again(look):
     with office_with() as office:
         first, second, third = beside(office.run([{"goto": "/office"}, *OPEN["card"], *both(), {"size": [844, 390]}, *both(), {"size": [390, 844]}, *both()], viewport="390x844", TOUCH="1"))
-    in_the_band(*first); in_the_band(*third)
+    above_the_card(*first); above_the_card(*third)
     assert second[1]["slide"][1] == 0 and all(near(a, b, 1.5) for a, b in zip(first[1]["slide"], third[1]["slide"]))
 
 
@@ -250,8 +256,9 @@ def test_with_motion_stopped_there_is_no_frame_in_between(look, env, choice):
     assert len({round(y, 3) for y, _ in seen}) <= 2 and len({round(high) for _, high in seen}) <= 3
 
 
-def test_switched_off_a_card_is_as_before_with_the_signs(look):
-    with office_with(feature_tall_sheets=False) as office:
+@pytest.mark.parametrize("clear", [True, False], ids=["menu", "rows"])
+def test_switched_off_a_card_is_as_before_with_the_signs(look, clear):
+    with office_with(feature_tall_sheets=False, feature_clear_view=clear) as office:
         sheet, scene = beside(office.run([{"goto": "/office"}, *OPEN["card"], *both()], viewport="390x664", TOUCH="1"))[0]
     assert sheet["tall"] is None and sheet["mark"] == 0 and sheet["more"] == ["below"] and sheet["says"] == say("sheet_more")
-    assert scene["slide"] == [0, 0] and scene["rows"] == "visible" and abs(sheet["box"]["height"] - 0.58 * 664) <= 2
+    assert scene["slide"] == [0, 0] and scene["rows"] == ("hidden" if clear else "visible") and abs(sheet["box"]["height"] - 0.58 * 664) <= 2

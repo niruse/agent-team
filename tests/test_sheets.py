@@ -9,7 +9,7 @@ from app.config import Settings
 from tests.test_app import make_client
 
 STATIC = Path(__file__).parent.parent / "app" / "static"
-PAGES = {"/office": ["panel", "settings", "card", "a11y"], "/": ["a11y"], "/nothing": ["a11y"]}
+PAGES = {"/office": ["panel", "menu", "card", "a11y"], "/": ["a11y"], "/nothing": ["a11y"]}
 
 
 def sheets(path: str, lang: str, **settings) -> dict[str, str]:
@@ -32,6 +32,11 @@ def test_every_sheet_has_the_same_head_and_foot(path, lang):
         assert sheet.count('class="sheet__rest"') == 1 and foot in sheet, name
         after = sheet.split(foot)[1]                    # nothing that is seen comes after the foot
         assert set(re.findall(r"<(\w+)", after)) == {"p"} and after.count("<p ") == after.count('class="sr-only'), name
+
+
+def test_with_the_rows_of_buttons_the_movement_sheet_has_them_too():
+    found = sheets("/office", "en", feature_clear_view=False)
+    assert list(found) == ["panel", "settings", "card", "a11y"] and " data-tall " in found["settings"] and 'class="sheet__rest"' in found["settings"]
 
 
 @pytest.mark.parametrize("path", PAGES)

@@ -164,7 +164,7 @@ def test_visitors_are_counted_by_the_proxys_word_only_beside_the_right_secret():
 def test_static_files_have_an_address_for_every_release():
     client = make_client()
     names = {re.sub("^/static/r-[0-9a-f]{12}/", "", name): name for path in ("/", "/office", "/nothing") for name in re.findall(r'(?:src|href)="(/static/[^"]+)"', client.get(path).text)}
-    assert set(names) == {"board.css", "board.js", "office.css", "office.js", "a11y.css", "a11y.js", "a11y-first.js", "sheets.css", "sheets.js"} and len({name.split("/")[2] for name in names.values()}) == 1
+    assert set(names) == {"board.css", "board.js", "office.css", "office.js", "a11y.css", "a11y.js", "a11y-first.js", "sheets.css", "sheets.js", "clear-view.css", "clear-view.js"} and len({name.split("/")[2] for name in names.values()}) == 1
     for short, name in names.items():
         fresh, plain, older = client.get(name), client.get("/static/" + short), client.get("/static/r-0123456789ab/" + short)
         assert fresh.headers["cache-control"] == "public, max-age=31536000, immutable"

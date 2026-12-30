@@ -71,6 +71,7 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
     templates.env.globals["static"] = files.address
     templates.env.globals["a11y_menu"] = settings.feature_a11y_menu
     templates.env.globals["tall_sheets"] = settings.feature_tall_sheets
+    templates.env.globals["clear_view"] = settings.feature_clear_view
 
     # No interactive docs and no schema: nothing to explore here but three GET routes.
     # No redirect to add or drop a trailing slash either: such a redirect would be built from the

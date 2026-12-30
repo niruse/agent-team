@@ -1374,6 +1374,7 @@ In both engines (one of them WebKit), by touch, in both languages, in both looks
 
 ### 21.12 How it was built
 
+- **With a clear view (section 22)** the sheet `#settings` is the menu, `#menu`, and under any open sheet the quick button, the joysticks and the view buttons are hidden, sideways too; the accessibility button and the menu's stay in sight.
 - **Where the code is.** `app/static/sheets.js` and `sheets.css` hold everything a sheet shows about itself, on every page. The script watches the sheets (the `open` attribute, `scroll`, a `ResizeObserver`) and is called by nobody. The slide is in `office.js` (`wayClear`, `slideTo`, `pushPicture`). The head's two buttons and the foot are `sheet_buttons.html` and `sheet_rest.html`, the same in all four sheets.
 - **The words of the foot keep their place** when they are not shown, so that the foot is as high with them as without, also with large text.
 - **The list** says "More below" instead of a count when no whole row is hidden but its note or its buttons are. In a column its foot is 32 px like the others, and has the count there too.
@@ -1384,3 +1385,235 @@ In both engines (one of them WebKit), by touch, in both languages, in both looks
 - **The label's height** is counted as that of a full bubble within 9 m, where the scene may choose the smaller name tag. The picture then stops a little earlier than it could; the face and the label are seen either way. Nearer than 1.2 m there is no label, and the head takes its place.
 - **While a card from the bottom is open** its person gets a label first, and labels may use the place of the hidden buttons.
 - **The browser's bar** coming or going does not move the picture; turning the phone and another text size do.
+
+## 22. A clear view of the office (T-052)
+
+**State: built in steps.** Built: the menu, the rule with its numbers, the see-through joysticks, and names that keep clear of the controls. **Planned, not built:** what a visitor sets himself in 22.3 (hand, joystick size and strength, names, hide everything, the reset, the menu that stands open on a wide screen) and stepping back while walking (22.5). **Nothing of it has been seen in a browser yet;** the tests are written and wait. It holds for both looks, behind `FEATURE_CLEAR_VIEW`, on by default; off gives the rows of buttons. Where it differs from an earlier section, this one holds. What was built differently is in 22.12.
+
+### 22.1 The decision
+
+**While somebody walks through the office, the picture holds only what moves them, one Menu button, the accessibility button, one quick button, and an alert when there is one. Everything else is in the menu, one press further.** It is the same at every size and in both looks, so there is one thing to learn.
+
+In the photograph of a phone held sideways the controls cover about 26% of the picture (buttons 14%, joysticks 12%), and a joystick lies on a person and on tags. After: about 11%, all of it at the edges.
+
+What well-known kinds of 3D games on phones do, in general terms and from general knowledge, not from a check of any one game:
+
+| Kind | On the picture | The rest | Taken from it |
+|---|---|---|---|
+| Walking through a large world | a stick for each thumb in the lower corners, see-through; a small map or menu button in an upper corner | a full menu that stops play; size, strength and hand of the sticks are set there | see-through sticks, corners, settings of their own |
+| Building and sandbox | the same, and almost nothing at the top | one pause button; the controls can be hidden for a clean picture | one button for everything; "hide everything" |
+| Managing a place from above | no sticks: drag and pinch; a few counters | a drawer that slides from the side | the drawer, open beside the picture on a wide screen |
+
+Not taken: buttons that appear only where a thumb happens to land. They can be found only by a gesture.
+
+### 22.2 What is on the picture
+
+| | Where | Why |
+|---|---|---|
+| **Accessibility**, 44 x 44 | top, start of the line, first | see below |
+| **Menu**, 44 x 44, with the number of notices | beside it | the one door to everything else |
+| **Quick button**, 44 x 44: "View from above", and from above "Enter the office" | top, end of the line | the most used action, always one press |
+| **Joysticks**, or the view buttons of 20.7 when tapping is chosen | lower corners | moving |
+| **Alert**, only for: no connection, no permission, page fault, old data | beside Menu | cannot wait. Demo mode, unreadable files and faulty fields are not alerts: they are counted on Menu and stand first inside it |
+
+**The accessibility button stays on the picture.** Somebody who cannot read small signs, or see a thin joystick, needs it before anything else, and would have to use the menu in order to repair the menu. It costs under 1% of the picture, is known by its sign, and stays the first stop of the Tab key (rule 20: reached early). It is also the last item in the menu, because the button behind an open sheet cannot be pressed.
+
+**The list page** is always two presses away in the menu, and one key: the second Tab stop is a link to it that is seen when it has the focus, before the scene.
+
+Tab order: accessibility, list link, Menu, alert, quick button, scene, view buttons.
+
+### 22.3 The menu
+
+One sheet, `#menu`, built like the others and with the heights and signs of section 21: from the bottom on an upright phone, a column at the end of the line sideways (320 px) and on a wide screen (380 px). It replaces the sheet "Movement" (`#settings`). "Close", Escape and a tap outside close it, as does the Menu button.
+
+| Group | Items | After a press |
+|---|---|---|
+| Notices, only when there are any | each notice in full words | stays |
+| **View** | View from above / Enter the office · CEO room / Back to the office (the primary one) · All employees · List view | the menu closes and it happens |
+| **Movement** | Joysticks / Tap to walk · Hand: right / left · Joystick size: small, medium, large · Joystick strength: outline, half, full · Reverse the drag direction | stays, and shows at once |
+| **Names** | Automatic · All · Few · Late and stuck only | stays |
+| **Show** | Hide everything | the menu closes |
+| **Language** | the languages, each by its own name | the page loads |
+| last | Reset the display · Accessibility | stays · opens its sheet instead |
+
+- So the quick button is one press, and everything else two.
+- Sound comes later as a group between Names and Show (the spec of the sound; its button in the top row goes there). Until it exists there is no empty place for it.
+- **On a window of 1200 px or more, at least 600 high,** the menu may stand open beside the picture: not modal, 300 px, and the scene is drawn in what is left, so it covers nothing. It is open the first time; the arrow in its head closes and opens it, and the choice is kept.
+- "Hand: left" puts walking on the right and looking on the left. Nothing else moves.
+- With tapping chosen, the hand decides the corner of the view buttons, and joystick size and strength are not shown.
+
+**Hide everything.** Joysticks, names, signs, quick button and accessibility button go; the Menu button stays, as an outline with its name "Show the controls". One press on it, or any key, brings all back. Tapping and dragging go on working. An alert always shows. It is not kept: a reload shows everything again.
+
+**Kept in this browser,** one entry `office-display` (hand, size, strength, names, menu open), inside try/catch; unknown values are ignored. "Reset the display" returns these and the way of moving to their first values. It does not touch the accessibility choices, the language or the paused refresh.
+
+### 22.4 The joysticks
+
+- **At rest** only a ring and its mark (four arrows, an eye), with nothing behind them, so the office is seen through. The lines are double, light beside dark, which gives at least 3:1 on any background: thin, but never faint.
+- **Touched:** the pad fills and the knob shows, at once; back 0.3 s after letting go.
+- "Half" and "full" fill the pad at rest too, to 50% and 100%.
+- They stay in one place. The word under a joystick is gone from the picture; the names are in the menu and are read aloud.
+- Medium is 124 px, large 144, small 96. This is a wish: the rule of 22.6 may make them smaller, never under 88.
+
+### 22.5 Stepping back while walking
+
+After 0.4 s of walking by joystick or by tap, the quick button fades (0.2 s). Accessibility, Menu and an alert stay. It comes back at once when the visitor stops, presses a key or touches the top of the screen; a touch on its place while it is away only brings it back.
+
+**Steady:** nothing steps back, and the joysticks are at least "half", when any of these holds: motion is stopped, a contrast set or forced colours, text of 130% or more, or the last input was the keyboard. A button that has the focus never goes. One that has stepped back stays in the accessibility tree, so a screen reader finds and presses it.
+
+### 22.6 The rule
+
+One function, `clearView()`, replaces `fitButtons()` and `fitSticks()`. It knows no special cases of screens; it goes down a list of steps and stops at the first at which the budget holds.
+
+**The settings, all in one place:**
+
+```
+LOW            = 460        // px of height; lower is "low"
+WIDE           = 900        // px of width
+BUDGET         = { low: 0.12, narrow: 0.16, wide: 0.10 }     // share of the picture under controls
+CENTRE         = { low: x 20..80%, y 22..100%;  other: x 0..100%, y 12..75% }   // no control here
+STICK          = [124, 104, 96, 88]
+STEP_BACK      = 0.4 s, 0.3 s
+NAMES          = { low: 4, narrow: 6, wide: 12 }             // at eye level
+NAMES_ABOVE    = { low: 8, narrow: 12, wide: all }
+SIGNS          = { low: 2, narrow: 4, wide: all }            // at eye level
+NAME_SHARE     = 0.10       // of the picture, names and signs together, at eye level
+```
+
+**The share** is the area of the boxes of everything pressable on the picture, overlaps counted once, divided by the area of the picture. A joystick counts whole, although one sees through it. A sheet that is open is not counted.
+
+| Step | What changes |
+|---|---|
+| 0 | Accessibility, Menu, alert and quick button with their words. Only from 600 px of width and 460 of height |
+| 1 | Signs without words |
+| 2, 3, 4 | Joysticks 104, 96, 88 px. (Tapping: the view buttons in one line) |
+| 5 | The quick button goes into the menu |
+| 6 | Joysticks and view buttons wait; tapping, dragging and keys still work |
+
+Importance, from last to go to first: accessibility and Menu (never go), moving, quick button, words.
+
+- **An alert never makes a joystick smaller.** The step is chosen without it. If the budget then still holds, the alert has its own box; if not, Menu carries it: "!" instead of the number, in `--warn`, and its name begins with the alert.
+- **When:** at the start, when the window or its direction changes, the text size, the way of moving, the display settings, the language. Not when the rule's own changes move something, so it cannot run in circles. It writes the step on `.huds` as `data-step`, and CSS does the rest.
+- **Large text:** a sign grows to 56 px from 150% on; words appear only at step 0. The full words are always in the menu, at the full text size.
+- **The question "How to move?"** is asked in the first opening of the menu, as the first line of Movement, no longer on the picture. Tapping is the first value.
+
+What it comes to, with the medium joystick (calculated):
+
+| Window | Budget | Joysticks | with an alert | Tapping | Joysticks, text 200% |
+|---|---|---|---|---|---|
+| 852 x 295 | 12% | 104 px, 11% | own box, 12% | 7% | 96 px, 11% |
+| 750 x 295 | 12% | 96 px, 11% | own box, 12% | 8% | 88 px, 11% |
+| 667 x 331 | 12% | 96 px, 11% | own box, 12% | 8% | 88 px, 11% |
+| 844 x 390 | 12% | 124 px, 11% | own box, 12% | 6% | 104 px, 9% |
+| 568 x 320 | 12% | 88 px, 12% | in Menu | 10% | 88 px, no quick button, 12% |
+| 320 x 568 | 16% | 104 px, 15% | in Menu | 10% | 96 px, 15% |
+| 390 x 664 | 16% | 124 px, 14% | own box, 15% | 7% | 124 px, 16% |
+| 390 x 844 | 16% | 124 px, 11% | own box, 12% | 6% | 124 px, 12% |
+| 768 x 1024 | 16% | words, 6% | own box, 7% | 3% | words, 8% |
+| 1280 x 800, menu closed | 10% | words, 4% | own box, 5% | 3% | words, 6% |
+| 1280 x 295 | 12% | 124 px, 10% | own box, 10% | 5% | 124 px, 11% |
+| 320 x 200 (400% zoom) | 12% | wait, 6% | own box, 9% | wait, 6% | wait, 10% |
+
+### 22.7 Names and signs
+
+- **Never under a control.** They are placed against the real boxes of the controls and of an open sheet, no longer against a whole row at the top and one at the bottom. That gives them back the empty middle of the upper edge.
+- **Order:** the person ahead (nearest to the middle of the view, or visited, or with the keyboard's focus); late, the latest first; stuck; the rest by distance. Then signs.
+- **How many:** the numbers of 22.6 and the share, whichever comes first. The person ahead is never left out. Late or stuck people for whom there is no room keep a small mark on their colour, "!", 24 px, over the head: never colour alone.
+- In a low window only the person ahead has a full bubble; the others have a name.
+- A name moves at most 24 px to find a free place; the person ahead and late or stuck people up to 96 px. Otherwise it is not shown. No name covers a face.
+- **The setting "Names":** *Automatic* is the above. *Few* is half of the numbers. *All* drops the numbers and the share but not the overlaps. *Late and stuck only* also shows the person ahead. Who has no name can be tapped and is in "All employees".
+
+### 22.8 What this replaces
+
+| Where | What |
+|---|---|
+| Section 5, 13, 15 | the rows of buttons at the top and bottom, the movement button, the words under the joysticks, the question on the picture |
+| 16.14 | "The view button's place is taken by All employees": the quick button stays, the list is in the menu. The CEO room is reached from the menu, by its sign or on foot. Sticks of 104 px sideways: now by the rule. The wall's clear area is the picture less the boxes of 22.2 |
+| 18 | the language switch in the office's top row. The list page and the sign-in page keep theirs |
+| 20.1, 20.6 | the accessibility button keeps its place and is also the last item of the menu, one named exception to "no two buttons for one thing" |
+| 20.4 | the free 40% of the height; the movement button's short form |
+| 20.7 | the view buttons' place follows the hand, and they wait at step 6 |
+| section 21 | `#settings` becomes `#menu`. "The rows of buttons are hidden while a card is open": now quick button, joysticks and view buttons are hidden while any sheet is open, sideways too. Everything else there stands |
+| the spec of the sound | its button goes into the menu |
+
+The CEO wall, the cards, the list and the accessibility menu's own content do not change. The page without WebGL is as it was.
+
+Flag: `FEATURE_CLEAR_VIEW`, on by default; off gives today's rows. Hidden features (`FEATURE_LANG_SWITCH`, `FEATURE_VIEW_BUTTONS`, `FEATURE_A11Y_MENU`) take their item out of the menu.
+
+### 22.9 The automatic check
+
+The page's test handle gets `window.__office.view()`: the step, the budget, the share, and the boxes of controls, names, signs and people on the screen, with who is ahead, late and stuck. The test works out the share again from the page's own elements, so that the rule does not mark its own work.
+
+**It fails when:**
+1. the share is above the budget, or a control is in the centre;
+2. any two of these overlap by more than 1 px: control and control, control and name or sign, name and name, name and the face of somebody in front;
+3. a control covers the head or chest of the person ahead or of the one just visited;
+4. the person ahead has no name (setting "Automatic"), or a late or stuck person in view has neither name nor mark;
+5. accessibility or Menu is missing, outside the window or under 44 x 44 (while everything is hidden: only the one button that brings it back is asked for); or an action of 22.3 needs more than two presses;
+6. running the rule twice gives two answers.
+
+**Over:**
+
+| | |
+|---|---|
+| Windows | 852 x 295, 750 x 295, 667 x 331, 844 x 390, 568 x 320, 320 x 568, 390 x 664, 390 x 844, 430 x 834, 768 x 1024, 1280 x 295, 1280 x 800 (menu open and closed), 320 x 200 |
+| Languages | English, Hebrew |
+| Text | 100, 150, 200% |
+| Looks | today's, new |
+| Moving | joysticks (small, medium, large; both hands), tapping |
+| States | from above, zoomed in, eye level at the entrance, in the full coffee corner, at a desk just visited, in the CEO room; walking and standing; with and without an alert; a sheet open; everything hidden; 10, 36 and 60 people; none and ten late |
+
+All windows with all states in one engine, in English at 100%; the other choices in pairs (every pair at least once), so that it stays under a few minutes. The five windows named in the task, in both languages and at 100 and 200%, in both engines. Points 1, 2 and 5 also with a contrast set and with text spacing.
+
+**Only on a real iPhone:** whether the see-through joysticks are found and seen in sunlight, whether 88 px is enough for a thumb, and Safari's bars changing the height while walking (the step must not flicker: a change is taken after the height has stood still for 0.3 s).
+
+**New user journeys** (section 15): *Walking with a clear view* (sideways, joysticks: walk, the quick button goes and returns, stop, open a card). *Making it mine* (menu, left hand, small, few names, reload: still so; reset). *A clean picture* (hide everything, look round, one press: all is back). Journeys 6, 7, 9 and 10 now begin with Menu.
+
+### 22.10 The smallest first step (not needed: the whole rule was built at once)
+
+It clears the photograph, and only touches windows lower than 460 px:
+
+1. the sheet "Movement" becomes the menu, with the groups View, Movement (as it is today) and Language, and the notices;
+2. in such a window the rows are three signs: accessibility, Menu with the number, quick button;
+3. joysticks see-through at rest, 104 px and 96 under 800 px of width, no words, down in the corners;
+4. names keep clear of the joysticks' boxes, at most four;
+5. the check of 22.9, points 1, 2 and 5, for the three low windows named first.
+
+Second step: the same at every size, with `clearView()` and the whole check. Third: hand, size, strength, names, hide everything, stepping back, and the menu that stands open on a wide screen.
+
+### 22.11 Texts
+
+| id | English | Hebrew |
+|---|---|---|
+| `menu` | Menu | תפריט |
+| `menu_n` / `menu_one` | Menu, {n} notices / Menu, 1 notice | תפריט, {n} הודעות / תפריט, הודעה אחת |
+| `menu_alert` | {alert}. Menu | {alert}. תפריט |
+| `menu_show` / `menu_hide` (wide screen's arrow) | Open the menu / Close the menu | פתיחת התפריט / סגירת התפריט |
+| `menu_notices` | Notices | הודעות |
+| `menu_view` | View | תצוגה |
+| `hand` | Hand | יד |
+| `hand_right` / `hand_left` | Right / Left | ימין / שמאל |
+| `stick_size` | Joystick size | גודל הג'ויסטיקים |
+| `size_small` / `size_medium` / `size_large` | Small / Medium / Large | קטן / בינוני / גדול |
+| `stick_strength` | Joystick strength | בולטות הג'ויסטיקים |
+| `strength_outline` / `strength_half` / `strength_full` | Outline / Half / Full | קו בלבד / חצי / מלאה |
+| `names` | Names | שמות |
+| `names_auto` / `names_all` / `names_few` / `names_trouble` | Automatic / All / Few / Late and stuck only | אוטומטי / כולם / מעט / רק באיחור ותקועים |
+| `menu_look` | Show | הצגה |
+| `hide_all` | Hide everything | הסתרת הכול |
+| `show_controls` | Show the controls | הצגת הפקדים |
+| `display_reset` | Reset the display | איפוס התצוגה |
+
+Used as they are: `move_setting`, `move_tap`, `move_stick`, `drag_invert`, `office_view_over`, `office_view_walk`, `office_ceo_go`, `office_ceo_back`, `office_everyone`, `nav_list`, `lang_label`, `a11y_title`, `card_close`, `stick_walk`, `stick_look`. No longer used: `move_ask`, `stick_walk_word`, `stick_look_word`.
+
+### 22.12 How it was built
+
+- **Where the code is.** `app/static/clear-view.js` has every number and the rule, and knows nothing of the page: `office.js` measures the controls at each step and hands their boxes over (`clearView`, `controlBoxes`), and `clear-view.css` does the rest from `data-step`. The names are placed by `placeNames` in `office.js`. With the flag off, `fitButtons`, `fitSticks` and the old placing of names run as before; they go when the flag goes.
+- **From above with joysticks,** the view buttons stand in the place of the looking joystick. They do everything it does there, and zoom, which otherwise would need two fingers.
+- **Two columns, not one line:** in a low window the view buttons stand in two columns from step 2 on. In one line they would reach into the middle of the picture.
+- **The accessibility button and the menu's button are not asked where they lie.** They never go, and in a window of 320 x 200 they reach into the middle whatever is done.
+- **At steps 1 to 6 the alert is a sign, "!",** like the other buttons, with its words as its name; a press on it opens the menu, where they stand in full. The number on the menu counts every notice, the alert too, since all of them stand inside.
+- **The choice in the menu is two radio buttons** that look like buttons, so that the arrow keys go between them.
+- **A new height alone** counts after it has stood still for 0.3 s; a new width counts at once.
+- **The person ahead always has a name.** Where no place is free within 96 px it is the nearest free one further away, at the last over a face behind.
+- **A mark "!"** is moved like a name. In a window so small that no place is free there is none.
+- **Without 3D** the menu stays, with the list, the language and the accessibility menu in it.

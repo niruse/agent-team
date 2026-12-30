@@ -23,7 +23,7 @@ class Site(Server):
     """The service as a visitor meets it: English by default, the built-in sample board."""
 
     def __init__(self, **settings):
-        super().__init__(**{"default_lang": "en", **settings})
+        super().__init__(**{"default_lang": "en", "feature_clear_view": False, **settings})       # (the switch in the row of buttons; the one in the menu: test_clear_view_browser.py)
         config = live_settings(**{"default_lang": "en", "cache_seconds": 5, "rate_per_minute": 6000, **settings})
         self.app = create_app(config, BoardStore(config, source=DemoSource()))
 

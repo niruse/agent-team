@@ -240,6 +240,7 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `FEATURE_LANG_SWITCH` | `on` | Feature flag. `off`: every page is in `DEFAULT_LANG`, there is no switch, `/lang` answers 404, and the cookie and `?lang=` are ignored. |
 | `FEATURE_A11Y_MENU` | `on` | Feature flag. `off`: no accessibility menu on any page, and no choice made in it is applied. What the device itself asks for (less motion, more contrast, its own colours) always is. |
 | `FEATURE_VIEW_BUTTONS` | `on` | Feature flag. `off`: the office has no buttons for zooming, moving the plan and turning; keys, fingers and the mouse still do. |
+| `FEATURE_CLEAR_VIEW` | `on` | Feature flag. `off`: the office has its rows of buttons at the top and the bottom again, instead of one menu, see-through joysticks and the rule that keeps the picture free. |
 | `FEATURE_TALL_SHEETS` | `on` | Feature flag. `off`: on a phone a sheet (the card, the list, the settings, the accessibility menu) has one height and no button for it, and the person in the office is not moved clear of the card. The sign "More below" stays. |
 | `DEFAULT_LANG` | `en` | The language before a visitor chooses one: `en` or `he`. |
 | `COMPUTER_ROLES` | empty | The roles that may use somebody's own computer or phone: a comma-separated list of role ids. Empty: none of them. The manager follows it when starting a role, and the board shows it. A name that is not such a role is an error in the log and is ignored. Which roles these are, and what works without them, is under "Roles that need your computer". |
@@ -371,7 +372,7 @@ file says, and `git push --no-verify` goes round it.
   (Render: the service > Events > Rollback). No data to migrate: the service keeps nothing on disk.
 - **One part misbehaves:** set its flag to `off` (`FEATURE_AGENTS`, `FEATURE_TASKS`,
   `FEATURE_AUTO_REFRESH`, `FEATURE_OFFICE`, `FEATURE_NEW_LOOK`, `FEATURE_LANG_SWITCH`, `FEATURE_A11Y_MENU`,
-  `FEATURE_VIEW_BUTTONS`, `FEATURE_TALL_SHEETS`) and save. The rest keeps working.
+  `FEATURE_VIEW_BUTTONS`, `FEATURE_TALL_SHEETS`, `FEATURE_CLEAR_VIEW`) and save. The rest keeps working.
 - **The source misbehaves:** set `BOARD_SOURCE=demo`; the page shows sample data and says so.
 - **In git:** `git revert <commit>` undoes one change with a new commit.
 
@@ -463,6 +464,7 @@ app/main.py       the routes
 app/templates/board.html   app/static/board.css   app/static/board.js     the list page
 app/templates/office.html  app/static/office.css  app/static/office.js    the 3D office
 app/static/office-look.js  app/static/office-wall.js  the office's new look and its CEO screen (only with FEATURE_NEW_LOOK)
+app/static/clear-view.js  app/static/clear-view.css  how much may lie on the picture of the office (every number of the rule), and its menu
 app/static/sheets.css  app/static/sheets.js  app/templates/sheet_*.html  what every sheet shows about itself: more below, its two heights
 app/templates/lang.html    app/templates/error.html                       the language switch, the error page
 app/static/vendor/         three.js 0.170.0 (one file) and its licence
