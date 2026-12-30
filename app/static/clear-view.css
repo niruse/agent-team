@@ -1,0 +1,81 @@
+/* A clear view of the office (docs/office-spec.md, section 22), only with FEATURE_CLEAR_VIEW on. What is on the picture at
+   which step is worked out in clear-view.js; office.js writes the step on .huds. The rest stands in the menu. */
+.clear-view { --sign: 44px; --stick-light: #FFFFFF; --stick-dark: #10181A; }
+:root:is([data-text="150"], [data-text="175"], [data-text="200"]) .clear-view { --sign: 56px; }
+
+/* ---- the one row on the picture: accessibility, menu, an alert; the quick button at the other end ---- */
+.clear-view .huds { padding: var(--s2); inset-block-end: auto; }
+.clear-view .hud--top { flex-wrap: nowrap; justify-content: flex-start; }
+.clear-view .hud--top .btn { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); min-inline-size: var(--sign); min-block-size: var(--sign); padding: 0; margin: 0; }
+.clear-view #a11y-open { margin: 0; }
+.clear-view .hud--top svg { flex: none; inline-size: 24px; block-size: 24px; }
+.clear-view #quick { margin-inline-start: auto; }
+#quick[data-now="over"] .sign--enter, #quick[data-now="enter"] .sign--over { display: none; }
+.hud__word { display: none; }
+.huds[data-step="0"] .hud__word { display: inline; }
+.clear-view .huds[data-step="0"] .btn:has(.hud__word) { padding-inline: var(--s3); }
+.menu__count { position: absolute; inset-block-start: -4px; inset-inline-end: -4px; min-inline-size: 1.5em; padding-inline: 0.3em; border-radius: 0.75em; background: var(--warn); color: var(--surface); font-size: min(0.8125rem, 20px); line-height: 1.5; font-weight: 700; text-align: center; }
+#menu-open[data-alert], #alert { background: var(--warn-bg); color: var(--warn); border-color: currentColor; font-weight: 700; }
+/* The way to the list page is the second stop of the Tab key, and is seen when it has the focus. */
+.clear-view .hud--top .to-list:not(:focus) { position: absolute; inline-size: 1px; block-size: 1px; min-inline-size: 0; min-block-size: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.clear-view .hud--top .to-list:focus { padding-inline: var(--s3); }
+
+/* ---- the lower corners: the joysticks, or the buttons for zooming and turning. After the scene in the order of Tab. ---- */
+.clear-view .dock { position: fixed; z-index: 2; inset: auto 0 0 0; padding: var(--s2); display: block; }
+.clear-view .pads { margin: 0; align-items: flex-end; }
+.clear-view .pad { padding: 0; }
+.clear-view .pad canvas { inline-size: var(--stick, 124px); block-size: var(--stick, 124px); }
+/* From above the buttons do all that the looking joystick does, and zoom: they stand in its place. */
+.clear-view .dock[data-mode]:not([data-mode="eye"]):has(#view-buttons:not([hidden])) .pad:has(#look-stick) { display: none; }
+.clear-view .view { position: absolute; inset-block-end: var(--s2); inset-inline: auto var(--s2); margin: 0; }       /* (the group is always written one way: the same corner in every language) */
+.clear-view .pads:not([hidden]) + .view { margin: 0; }
+/* In a low window three beside one another reach into the middle of the picture: two columns, then. */
+.clear-view .view[data-line] { display: grid; grid-template-columns: repeat(2, var(--target)); grid-auto-flow: row; }
+.clear-view .view[data-line] > * { grid-area: auto; }
+
+/* Under an open sheet they do nothing. Accessibility and the menu stay in sight. */
+.clear-view:has(dialog[open]:not([data-beside])) :is(.dock, #quick) { visibility: hidden; }
+
+/* ---- what the visitor set (section 22.3) ---- */
+.clear-view[data-hand="left"] .pads { flex-direction: row-reverse; }
+.clear-view[data-hand="left"] .view { inset-inline: var(--s2) auto; }
+/* While somebody walks the quick button steps back. It keeps its place, its name and its press. */
+.clear-view #quick { transition: opacity 0.2s; }
+.clear-view[data-walking] #quick { opacity: 0; }
+/* Everything hidden: one outline, which brings it all back. */
+.clear-view[data-hidden] :is(#a11y-open, #quick, .dock, .menu__count, .hint) { visibility: hidden; }
+.clear-view[data-hidden] #menu-open { background: none; color: var(--stick-light); border-color: var(--stick-light); outline: 1px solid var(--stick-dark); filter: drop-shadow(0 0 1px var(--stick-dark)); }
+/* Said once, to whoever walks by tapping for the first time. It takes no press: a tap goes through it to the floor. */
+.hint { position: absolute; inset-block-start: 100%; inset-inline: var(--s2) auto; max-inline-size: min(22rem, 100% - 2 * var(--s2)); margin: 0; padding: var(--s1) var(--s2); pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); font-weight: 600; }
+
+/* ---- the menu beside the picture, in a wide window: the scene is drawn in what is left, so it covers nothing ---- */
+.menu__fold { display: none; }
+.sheet[data-beside] { z-index: 3; inline-size: 300px; }
+.sheet[data-beside] .menu__fold { display: inline-grid; place-items: center; padding: 0; min-inline-size: var(--target); }
+.sheet[data-beside] [data-close] { display: none; }
+[dir="rtl"] .menu__fold svg { transform: scaleX(-1); }
+.clear-view:has(dialog[data-beside][open]) :is(#stage, .huds, .dock) { inset-inline-end: 300px; }
+
+/* ---- the menu ---- */
+.menu__part { margin-block-start: var(--s3); }
+.menu__part > span { display: block; margin-block-end: var(--s1); color: var(--muted); font-size: var(--fs-sm); }
+.menu__grid--three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); }
+.menu__grid--three .btn { padding-inline: var(--s2); }
+.menu__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--s2); }
+.menu__grid .btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; min-inline-size: 0; }
+.menu__last { margin-block-start: var(--s4); }
+/* One of several: a radio that looks like a button. The chosen one has a mark, its weight and its ground. */
+.pick { position: relative; cursor: pointer; }
+.pick input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.pick:has(input:checked) { background: var(--text); color: var(--surface); border-color: var(--text); font-weight: 700; }
+.pick:has(input:checked)::before { content: "✓" / ""; margin-inline-end: var(--s2); }
+.pick:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+[data-links] .pick:has(input:focus-visible) { outline-width: 5px; }
+.clear-view #notices { background: none; border: 0; max-inline-size: none; color: var(--text); margin: 0; }
+.clear-view #notices .banner { color: var(--warn); background: var(--warn-bg); border: 1px solid currentColor; border-radius: var(--r-sm); padding: var(--s2); }
+.clear-view #notices .banner--empty { color: var(--text); background: none; }
+.clear-view #notices #banners { padding: 0; }
+@media (forced-colors: active) {
+  .menu__count { border: 1px solid; }
+  .pick:has(input:checked) { border-width: 3px; }
+}

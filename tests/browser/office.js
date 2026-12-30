@@ -13,7 +13,8 @@ async function snapshot(page, requests) {
     if (!q('#scene')) { return { title: document.title, path: location.pathname }; }       // not the office page
     const office = window.__office || null;
     const card = q('#card'), panel = q('#panel'), active = document.activeElement;
-    const facts = {};
+    const facts = {}, menu = q('#menu');       // with a clear view these controls stand in the menu, open or closed
+    const line = q('#notices summary');
     all('.fact', card).forEach((f) => { facts[f.className.split('--')[1]] = q('dd', f).textContent; });
     return {
       title: document.title, hash: location.hash, apiCalls,
@@ -24,7 +25,7 @@ async function snapshot(page, requests) {
       pixels: office ? office.pixels() : null,
       canvas: visible(q('#scene')), skeleton: visible(q('#skeleton')), no3d: text(q('#no-3d')),
       no3dLink: q('#no-3d a').getAttribute('href'),
-      ceo: visible(q('#ceo-go')) ? q('#ceo-go').textContent : null,
+      ceo: visible(q('#ceo-go')) || (menu && !q('#ceo-go').hidden) ? q('#ceo-go').textContent : null,
       navList: q('#nav-list').getAttribute('href'),
       stick: visible(q('#stick')), lookStick: visible(q('#look-stick')), padWords: all('.pad span').filter(visible).map((w) => w.textContent),
       screens: office ? Object.fromEntries(office.figures().map((f) => [f.id, office.screen(f.id)])) : null, ask: visible(q('#move-ask')),
@@ -33,7 +34,7 @@ async function snapshot(page, requests) {
       buttons: all('.hud .btn').filter(visible).map((b) => (({ left, right, top, bottom }) => ({ left, right, top, bottom }))(b.getBoundingClientRect())),
       dir: document.documentElement.dir,
       signs: office ? office.signs() : null, planCorners: office && office.planCorners ? office.planCorners() : null, wall: office ? office.wall() : null, tones: office ? office.floorTone() : null,
-      notices: { visible: visible(q('#notices')), open: q('#notices').open, summary: q('#notices summary').textContent, cut: q('#notices summary').scrollWidth > q('#notices summary').clientWidth + 1, height: q('#notices').getBoundingClientRect().height,
+      notices: { visible: visible(q('#notices')), open: Boolean(q('#notices').open), summary: line ? line.textContent : null, cut: line ? line.scrollWidth > line.clientWidth + 1 : false, height: q('#notices').getBoundingClientRect().height,
         full: q('#notices').open ? all('#banners .banner').filter(visible).map((b) => b.textContent) : [] },
       selection: String(window.getSelection()),
       styles: Object.fromEntries([['scene', '#scene'], ['stick', '#stick'], ['pad', '.pad'], ['word', '.pad span'], ['ceo', '#ceo-go'], ['move', '#move-open'], ['row', '#panel-h']].map(([name, sel]) => {
@@ -45,7 +46,7 @@ async function snapshot(page, requests) {
         return [name, ['selectstart', 'contextmenu'].map((type) => { const e = new Event(type, { bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; })];
       })),
       dragInvert: q('#drag-invert') ? q('#drag-invert').checked : null,
-      viewButton: text(q('#view-toggle')), moveButton: text(q('#move-open')), settings: q('#settings').open,
+      viewButton: menu ? q('#view-toggle').textContent : text(q('#view-toggle')), moveButton: text(q('#move-open')), settings: (q('#settings') || menu).open,
       below: text(q('#panel .sheet__rest')), quiet: all('dialog[open].sheet--quiet').length > 0, rowsShown: panel.open && q('#panel .sheet__rest') ? all('.row', panel).filter((r) => r.getBoundingClientRect().bottom <= q('#panel .sheet__rest').getBoundingClientRect().top + 1 && r.getBoundingClientRect().bottom > panel.getBoundingClientRect().top).length : null,
       panelBox: panel.open ? (({ left, right, top, bottom }) => ({ left, right, top, bottom }))(panel.getBoundingClientRect()) : null,
       screen: { width: innerWidth, height: innerHeight },
@@ -96,7 +97,15 @@ async function snapshot(page, requests) {
   }
   const ready = () => page.waitForFunction(() => window.__office || !document.querySelector('#no-3d') || !document.querySelector('#no-3d').hidden, null, { timeout: 20000 });
   const still = (timeout) => page.waitForFunction(() => window.__office.figures().every((f) => f.phase === 'still') && !window.__office.stats().drawing, null, { timeout: timeout || 40000, polling: 200 });
-  const openSheet = () => page.evaluate(() => { const d = document.querySelector('dialog[open]'); return d ? d.id : ''; }).catch(() => '');
+  const openSheet = () => page.evaluate(() => { const d = document.querySelector('dialog[open]:not([data-beside])'); return d ? d.id : ''; }).catch(() => '');
+  // With a clear view most controls stand in the menu: a press on one of them opens it first, as a person would. The question
+  // how to move is not on the picture there, so a step that answers it has nothing to do.
+  const reach = async (selector, press) => {
+    const where = await page.evaluate((s) => { const menu = document.querySelector('#menu'); if (!menu) { return 'here'; } if (s.startsWith('#move-ask')) { return 'nowhere'; } const one = document.querySelector(s); return one && menu.contains(one) && !menu.open ? 'menu' : 'here'; }, selector);
+    if (where === 'menu') { await press('#menu-open'); await page.waitForTimeout(750); }
+    return where !== 'nowhere';
+  };
+  const touchOn = async (selector) => { const box = await page.locator(selector).boundingBox(); await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); };
   for (const step of steps) {
     const sheetBefore = step.raw ? null : await openSheet();
     if (step.goto !== undefined) { await page.goto(base + step.goto, { waitUntil: 'load' }); await ready(); await page.waitForTimeout(500); }
@@ -104,14 +113,14 @@ async function snapshot(page, requests) {
     if (step.size) { await page.setViewportSize({ width: step.size[0], height: step.size[1] }); await page.waitForTimeout(400); }       // the phone is turned
     if (step.waitPoll) { await page.waitForResponse((r) => new URL(r.url()).pathname === '/api/board', { timeout: 30000 }); await page.waitForTimeout(300); }
     if (step.force) { await page.click(step.force, { force: true }); await page.waitForTimeout(250); }       // also a button that says it can do no more
-    if (step.click) { await page.click(step.click); await page.waitForTimeout(250); }
+    if (step.click && await reach(step.click, (s) => page.click(s))) { await page.click(step.click); await page.waitForTimeout(250); }
     if (step.press) { for (const key of [].concat(step.press)) { await page.keyboard.press(key); await page.waitForTimeout(120); } }
     if (step.hold) { await page.keyboard.down(step.hold[0]); await page.waitForTimeout(step.hold[1]); await page.keyboard.up(step.hold[0]); await page.waitForTimeout(150); }
     if (step.focus) { await page.focus(step.focus); }
     if (step.tapFigure) { const at = await page.evaluate((id) => window.__office.screen(id), step.tapFigure); await page.mouse.click(at.x, at.y); await page.waitForTimeout(300); }
     if (step.touchFigure) { const at = await page.evaluate((id) => window.__office.screen(id), step.touchFigure); await page.touchscreen.tap(at.x, at.y); await page.waitForTimeout(500); }
     if (step.touch) { await page.touchscreen.tap(step.touch[0], step.touch[1]); await page.waitForTimeout(400); }
-    if (step.touchEl) { const box = await page.locator(step.touchEl).boundingBox(); await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); await page.waitForTimeout(500); }
+    if (step.touchEl && await reach(step.touchEl, touchOn)) { await touchOn(step.touchEl); await page.waitForTimeout(500); }
     if (step.touchFloor) { const at = await page.evaluate(([x, z]) => window.__office.floor(x, z), step.touchFloor); out.taps = (out.taps || []).concat([[step.touchFloor, Math.round(at.x), Math.round(at.y), Boolean(at.behind)]]); await page.touchscreen.tap(at.x, at.y); await page.waitForTimeout(100); }
     if (step.tapFloor) { const at = await page.evaluate(([x, z]) => window.__office.floor(x, z), step.tapFloor); await page.mouse.click(at.x, at.y); await page.waitForTimeout(100); }
     if (step.dragEl) {       // press on the middle of an element, push by (dx, dy), hold, release
@@ -210,7 +219,7 @@ async function snapshot(page, requests) {
       const x = box.x + box.width / 2, y = box.y + box.height / 2;
       await page.touchscreen.tap(x, y); await page.waitForTimeout(gap); await page.touchscreen.tap(x, y); await page.waitForTimeout(300);
     }
-    if (step.touchElIf) {         // a control that only some versions of the page have, or that shows only sometimes
+    if (step.touchElIf && await reach(step.touchElIf, touchOn)) {         // a control that only some versions of the page have, or that shows only sometimes
       const box = await page.locator(step.touchElIf).boundingBox().catch(() => null);
       if (box) { await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); await page.waitForTimeout(500); }
     }

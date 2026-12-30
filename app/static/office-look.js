@@ -332,7 +332,7 @@ export function makeLook(THREE, colors, tools) {
     const put = (name, holder, tint) => { const mesh = parts[name]; mesh.setMatrixAt(mesh.count, holder.matrixWorld); mesh.setColorAt(mesh.count, tint ? colors[tint].three : WHITE); mesh.count += 1; };
     return {
       meshes: drawn,
-      // `figure.whole3d`: near enough for the whole figure; `figure.mark`: "late", "block" or ""; `figure.cup`: holds a cup (office.js decides all three)
+      // `figure.whole3d`: near enough for the whole figure; `figure.ring`: "late", "block" or ""; `figure.cup`: holds a cup (office.js decides all three)
       write(figures) {
         drawn.forEach((mesh) => { mesh.count = 0; });
         figures.forEach((figure) => {
@@ -348,9 +348,9 @@ export function makeLook(THREE, colors, tools) {
           if (figure.cup) {       // upright, whatever the arm does
             hold.set(0, -0.5, 0.055).applyMatrix4(figure.armR.matrixWorld); spot.position.copy(hold); spot.updateMatrixWorld(); put("cup", spot, "o-key");
           }
-          if (figure.mark) {
+          if (figure.ring) {
             spot.position.set(figure.x, 0.015, figure.z); spot.updateMatrixWorld();
-            rings.setMatrixAt(rings.count, spot.matrixWorld); rings.setColorAt(rings.count, colors[figure.mark].three); rings.count += 1;
+            rings.setMatrixAt(rings.count, spot.matrixWorld); rings.setColorAt(rings.count, colors[figure.ring].three); rings.count += 1;
           } else { lay(shade, figure.x, figure.z, 0.7, 0.7); }
         });
         drawn.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) { mesh.instanceColor.needsUpdate = true; } });

@@ -1,0 +1,2 @@
+{# The two buttons at the end of a sheet's head (docs/office-spec.md, section 21): its height, and closing it. #}
+<span class="sheet__buttons">{% if tall_sheets %}<button class="btn" type="button" data-tall aria-label="{{ s.sheet_taller }}" data-taller="{{ s.sheet_taller }}" data-smaller="{{ s.sheet_smaller }}">↑</button>{% endif %}<button class="btn" type="button" data-close>{{ s.card_close }}</button></span>

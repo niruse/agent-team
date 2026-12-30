@@ -100,6 +100,8 @@
     for (var i = 3; i < arguments.length; i++) { node.appendChild(arguments[i]); }
     return node;
   }
+  // For what is kept by an id from the board: a plain `{}` already has something under "constructor" and its like.
+  function byName() { return Object.create(null); }
   var numberFormat = new Intl.NumberFormat("en-GB");       // 200,507: the same in both languages
   function parse(iso) { return typeof iso === "string" ? Date.parse(iso) : NaN; }
   // "Now" is the server's clock at the last answer plus the time that passed here since.
@@ -153,7 +155,7 @@
   }
   function countText(name, n) { return n === 1 ? t(name + "_one") : fill(t(name), "n", n); }
   function keyed(items) { // [key, item]: the id, or id#2 for a repeated id
-    var seen = {};
+    var seen = byName();
     return items.map(function (item) {
       var count = seen[item.id] = (seen[item.id] || 0) + 1;
       return [count === 1 ? item.id : item.id + "#" + count, item];
@@ -360,9 +362,9 @@
   // and a card is moved only when its position changed. The list itself is never replaced.
   function patchList(list, pairs, create, patch) {
     if (!list) { return; }
-    var existing = {};
+    var existing = byName();
     Array.prototype.forEach.call(list.children, function (card) { existing[card.getAttribute("data-id")] = card; });
-    var wanted = {};
+    var wanted = byName();
     pairs.forEach(function (pair) { wanted[pair[0]] = true; });
     Object.keys(existing).forEach(function (key) {
       if (!wanted[key]) { list.removeChild(existing[key]); delete existing[key]; }
@@ -393,7 +395,7 @@
 
   // One short sentence for screen readers, only when something changed since the last render.
   function announce(tasks, stale) {
-    var next = { status: {}, late: {}, stale: stale }, changes = [];
+    var next = { status: byName(), late: byName(), stale: stale }, changes = [];
     tasks.forEach(function (pair) {
       var task = pair[1];
       if (task.invalid) { return; }
@@ -479,7 +481,7 @@
     show($("section.agents .empty"), !agents.length);
     show($("section.tasks .empty"), !tasks.length);
     // employees who are free, beyond the first few, stay hidden until "show more" is pressed
-    var idleSeen = 0, hiddenIdle = 0, resting = {};
+    var idleSeen = 0, hiddenIdle = 0, resting = byName();
     agents.forEach(function (pair) {
       if (!pair[1].invalid && pair[1].state === "idle") {
         idleSeen += 1;
@@ -491,7 +493,7 @@
     setText(moreIdle, hiddenIdle ? countText("agents_more_idle", hiddenIdle) : ""); show(moreIdle, hiddenIdle > 0);
 
     // finished tasks beyond the first few stay hidden until "show more" is pressed
-    var doneSeen = 0, hiddenDone = 0, capped = {};
+    var doneSeen = 0, hiddenDone = 0, capped = byName();
     tasks.forEach(function (pair) {
       if (!pair[1].invalid && pair[1].status === "done" && !pair[1].overdue) {
         doneSeen += 1;

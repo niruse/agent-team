@@ -1,7 +1,10 @@
 """What stands before the board: a real board without a token is closed, the secret of the operator's own proxy, whose
 address a request is counted under, and how long a browser may keep the static files. (Security review, 2026-12-29.)"""
+import asyncio
 import logging
 import re
+from types import SimpleNamespace
+from urllib.parse import unquote
 
 import pytest
 
@@ -18,9 +21,23 @@ FRONT = {"X-Proxy-Secret": SECRET}
 CLOSED = ("/", "/office", "/api/board", "/?token=x", "/nothing", "/lang/", "/lang/x", "/static", "/static/../api/board")
 
 
-def asked(client, path, **headers):
-    """The path as it is written, not tidied up by the test's own client first."""
-    return client.send(client.build_request("GET", "http://testserver/", headers=headers, extensions={"target": path.encode()}))
+def asked(client, path):
+    """The answer to a path exactly as it was sent, not tidied up by the test's own client first (which made "/" of some)."""
+    raw, _, query = path.partition("?")
+    scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET", "scheme": "http", "path": unquote(raw), "raw_path": raw.encode(), "root_path": "",
+             "query_string": query.encode(), "headers": [(b"host", b"testserver")], "client": ("testclient", 50000), "server": ("testserver", 80)}
+    got = {"body": b""}
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message):
+        if message["type"] == "http.response.start":
+            got.update(status=message["status"], headers={k.decode(): v.decode() for k, v in message["headers"]})
+        else:
+            got["body"] += message.get("body", b"")
+    asyncio.run(client.app(scope, receive, send))
+    return SimpleNamespace(status_code=got["status"], headers=got["headers"], text=got["body"].decode())
 
 
 @pytest.mark.parametrize("path", CLOSED)
@@ -73,6 +90,35 @@ def test_the_log_says_at_the_start_whether_there_is_a_proxy_secret_and_when_it_i
     same = load_settings({"PROXY_SECRET": SECRET, "VIEW_TOKEN": SECRET})
     assert any("PROXY_SECRET" in note and "VIEW_TOKEN" in note for note in same.notes) and SECRET not in " ".join(same.notes)
     assert not [note for note in load_settings({"PROXY_SECRET": SECRET, "VIEW_TOKEN": "t" * 40}).notes if "VIEW_TOKEN" in note]
+
+
+@pytest.mark.parametrize("settings", [Settings(), live_settings(open_board=False), live_settings(view_token="t" * 32), Settings(proxy_secret=SECRET), Settings(allowed_hosts=("board.example",))],
+                         ids=["open", "closed", "token", "proxy", "host"])
+def test_an_address_that_only_looks_like_the_health_check_gets_no_exception(settings):
+    """`/heal%0Athz` was read without its line break by the guard, which let it through, and with it by the router."""
+    client = make_client(settings, FakeDrive())
+    strange, unknown = asked(client, "/heal%0Athz"), asked(client, "/nothing")
+    assert strange.status_code == unknown.status_code and strange.headers["content-type"] == unknown.headers["content-type"]
+    assert client.get("/healthz").status_code == 200
+
+
+def test_a_strange_host_is_logged_once_and_not_for_every_request(caplog):
+    client = make_client(Settings(allowed_hosts=("board.example",)))
+    with caplog.at_level(logging.WARNING):
+        assert {client.get("/", headers={"host": "other.example"}).status_code for _ in range(5)} == {400}
+    assert len([r for r in caplog.records if "unexpected host" in r.getMessage()]) == 1
+
+
+def test_two_lines_of_the_address_header_do_not_let_a_visitor_choose_an_address():
+    """A proxy that adds a line of its own instead of changing the one it got left the visitor's own line first."""
+    from starlette.datastructures import Headers
+
+    def lines(name, *values):
+        return Headers(raw=[(name.encode(), value.encode()) for value in values])
+    assert security.visitor_address(lines("x-forwarded-for", "9.9.9.9", "1.1.1.1, 203.0.113.2"), "10.0.0.1", "x-forwarded-for") == "203.0.113.2"
+    assert security.visitor_address(lines("cf-connecting-ip", "203.0.113.5"), "10.0.0.1", "cf-connecting-ip") == "203.0.113.5"
+    unknown = security.visitor_address(lines("cf-connecting-ip", "9.9.9.9", "203.0.113.5"), "10.0.0.1", "cf-connecting-ip")
+    assert security.counting_key(unknown) == security.UNKNOWN
 
 
 def test_the_start_names_the_header_that_visitors_are_counted_by(caplog):
@@ -164,7 +210,7 @@ def test_visitors_are_counted_by_the_proxys_word_only_beside_the_right_secret():
 def test_static_files_have_an_address_for_every_release():
     client = make_client()
     names = {re.sub("^/static/r-[0-9a-f]{12}/", "", name): name for path in ("/", "/office", "/nothing") for name in re.findall(r'(?:src|href)="(/static/[^"]+)"', client.get(path).text)}
-    assert set(names) == {"board.css", "board.js", "office.css", "office.js", "a11y.css", "a11y.js", "a11y-first.js"} and len({name.split("/")[2] for name in names.values()}) == 1
+    assert set(names) == {"board.css", "board.js", "office.css", "office.js", "a11y.css", "a11y.js", "a11y-first.js", "sheets.css", "sheets.js", "clear-view.css", "clear-view.js"} and len({name.split("/")[2] for name in names.values()}) == 1
     for short, name in names.items():
         fresh, plain, older = client.get(name), client.get("/static/" + short), client.get("/static/r-0123456789ab/" + short)
         assert fresh.headers["cache-control"] == "public, max-age=31536000, immutable"

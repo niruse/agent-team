@@ -53,8 +53,8 @@ def test_late_and_blocked_have_a_ring_only_with_their_words_and_a_cup_is_held_on
     with Office() as office:
         result = office.run([{"goto": "/office", "snap": "above"}, {"control": "developer_idle", "waitPoll": True, "wait": 1200, "snap": "walking"}, {"waitStill": 60000, "snap": "arrived"}])
     above, walking, arrived = (result["snaps"][k] for k in ("above", "walking", "arrived"))
-    assert {f["id"]: f["mark"] for f in above["figures"]} == {"developer": "late", "tester": "block", "designer": "", "manager": ""}
-    assert all(f["tag"] or f["bubble"] for snap in result["snaps"].values() for f in snap["figures"] if f["mark"])
+    assert {f["id"]: f["ring"] for f in above["figures"]} == {"developer": "late", "tester": "block", "designer": "", "manager": ""}
+    assert all(f["tag"] or f["bubble"] for snap in result["snaps"].values() for f in snap["figures"] if f["ring"])
     assert figure(above, "designer")["cup"] and not figure(above, "developer")["cup"]
     assert figure(walking, "developer")["whole"] and not figure(walking, "developer")["cup"]          # whoever moves has moving legs, also from above
     assert figure(arrived, "developer")["cup"] and not figure(arrived, "developer")["whole"]

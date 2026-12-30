@@ -2,7 +2,7 @@
 {%- macro option(name, text) -%}<button class="btn" type="button" data-option="{{ name }}" aria-pressed="false">{{ text }}</button>{%- endmacro -%}
 {%- macro contrast(value, text) -%}<button class="btn" type="button" data-option="contrast" data-value="{{ value }}" data-says="{{ s.a11y_contrast }}: {{ text }}" aria-pressed="false">{{ text }}</button>{%- endmacro -%}
 {% if a11y_menu %}<dialog id="a11y" class="sheet a11y" aria-labelledby="a11y-h" data-on="{{ s.a11y_on }}" data-off="{{ s.a11y_off }}" data-size="{{ s.a11y_size_now }}" data-reset="{{ s.a11y_was_reset }}">
-<div class="sheet__head"><h2 id="a11y-h" tabindex="-1">{{ s.a11y_title }}</h2><button class="btn" type="button" data-close>{{ s.card_close }}</button></div>
+<div class="sheet__head"><h2 id="a11y-h" tabindex="-1">{{ s.a11y_title }}</h2>{% include "sheet_buttons.html" %}</div>
 <div role="group" aria-labelledby="a11y-g-size"><h3 id="a11y-g-size">{{ s.a11y_size }}</h3><div class="a11y__row"><button class="btn" type="button" data-step="-1" aria-label="{{ s.a11y_size_down }}">−</button><bdi id="a11y-size-now" class="a11y__now" dir="ltr">100%</bdi><button class="btn" type="button" data-step="1" aria-label="{{ s.a11y_size_up }}">+</button></div></div>
 <div role="group" aria-labelledby="a11y-g-contrast"><h3 id="a11y-g-contrast">{{ s.a11y_contrast }}</h3><div class="a11y__row">{{ contrast("", s.a11y_contrast_site) }}{{ contrast("light", s.a11y_contrast_light) }}{{ contrast("dark", s.a11y_contrast_dark) }}</div><p class="a11y__device" data-device="contrast" id="a11y-why-contrast" hidden>{{ s.a11y_device }}</p></div>
 <div role="group" aria-labelledby="a11y-g-text"><h3 id="a11y-g-text">{{ s.a11y_text }}</h3><div class="a11y__row">{{ option("spacing", s.a11y_spacing) }}{{ option("font", s.a11y_font) }}</div></div>
@@ -10,6 +10,7 @@
 <div role="group" aria-labelledby="a11y-g-find"><h3 id="a11y-g-find">{{ s.a11y_find }}</h3><div class="a11y__row">{{ option("links", s.a11y_links) }}{{ option("cursor", s.a11y_cursor) }}</div></div>
 <p class="a11y__row a11y__reset"><button class="btn" type="button" data-reset>{{ s.a11y_reset }}</button></p>
 {% set kept, keys = s.a11y_kept.split(". ", 1) %}<p class="a11y__kept">{{ kept }}.<span class="a11y__keys"> {{ keys.split(s.a11y_key)[0] }}<bdi dir="ltr">{{ s.a11y_key }}</bdi>{{ keys.split(s.a11y_key)[1] }}</span></p>
+{% include "sheet_rest.html" %}
 <p class="sr-only" id="a11y-said" role="status" aria-live="polite" aria-atomic="true"></p>
 <p class="sr-only sheet__live" role="status" aria-live="polite" aria-atomic="true"></p>
 </dialog>{% endif %}

@@ -4,6 +4,24 @@
 {%- macro banner(name, b, show) -%}
 <p class="banner banner--{{ name }}" data-banner="{{ name }}"{% if not show %} hidden{% endif %}><strong class="banner__label">{{ b.label }}</strong><span class="banner__rest">{{ b.rest }}</span></p>
 {%- endmacro -%}
+{%- macro banners() -%}
+<div id="banners">
+{{ banner("script", view.banners.script, false) }}
+{{ banner("offline", view.banners.offline, false) }}
+{{ banner("auth", view.banners.auth, false) }}
+<p class="banner banner--stale" data-banner="stale"{% if not view.banners.stale.show %} hidden{% endif %}><strong class="banner__label">{{ view.banners.stale.label }}</strong><span class="banner__rest"><span class="pre">{{ view.banners.stale.pre }}</span><time dir="ltr" datetime="{{ view.banners.stale.iso }}">{{ view.banners.stale.time }}</time><span class="post">{{ view.banners.stale.post }}</span></span></p>
+{{ banner("demo", view.banners.demo, view.banners.demo.show) }}
+{{ banner("problems", view.banners.problems, view.banners.problems.show) }}
+{{ banner("faults", view.banners.faults, view.banners.faults.show) }}
+<p class="banner banner--empty" id="no-agents"{% if view.agents %} hidden{% endif %}>{{ s.empty_agents }}</p>
+</div>
+{%- endmacro -%}
+{%- macro view_buttons() -%}
+{% if features.view_buttons %}<div class="view" id="view-buttons" role="group" aria-label="{{ s.view_buttons }}" dir="ltr" hidden>
+<button class="btn" type="button" data-view="out" aria-label="{{ s.view_further }}">−</button><button class="btn" type="button" data-view="up">↑</button><button class="btn" type="button" data-view="in" aria-label="{{ s.view_closer }}">+</button>
+<button class="btn" type="button" data-view="left">←</button><button class="btn" type="button" data-view="down">↓</button><button class="btn" type="button" data-view="right">→</button>
+</div>{% endif %}
+{%- endmacro -%}
 <html lang="{{ lang }}" dir="{{ direction }}"{% if a11y_menu %} data-a11y="on"{% endif %}>
 <head>
 <meta charset="utf-8">
@@ -15,29 +33,33 @@
 <link rel="stylesheet" href="{{ static('board.css') }}">
 <link rel="stylesheet" href="{{ static('a11y.css') }}">
 <link rel="stylesheet" href="{{ static('office.css') }}">
-<script type="module" src="{{ static('office.js') }}"></script>
+{% if clear_view %}<link rel="stylesheet" href="{{ static('clear-view.css') }}">
+{% endif %}<link rel="stylesheet" href="{{ static('sheets.css') }}">
+{% if clear_view %}<script src="{{ static('clear-view.js') }}" defer></script>
+{% endif %}<script type="module" src="{{ static('office.js') }}"></script>
+<script src="{{ static('sheets.js') }}" defer></script>
 {% if a11y_menu %}<script src="{{ static('a11y.js') }}" defer></script>
 {% endif %}</head>
-<body class="office{% if features.new_look %} look-new{% endif %}" data-strings="{{ strings_json }}" data-board="{{ board_json }}">
+<body class="office{% if features.new_look %} look-new{% endif %}{% if clear_view %} clear-view{% endif %}" data-strings="{{ strings_json }}" data-board="{{ board_json }}">
 <main>
 <h1 class="sr-only">{{ s.office_title }}</h1>
 <noscript><p class="noscript">{{ s.office_no_3d }} <a href="/{{ carried }}">{{ s.nav_list }}</a></p></noscript>
-<div class="huds">
+{% if clear_view %}<div class="huds">
+<div class="hud hud--top">
+{% include "a11y_button.html" %}
+<a class="btn btn--link to-list" href="/{{ carried }}">{{ s.nav_list }}</a>
+<button class="btn" id="menu-open" type="button" aria-haspopup="dialog" aria-label="{{ s.menu }}"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="hud__word" aria-hidden="true">{{ s.menu }}</span><span class="menu__count" aria-hidden="true" hidden></span></button>
+<button class="btn" id="alert" type="button" aria-haspopup="dialog" hidden><span aria-hidden="true">!</span><span class="hud__word" aria-hidden="true"></span></button>
+<button class="btn" id="quick" type="button" data-now="enter" aria-label="{{ s.office_view_walk }}" hidden><svg class="sign--over" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h16v16H4zM4 11h9M13 4v16M13 14h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><svg class="sign--enter" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4h8v16h-8M4 12h10M10 8l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><span class="hud__word" aria-hidden="true">{{ s.office_view_walk }}</span></button>
+</div>
+<p class="hint" id="walk-hint" hidden>{{ s.walk_hint }}</p>
+</div>
+{% else %}<div class="huds">
 <div class="hud hud--top">
 {% include "a11y_button.html" %}
 <details id="notices"{% if not (view.banners.stale.show or view.banners.demo.show or view.banners.problems.show or view.banners.faults.show or not view.agents) %} hidden{% endif %}>
 <summary>{% set words = [] %}{% for b in (view.banners.stale, view.banners.demo, view.banners.problems, view.banners.faults) %}{% if b.show %}{% set _ = words.append(b.label.rstrip(":")) %}{% endif %}{% endfor %}{% if not view.agents %}{% set _ = words.append(s.empty_agents) %}{% endif %}{% if words | length > 1 %}{{ s.notices_count.replace("{n}", words | length | string) }}{% else %}{{ words | join("") }}{% endif %}</summary>
-<div id="banners">
-{{ banner("script", view.banners.script, false) }}
-{{ banner("offline", view.banners.offline, false) }}
-{{ banner("auth", view.banners.auth, false) }}
-<p class="banner banner--stale" data-banner="stale"{% if not view.banners.stale.show %} hidden{% endif %}><strong class="banner__label">{{ view.banners.stale.label }}</strong><span class="banner__rest"><span class="pre">{{ view.banners.stale.pre }}</span><time dir="ltr" datetime="{{ view.banners.stale.iso }}">{{ view.banners.stale.time }}</time><span class="post">{{ view.banners.stale.post }}</span></span></p>
-{{ banner("demo", view.banners.demo, view.banners.demo.show) }}
-{{ banner("problems", view.banners.problems, view.banners.problems.show) }}
-{{ banner("faults", view.banners.faults, view.banners.faults.show) }}
-<p class="banner banner--empty" id="no-agents"{% if view.agents %} hidden{% endif %}>{{ s.empty_agents }}</p>
-</div>
-</details>
+{{ banners() }}</details>
 <button class="btn" id="move-open" type="button">{{ s.move_setting }}<span class="move-choice">: <span id="move-now">{{ s.move_tap }}</span></span></button>
 <a class="btn btn--link" id="nav-list" href="/{{ carried }}">{{ s.nav_list }}</a>
 {% include "lang.html" %}
@@ -53,22 +75,25 @@
 <div class="pad"><canvas id="stick" width="132" height="132" role="img" aria-label="{{ s.stick_walk }}"></canvas><span dir="auto" aria-hidden="true">{{ s.stick_walk_word }}</span></div>
 <div class="pad"><canvas id="look-stick" width="132" height="132" role="img" aria-label="{{ s.stick_look }}"></canvas><span dir="auto" aria-hidden="true">{{ s.stick_look_word }}</span></div>
 </div>
-{% if features.view_buttons %}<div class="view" id="view-buttons" role="group" aria-label="{{ s.view_buttons }}" dir="ltr" hidden>
-<button class="btn" type="button" data-view="out" aria-label="{{ s.view_further }}">−</button><button class="btn" type="button" data-view="up">↑</button><button class="btn" type="button" data-view="in" aria-label="{{ s.view_closer }}">+</button>
-<button class="btn" type="button" data-view="left">←</button><button class="btn" type="button" data-view="down">↓</button><button class="btn" type="button" data-view="right">→</button>
-</div>{% endif %}
+{{ view_buttons() }}</div>
 </div>
-</div>
-<div id="stage">
+{% endif %}<div id="stage">
 <div id="skeleton"><p>{{ s.office_loading }}</p></div>
 <p id="no-3d" hidden>{{ s.office_no_3d }} <a href="/{{ carried }}">{{ s.nav_list }}</a></p>
 <canvas id="scene" tabindex="0" aria-label="{{ s.office_title }}" aria-describedby="keys" hidden></canvas>
 <p id="keys" class="sr-only">{{ s.office_keys }}</p>
 </div>
-</main>
+{% if clear_view %}<div class="dock">
+<div class="pads" dir="ltr" hidden>
+<div class="pad"><canvas id="stick" width="132" height="132" role="img" aria-label="{{ s.stick_walk }}"></canvas></div>
+<div class="pad"><canvas id="look-stick" width="132" height="132" role="img" aria-label="{{ s.stick_look }}"></canvas></div>
+</div>
+{{ view_buttons() }}<div class="hud hud--bottom"></div>
+</div>
+{% endif %}</main>
 
 <dialog id="panel" class="sheet" aria-labelledby="panel-h">
-<div class="sheet__head"><h2 id="panel-h" tabindex="-1">{{ s.office_everyone }}</h2><button class="btn" type="button" data-close>{{ s.card_close }}</button></div>
+<div class="sheet__head"><h2 id="panel-h" tabindex="-1">{{ s.office_everyone }}</h2>{% include "sheet_buttons.html" %}</div>
 {% if features.new_look %}<div class="show" id="show" role="radiogroup" aria-label="{{ s.wall_filter }}">{% for value, word in (("all", s.wall_all), ("late", s.wall_needs), ("working", s.wall_working), ("resting", s.wall_resting)) %}<label><input type="radio" name="show" value="{{ value }}"{% if loop.first %} checked{% endif %}> {{ word }}</label>{% endfor %}</div>
 {% endif %}<p class="empty" id="panel-empty" hidden>{{ s.empty_agents }}</p>
 <ul class="rows" id="panel-rows"></ul>
@@ -77,22 +102,41 @@
 <p class="sheet__foot"><span id="updated"><span class="pre">{{ view.updated.pre }}</span><time datetime="{{ view.updated.iso }}" title="{{ view.updated.abs }}"{% if view.updated.ltr %} dir="ltr"{% endif %}>{{ view.updated.text }}</time><span class="post">{{ view.updated.post }}</span></span><span id="refresh-state"{% if not view.refresh_text %} hidden{% endif %}>{{ view.refresh_text }}</span>
 {% if features.auto_refresh %}<button class="btn" id="refresh-toggle" type="button" aria-pressed="false">{{ s.refresh_pause }}</button>{% endif %}
 <button class="btn" id="refresh-now" type="button" hidden>{{ s.refresh_now }}</button></p>
-<div class="sheet__rest" aria-hidden="true"></div>
+{% include "sheet_rest.html" %}
 <p class="sr-only sheet__live" role="status" aria-live="polite" aria-atomic="true"></p>
 </dialog>
 
-<dialog id="settings" class="sheet" aria-labelledby="settings-h">
-<div class="sheet__head"><h2 id="settings-h" tabindex="-1">{{ s.move_setting }}</h2><button class="btn" type="button" data-close>{{ s.card_close }}</button></div>
+{% if clear_view %}<dialog id="menu" class="sheet" aria-labelledby="menu-h">
+<div class="sheet__head"><h2 id="menu-h" tabindex="-1">{{ s.menu }}</h2><button class="btn menu__fold" type="button" data-fold aria-label="{{ s.menu_hide }}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>{% include "sheet_buttons.html" %}</div>
+<div id="notices" role="group" aria-labelledby="menu-g-notices" hidden><h3 id="menu-g-notices">{{ s.menu_notices }}</h3>
+{{ banners() }}</div>
+<div role="group" aria-labelledby="menu-g-view"><h3 id="menu-g-view">{{ s.menu_view }}</h3><div class="menu__grid"><button class="btn" id="view-toggle" type="button">{{ s.office_view_walk }}</button><button class="btn btn--primary" id="ceo-go" type="button">{{ s.office_ceo_go }}</button><button class="btn" id="everyone" type="button">{{ s.office_everyone }}</button><a class="btn btn--link" id="nav-list" href="/{{ carried }}">{{ s.nav_list }}</a></div></div>
+<div role="group" id="menu-move" aria-labelledby="menu-g-move"><h3 id="menu-g-move">{{ s.move_setting }}</h3><div class="menu__grid" id="move-setting"><label class="btn pick"><input type="radio" name="move" value="stick">{{ s.move_stick }}</label><label class="btn pick"><input type="radio" name="move" value="tap" checked>{{ s.move_tap }}</label></div>
+<div role="group" class="menu__part" id="set-hand" aria-labelledby="set-hand-h"><span id="set-hand-h">{{ s.hand }}</span><div class="menu__grid"><label class="btn pick"><input type="radio" name="hand" value="right" checked>{{ s.hand_right }}</label><label class="btn pick"><input type="radio" name="hand" value="left">{{ s.hand_left }}</label></div></div>
+<div role="group" class="menu__part" id="set-size" aria-labelledby="set-size-h"><span id="set-size-h">{{ s.stick_size }}</span><div class="menu__grid menu__grid--three"><label class="btn pick"><input type="radio" name="size" value="small">{{ s.size_small }}</label><label class="btn pick"><input type="radio" name="size" value="medium" checked>{{ s.size_medium }}</label><label class="btn pick"><input type="radio" name="size" value="large">{{ s.size_large }}</label></div></div>
+<div role="group" class="menu__part" id="set-strength" aria-labelledby="set-strength-h"><span id="set-strength-h">{{ s.stick_strength }}</span><div class="menu__grid menu__grid--three"><label class="btn pick"><input type="radio" name="strength" value="outline" checked>{{ s.strength_outline }}</label><label class="btn pick"><input type="radio" name="strength" value="half">{{ s.strength_half }}</label><label class="btn pick"><input type="radio" name="strength" value="full">{{ s.strength_full }}</label></div></div>
+<p class="setting"><label><input type="checkbox" id="drag-invert"> {{ s.drag_invert }}</label></p></div>
+<div role="group" id="menu-names" aria-labelledby="menu-g-names"><h3 id="menu-g-names">{{ s.names }}</h3><div class="menu__grid"><label class="btn pick"><input type="radio" name="names" value="auto" checked>{{ s.names_auto }}</label><label class="btn pick"><input type="radio" name="names" value="all">{{ s.names_all }}</label><label class="btn pick"><input type="radio" name="names" value="few">{{ s.names_few }}</label><label class="btn pick"><input type="radio" name="names" value="trouble">{{ s.names_trouble }}</label></div></div>
+<div role="group" id="menu-show" aria-labelledby="menu-g-show"><h3 id="menu-g-show">{{ s.menu_look }}</h3><button class="btn" type="button" id="hide-all">{{ s.hide_all }}</button></div>
+{% if languages %}<div role="group" aria-labelledby="menu-g-lang"><h3 id="menu-g-lang">{{ s.lang_label }}</h3>{% include "lang.html" %}</div>
+{% endif %}<p class="menu__grid menu__last"><button class="btn" type="button" id="display-reset">{{ s.display_reset }}</button>{% if a11y_menu %}<button class="btn" type="button" id="menu-a11y" aria-haspopup="dialog">{{ s.a11y_title }}</button>{% endif %}</p>
+{% include "sheet_rest.html" %}
+<p class="sr-only sheet__live" role="status" aria-live="polite" aria-atomic="true"></p>
+</dialog>
+
+{% else %}<dialog id="settings" class="sheet" aria-labelledby="settings-h">
+<div class="sheet__head"><h2 id="settings-h" tabindex="-1">{{ s.move_setting }}</h2>{% include "sheet_buttons.html" %}</div>
 <fieldset class="setting" id="move-setting" aria-labelledby="settings-h">
 <label><input type="radio" name="move" value="tap" checked> {{ s.move_tap }}</label>
 <label><input type="radio" name="move" value="stick"> {{ s.move_stick }}</label>
 </fieldset>
 <p class="setting"><label><input type="checkbox" id="drag-invert"> {{ s.drag_invert }}</label></p>
+{% include "sheet_rest.html" %}
 <p class="sr-only sheet__live" role="status" aria-live="polite" aria-atomic="true"></p>
 </dialog>
 
-<dialog id="card" class="sheet" aria-labelledby="card-h">
-<div class="sheet__head"><h2 id="card-h" tabindex="-1"><bdi></bdi></h2><span class="badges"><span class="badge badge--late" hidden></span><span class="badge badge--state" data-kind="" hidden></span></span><button class="btn" type="button" data-close>{{ s.card_close }}</button></div>
+{% endif %}<dialog id="card" class="sheet" aria-labelledby="card-h">
+<div class="sheet__head"><h2 id="card-h" tabindex="-1"><bdi></bdi></h2><span class="badges"><span class="badge badge--late" hidden></span><span class="badge badge--state" data-kind="" hidden></span></span>{% include "sheet_buttons.html" %}</div>
 <p class="card__doing" hidden><bdi></bdi></p>
 <p class="card__meta" hidden></p>
 <h3 id="card-tasks-h" hidden>{{ s.h_tasks }}</h3>
@@ -101,6 +145,7 @@
 <h3 id="card-lessons-h" hidden>{{ s.h_lessons }}</h3>
 <ul class="card__lessons" hidden></ul>
 <p class="card__fault" hidden><span class="pre"></span><bdi></bdi><span class="post"></span></p>
+{% include "sheet_rest.html" %}
 <p class="sr-only sheet__live" role="status" aria-live="polite" aria-atomic="true"></p>
 </dialog>
 

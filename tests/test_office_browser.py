@@ -51,6 +51,7 @@ def _spoken(request):
 
 
 LOOK = {"new": False}       # tests/test_new_look_browser.py runs a part of this file with the new look switched on
+CLEAR = {"on": False}       # these tests know the rows of buttons (FEATURE_CLEAR_VIEW off); tests/test_clear_view_browser.py runs a part of them with one menu
 
 
 
@@ -78,7 +79,7 @@ def say(key: str) -> str:
 
 class Office(Server):
     def __init__(self, agents=None, tasks=None, **settings):
-        super().__init__(**{"default_lang": SPOKEN["lang"], "feature_new_look": LOOK["new"], **settings})
+        super().__init__(**{"default_lang": SPOKEN["lang"], "feature_new_look": LOOK["new"], "feature_clear_view": CLEAR["on"], **settings})
         self.source.agents = people() if agents is None else agents
         self.source.tasks = [task_file(name="T-001 טופס הזמנה", owner="developer", deadline=iso(-600), updated=iso(-60)),
                              task_file(name="T-002 בדיקת הטופס", owner="tester", status="blocked", deadline=iso(3600), updated=iso(-60))] if tasks is None else tasks
@@ -1710,3 +1711,19 @@ def test_n4_the_opened_notice_is_wide_enough_to_read_on_a_very_low_page(_spoken,
     notice = boxes["notice"]
     assert notice["right"] - notice["left"] >= width * 0.8 and notice["bottom"] <= height
     assert [name for name in ("move", "list", "lang", "view", "ceo", "walk", "look") if lies_on(notice, boxes[name])] == []
+
+
+def test_ids_that_are_words_of_the_language_itself_break_neither_page():
+    """The penetration test (2026-12-30): one record named `constructor` stopped the office for everybody. A plain `{}` already
+    has something under these names, so whatever is kept by an id of the board is kept where nothing is."""
+    strange = ["constructor", "__proto__", "toString", "valueOf", "hasownproperty"]
+    agents = people() + [agent_file(name=name, role=f"Role {i}", dept=name, state=state, task=None, doing="", updated=iso(-60)) for i, (name, state) in enumerate(zip(strange, ["working", "idle", "working", "idle", "meeting"]))]
+    tasks = [task_file(name=name, owner=strange[0], deadline=iso(3), updated=iso(-60)) for name in strange]
+    look = "[[...document.querySelectorAll('.banner')].filter((b) => b.checkVisibility() && b.dataset.banner === 'script').length, document.querySelectorAll('#agents-list > li').length, document.querySelectorAll('#tasks-list > li').length]"
+    with Office(agents=agents, tasks=tasks) as office:
+        result = office.run([{"goto": "/office"}, {"waitPoll": True}, {"click": "#ceo-go", "wait": 900}, *open_the_list(False), {"waitPoll": True, "snap": "list"}, {"press": "Escape"},
+                             {"probe": "(() => { window.location.href = '/'; })()", "wait": 1200}, {"probe": look}, {"wait": 6000}, {"probe": look}])
+    snap = result["snaps"]["list"]
+    assert "script" not in snap["banners"] and {row["id"] for row in snap["panel"]["rows"]} == {"developer", "designer", "tester", "manager", *strange}
+    assert {f["id"] for f in snap["figures"]} == {"developer", "designer", "tester", "manager", "constructor", "hasownproperty"}      # (the others are no valid ids: listed as unreadable, not drawn)
+    assert result["probes"][1] == result["probes"][2] == [0, 9, 5] and clean(result) == []

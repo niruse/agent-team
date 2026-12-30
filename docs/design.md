@@ -29,8 +29,11 @@ Owner and reviewer are shown as the agent's `role` (looked up by id in `agents[]
     <h1>                                    app_title
     <p class="top__meta">                   <span id="updated"> + <span id="refresh-state"> (hidden while polling)
     <div class="top__actions">              keeps the buttons' height before the script shows them
+      <button class="btn a11y-open" id="a11y-open">           the accessibility menu, first
+      <a class="btn btn--link" id="nav-office">               the office, when it is on
       <button class="btn" id="refresh-toggle" aria-pressed>   pause / resume
       <button class="btn" id="refresh-now">  only when auto refresh is off, paused or stopped
+      <nav class="lang">                    the language switch
   </header>
   <div id="banners">                        <p class="banner" data-banner="script|offline|auth|stale|demo|problems|faults">
   <main id="main">
@@ -55,7 +58,7 @@ If any task is overdue, the summary line (which shows nothing else, and is hidde
 **Wide (`@media (min-width: 900px)`).** `main` becomes a grid: `grid-template-columns: 320px 1fr; gap: var(--s6)`, max width 1120px, centered. Agents column first in DOM, so it sits on the right in RTL, `position: sticky; inset-block-start: var(--s4)`. Summary spans both columns. Task cards stay one per row (a readable list, not a tile grid); their meta line fits on one row.
 
 **Sorting (done in JS, stable).**
-- Agents: `working`, `blocked`, `idle`, `off`; ties by the order received.
+- Agents: `working`, `blocked`, `meeting`, `idle`, `off`; ties by the order received.
 - Tasks: overdue first (largest `late_min` first), then `blocked`, `doing`, `review`, `todo`, a status that could not be read, then `done` (newest `finished` first; only the first 5 shown, see section 6); ties by `deadline` ascending, then id. Unreadable cards last in each list. A faulty field does not change a card's place.
 
 ## 5. Agent card
@@ -68,7 +71,7 @@ If any task is overdue, the summary line (which shows nothing else, and is hidde
   </div>
   <p class="card__doing">כותב את הקריאה מהדרייב</p>                    doing (hidden when empty)
   <p class="card__meta">
-    <span class="meta__state">עובד</span><span class="meta__dept">פיתוח</span><span class="meta__task">משימה <bdi dir="ltr">T-002</bdi></span><time datetime="...">לפני 2 דקות</time><span class="meta__quiet">
+    <span class="meta__state">בעבודה</span><span class="meta__rank">צוות</span><span class="meta__dept">פיתוח</span><span class="meta__task">משימה <bdi dir="ltr">T-002</bdi></span><time datetime="...">לפני 2 דקות</time><span class="meta__quiet">
   </p>
   <p class="card__fault" hidden>שדה לא תקין: <bdi>זמן העדכון</bdi></p>
 </li>
@@ -76,7 +79,8 @@ If any task is overdue, the summary line (which shows nothing else, and is hidde
 
 - Line 1: role (`--fs-md`, weight 600) at inline start. A badge at inline end only when the agent is `blocked` ("תקוע") or the record is unreadable ("לא קריא"). An unreadable record of an id the team's table knows still has its name, in the page's language; any other shows its id.
 - Line 2: `doing`, `--fs-base`, whole, on as many lines as it needs. (It was cut at two lines, and nothing on the page opened the rest.)
-- Line 3 (`--fs-sm`, `--muted`): state as plain text (`working`, `idle`, `off`; weight 600, text colour) · department · task id (omitted when `task` is null) · relative `updated`. The separators are CSS `::after` content. Result: "עובד · פיתוח · משימה T-002 · לפני דקה".
+- Line 3 (`--fs-sm`, `--muted`): state as plain text (`working`, `meeting`, `idle`, `off`; weight 600, text colour) · "Needs a computer" (`computer_on` / `computer_off`, only for such a role) · rank (`rank_manager` / `rank_worker`) · department · task id (omitted when `task` is null) · relative `updated`. The separators are CSS `::after` content. Result: "בעבודה · צוות · פיתוח · משימה T-002 · לפני דקה".
+- "More details" (`card_more`, a `<details>`): tokens, actions, returns and "To improve"; hidden when the record has none of them.
 - `off`: whole card at `--muted` text colour, no doing line. `blocked`: the state word is not repeated in the meta line; `doing` shown in full, it is the reason.
 - An agent whose `updated` is older than 30 minutes while `working` gets the muted suffix `agent_quiet` after the time.
 - A faulty field (see section 8) is named on a last muted line, `card_fault`; the rest of the card stands.
@@ -120,7 +124,7 @@ A faulty field never hides any of this: only a record that cannot be read at all
 
 **Finished tasks** are last, newest finish first. Only the first 5 are shown; the rest are `hidden` and the button `#done-more` under the list (`tasks_more_done`, with the number hidden) shows them all, moves focus to the first newly shown card, and stays that way until the page is reloaded. The server applies the same cap in the first render. Open, late, blocked and unreadable tasks are never capped.
 
-**Free employees** (added with the whole team on the board, T-026). A team of 36 has about 24 people free at once, and on a phone their cards stood between the visitor and the tasks. Only the first 3 with the state `idle` are shown; the rest are `hidden` and the button `#idle-more` under the list (`agents_more_idle`) shows them all, by the same rules as `#done-more`. Everybody working, blocked, in a meeting, off or unreadable is always shown.
+**Free employees** (added with the whole team on the board, T-026). With the whole team on the board about two thirds are free at once, and on a phone their cards stood between the visitor and the tasks. Only the first 3 with the state `idle` are shown; the rest are `hidden` and the button `#idle-more` under the list (`agents_more_idle`) shows them all, by the same rules as `#done-more`. Everybody working, blocked, in a meeting, off or unreadable is always shown.
 
 ## 7. Badges: for exceptions only, a word and no shape
 
