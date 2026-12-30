@@ -95,6 +95,17 @@ No package of the service and no served library changed. New on GitHub's machine
   new role: like the role that waits for a computer, the coordinator is off while `PARALLEL_WORK` is off, and the list leaves out who is off until it is asked for.
   The page was right. The test now says by name who is missing, and looks at the list with the switch on too.
 
+- 52831898183 on efad905, a later state: two tests failed, in three parts. In the letters of GitHub's machine the English hint on how to walk took two lines on a phone, in both engines: a fault of
+  the page, and the sentence is shorter now. And once WebKit reported a request for the board that it had cut off itself, because the page was being left. Nobody sees that, and the tests
+  now leave out exactly this one sentence, only while a page is left. A test of the folder was also skipped, which the last job does not allow; it is no longer asked where it does not apply.
+
+**The board in a folder on Windows and on a Mac:** run 52833219430 on a69efd9, third attempt (the first two found no free Mac). Windows: 82 passed, 88 skipped, nearly all of them the same tests
+once more in a way of opening files that Windows does not have. Mac: 167 passed, 2 skipped, which count open files where the system shows them. After it, two files changed in how a
+number is recognised (`app/folder.py`, `tools/board_file.py`): only plain digits count.
+
+**Blocked and corrected (8bc36de).** The accessibility and privacy reviewer blocked it: on phones with large text the filters of the list were cut at the edge. They take a second or third line now, and none is
+ever cut, on no phone and at no text size. A test measures it.
+
 **Tests by the one who merged,** on this machine and not the complete set: the tests without a browser of the parts that
 were joined, not all of them again after the last merge. The new tests of the gate's lists, of the
 package documents and of the two ways to replace a file ran with them; those of the package documents were seen to fail on the old code. The search for private words, and the comparison with the
@@ -106,8 +117,6 @@ other project, run by hand on the released commit: …
 - a real iPhone
 - high contrast on a real Windows computer
 - a private board, from inside
-- a board in a folder on a Mac: … On Windows it was: run 52833219430 on a69efd9, 82 passed. The 88 that were skipped are nearly all the same tests once more, in the way of opening
-  a file that Windows does not have; four tests and one case of a fifth did not run there at all, because they need something that it does not have
 - the two hooks of the work log: not checked, not in use. They are installed nowhere
 
 The first four are covered by the operator's standing decision of 2026-12-30, 15:21, for this project. What else was not checked waits for the operator (rule 16).

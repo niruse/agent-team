@@ -1627,7 +1627,7 @@ Second step: the same at every size, with `clearView()` and the whole check. Thi
 | `menu_n` / `menu_one` | Menu, {n} notices / Menu, 1 notice | תפריט, {n} הודעות / תפריט, הודעה אחת |
 | `menu_alert` | {alert}. Menu | {alert}. תפריט |
 | `menu_hide` (the X on a wide screen) | Close the menu | סגירת התפריט |
-| `walk_hint` | Tap the floor to walk. Joysticks: Menu. | כדי ללכת נוגעים ברצפה. הג'ויסטיקים בתפריט. |
+| `walk_hint` | Tap the floor to walk. Menu: joysticks. | כדי ללכת נוגעים ברצפה. הג'ויסטיקים בתפריט. |
 | `menu_notices` | Notices | הודעות |
 | `menu_view` | Navigation | ניווט |
 | `hand` | Main hand | היד המובילה |
@@ -1669,7 +1669,7 @@ Used as they are: `move_setting`, `move_tap`, `move_stick`, `drag_invert`, `offi
 - **A sign gives way to whoever is late or stuck,** from above too: it lay on them, right under their name, and a tap on them went to the room.
 - **A change of language** loads the page again. Whoever walks about at eye level stays where they are (`office-place` in the tab's `sessionStorage`, for that one loading). Whoever reads the CEO's screen is placed before it as on arrival, because in the other language it is written from the other end.
 - **A mark "!"** is moved like a name. In a window so small that no place is free there is none.
-- **How a first-time visitor finds out how to walk.** Tapping is the way to start with. When somebody comes to eye level for the first time on a touch screen, one line stands under the menu's button: "Tap the floor to walk. Joysticks: Menu." (`walk_hint`; in Hebrew "כדי ללכת נוגעים ברצפה. הג'ויסטיקים בתפריט."). It takes no press, so a tap on it goes to the floor; names keep clear of it. Under an open sheet it is not shown. It goes with the first walk or the first opening of the menu, does not come back, and is not on a timer. Whoever has chosen a way of moving before never sees it.
+- **How a first-time visitor finds out how to walk.** Tapping is the way to start with. When somebody comes to eye level for the first time on a touch screen, one line stands under the menu's button: "Tap the floor to walk. Menu: joysticks." (`walk_hint`; in Hebrew "כדי ללכת נוגעים ברצפה. הג'ויסטיקים בתפריט."). It takes no press, so a tap on it goes to the floor; names keep clear of it. Under an open sheet it is not shown. It goes with the first walk or the first opening of the menu, does not come back, and is not on a timer. Whoever has chosen a way of moving before never sees it.
 - **The menu beside the picture** has no button of its own on the picture: the menu's button opens and closes it, and the X in its head closes it, in the same corner as every other X. So `menu_show` is not used. It does not take the focus when the page opens. Its choice is kept with the others, and the reset leaves it as it is. Escape closes it from inside it or from its button. While everything is hidden it is closed.
 - **Stepping back:** walking by the arrow keys does not count, since a keyboard asks for a steady picture anyway. After a touch at the top the quick button stays until the visitor has stopped once.
 - **"Hide everything":** Enter or Space on the outlined button only brings everything back; other keys also do what they always do. A press on an alert brings everything back and opens the menu.

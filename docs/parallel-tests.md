@@ -46,7 +46,8 @@ name, Windows line ends and, on Windows, a file that another program keeps to it
 `test/folder<something>`, where `tests.yml` does not, or by hand once it is on `main`. Both are standard machines, free for a public repository; the
 labels that end in `-large` or `-xlarge` cost money. The packages are the locked ones, by their hashes; on Windows `pytest` would also like `colorama`, which is not in the lock and is left
 out. Python is 3.13.17 there, because GitHub has 3.13.18 for Linux only. What it does not show: a user without an administrator's rights, a folder on a network or in OneDrive, a
-virus scanner, PowerShell itself. **It never counts in a release,** like the light run.
+virus scanner, PowerShell itself. Run 52833219430 (2026-12-30) was green on both. On Windows about half of the tests are skipped: they are the same ones once
+more, in a way of opening files that only Linux and the Mac have. **It never counts in a release,** like the light run.
 
 ## How the tests are divided
 

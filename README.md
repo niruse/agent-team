@@ -377,8 +377,8 @@ set `BOARD_PATH` to the copy. What goes in the files is in `team/board-format.md
   download from Drive does not contain it. A tool would need the service account's key on your computer; the other
   direction would need permission to write to Drive, which this service never asks for. An agent that already works on the Drive
   board can write each state again with `tools/board_file.py`.
-- On Windows this was tried on one of GitHub's machines (run 52833219430, 2026-12-30): the folder's tests, and the service started with these settings. What
-  that does not show, such as PowerShell itself, a virus scanner or a folder in OneDrive, is in
+- Tried on Linux, on Windows and on a Mac, the last two on GitHub's machines (run 52833219430, 2026-12-30): the folder's tests, and the service started with
+  these settings. What that does not show, such as PowerShell itself, a virus scanner or a folder in OneDrive, is in
   [docs/parallel-tests.md](docs/parallel-tests.md), "The folder on Windows and Mac".
 
 ## Run the tests
