@@ -26,9 +26,9 @@ services:
         value: "on"
       - key: FEATURE_OFFICE
         value: "on"
-      # The office in its new look; "off" is today's look.
+      # The office in its new look, switched on here; "off" is the look before it.
       - key: FEATURE_NEW_LOOK
-        value: "off"
+        value: "on"
       - key: FEATURE_LANG_SWITCH
         value: "on"
       - key: FEATURE_A11Y_MENU
@@ -87,9 +87,9 @@ services:
         value: "on"
       - key: FEATURE_OFFICE
         value: "on"
-      # The office in its new look; "off" is today's look.
+      # The office in its new look, switched on here; "off" is the look before it.
       - key: FEATURE_NEW_LOOK
-        value: "off"
+        value: "on"
       - key: FEATURE_LANG_SWITCH
         value: "on"
       - key: FEATURE_A11Y_MENU

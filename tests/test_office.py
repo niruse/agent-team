@@ -219,6 +219,16 @@ def test_every_string_in_the_office_spec_exists_with_its_wording():
     assert "\u05f4" in table["office_ceo_go"] and '"' not in table["office_ceo_go"]
 
 
+def test_every_string_of_the_ceo_screen_in_the_spec_exists_with_its_wording():
+    """Section 16.14 writes the form for one person after a stroke: {n} late / 1 late."""
+    spec = (ROOT / "docs" / "office-spec.md").read_text(encoding="utf-8")
+    rows = re.findall(r"^\| `([a-z_]+)`( / `_one`)?[^|]* \| (.+?) \| (.+?) \|$", spec.split("### 16.14 ")[1].split("#### New strings")[1].split("####")[0], flags=re.M)
+    assert len(rows) >= 19 and sum(bool(one) for _, one, _, _ in rows) == 7
+    for key, one, in_english, in_hebrew in rows:
+        for table, text in ((strings.lang_strings("en"), in_english), (strings.lang_strings("he"), in_hebrew)):
+            assert [table.get(key), *([table.get(key + "_one")] if one else [])] == (text.split(" / ") if one else [text]), key
+
+
 # --- the vendored library (rule 9) ----------------------------------------------------------------
 
 def test_the_vendored_library_is_exactly_the_recorded_release():
