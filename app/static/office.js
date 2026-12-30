@@ -1368,7 +1368,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     if (mesh.material) { if (mesh.material.map) { mesh.material.map.dispose(); } mesh.material.dispose(); }
   }
 
-  const made = { scene: 0, words: 0 };       // how often the whole scene was built, and how often only its words were written again (for the tests)
+  const made = { scene: 0, words: 0, furniture: 0 };       // how often the whole scene and the furniture were built, and how often only its words were written again (for the tests)
   function buildStatics() {
     made.scene += 1;
     if (statics) { statics.forEach(disposeMesh); }
@@ -1418,11 +1418,20 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     meshes.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) { mesh.instanceColor.needsUpdate = true; } });
     return meshes;
   }
-  let furnitureKey = "";
+  let furnitureKey = "", litKey = "", signsKey = "";
+  // In the new look the furniture is large, so who is at work and how many are in a room build none of it again: they light a
+  // screen, and write the signs.
   function buildFurniture() {
-    const key = JSON.stringify([plan.desks.map((d) => [d.id, d.x, d.seat, d.lit]), plan.zones, plan.rooms, plan.vp]);
-    if (key === furnitureKey) { return; }
-    furnitureKey = key;
+    const work = JSON.stringify([plan.desks.map((d) => d.lit), plan.vp && plan.vp.lit]), count = JSON.stringify(plan.rooms);
+    const key = JSON.stringify([plan.desks.map((d) => [look3d ? d.dept : d.id, d.x, d.seat]), plan.zones, plan.vp && plan.vp.dept, look3d ? "" : [work, count]]);
+    if (key === furnitureKey) {
+      if (look3d && work !== litKey) { look3d.relight(plan); }
+      if (look3d && count !== signsKey) { hangSigns(); }
+      litKey = work; signsKey = count;
+      return;
+    }
+    litKey = work; signsKey = count;
+    furnitureKey = key; made.furniture += 1;
     if (furniture) { furniture.forEach(disposeMesh); }
     if (look3d) { furniture = look3d.furniture(plan); } else { furniture = furnitureMeshes(); }
     furniture.forEach((mesh) => scene.add(mesh));

@@ -91,3 +91,12 @@ def test_in_the_low_list_a_row_without_a_second_line_is_a_whole_target_too(look,
     with Office(**whole_team()) as office:
         seen = office.run([{"goto": "/office"}, {"click": "#everyone"}, {"probe": rows}], viewport="750x295", TOUCH="1")["probes"][-1]
     assert len(seen) == 3 and all(high >= 44 for high in seen), seen
+
+
+def test_who_starts_to_work_or_goes_on_a_break_builds_no_furniture_again():
+    """The code review of the new look: every change of a state built all of it again, a visible stop on a phone."""
+    seen = {"probe": "({ made: window.__office.made().furniture, breaks: window.__office.stats().rooms.break })"}
+    with Office() as office:
+        before, idle, back = [one for one in office.run([{"goto": "/office", "waitStill": True}, seen, {"control": "developer_idle", "waitPoll": True, "wait": 500}, seen, {"control": "developer_working", "waitPoll": True, "wait": 500}, seen])["probes"] if one]
+    assert before["made"] == idle["made"] == back["made"] == 1
+    assert idle["breaks"] == before["breaks"] + 1 and back["breaks"] == before["breaks"]
