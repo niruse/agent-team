@@ -581,8 +581,8 @@ Standing height 1.70. Chunkier than today so a figure reads from above: bigger h
 | Part | Shape | Colour |
 |---|---|---|
 | Head | icosahedron detail 1, radius 0.17, centre `y 1.50` | `--skin-N` |
-| Hair | the cap shapes of section 4, radius 0.18 | `--hairc-N` |
-| Eyes | two boxes 0.035 on the front of the head | `--o-monitor` |
+| Hair | the cap shapes of section 4, radius 0.192 with 10 sides (simple figure: 0.2 with 8), tilted back 0.35 so the forehead is free and the nape covered; no skin may show through it from any side | `--hairc-N` |
+| Eyes | two boxes 0.035 x 0.035, below the hairline, standing out of the face by less than 0.02 | `--o-monitor` |
 | Torso | cyl 8, radius 0.19, `y 0.80..1.32` | `--dept-N` |
 | Arm | cyl 6, radius 0.055, length 0.52; the lowest 0.09 is the hand | sleeve `--dept-N` (a manager: `--jacket`); hand `--skin-N` |
 | Leg | cyl 6, radius 0.075, length 0.80, with a shoe box 0.1 x 0.07 x 0.2 at the foot | `--o-trousers`, `--o-shoe` |
@@ -774,6 +774,7 @@ Step 2:
 Step 3:
 - **Where the code is:** the parts and how they are drawn are in `office-look.js` (`people`); who is drawn whole, who has a ring and who holds a cup is decided in `office.js` (`chooseWhole`, `pose`).
 - **The cap** is 60 with the new look and stays 40 without it, whose figures are heavier.
+- **The hair** is larger than first drawn (0.18): the flat faces of a round shape lie inside its radius, so skin showed through, and the level hairline touched the eyes like a mask. `tests/test_new_look_heads.py` measures the shapes themselves.
 
 ### 16.14 The CEO room's wall
 

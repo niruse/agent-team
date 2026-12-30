@@ -295,7 +295,9 @@ export function makeLook(THREE, colors, tools) {
       return out;
     };
     const HEAD = 1.5, open = 70 * Math.PI / 180;
-    const cap = (sides, rows) => new THREE.SphereGeometry(0.182, sides, rows, 0, Math.PI * 2, 0, Math.PI / 2);
+    // The hair clears the head also in the middle of its flat faces, and is tilted back: the forehead is free above the eyes, the nape is covered.
+    const TILT = 0.35, cap = (radius, sides, rows, parted = 0) => new THREE.SphereGeometry(radius, sides, rows, 0, Math.PI * 2, 0, Math.PI / 2).rotateZ(parted).rotateX(-TILT).translate(0, HEAD, 0);
+    const hair = (radius, sides, rows) => [[[cap(radius, sides, rows), WHITE]], [[cap(radius, sides, rows), WHITE], [back(), WHITE]], [[cap(radius, sides, rows, 0.3), WHITE]]];
     const back = () => without(new THREE.BoxGeometry(0.3, 0.22, 0.07).translate(0, HEAD - 0.07, -0.15), (face) => face.up > 0.9);
     const shoe = (x, y, z) => [without(new THREE.BoxGeometry(0.1, 0.07, 0.2).translate(x, y + 0.035, z + 0.04), (face) => face.up < -0.9), fixed("o-shoe")];
     const leg = (sides) => [...tube(0.075, sides, 0, -0.8, { top: true, tint: fixed("o-trousers") }), shoe(0, -0.8, 0)];
@@ -307,24 +309,25 @@ export function makeLook(THREE, colors, tools) {
     const jacket = (sides) => [[new THREE.CylinderGeometry(0.225, 0.225, 0.56, sides, 1, true, open / 2, Math.PI * 2 - open).translate(0, 1.05, 0), WHITE],
       [without(new THREE.BoxGeometry(0.48, 0.05, 0.3).translate(0, 1.33, -0.01), (face) => face.up < -0.9), WHITE]];
     const lapel = (side) => [without(new THREE.BoxGeometry(0.06, 0.3, 0.03).rotateZ(-0.3 * side).translate(0.115 * side, 1.17, 0.19), (face) => face.front < -0.9), fixed("emblem")];
-    const eye = (x) => [without(new THREE.BoxGeometry(0.035, 0.035, 0.035).translate(x, HEAD + 0.02, 0.16), (face) => face.front < -0.9), fixed("o-monitor")];
-    const round = (y) => (face) => face.y > y;       // the part of a head that is under the hair
+    const eye = (x) => [without(new THREE.BoxGeometry(0.035, 0.035, 0.02).translate(x, HEAD + 0.005, 0.153), (face) => face.front < -0.9), fixed("o-monitor")];
+    const covered = (face) => face.y > HEAD + 0.06 + face.z * Math.tan(TILT);       // the part of a head that is under the hair, whatever its shape
+    const near3 = hair(0.192, 10, 3), far3 = hair(0.2, 8, 2);
     const shapes = {
-      head: [[without(new THREE.IcosahedronGeometry(0.17, 1).translate(0, HEAD, 0), round(HEAD + 0.055)), WHITE]], bald: [[new THREE.IcosahedronGeometry(0.17, 1).translate(0, HEAD, 0), WHITE]], eyes: [eye(0.06), eye(-0.06)],
-      hair0: [[cap(8, 3).translate(0, HEAD, 0), WHITE]], hair1: [[cap(8, 3).translate(0, HEAD, 0), WHITE], [back(), WHITE]], hair2: [[cap(8, 3).rotateZ(0.3).translate(0, HEAD, 0), WHITE]],
+      head: [[without(new THREE.IcosahedronGeometry(0.17, 1).translate(0, HEAD, 0), covered), WHITE]], bald: [[new THREE.IcosahedronGeometry(0.17, 1).translate(0, HEAD, 0), WHITE]], eyes: [eye(0.06), eye(-0.06)],
+      hair0: near3[0], hair1: near3[1], hair2: near3[2],
       torso: tube(0.19, 8, 1.32, 0.8, { top: true }), jacket: jacket(8), lapels: [lapel(1), lapel(-1)],
       arm: tube(0.055, 6, 0, -0.43, { top: true }), hand: tube(0.052, 6, -0.43, -0.52, { low: true }), leg: leg(6), lap: lap(6),
       // the same with fewer sides, for whoever is far away: no eyes, no emblem, no lapels
-      farHead: [[without(new THREE.SphereGeometry(0.17, 6, 4).translate(0, HEAD, 0), round(HEAD + 0.055)), WHITE]], farBald: [[new THREE.SphereGeometry(0.17, 6, 4).translate(0, HEAD, 0), WHITE]],
-      farHair0: [[cap(6, 2).translate(0, HEAD, 0), WHITE]], farHair1: [[cap(6, 2).translate(0, HEAD, 0), WHITE], [back(), WHITE]], farHair2: [[cap(6, 2).rotateZ(0.3).translate(0, HEAD, 0), WHITE]],
+      farHead: [[without(new THREE.SphereGeometry(0.17, 6, 4).translate(0, HEAD, 0), covered), WHITE]], farBald: [[new THREE.SphereGeometry(0.17, 6, 4).translate(0, HEAD, 0), WHITE]],
+      farHair0: far3[0], farHair1: far3[1], farHair2: far3[2],
       farTorso: tube(0.19, 6, 1.32, 0.8, { top: true }), farJacket: jacket(6), farArm: tube(0.055, 4, 0, -0.43, { top: true }), farHand: tube(0.052, 4, -0.43, -0.52, { low: true }), farLeg: leg(4), farLap: lap(4),
       cup: tube(0.04, 6, 0.045, -0.045, { top: true }),
     };
     EMBLEMS.forEach((emblem, n) => { shapes["emblem" + n] = emblem().map((piece) => [piece.translate(0, 1.15, 0.179), WHITE]); });
     const twice = ["arm", "hand", "leg", "farArm", "farHand", "farLeg"], parts = {};
     Object.entries(shapes).forEach(([name, pieces]) => {
-      const mesh = new THREE.InstancedMesh(merge(pieces), lambert({ vertexColors: true, side: /cap|jacket/i.test(name) ? THREE.DoubleSide : THREE.FrontSide }), (/^far|cup/.test(name) ? most : near) * (twice.includes(name) ? 2 : 1));
-      mesh.frustumCulled = false; mesh.count = 0; mesh.setColorAt(0, WHITE); parts[name] = mesh;
+      const mesh = new THREE.InstancedMesh(merge(pieces), lambert({ vertexColors: true, side: /hair|jacket/i.test(name) ? THREE.DoubleSide : THREE.FrontSide }), (/^far|cup/.test(name) ? most : near) * (twice.includes(name) ? 2 : 1));
+      mesh.name = name; mesh.frustumCulled = false; mesh.count = 0; mesh.setColorAt(0, WHITE); parts[name] = mesh;
     });
     const shade = shadows(most), rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.42, 0.55, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), most);
     rings.frustumCulled = false; rings.count = 0; rings.setColorAt(0, WHITE);
