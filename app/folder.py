@@ -36,7 +36,7 @@ log = logging.getLogger("agent_team.folder")
 
 AGENTS, TASKS = "agents", "tasks"
 ENDING = ".json"
-BARE_TASK_RE = re.compile(r"T-\d{1,6}")
+BARE_TASK_RE = re.compile(r"T-[0-9]{1,6}")
 MAX_BYTES = 4 * MAX_DESCRIPTION + 3     # the longest state the board accepts, in the widest letters, and a byte order mark
 MAX_LOOKED = 10_000                     # names looked at in one folder; of these the first MAX_ITEMS files are read
 SECOND_LOOK = 0.05                      # seconds until a file that was empty or in use is looked at once more
