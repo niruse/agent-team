@@ -6,7 +6,7 @@ import pytest
 from tests import test_office_browser as office_tests
 from tests.test_axe_browser import STRONGEST, board, keep, lang  # noqa: F401  (`lang`: the page's language, a fixture)
 from tests.test_browser import FOUND_VERSION, PLAYWRIGHT_VERSION, USABLE
-from tests.test_office_browser import CUT_WORDS, Office, clean, figure, near, say, whole_team
+from tests.test_office_browser import CUT_WORDS, UNREACHED, Office, clean, figure, near, say, whole_team
 
 pytestmark = pytest.mark.skipif(not USABLE, reason=f"needs node and playwright {PLAYWRIGHT_VERSION} for Node (found: {FOUND_VERSION})")
 
@@ -307,15 +307,6 @@ def test_journey_making_it_readable(lang):
 # ---- the review of the menu (2026-12-30): each of these failed on 7690cfd ----
 
 NOTICES = {"agents": [office_tests.UNREADABLE, office_tests.FAULTY, *whole_team()["agents"]], "tasks": whole_team()["tasks"]}
-# Every control of the office that cannot be brought into the window: scrolled to, as the keyboard does, it must be whole.
-# (WebKit scrolls to what has the focus a moment later and not at once, so each is looked at after a moment.)
-UNREACHED = """(async () => { const out = [];
-  for (const e of [...document.querySelectorAll('.hud .btn, #notices summary')].filter((one) => one.checkVisibility())) {
-    e.focus(); await new Promise((done) => setTimeout(done, 300));
-    const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1 || !(at && (at === e || e.contains(at)))) { out.push(e.id || e.textContent.trim()); }
-  }
-  return out; })()"""
 
 
 @pytest.mark.parametrize("choices", ['{"text": 200}', STRONGEST % "light"], ids=["200%", "everything"])

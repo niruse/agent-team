@@ -50,6 +50,16 @@ def _spoken(request):
     SPOKEN["lang"] = "he"
 
 
+
+
+@pytest.fixture(params=["", "DejaVu Sans"], ids=["these letters", "wide letters"])
+def letters(request, monkeypatch):
+    """The narrowest cases are looked at twice: in the letters of this machine, and in wide ones that every machine of ours
+    has. A visitor may have any, and what fits here by two pixels does not fit there (the first run on GitHub, 2026-12-30)."""
+    monkeypatch.setenv("LETTERS", request.param)
+    return request.param
+
+
 both_languages = pytest.mark.parametrize("_spoken", ["en", "he"], indirect=True)
 
 
@@ -805,11 +815,16 @@ def test_signs_and_labels_stay_clear_of_the_pages_own_buttons(_spoken, viewport)
     assert seen >= 4
 
 
+# How wide the longest line of the developer's bubble is, measured here and not by the page: the late strip, the name, what they do.
+LONGEST = """(() => { const text = window.__office.figures().find((f) => f.id === 'developer').text, ctx = document.createElement('canvas').getContext('2d'), family = getComputedStyle(document.documentElement).getPropertyValue('--font');
+  return Math.max(...[['700 28px ', text.strip], ['600 36px ', text.name], ['400 28px ', text.second]].map(([font, words]) => { ctx.font = font + family; return ctx.measureText(words).width; })); })()"""
+
+
 @both_languages
-def test_a_bubble_is_as_large_as_its_text_and_sits_over_its_figure(_spoken):
+def test_a_bubble_is_as_large_as_its_text_and_sits_over_its_figure(_spoken, letters):
     """The operator's screenshot: a bubble almost as wide as the screen, half empty, far from its figure."""
     with Office() as office:
-        result = office.run([*desk_route(), {"touchFloor": [4.6, 12.3], "waitStill": 20000, "snap": "near"}], TOUCH="1")
+        result = office.run([*desk_route(), {"touchFloor": [4.6, 12.3], "waitStill": 20000, "snap": "near"}, {"probe": LONGEST}], TOUCH="1")
     snap = result["snaps"]["near"]
     developer = figure(snap, "developer")
     assert developer["bubble"] and developer["rect"]
@@ -817,7 +832,7 @@ def test_a_bubble_is_as_large_as_its_text_and_sits_over_its_figure(_spoken):
     assert box["right"] - box["left"] <= 0.62 * snap["screen"]["width"]             # not almost the whole width of the screen
     assert (box["right"] - box["left"]) / (box["bottom"] - box["top"]) <= 2.3       # "מפתח" / "בונה טופס" and the late strip: no empty half
     assert abs((box["left"] + box["right"]) / 2 - body["x"]) <= 0.5 * (box["right"] - box["left"]) + 1      # over the figure, not beside it
-    assert developer["box"]["w"] <= 300 and developer["box"]["h"] <= 150           # (the drawn size, known only since the fix)
+    assert abs(developer["box"]["w"] - (result["probes"][0] + 48)) <= 2 and developer["box"]["h"] <= 150      # its longest line and the edges, in any letters
 
 
 @pytest.mark.parametrize("viewport", ["390x844", "430x932", "1280x800"])
@@ -1533,23 +1548,46 @@ def lies_on(a, b):
     return bool(a and b) and a["left"] < b["right"] - 0.5 and b["left"] < a["right"] - 0.5 and a["top"] < b["bottom"] - 0.5 and b["top"] < a["bottom"] - 0.5
 
 
+# Every control of the office that cannot be brought into the window: scrolled to, as the keyboard does, it must be whole.
+# (WebKit scrolls to what has the focus a moment later and not at once, so each is looked at after a moment.)
+UNREACHED = """(async () => { const out = [];
+  for (const e of [...document.querySelectorAll('.hud .btn, #notices summary')].filter((one) => one.checkVisibility())) {
+    e.focus(); await new Promise((done) => setTimeout(done, 300));
+    const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1 || !(at && (at === e || e.contains(at)))) { out.push(e.id || e.textContent.trim()); }
+  }
+  document.activeElement.blur(); document.querySelector('.huds').scrollTop = 0; await new Promise((done) => setTimeout(done, 100));
+  return out; })()"""
+
+
+def in_the_window(box, width, height, scrolls):
+    """Whole in the window; or, where the letters are so wide that the rows need more height than there is, below its edge
+    while the buttons scroll. (That each is then really reached is what UNREACHED looks at.)"""
+    return box["left"] >= 0 and box["right"] <= width and box["top"] >= 0 and (box["bottom"] <= height or scrolls)
+
+
+SCROLLS = {"probe": "document.querySelector('.huds').hasAttribute('data-scroll')"}
+
+
 @pytest.mark.parametrize("touch", ["", "1"], ids=["mouse", "touch"])
 @pytest.mark.parametrize("notices", [1, 2])
 @both_languages
-def test_at_400_percent_zoom_no_button_covers_another(_spoken, notices, touch):
+def test_at_400_percent_zoom_no_button_covers_another(_spoken, letters, notices, touch):
     """A window of 1280x812 at 400% is 320x203 for the page."""
     with Office(tasks=[], agents=people() + [UNREADABLE, FAULTY][:notices]) as office:
-        result = office.run([{"goto": "/office"}, {"probe": BOXES}, {"click": "#view-toggle", "wait": 1300}, {"probe": BOXES}, {"click": "#notices summary"}, {"probe": BOXES},
+        look = [{"probe": BOXES}, SCROLLS, {"probe": UNREACHED}]
+        result = office.run([{"goto": "/office"}, *look, {"click": "#view-toggle", "wait": 1300}, *look, {"click": "#notices summary"}, *look,
                              {"click": "#notices summary"}, {"probe": CUT_WORDS}, {"click": "#nav-list", "wait": 500}, {"probe": "location.pathname"}], viewport="320x203", TOUCH=touch)
-    assert result["probes"].pop(3) == []
-    for boxes in result["probes"][:3]:
+    *looks, cut, path = result["probes"]
+    assert cut == [] and path == "/"                                        # and "List view" really takes the press
+    for boxes, scrolls, unreached in zip(looks[::3], looks[1::3], looks[2::3]):
+        assert unreached == []
         shown = {name: box for name, box in boxes.items() if box and name != "notice"}
         assert {"lang", "summary", "list", "move"} <= set(shown)
         for name, box in shown.items():
-            assert box["left"] >= 0 and box["right"] <= 320 and box["top"] >= 0 and box["bottom"] <= 203, (name, box)
+            assert in_the_window(box, 320, 203, scrolls), (name, box)
             assert [other for other in shown if other != name and lies_on(box, shown[other])] == [], name
-    assert result["probes"][0]["view"] and result["probes"][1]["ceo"] and result["probes"][2]["notice"]
-    assert result["probes"][3] == "/"                                       # and "List view" really takes the press
+    assert looks[0]["view"] and looks[3]["ceo"] and looks[6]["notice"]
 
 
 @pytest.mark.parametrize("viewport", ["750x295", "750x375"])
@@ -1656,15 +1694,15 @@ def test_f3_a_sheet_that_opens_again_does_not_say_old_news():
 
 @pytest.mark.parametrize("viewport, sticks", [("320x203", False), ("568x232", False), ("652x257", False), ("320x568", True), ("750x295", True), ("390x844", True)])
 @both_languages
-def test_f2_joysticks_cover_nothing_and_wait_where_there_is_no_room(_spoken, viewport, sticks):
+def test_f2_joysticks_cover_nothing_and_wait_where_there_is_no_room(_spoken, letters, viewport, sticks):
     width, height = map(int, viewport.split("x"))
     with Office(tasks=[], agents=people() + [UNREADABLE]) as office:
-        result = office.run([*STICKS, {"wait": 300}, {"probe": BOXES}, {"snap": "before"}, {"touchFloor": [15, 19], "wait": 1500, "snap": "after"}], viewport=viewport, TOUCH="1")
-    boxes = result["probes"][0]
-    assert bool(boxes["walk"]) is sticks and bool(boxes["look"]) is sticks
+        result = office.run([*STICKS, {"wait": 300}, {"probe": BOXES}, SCROLLS, {"probe": UNREACHED}, {"snap": "before"}, {"touchFloor": [15, 19], "wait": 1500, "snap": "after"}], viewport=viewport, TOUCH="1")
+    boxes, scrolls, unreached = result["probes"]
+    assert bool(boxes["walk"]) is sticks and bool(boxes["look"]) is sticks and unreached == [] and (not scrolls or viewport == "320x203")
     buttons = {name: boxes[name] for name in ("summary", "move", "list", "lang", "view", "ceo")}
     for name, box in buttons.items():
-        assert box["left"] >= 0 and box["right"] <= width and box["top"] >= 0 and box["bottom"] <= height, (name, box)
+        assert in_the_window(box, width, height, scrolls), (name, box)
         assert [pad for pad in ("walk", "look", "walkWord", "lookWord") if lies_on(box, boxes[pad])] == [], name
     moved = result["snaps"]["before"]["visitor"]["z"] - result["snaps"]["after"]["visitor"]["z"]
     assert (moved > 0.5) is (not sticks) or viewport == "320x203"          # without them a tap on the floor walks
