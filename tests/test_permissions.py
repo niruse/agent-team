@@ -182,6 +182,7 @@ def test_the_standing_decision_keeps_counting():
     text = (ROOT / "team" / "decisions.md").read_text(encoding="utf-8")
     assert "It keeps counting beside `ASK_NOT_CHECKED` until the operator ends it; \"stop\" without a number ends it too. Anything else that was not checked still waits." in text
     assert "**For this project only, the board in this repository; another project starts without it.**" in text and "**that ended with run 52813415834 on 47c862b, accepted by the manager on 2026-12-30 at 21:08.**" in text
+    assert "a green run of that check on the released code is enough for every version, without a real Android phone, until the operator says otherwise (the operator, 2026-12-31, 01:22)" in text
 
 
 def written_forms() -> list[tuple[str, str, str]]:

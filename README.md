@@ -348,7 +348,8 @@ Open http://127.0.0.1:8000/ for the page. To read a real board, set `GOOGLE_SERV
 The board can be a plain folder: one small JSON file for each agent and each task. `samples/board/` is a ready one, with an
 invented team. You need Python 3.13 and this repository (on its page: Code > Download ZIP, and unpack it).
 
-**1. Get Python 3.13.** Windows and Mac: the installer from Python's own website. Linux: your distribution's packages
+**1. Get Python 3.13.** Windows and Mac: the installer from Python's own website. The last installer is 3.13.17; later
+security fixes of 3.13 come without one. Linux: your distribution's packages
 `python3.13` and `python3.13-venv`.
 
 **2. Open a terminal in the repository's folder and start it.** On Windows, in PowerShell:
