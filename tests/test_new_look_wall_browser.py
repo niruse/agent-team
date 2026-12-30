@@ -111,7 +111,7 @@ def test_a_tap_on_a_person_opens_their_card_and_and_more_chooses_a_filter():
         mores = [one for one in start["hits"] if one["kind"] == "filter"][4:]
         steps = [*there]
         for one in people:
-            steps += [{"touch": middle(one), "snap": one["id"]}, {"press": "Escape"}, {"click": "#ceo-go", "wait": 1300}]
+            steps += [{"touch": middle(one), "snap": one["id"]}, {"press": "Escape", "wait": 600}]       # closed, the visitor still stands before the screen
         for i, one in enumerate(mores):
             steps += [{"goto": "/office?show=all"}, {"click": "#ceo-go", "wait": 1300}, {"touch": middle(one)}, SCREEN]
         steps += [{"goto": "/office?show=all"}, {"click": "#ceo-go", "wait": 1300}, {"touch": middle(hit(start, "free"))}, SCREEN, {"snap": "free"}]

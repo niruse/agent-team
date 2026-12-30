@@ -83,7 +83,8 @@ export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, s
     block(u, v, w, h, late ? "w-late" : "w-stuck");
     let y = v + (big ? 0.15 : 0.085) * k;
     line(p.name, u + pad, y, w - 2 * pad, (big ? 0.17 : 0.125) * k, { ...ink, weight: 700 }); y += (big ? 0.2 : 0.128) * k;
-    line(late ? say.lateText(p.late) : say.t("state_blocked"), u + pad, y, w - 2 * pad, (big ? 0.14 : 0.115) * k, { ...ink, weight: 700 }); y += (big ? 0.18 : 0.124) * k;
+    const tight = Boolean(count) && y > v + h - 0.21 * k, half = (w - 2 * pad - 0.08) / 2;       // large text: "and n more" stands beside how late, not on it
+    line(late ? say.lateText(p.late) : say.t("state_blocked"), u + pad, y, tight ? half : w - 2 * pad, (big ? 0.14 : 0.115) * k, { ...ink, weight: 700 }); const late_ = y; y += (big ? 0.18 : 0.124) * k;
     const last = v + h - (count ? 0.17 : 0.02) * (count ? k : 1);
     if (task) {
       const room = Math.floor((last - y - (big ? 0.27 : 0.1) * k) / (0.145 * k)) + 1;
@@ -92,15 +93,16 @@ export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, s
       if (y < last - 0.03 * k) { line(finish(task), u + pad, y, w - 2 * pad, (big ? 0.12 : 0.115) * k, ink); }
     }
     press("person", u, v, w, count ? h - 0.27 * k : h, { id: p.id });
-    if (count) { line(say.countText("office_wall_more", count), u + pad, v + h - 0.09 * k, w - 2 * pad, 0.12 * k, { ...ink, weight: 700 }); press("filter", u, v + h - 0.27 * k, w, 0.27 * k, { filter: "late" }); }
+    if (count) { line(say.countText("office_wall_more", count), u + pad + (tight ? half + 0.08 : 0), tight ? late_ : v + h - 0.09 * k, tight ? half : w - 2 * pad, 0.12 * k, { ...ink, weight: 700 }); press("filter", tight ? u + pad + half : u, v + h - 0.27 * k, tight ? w - pad - half : w, 0.27 * k, { filter: "late" }); }
   };
   const calm = (u, v, w, h) => {
     block(u, v, w, h, "w-card");
     const used = lines(say.t("wall_calm"), u + 0.09, v + 0.17 * k, w - 0.18, 0.16 * k, 2, 0.19 * k, { weight: 700 });
     const open = tasks.filter((task) => !task.invalid && task.status !== "done" && !task.overdue && say.time(task.deadline) > now).sort((a, b) => say.time(a.deadline) - say.time(b.deadline))[0];
-    if (!open) { return; }
     let y = v + (0.24 + used * 0.19) * k;
+    if (!open || y > v + h - 0.08 * k) { return; }       // (large text: what does not fit is not written under the screen's edge)
     line(say.fill(say.t("wall_next"), "time", say.clock(open.deadline)), u + 0.09, y, w - 0.18, 0.12 * k, { tint: "w-muted" }); y += 0.15 * k;
+    if (y > v + h - 0.08 * k) { return; }
     y += lines(open.title || open.id, u + 0.09, y, w - 0.18, 0.12 * k, Math.max(1, Math.floor((v + h - y - 0.12 * k) / (0.15 * k))) > 1 ? 2 : 1, 0.15 * k) * 0.15 * k;
     if (open.owner_name && y < v + h - 0.05) { line(open.owner_name, u + 0.09, y, w - 0.18, 0.12 * k, { tint: "w-muted" }); }
   };
@@ -213,7 +215,7 @@ export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, s
       if (ahead) { line(say.countText("office_wall_more", left), x, cy, second.w, small); break; }
       const mx = at(x, 0.1) + 0.05 * S; ctx.fillStyle = c("dept-" + ((names[i][1] || {}).dept || 0));
       ctx.beginPath(); ctx.arc(mx, (cy - 0.02) * S, 0.022 * S, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(mx, (cy + 0.042) * S, 0.04 * S, 0.028 * S, 0, Math.PI, 0); ctx.fill();
-      line(names[i][0], x + 0.11, cy, sizes[i], small, { tint: "w-muted" }); x += sizes[i];
+      line(names[i][0], x + 0.11, cy, Math.min(sizes[i], second.u + second.w - x - 0.11), small, { tint: "w-muted" }); x += sizes[i];
     }
     hits.push({ kind: "free", u: second.u, v: y, w: second.w, h: freeHigh });
   }
