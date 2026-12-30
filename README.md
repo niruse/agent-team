@@ -46,7 +46,7 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
   "mode": "live",
   "stale": false,
   "snapshot_at": "2026-12-29T04:59:55+00:00",
-  "features": {"agents": true, "tasks": true, "auto_refresh": true, "office": true, "new_look": false},
+  "features": {"agents": true, "tasks": true, "auto_refresh": true, "office": true, "new_look": false, "a11y_menu": true, "view_buttons": true},
   "refresh_seconds": 10,
   "agents": [{"id": "developer", "role": "...", "dept": "...", "state": "working", "task": "T-002",
               "doing": "...", "updated": "2026-12-29T06:40:00+02:00", "rank": "worker", "tokens": 200507,
@@ -124,11 +124,21 @@ unreadable records; faulty fields; an empty board; a section switched off; auto 
 ("refresh now" button).
 
 **What is stored in the browser**, all of it: in `localStorage` the refresh pause and, in the office,
-the way of moving and the drag direction; the cookie `board-lang`, which holds `en` or `he` and
+the way of moving and the drag direction, and the choices of the accessibility menu that are not at their first
+value (`office-a11y`); the cookie `board-lang`, which holds `en` or `he` and
 nothing else, set only when the visitor uses the language switch (HttpOnly, SameSite=Lax, Secure over
 HTTPS, one year); and the sign-in cookie when `VIEW_TOKEN` is set.
 
 Every piece of text comes from `app/strings.py`; the script receives the same table from the page.
+
+### The accessibility menu
+
+The first button of every page, the sign-in and message pages included, and Alt+A anywhere: text size (100 to
+200%), contrast (the site's colours, light, dark), text spacing, a readable font, stopping motion, highlighting
+links and buttons, a large cursor, and a reset. The choices hold for all pages, for the 3D scene and what is drawn in
+it too, and stay in this browser only: they are never sent anywhere. What the device asks for itself is respected
+without the menu. The pages meet WCAG 2.2 AA with the menu untouched; it is an addition and repairs nothing
+(`docs/office-spec.md`, section 20).
 
 ### Languages
 
@@ -162,7 +172,7 @@ language, when a placeholder differs, or when a template or script holds a text 
 `/office` shows the same board as a paper model of an office that the visitor walks through at eye
 level (`docs/office-spec.md`). It is read-only and uses the same data, polling, token gate, strict
 CSP and strings as the list page; the two pages link to each other. The list page works without
-3D, but it does not hold everything yet: see "Known limits" below.
+3D, and it holds everything the office's cards do.
 
 - **Where people are.** Working: sitting at their own desk, monitor lit. Blocked: standing beside
   their chair. Idle: in the break corner. In a meeting: in the meeting hall. Off: not there, desk
@@ -197,9 +207,8 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 - **The library.** three.js 0.170.0, one file, served from this service
   (`app/static/vendor/three.module.min.js`); nothing is loaded from another host. Its source,
   checksum and licence are recorded in `docs/packages.md`, and a test checks the file's hash.
-- **Known limits.** The list page does not show an employee's rank, tokens, actions, returns and what to improve;
-  today they are only on the card in the office, so without 3D there is no way to them. That is completed in the next
-  version.
+- **The list page is its equal.** Everything a card in the office says is on the list page too: the rank beside the
+  state, and the numbers and what to improve under "More details".
 - **Limits.** At most 40 figures are drawn. With more people the ones on a break are the first to be
   counted instead of drawn; the panel lists everybody and says how many are not in the scene. There
   are nine blocks of desks; when the departments need more, whoever works sits at a free desk elsewhere. It is tested in headless Chromium and WebKit at phone and desktop sizes, with emulated
@@ -225,6 +234,8 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `FEATURE_OFFICE` | `on` | Feature flag. `off`: `/office` answers 404 and the list page has no link to it. The office also needs `FEATURE_AGENTS`. |
 | `FEATURE_NEW_LOOK` | `off` | Feature flag. `on`: the 3D office in its new look (wood floor, warm light, an evening scheme; `docs/office-spec.md` section 16, being built in steps). `off`: today's look, and nothing of the new one is loaded. A page that is open reloads by itself when the flag changes. |
 | `FEATURE_LANG_SWITCH` | `on` | Feature flag. `off`: every page is in `DEFAULT_LANG`, there is no switch, `/lang` answers 404, and the cookie and `?lang=` are ignored. |
+| `FEATURE_A11Y_MENU` | `on` | Feature flag. `off`: no accessibility menu on any page, and no choice made in it is applied. What the device itself asks for (less motion, more contrast, its own colours) always is. |
+| `FEATURE_VIEW_BUTTONS` | `on` | Feature flag. `off`: the office has no buttons for zooming, moving the plan and turning; keys, fingers and the mouse still do. |
 | `DEFAULT_LANG` | `en` | The language before a visitor chooses one: `en` or `he`. |
 | `COMPUTER_ROLES` | empty | The roles that may use somebody's own computer or phone: a comma-separated list of role ids. Empty: none of them. The manager follows it when starting a role, and the board shows it. A name that is not such a role is an error in the log and is ignored. Which roles these are, and what works without them, is under "Roles that need your computer". |
 | `PYTHON_VERSION` | set in `render.yaml` | Read by Render only, to pick the Python version. The app does not read it. |
@@ -354,7 +365,8 @@ file says, and `git push --no-verify` goes round it.
 - **A bad release:** in the host's dashboard, pick the last good deploy and press **Rollback**
   (Render: the service > Events > Rollback). No data to migrate: the service keeps nothing on disk.
 - **One part misbehaves:** set its flag to `off` (`FEATURE_AGENTS`, `FEATURE_TASKS`,
-  `FEATURE_AUTO_REFRESH`, `FEATURE_OFFICE`, `FEATURE_NEW_LOOK`, `FEATURE_LANG_SWITCH`) and save. The rest keeps working.
+  `FEATURE_AUTO_REFRESH`, `FEATURE_OFFICE`, `FEATURE_NEW_LOOK`, `FEATURE_LANG_SWITCH`, `FEATURE_A11Y_MENU`,
+  `FEATURE_VIEW_BUTTONS`) and save. The rest keeps working.
 - **The source misbehaves:** set `BOARD_SOURCE=demo`; the page shows sample data and says so.
 - **In git:** `git revert <commit>` undoes one change with a new commit.
 

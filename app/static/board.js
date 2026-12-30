@@ -100,6 +100,7 @@
     for (var i = 3; i < arguments.length; i++) { node.appendChild(arguments[i]); }
     return node;
   }
+  var numberFormat = new Intl.NumberFormat("en-GB");       // 200,507: the same in both languages
   function parse(iso) { return typeof iso === "string" ? Date.parse(iso) : NaN; }
   // "Now" is the server's clock at the last answer plus the time that passed here since.
   function now() { return parse(board.generated_at) + (performance.now() - receivedAt); }
@@ -140,13 +141,14 @@
     var hours = Math.floor(minutes / 60);
     if (hours < 24) { return fill(t("rel_hours"), "n", hours); }
     if (hours < 48) { return t("rel_yesterday"); }
-    return fill(t("rel_days"), "n", Math.floor(hours / 24));
+    return hours < 72 ? t("rel_day_two") : fill(t("rel_days"), "n", Math.floor(hours / 24));
   }
   function dur(minutes) {
     if (typeof minutes !== "number" || !isFinite(minutes)) { return t("value_missing"); }
     if (minutes === 1) { return t("dur_min_one"); }
     if (minutes < 120) { return fill(t("dur_min"), "n", minutes); }
     var hours = Math.floor(minutes / 60);
+    if (hours >= 48) { return hours < 72 ? t("dur_day_two") : fill(t("dur_days"), "n", Math.floor(hours / 24)); }
     return hours === 2 ? t("dur_hour_two") : fill(t("dur_hours"), "n", hours);
   }
   function countText(name, n) { return n === 1 ? t(name + "_one") : fill(t(name), "n", n); }
@@ -236,11 +238,37 @@
       el("p", "card__meta", {},
         el("span", "meta__state"),
         el("span", "meta__computer"),
+        el("span", "meta__rank"),
         el("span", "meta__dept", {}, el("bdi")),
         el("span", "meta__task", {}, el("span", "pre"), el("bdi", "", { dir: "ltr" }), el("span", "post")),
         el("time", "meta__time"),
         el("span", "meta__quiet")),
+      el("details", "card__more", {}, el("summary", "", {}, document.createTextNode(t("card_more")), el("span", "sr-only", {}, document.createTextNode(": "), el("bdi", "more__who"))),
+        el("dl", "numbers"), el("h4", "more__h"), el("ul", "card__lessons")),
       newFault());
+  }
+  // The numbers and what to improve, as on the office's card (accessibility review, M1: the list is the office's equal).
+  function returnsText(n) { return n < 3 ? t(["returns_none", "returns_one", "returns_two"][n]) : fill(t("returns_many"), "n", numberFormat.format(n)); }
+  function patchMore(card, a) {
+    var more = $(".card__more", card), numbers = ["tokens", "actions", "returns"].filter(function (name) { return !a.invalid && typeof a[name] === "number"; });
+    var lessons = a.invalid ? [] : (a.lessons || []), key = JSON.stringify([numbers.map(function (name) { return a[name]; }), lessons]);
+    setSaid($(".more__who", more), a.role || a.id);
+    show(more, numbers.length || lessons.length);
+    if (more.getAttribute("data-text") === key) { return; }
+    more.setAttribute("data-text", key);
+    $(".numbers", more).replaceChildren.apply($(".numbers", more), numbers.map(function (name) {
+      var value = el("dd");
+      if (name === "returns") { setText(value, returnsText(a[name])); } else { value.appendChild(el("bdi", "", { dir: "ltr" })); setText(value.firstChild, numberFormat.format(a[name])); }
+      var item = el("div", "fact fact--" + name, {}, el("dt"), value);
+      setText(item.firstChild, t("label_" + name));
+      return item;
+    }));
+    show($(".numbers", more), numbers.length);
+    setText($(".more__h", more), t("h_lessons")); show($(".more__h", more), lessons.length);
+    $(".card__lessons", more).replaceChildren.apply($(".card__lessons", more), lessons.map(function (lesson) {
+      var line = el("li", "", {}, el("bdi")); setSaid(line.firstChild, lesson); return line;
+    }));
+    show($(".card__lessons", more), lessons.length);
   }
   function patchAgent(card, a, nowMs, capped) {
     var invalid = Boolean(a.invalid), state = invalid ? "" : (a.state || "");
@@ -256,6 +284,8 @@
     setSaid($(".card__doing bdi", card), doing); show($(".card__doing", card), doing);
     show($(".card__meta", card), !invalid);
     setText($(".meta__state", card), plain ? t("state_" + state) : ""); show($(".meta__state", card), plain);
+    setText($(".meta__rank", card), t(a.rank === "manager" ? "rank_manager" : "rank_worker")); show($(".meta__rank", card), !invalid);
+    patchMore(card, a);
     setText($(".meta__computer", card), a.computer ? t("computer_" + a.computer) : ""); show($(".meta__computer", card), a.computer);
     setSaid($(".meta__dept bdi", card), a.dept || ""); show($(".meta__dept", card), a.dept);
     var task = around(t("agent_task"), "id");
@@ -495,7 +525,7 @@
   // ---- refresh ---------------------------------------------------------------------------
   function sameFeatures(a, b) {
     return a && b && a.agents === b.agents && a.tasks === b.tasks && a.auto_refresh === b.auto_refresh &&
-      Boolean(a.office) === Boolean(b.office);
+      ["office", "a11y_menu", "view_buttons"].every(function (name) { return Boolean(a[name]) === Boolean(b[name]); });
   }
   // Three different things can go wrong and they are told apart: the server cannot be reached or
   // answers with an error (offline banner, keep trying); the answer is not a board (a fault,

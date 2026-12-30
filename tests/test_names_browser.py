@@ -47,7 +47,7 @@ def test_the_office_has_no_name_in_the_other_language(opened):
         assert foreign([s["text"] for s in snaps[snap]["signs"]], opened) == [] and len(snaps[snap]["signs"]) >= 9
     assert foreign(snaps["ceo"]["wall"]["names"], opened) == [] and snaps["ceo"]["wall"]["names"]
     rows = snaps["ceo"]["panel"]["rows"]
-    assert len(rows) == len(board["agents"]) and foreign([row["name"] for row in rows], opened) == []
+    assert len(rows) == len(board["agents"]) - 1 and foreign([row["name"] for row in rows], opened) == []
     assert foreign(result["probes"][1], opened) == [] and len(result["probes"][1]) >= 4
     assert foreign([snaps["ceo"]["title"]], opened) == [] and clean(result) == []
 
@@ -79,7 +79,7 @@ def test_owners_without_an_agent_file_keep_their_names_after_a_refresh(opened):
     with Office(**board) as office:
         result = office.run([{"goto": "/office"}, {"probe": f"(() => {{ window.location.href = '/?lang={opened}'; }})()", "wait": 1500}, {"probe": people},
                              {"probe": "document.querySelector('.fact--owner bdi').textContent = '?'"}, {"waitPoll": True}, {"probe": people}])
-    assert result["probes"][1] == result["probes"][3] == {"en": ["Tester", "Translator"], "he": ["בודק", "תרגום"]}[opened]
+    assert result["probes"][1] == result["probes"][3] == {"en": ["Tester", "Translator"], "he": ["בדיקות", "תרגום"]}[opened]
 
 
 @pytest.mark.parametrize("where", ["list", "card"])
@@ -225,3 +225,24 @@ def test_a_role_that_waits_for_a_computer_is_off_with_the_reason_on_both_pages(o
     _, card, _, first, later = result["probes"]
     assert card[1:3] == [strings.t("state_off", opened), why]
     assert first == later == [["developer", "working", "", False], ["video-maker", "off", why, True]] and clean(result) == []
+
+
+def test_the_list_has_everything_an_office_card_has_and_keeps_it_open(opened):
+    """M1 of the accessibility review: rank, tokens, actions, returns and "To improve" were only in the 3D office."""
+    from app import strings
+    from tests.conftest import agent_file
+    from tests.test_browser import iso
+    board = {"agents": [agent_file(name="manager", rank="manager", tokens=200507, actions=18, returns=2, lessons=["Ask first", "לשאול קודם"], updated=iso(-60)),
+                        agent_file(name="developer", returns=0, updated=iso(-60)), agent_file(name="tester", updated=iso(-60))], "tasks": []}
+    read = """[...document.querySelectorAll('.agent')].map((e) => { const more = e.querySelector('details'); return { id: e.dataset.id, rank: e.querySelector('.meta__rank').textContent, there: more.checkVisibility(), open: more.open,
+      who: more.querySelector('summary').textContent, facts: [...more.querySelectorAll('.fact')].map((f) => f.lastElementChild.textContent), lessons: [...more.querySelectorAll('li')].map((l) => l.textContent), wide: document.documentElement.scrollWidth - innerWidth }; })"""
+    with Office(**board) as office:
+        result = office.run([{"goto": "/office"}, {"probe": f"(() => {{ window.location.href = '/?lang={opened}'; }})()", "wait": 1500}, {"probe": read},
+                             {"click": '[data-id="manager"] summary', "wait": 200}, {"waitPoll": True}, {"probe": read}], viewport="320x568")
+    s = strings.lang_strings(opened)
+    _, first, later = result["probes"]
+    by = {row["id"]: row for row in later}
+    assert [{**row, "open": None} for row in first] == [{**row, "open": None} for row in later]          # the server's page and the script's are the same
+    assert by["manager"]["facts"] == ["200,507", "18", s["returns_two"]] and by["manager"]["lessons"] == ["Ask first", "לשאול קודם"] and by["manager"]["open"]
+    assert by["manager"]["rank"] == s["rank_manager"] and by["developer"]["rank"] == s["rank_worker"] and by["developer"]["facts"] == [s["returns_none"]]
+    assert by["manager"]["who"].startswith(s["card_more"]) and not by["tester"]["there"] and {row["wide"] for row in later} == {0} and clean(result) == []

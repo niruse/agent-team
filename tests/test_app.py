@@ -27,12 +27,12 @@ def test_page_in_demo_mode_says_so():
     response = make_client().get("/")
     assert response.status_code == 200 and response.headers["content-type"].startswith("text/html")
     html = response.text
-    assert '<html lang="he" dir="rtl">' in html
+    assert '<html lang="he" dir="rtl" data-a11y="on">' in html
     assert banners(html) == ["demo"] and he("app_title") in html
     assert 'class="agents"' in html and 'class="tasks"' in html
     assert "T-103" in html and 'data-overdue="true"' in html
     assert "<style" not in html and "style=" not in html and "onclick" not in html  # nothing inline
-    assert html.count("<script") == 1 and re.search(r'<script src="/static/r-[0-9a-f]{12}/board.js" defer></script>', html)
+    assert html.count("<script") == 3 and re.search(r'<script src="/static/r-[0-9a-f]{12}/board.js" defer></script>', html)
 
 
 def test_api_board_in_demo_mode():

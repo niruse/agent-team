@@ -117,7 +117,7 @@ def test_a_mixed_text_is_laid_out_by_most_of_its_letters_too(lang):
     assert len(held) >= 4 and all(a.get("dir") == "rtl" and a.get("lang") == ("he" if lang == "en" else None) for a in held)
 
 
-@pytest.mark.parametrize("lang, owner, reviewer", [("en", "Tester", "Documentation writer"), ("he", "בודק", "כתיבת תיעוד")])
+@pytest.mark.parametrize("lang, owner, reviewer", [("en", "Tester", "Documentation writer"), ("he", "בדיקות", "כתיבת תיעוד")])
 def test_a_tasks_people_have_names_also_without_an_agent_file(lang, owner, reviewer):
     """The translator's review of cb87af0: the raw id was shown when the owner had no agent file."""
     tasks = [task_file(name="T-501 משימה", owner="tester", reviewer="documentation-writer"), task_file(name="T-502 משימה", owner="developer", reviewer="somebody-else")]

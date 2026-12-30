@@ -21,7 +21,7 @@ def test_live_snapshot_has_the_agreed_shape():
                           "agents", "tasks", "problems"]
     assert snap["mode"] == "live" and snap["stale"] is False
     assert snap["generated_at"] == snap["snapshot_at"] == "2026-12-29T05:00:00+00:00"
-    assert snap["features"] == {"agents": True, "tasks": True, "auto_refresh": True, "office": True, "new_look": False}
+    assert snap["features"] == {"agents": True, "tasks": True, "auto_refresh": True, "office": True, "new_look": False, "a11y_menu": True, "view_buttons": True}
     assert [a["id"] for a in snap["agents"]] == ["developer"] and [t["id"] for t in snap["tasks"]] == ["T-002"]
     assert drive.calls == [{"agents": True, "tasks": True}]
 

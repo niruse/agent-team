@@ -4,28 +4,27 @@
 {%- macro banner(name, b, show) -%}
 <p class="banner banner--{{ name }}" data-banner="{{ name }}"{% if not show %} hidden{% endif %}><strong class="banner__label">{{ b.label }}</strong><span class="banner__rest">{{ b.rest }}</span></p>
 {%- endmacro -%}
-<html lang="{{ lang }}" dir="{{ direction }}">
+<html lang="{{ lang }}" dir="{{ direction }}"{% if a11y_menu %} data-a11y="on"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="light dark">
 <title>{{ s.office_title }}</title>
+<script src="{{ static('a11y-first.js') }}"></script>
 <link rel="stylesheet" href="{{ static('board.css') }}">
+<link rel="stylesheet" href="{{ static('a11y.css') }}">
 <link rel="stylesheet" href="{{ static('office.css') }}">
 <script type="module" src="{{ static('office.js') }}"></script>
-</head>
+{% if a11y_menu %}<script src="{{ static('a11y.js') }}" defer></script>
+{% endif %}</head>
 <body class="office{% if features.new_look %} look-new{% endif %}" data-strings="{{ strings_json }}" data-board="{{ board_json }}">
+<main>
 <h1 class="sr-only">{{ s.office_title }}</h1>
-<div id="stage">
-<div id="skeleton"><p>{{ s.office_loading }}</p></div>
-<p id="no-3d" hidden>{{ s.office_no_3d }} <a href="/{{ carried }}">{{ s.nav_list }}</a></p>
-<canvas id="scene" tabindex="0" aria-label="{{ s.office_title }}" aria-describedby="keys" hidden></canvas>
-<p id="keys" class="sr-only">{{ s.office_keys }}</p>
-</div>
 <noscript><p class="noscript">{{ s.office_no_3d }} <a href="/{{ carried }}">{{ s.nav_list }}</a></p></noscript>
 <div class="huds">
 <div class="hud hud--top">
+{% include "a11y_button.html" %}
 <details id="notices"{% if not (view.banners.stale.show or view.banners.demo.show or view.banners.problems.show or view.banners.faults.show or not view.agents) %} hidden{% endif %}>
 <summary>{% set words = [] %}{% for b in (view.banners.stale, view.banners.demo, view.banners.problems, view.banners.faults) %}{% if b.show %}{% set _ = words.append(b.label.rstrip(":")) %}{% endif %}{% endfor %}{% if not view.agents %}{% set _ = words.append(s.empty_agents) %}{% endif %}{% if words | length > 1 %}{{ s.notices_count.replace("{n}", words | length | string) }}{% else %}{{ words | join("") }}{% endif %}</summary>
 <div id="banners">
@@ -39,7 +38,7 @@
 <p class="banner banner--empty" id="no-agents"{% if view.agents %} hidden{% endif %}>{{ s.empty_agents }}</p>
 </div>
 </details>
-<button class="btn" id="move-open" type="button">{{ s.move_setting }}: <span id="move-now">{{ s.move_tap }}</span></button>
+<button class="btn" id="move-open" type="button">{{ s.move_setting }}<span class="move-choice">: <span id="move-now">{{ s.move_tap }}</span></span></button>
 <a class="btn btn--link" id="nav-list" href="/{{ carried }}">{{ s.nav_list }}</a>
 {% include "lang.html" %}
 </div>
@@ -53,8 +52,19 @@
 <div class="pad"><canvas id="stick" width="132" height="132" role="img" aria-label="{{ s.stick_walk }}"></canvas><span dir="auto" aria-hidden="true">{{ s.stick_walk_word }}</span></div>
 <div class="pad"><canvas id="look-stick" width="132" height="132" role="img" aria-label="{{ s.stick_look }}"></canvas><span dir="auto" aria-hidden="true">{{ s.stick_look_word }}</span></div>
 </div>
+{% if features.view_buttons %}<div class="view" id="view-buttons" role="group" aria-label="{{ s.view_buttons }}" dir="ltr" hidden>
+<button class="btn" type="button" data-view="out" aria-label="{{ s.view_further }}">−</button><button class="btn" type="button" data-view="up">↑</button><button class="btn" type="button" data-view="in" aria-label="{{ s.view_closer }}">+</button>
+<button class="btn" type="button" data-view="left">←</button><button class="btn" type="button" data-view="down">↓</button><button class="btn" type="button" data-view="right">→</button>
+</div>{% endif %}
 </div>
 </div>
+<div id="stage">
+<div id="skeleton"><p>{{ s.office_loading }}</p></div>
+<p id="no-3d" hidden>{{ s.office_no_3d }} <a href="/{{ carried }}">{{ s.nav_list }}</a></p>
+<canvas id="scene" tabindex="0" aria-label="{{ s.office_title }}" aria-describedby="keys" hidden></canvas>
+<p id="keys" class="sr-only">{{ s.office_keys }}</p>
+</div>
+</main>
 
 <dialog id="panel" class="sheet" aria-labelledby="panel-h">
 <div class="sheet__head"><h2 id="panel-h" tabindex="-1">{{ s.office_everyone }}</h2><button class="btn" type="button" data-close>{{ s.card_close }}</button></div>
@@ -93,5 +103,6 @@
 </dialog>
 
 <p id="live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+{% include "a11y.html" %}
 </body>
 </html>

@@ -35,6 +35,28 @@ body.look-new {
   }
 }
 body.look-new #skeleton { background: var(--o-floor); color: var(--text); }
+body.office main { max-inline-size: none; }
+/* The two contrast sets in the scene (docs/office-spec.md, section 20.5): the floor, the walls and the furniture in black, white
+   and grey; the shirts keep their colours. */
+:root[data-contrast="light"] {
+  --scene-floor: #FFFFFF; --scene-wall: #B5B5B5; --scene-desk: #5A5A5A; --scene-chair: #2C3440; --jacket: #2F3A4A; --emblem: #FFFDF8;
+  --dept-0: #2F6CA3; --dept-1: #A8560F; --dept-2: #2F7D50; --dept-3: #7A55B0; --dept-4: #1B747B; --dept-5: #A8456E; --dept-6: #5F6E1F; --dept-7: #4A5568; --dept-8: #3F4FA0;
+}
+:root[data-contrast="dark"] {
+  --scene-floor: #000000; --scene-wall: #8C8C8C; --scene-desk: #B5B5B5; --scene-chair: #C8CED8; --jacket: #8D9AB3; --emblem: #000000;
+  --dept-0: #6FA8DC; --dept-1: #F0A050; --dept-2: #6FC48F; --dept-3: #B49AE0; --dept-4: #55C2C2; --dept-5: #E083A8; --dept-6: #A9BB52; --dept-7: #B3BDCC; --dept-8: #8FA0E8;
+}
+/* The same two contrast sets for the new look. Without a second colour the planks are not seen, and the light is white. */
+:root[data-contrast="light"] body.look-new {
+  --o-floor: #FFFFFF; --o-plank: #FFFFFF; --o-wall: #D9D9D9; --o-wall-top: #000000; --o-desk: #5A5A5A; --o-leg: #2C3440; --o-wood: #5A5A5A;
+  --o-screen: #FFFFFF; --o-screen-off: #000000; --o-shadow: #00000047; --o-sky: #FFFFFF; --o-ground: #D9D9D9; --o-sun: #FFFFFF; --o-sign: #000000; --o-sign-text: #FFFFFF; --jacket: #2F3A4A; --emblem: #FFFDF8;
+  --dept-0: #2F6CA3; --dept-1: #A8560F; --dept-2: #2F7D50; --dept-3: #7A55B0; --dept-4: #1B747B; --dept-5: #A8456E; --dept-6: #5F6E1F; --dept-7: #4A5568; --dept-8: #3F4FA0;
+}
+:root[data-contrast="dark"] body.look-new {
+  --o-floor: #000000; --o-plank: #000000; --o-wall: #8C8C8C; --o-wall-top: #FFFFFF; --o-desk: #B5B5B5; --o-leg: #C8CED8; --o-wood: #B5B5B5;
+  --o-screen: #FFFFFF; --o-screen-off: #5A5A5A; --o-shadow: #00000000; --o-sky: #FFFFFF; --o-ground: #8C8C8C; --o-sun: #FFFFFF; --o-sign: #FFFFFF; --o-sign-text: #000000; --jacket: #8D9AB3; --emblem: #000000;
+  --dept-0: #6FA8DC; --dept-1: #F0A050; --dept-2: #6FC48F; --dept-3: #B49AE0; --dept-4: #55C2C2; --dept-5: #E083A8; --dept-6: #A9BB52; --dept-7: #B3BDCC; --dept-8: #8FA0E8;
+}
 body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behavior: none; }
 /* The scene and what lies on it are for pressing and dragging, not for selecting: a held finger
    must not start a text selection, the system's menu or a magnifier (an iPhone does all three).
@@ -57,7 +79,7 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 /* One flow for both rows, over the whole height: however many lines each takes (a zoom of 400%, large text, a
    low window), they never take the same place (accessibility review, WCAG 1.4.10). */
 .huds { position: fixed; z-index: 2; inset: 0; padding: var(--s2) var(--s2) var(--s4); display: flex; flex-direction: column; justify-content: space-between; gap: var(--s2); pointer-events: none; }
-.hud { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: flex-start; pointer-events: none; }
+.hud { font-size: calc(var(--fs-base) * var(--hud, 1)); display: flex; flex-wrap: wrap; gap: var(--s2); align-items: flex-start; pointer-events: none; }
 .hud > * { pointer-events: auto; }
 .hud--top { justify-content: flex-end; }
 /* What lies at the bottom, in one column: the joysticks and, under them, the row of buttons. However
@@ -65,6 +87,20 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
    (the first mobile review, M7: they were placed for one row of the usual height and lay on it). */
 .dock { display: flex; flex-direction: column-reverse; gap: var(--s3); pointer-events: none; }
 .hud--bottom { justify-content: center; }
+/* The accessibility menu's button is the first of the top row, at the start of the line; the rest stands at its end. */
+#a11y-open { padding-inline: 0; margin-inline-end: auto; display: inline-grid; place-items: center; }
+#a11y-open:has(+ #notices:not([hidden])) { margin-inline-end: 0; }
+/* Zooming, moving the plan and turning, one press at a time: in the corner of the looking joystick, in every language. */
+.view { align-self: flex-end; margin: 0 0 0 auto; display: grid; grid-template-columns: repeat(3, var(--target)); gap: 4px; pointer-events: none; direction: ltr; }
+.view[data-mode="whole"] { grid-template-columns: repeat(2, var(--target)); }
+.view .btn { padding: 0; inline-size: var(--target); block-size: var(--target); font-size: 22px; line-height: 1; font-weight: 600; pointer-events: auto; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.view .btn[aria-disabled="true"] { opacity: 0.55; }
+.view[data-mode="eye"] :nth-child(2) { grid-area: 1 / 2; }
+.view[data-mode="eye"] :nth-child(4) { grid-area: 2 / 1; }
+.view[data-mode="eye"] :nth-child(5) { grid-area: 2 / 2; }
+.view[data-mode="eye"] :nth-child(6) { grid-area: 2 / 3; }
+.view[data-line] { display: flex; }
+body:has(dialog[open]) .view { visibility: hidden; }
 .hud .btn { white-space: nowrap; }
 .hud .lang { flex: 0 0 auto; }
 /* Notices: one compact line; the full text opens on demand, so it does not sit on the scene. */
@@ -99,29 +135,18 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 .setting label { display: inline-flex; align-items: center; gap: var(--s2); min-block-size: var(--target); }
 .setting input { inline-size: 1.25rem; block-size: 1.25rem; accent-color: var(--accent); }
 
-/* The two sheets: a bottom sheet on a phone, a column at the inline end on a wide or a low screen. */
-.sheet {
-  position: fixed; inset: auto 0 0 0; margin: 0; inline-size: 100%; max-inline-size: none;
-  max-block-size: 58dvh; overflow-y: auto; padding: var(--s3) var(--s4) var(--s4);
-  background: var(--surface); color: var(--text); border: 0; border-block-start: 1px solid var(--line);
-  border-start-start-radius: var(--r-md); border-start-end-radius: var(--r-md);
-}
-.sheet::backdrop { background: transparent; }
 /* The list rises over the button that opened it. The strip at its foot keeps every row and button
    of the sheet away from that spot: a second tap where the button was presses nothing. */
 .sheet__rest {
-  position: sticky; inset-block-end: calc(-1 * var(--s4)); block-size: calc(var(--target) + 2 * var(--s4)); margin-block-end: calc(-1 * var(--s4));
+  position: sticky; inset-block-end: calc(-1 * var(--s4)); min-block-size: calc(var(--target) + 2 * var(--s4)); margin-block-end: calc(-1 * var(--s4)); text-align: center;
   background: var(--surface); display: grid; place-items: center; color: var(--muted); font-size: var(--fs-sm); font-weight: 600;
 }
 .sheet__rest:not(:empty) { border-block-start: 1px solid var(--hair); }
 /* A row that gets the focus is scrolled clear of that strip, with its second line (WCAG 2.4.11). */
-.sheet:has(.sheet__rest) { scroll-padding-block-end: calc(var(--target) + 2 * var(--s4)); }
+.sheet:has(.sheet__rest) { scroll-padding-block-end: calc(var(--target) + 2 * var(--s4) + 3 * (1rem - 16px)); }
 .sheet .row__link { scroll-margin-block: 0.75rem 3.5rem; }
 /* A sheet that does not take a press yet shows it: its rows and buttons are dimmed. */
 .sheet--quiet .rows, .sheet--quiet .btn, .sheet--quiet .setting, .sheet--quiet .card__tasks { opacity: 0.45; }
-.sheet__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-block-end: var(--s2); }
-.sheet__head h2 { flex: 1 1 auto; font-size: var(--fs-lg); border: 0; margin: 0; padding: 0; }
-.sheet h3 { font-size: var(--fs-base); margin-block: var(--s3) var(--s1); }
 .sheet__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-block-start: var(--s3); color: var(--muted); font-size: var(--fs-sm); }
 .rows { display: block; }
 .row { position: relative; padding-block: var(--s2); border-block-end: 1px solid var(--hair); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
@@ -130,6 +155,7 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 .row:has(.row__link:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 .row__link:focus-visible { outline: none; }
 .row__meta { flex: 1 0 100%; color: var(--muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.row__meta bdi, .card__tasks li > span:first-child > bdi { white-space: nowrap; }
 .row__meta > span + span::before { content: " · "; }
 .row[data-off="true"] { color: var(--muted); }
 .panel__note { color: var(--muted); font-size: var(--fs-sm); margin-block-start: var(--s2); }
@@ -143,31 +169,31 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 .sheet .facts { grid-template-columns: repeat(3, 1fr); }
 
 @media (min-width: 900px), (max-height: 459px) {
-  .sheet {
-    inset-block: 0; inset-inline: auto 0; inline-size: 380px; max-block-size: none; block-size: 100dvh;
-    border-block-start: 0; border-inline-start: 1px solid var(--line); border-radius: 0;
-  }
   .sheet__rest { display: none; }       /* the column is beside the buttons, not over them */
 }
 @media (max-height: 459px) {
-  .sheet { inline-size: 320px; }
   .hud--bottom { justify-content: flex-start; }
+  /* beside the looking joystick, toward the middle, when both are there */
+  .pads:not([hidden]) + .view { margin-inline-end: 156px; margin-block-end: -56px; }
   /* The full notices open in their place and move no button beside them; where that leaves no room for the
      joysticks, those wait (office.js, fitSticks). */
   .office #notices #banners { max-block-size: 45dvh; overflow-y: auto; }
 }
 /* Lower still, as in a window at 400% zoom: every line of buttons has to fit. The question how to move waits; the
    button that opens the same choice is there. */
-@media (max-height: 259px) {
+@media (max-height: 279px) {
   .huds { padding: 4px; gap: 4px; }
   .hud { gap: 4px; }
   .ask { display: none; }
   /* the full notices have a row of their own (mobile review, N4: they kept the width of the shortened line), and take
      the place of the bottom row while they are open */
   .hud--top > #notices[open] { flex: 0 0 100%; max-inline-size: 100%; }
+  #a11y-open + #notices[open] { flex-basis: calc(100% - var(--target) - 4px); }
   .office #notices #banners { max-block-size: calc(100dvh - 3 * var(--target) - 24px); }
   .huds:has(#notices[open]) .hud--bottom { display: none; }
 }
+/* The notice stands beside the accessibility menu's button, shortened, and does not take a line of its own. */
+@media (max-height: 379px) { #notices:not([open]) { flex: 1 1 5rem; max-inline-size: max-content; } }
 /* On a narrow window the question takes two lines more than there are, up to this height (F4). */
 @media (max-height: 379px) and (max-width: 559px) { .ask { display: none; } }
 /* A phone held sideways: the notice asks for 8rem of the top row and takes what the buttons leave, so its words give

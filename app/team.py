@@ -40,9 +40,9 @@ ROLES: dict[str, tuple[str, Text]] = {
     "ui-ux-designer": ("build", ("UI/UX designer", "עיצוב מסכים")),
     "game-designer": ("build", ("Game designer", "עיצוב משחקים")),
     "database-specialist": ("build", ("Database specialist", "מסדי נתונים")),
-    "mobile-developer": ("build", ("Mobile developer", "פיתוח לנייד")),
+    "mobile-developer": ("build", ("Mobile developer", "פיתוח מובייל")),
     "integrations-specialist": ("build", ("Integrations specialist", "חיבור מערכות")),
-    "reverse-engineer": ("build", ("Reverse engineering", "הנדסה לאחור")),
+    "reverse-engineer": ("build", ("Reverse engineer", "הנדסה לאחור")),
     "infrastructure-specialist": ("infrastructure", ("Infrastructure specialist", "תשתיות")),
     "devops": ("infrastructure", ("DevOps", "תפעול ופריסה")),
     "sysadmin": ("infrastructure", ("System administrator", "ניהול מערכות")),
@@ -53,7 +53,7 @@ ROLES: dict[str, tuple[str, Text]] = {
     "code-reviewers": ("review", ("Code reviewers", "ביקורת קוד")),
     "usability-tester": ("review", ("Usability tester", "בדיקות שימושיות")),
     "performance-tester": ("review", ("Performance tester", "בדיקות ביצועים")),
-    "mobile-tester": ("review", ("Mobile tester", "בודק מובייל")),
+    "mobile-tester": ("review", ("Mobile tester", "בדיקות מובייל")),
     "accessibility-and-privacy": ("review", ("Accessibility and privacy", "נגישות ופרטיות")),
     "security-defender": ("security", ("Security defender", "הגנת מידע")),
     "penetration-tester": ("security", ("Penetration tester", "בדיקות חדירה")),
@@ -67,15 +67,15 @@ ROLES: dict[str, tuple[str, Text]] = {
     "finance-officer": ("business", ("Finance officer", "כספים")),
     "sales": ("business", ("Sales", "מכירות")),
     "marketing": ("business", ("Marketing", "שיווק")),
-    "advertising-specialist": ("business", ("Advertising specialist", "מומחה פרסום")),
+    "advertising-specialist": ("business", ("Advertising specialist", "פרסום")),
     "video-maker": ("business", ("Video and 3D maker", "יוצר סרטונים ותלת־ממד")),
 }
 # The short ids that a small team uses on its board (team/README.md, "What exists today").
 SHORT_IDS: dict[str, tuple[str, Text]] = {
-    "developer": ("build", ("Developer", "מפתח")),
-    "designer": ("build", ("Designer", "מעצב")),
-    "tester": ("review", ("Tester", "בודק")),
-    "writer": ("support", ("Writer", "כותב תיעוד")),
+    "developer": ("build", ("Developer", "פיתוח")),
+    "designer": ("build", ("Designer", "עיצוב")),
+    "tester": ("review", ("Tester", "בדיקות")),
+    "writer": ("support", ("Writer", "כתיבת תיעוד")),
 }
 KNOWN = {**ROLES, **SHORT_IDS}
 # The roles that need somebody's own computer or phone: "all" of their work, or a "part" of it (the README's table

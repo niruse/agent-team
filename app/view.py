@@ -70,7 +70,7 @@ def rel(s: dict, then: datetime | None, now: datetime) -> str:
         return fill(s["rel_hours"], n=hours)
     if hours < 48:
         return s["rel_yesterday"]
-    return fill(s["rel_days"], n=hours // 24)
+    return s["rel_day_two"] if hours < 72 else fill(s["rel_days"], n=hours // 24)
 
 
 def dur(s: dict, minutes) -> str:
@@ -81,6 +81,8 @@ def dur(s: dict, minutes) -> str:
     if minutes < 120:
         return fill(s["dur_min"], n=minutes)
     hours = minutes // 60
+    if hours >= 48:
+        return s["dur_day_two"] if hours < 72 else fill(s["dur_days"], n=hours // 24)
     return s["dur_hour_two"] if hours == 2 else fill(s["dur_hours"], n=hours)
 
 
@@ -124,6 +126,16 @@ def _fault(s: dict, item: dict) -> dict:
     return {"show": bool(fields) and not item.get("invalid"), "fields": fields, **around(s["card_fault"], "fields")}
 
 
+def returns_text(s: dict, n: int) -> str:
+    return s[("returns_none", "returns_one", "returns_two")[n]] if n < 3 else fill(s["returns_many"], n=f"{n:,}")
+
+
+def _numbers(s: dict, a: dict) -> list[dict]:
+    """The three numbers of an employee, as the office's card has them; a missing one is left out."""
+    shown = [("tokens", lambda n: f"{n:,}"), ("actions", lambda n: f"{n:,}"), ("returns", lambda n: returns_text(s, n))]
+    return [{"name": name, "label": s[f"label_{name}"], "value": say(a[name]), "ltr": name != "returns"} for name, say in shown if isinstance(a.get(name), int)]
+
+
 def _agent(s: dict, key: str, a: dict, now: datetime) -> dict:
     updated = _parse(a.get("updated"))
     invalid, state = bool(a.get("invalid")), a.get("state")
@@ -136,6 +148,8 @@ def _agent(s: dict, key: str, a: dict, now: datetime) -> dict:
         "badge_text": s["chip_invalid"] if invalid else (s["state_blocked"] if state == "blocked" else ""),
         "state_text": s[f"state_{state}"] if plain else "",
         "title": a.get("role") or a["id"],
+        "rank": "" if invalid else s["rank_manager" if a.get("rank") == "manager" else "rank_worker"],
+        "numbers": [] if invalid else _numbers(s, a), "lessons": [] if invalid else (a.get("lessons") or []),
         "doing": "" if invalid or state == "off" else (a.get("doing") or ""),
         "computer": s[f"computer_{a['computer']}"] if a.get("computer") and not invalid else "",
         "dept": a.get("dept") or "", "task": a.get("task") or "",

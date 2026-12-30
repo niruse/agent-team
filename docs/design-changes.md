@@ -39,7 +39,7 @@ State is never carried by colour alone, before or after: every state is a Hebrew
 
 | Thing | State | After the change |
 |---|---|---|
-| Agent | `working` "עובד", `idle` "פנוי", `off` "לא פעיל" | Plain text, first item of the meta line, followed by the update time: "עובד · פיתוח · משימה T-002 · לפני דקה". An `off` card stays muted as a whole, as now. |
+| Agent | `working` "עובד", `idle` "פנוי", `off` "לא פעיל" | Plain text, first item of the meta line, followed by the update time: "בעבודה · פיתוח · משימה T-002 · לפני דקה". An `off` card stays muted as a whole, as now. |
 | Agent | `blocked` "תקוע" | **Badge.** The word is not repeated in the meta line. |
 | Task | `todo` "ממתינה", `doing` "בעבודה", `review` "בבדיקה", `done` "הושלמה" | Plain text in a new first fact "מצב", next to the deadline fact. A `done` card stays muted as a whole, as now. |
 | Task | `blocked` "חסומה" | **Badge.** The "מצב" fact is hidden so the word appears once. |
@@ -91,7 +91,7 @@ Each change: remove / replace with / keep on purpose. File names are relative to
 
 **C3. Agent state as plain text (rule 6).**
 - Replace with: a new first child of `.card__meta`, `<span class="meta__state"></span>`, holding `state_working`, `state_idle` or `state_off`. Hidden when the agent is `blocked` or invalid. CSS: `.meta__state { color: var(--text); font-weight: 600; }` and `.meta__state::after { content: " · "; font-weight: 400; }` (add it to the existing `.meta__dept::after, .meta__task::after` rule). On an `off` card it inherits the muted colour: `.card[data-state="off"] .meta__state { color: inherit; }`.
-- Result: "עובד · פיתוח · משימה T-002 · לפני דקה".
+- Result: "בעבודה · פיתוח · משימה T-002 · לפני דקה".
 
 **C4. Task status as plain text (rule 6).**
 - Replace with: a new first fact in the `dl`, and the deadline moved up to second place, so status sits with its date:
