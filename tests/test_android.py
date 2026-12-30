@@ -192,6 +192,20 @@ def test_the_terms_come_first_and_no_expression_stands_inside_a_command():
 
 # ---- the journeys ----
 
+def test_the_look_of_the_journeys_is_the_one_the_visitors_get():
+    """What runs when nothing else is asked for has every feature as render.yaml has it, on both sites. A green run on another mix would say nothing about them."""
+    from app.config import load_settings
+    from tests.android.journeys import SWITCHES
+    from tests.conftest import live_settings
+    from tests.test_deploy import services
+    assert 'os.environ.get("ANDROID_LOOKS") or "new"' in (HERE / "journeys.py").read_text(encoding="utf-8")
+    features = lambda settings: {name: value for name, value in vars(settings).items() if name.startswith("feature_")}
+    runs = features(live_settings(**SWITCHES["new"]))
+    assert runs["feature_new_look"] and runs["feature_clear_view"] and runs["feature_tall_sheets"]
+    for name, service in services().items():
+        assert features(load_settings({key: value for key, (_, value) in service["env"].items() if key.startswith("FEATURE_")})) == runs, name
+
+
 def test_what_the_journeys_press_exists_in_the_pages():
     """They run only with the switch on. Without this they would go out of date unseen."""
     text = (HERE / "journeys.py").read_text(encoding="utf-8")

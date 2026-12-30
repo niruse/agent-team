@@ -76,6 +76,8 @@ that a free account may use at once.
   by tap; both joysticks, alone and together; sideways; every option of the accessibility menu once, and reset; the CEO's list to
   its end; a sheet scrolled by a finger and closed by a touch outside; the back button closes a sheet first; coming back
   from another app. Both languages where the text matters.
+  They run in the look that both sites have in `render.yaml`, and a test compares the two. `ANDROID_LOOKS=today,new` runs each journey
+  in today's look as well.
 
 **Time,** measured in run 5 (2026-12-30): a little over seven minutes. Two of them until Android had started, two of waiting for a calm phone, about half a
 minute for Chrome, less than three for the journeys. The phone was never calm in those two minutes and all went well, so the wait is now one minute at most.
