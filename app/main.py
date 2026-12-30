@@ -81,7 +81,10 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
     if settings.closed:
         log.error("start: VIEW_TOKEN is missing, so the board is closed: nothing of it is read or shown. "
                   "Set VIEW_TOKEN, or OPEN_BOARD=on if anyone may read it")
-    if settings.view_token and not settings.client_ip_header:
+    if settings.proxy_secret:       # the proxy itself says whose request it is; CLIENT_IP_HEADER would only name the proxy
+        log.info("start: visitors are counted by the header X-Proxy-Client, which the proxy has to send; without it they "
+                 "all share one address")
+    elif settings.view_token and not settings.client_ip_header:
         log.warning("start: VIEW_TOKEN is set but CLIENT_IP_HEADER is not; behind a proxy every visitor "
                     "then shares one address for the rate limit and for the wrong-token count")
 

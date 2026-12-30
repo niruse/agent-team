@@ -290,6 +290,7 @@ For page tests: the script exposes one read-only handle, `window.__office`, with
 | `office_not_shown` | {n} employees are not shown in the office | {n} עובדים לא מוצגים במשרד |
 | `office_not_shown_one` | 1 employee is not shown in the office | עובד אחד לא מוצג במשרד |
 | `office_no_sign` | Departments with no sign in the office: {names} | מחלקות בלי שלט במשרד: {names} |
+| `office_no_sign_one` | Department with no sign in the office: {names} | מחלקה בלי שלט במשרד: {names} |
 | `office_more_break` | and {n} more on a break | ועוד {n} בהפסקה |
 | `office_more_break_one` | and 1 more on a break | ועוד אחד בהפסקה |
 | `office_wall_more` | and {n} more | ועוד {n} |
@@ -964,7 +965,7 @@ The demo board holds everybody who has a file in `team/roles/`, so most of the p
 
 **Built** (2026-12-30), for today's look; the parts that belong to the new look (16) come with it. How the open points were read is in 20.12. It holds for the list page, the office and the sign-in page with every other plain message page (`error.html`). `docs/design.md`, section 11, points here.
 
-The site passes WCAG 2.2 AA with the menu untouched; the menu is an addition and repairs nothing (rule 20). That is why the buttons for zooming and turning (20.7) are on the scene for everybody and are not an option of the menu.
+The site is built to meet WCAG 2.2 AA with the menu untouched, and was checked for it with automated tests and by review; a real screen reader, a real phone and high contrast on a real Windows computer are not checked yet. This is not a certification or a statement of legal compliance. The menu is an addition and repairs nothing (rule 20). That is why the buttons for zooming and turning (20.7) are on the scene for everybody and are not an option of the menu.
 
 Two flags, both on by default: `FEATURE_A11Y_MENU` (the button, the sheet and the options; off means no choice is applied either) and `FEATURE_VIEW_BUTTONS` (20.7).
 
@@ -1141,7 +1142,7 @@ For the translator to check. Names of the options are what is read aloud.
 | `a11y_reset` | Reset all | איפוס הכול |
 | `a11y_kept` | Saved in this browser only. Keyboard shortcut: Alt+A. | נשמר בדפדפן הזה בלבד. קיצור מקלדת: Alt+A. |
 | `a11y_device` | Set by this device's settings | לפי הגדרות המכשיר |
-| `a11y_on` / `a11y_off` | {name}: on / {name}: off | {name}: פועל / {name}: כבוי |
+| `a11y_on` / `a11y_off` | {name}: on / {name}: off | הופעל: {name} / בוטל: {name} |
 | `a11y_size_now` | Text size {n}% | גודל הטקסט {n}% |
 | `a11y_was_reset` | All options were reset | כל ההתאמות אופסו |
 | `view_buttons` | View | תצוגה |
@@ -1163,7 +1164,7 @@ First everything with the menu untouched. Then:
 |---|---|---|---|---|---|---|---|
 | Text size 115, 150, 200 | yes | yes | yes | yes | yes | yes | Text measured larger by the factor (wall: at most 1.5); 20.4; no overflow |
 | Contrast Light, Dark | yes | yes | yes | yes | yes | yes | Every text 7:1, computed also from the canvas's colours; edges 3:1 |
-| Text spacing | yes | yes | yes | yes | yes | yes | The four measures; no text runs out of its place |
+| Wider spacing | yes | yes | yes | yes | yes | yes | The four measures; no text runs out of its place |
 | Readable font | yes | yes | yes | yes | yes | yes | Family and smallest size; ids too |
 | Stop motion | yes | n/a | yes | yes | yes | yes | A state change, a visit, a tap to walk and a view button: no frame in between |
 | Highlight | yes | yes | yes | yes | yes | yes | Every link and button; every tag that can be pressed |
@@ -1194,14 +1195,15 @@ First everything with the menu untouched. Then:
 ### 20.12 How it was built
 
 - **Where the code is.** `app/static/a11y-first.js` works out what holds and puts it on `<html>`; `a11y.js` is the button and the sheet; `a11y.css` is the sheet, the menu and what the choices do to ordinary HTML; the drawn part is in `office.js` (`setFont`, `scale`, `edge`, `restyle`). `a11y-first.js` is loaded with the menu switched off too: what the device itself asks for always holds.
-- **Text spacing.** The space after a paragraph is put after running texts ("doing", messages), not after the one-line facts of a card, which are not paragraphs.
+- **Wider spacing.** The space after a paragraph is put after running texts ("doing", messages), not after the one-line facts of a card, which are not paragraphs.
 - **The CEO wall of today's look** has 7 by 6 tiles. With larger text, at any step, it has 5 by 4, 1.45 times larger, and a phone is pointed at the first one instead of the first two; the last tile says "and n more". The rules of 20.4 for the wall of 16.14 come with that wall.
 - **A sign far from its place** is left out when the text is larger than 100% and there is no room for it within 60 px (times the factor): it would name the wrong room.
 - **The smallest screens.** When the buttons on the scene take more than 60% of the height even at their usual size, their letters and words are not spaced. The sheets always are.
 - **Low windows.** The view buttons stand in one line where two do not fit, and in a window too low for that (under about 260 px) they wait, like the joysticks. The keys of 20.7 and a tap on a sign do the same there.
 - **The free 40% of 20.4 is not reached in a window at 400% zoom** (320 px wide and about 200 high): with the text at 200% about 8% of the scene is free of buttons in English. There the list ("All employees", and the list page) is the equal of the scene and has everything that the scene has. The buttons get their usual size and spacing there; where even that is too high, they scroll, so each of them can be reached.
+- **Late and stuck people keep their tag** wherever there is free room between the buttons, over another label if there is no other place. The exception: in a window so low, or with text so large, that no place is clear of the buttons, there is none, since half a tag under a button helps nobody; the list and the counts still say it.
 - **The notice** stands on the line of the menu's button, as wide as its words. With larger text its words take a second line; only in a low window are they shortened.
 - **An option that the device has set** points to the line that says so (`aria-describedby`). The sentence about the keyboard is not shown on a device with touch only.
-- **Open, for a trial with a real screen reader:** whether the scene should have `role="application"`, so that the arrow keys reach it in a screen reader's reading mode. Until then `office_keys` says where the list of everybody is. Its last sentence and `office_no_sign` are new and have not been through the translator.
+- **Open, for a trial with a real screen reader:** whether the scene should have `role="application"`, so that the arrow keys reach it in a screen reader's reading mode. Until then `office_keys` says where the list of everybody is.
 - **More than nine departments** (today's look): those without a block, and so without a sign, are named in the list (`office_no_sign`).
 - **Unlike the plan,** the buttons at the bottom also come before the scene in the order of Tab, since both rows are one flow (WCAG 1.4.10).

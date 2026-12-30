@@ -85,3 +85,9 @@ def test_two_days_and_two_returns_have_words_of_their_own():
         s = strings.lang_strings(lang)
         assert view.rel(s, NOW - timedelta(hours=50), NOW) == ago and view.late_text(s, 50 * 60) == late and view.dur(s, 75 * 60) == days
         assert view.returns_text(s, 2) == back and "1,204" in view.returns_text(s, 1204)
+
+
+def test_the_words_about_the_keys_name_the_button_as_it_is_written():
+    """`office_keys` says which button opens the list of all employees; it must be the button's own word."""
+    for lang in strings.STRINGS:
+        assert f'"{strings.t("office_ceo_go", lang)}"' in strings.t("office_keys", lang), lang

@@ -75,6 +75,17 @@ def test_the_log_says_at_the_start_whether_there_is_a_proxy_secret_and_when_it_i
     assert not [note for note in load_settings({"PROXY_SECRET": SECRET, "VIEW_TOKEN": "t" * 40}).notes if "VIEW_TOKEN" in note]
 
 
+def test_the_start_names_the_header_that_visitors_are_counted_by(caplog):
+    """With a proxy of one's own the advice to set CLIENT_IP_HEADER was the wrong one."""
+    with caplog.at_level(logging.INFO):
+        make_client(live_settings(view_token="t" * 32, proxy_secret=SECRET), FakeDrive())
+    assert "X-Proxy-Client" in caplog.text and "CLIENT_IP_HEADER" not in caplog.text
+    caplog.clear()
+    with caplog.at_level(logging.INFO):
+        make_client(live_settings(view_token="t" * 32), FakeDrive())
+    assert "CLIENT_IP_HEADER" in caplog.text and "X-Proxy-Client" not in caplog.text
+
+
 @pytest.mark.parametrize("lang", ["en", "he"])
 def test_the_title_of_a_page_that_says_no_says_what_happened(lang):
     """On a tab, 401, 403, 404 and 503 were all "Team board" (accessibility review, E4)."""

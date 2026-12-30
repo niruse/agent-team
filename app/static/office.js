@@ -119,6 +119,9 @@ function directionOf(text) {       // by the majority of its letters; a text wit
   const code = tongue(text);
   return code ? (code === "he" ? "rtl" : "ltr") : (RTL ? "rtl" : "ltr");
 }
+// The shorter way from one direction to another, -180 to 180 degrees, however many times somebody has turned round. (It was
+// written with `%`, which keeps the minus sign: after a few turns to the left nobody was in front any more.)
+const turnOf = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const isolated = (text) => (directionOf(text) === "rtl" ? "\u2067" : "\u2066") + text + "\u2069";       // a name inside a sentence of the page keeps its own direction
 function parts(ms) {
   const out = {};
@@ -467,7 +470,7 @@ function drawPanel(nowMs) {
   const more = $("#panel-more");
   setText(more, off.length && !showOff ? countText("office_more_off", off.length) : ""); show(more, off.length && !showOff);
   const note = $(".panel__note");
-  const notes = [plan.notShown ? countText(plan.notShownFree ? "office_more_break" : "office_not_shown", plan.notShown) : "", plan.unsigned.length ? fill(t("office_no_sign"), "names", plan.unsigned.join(", ")) : ""].filter(Boolean);
+  const notes = [plan.notShown ? countText(plan.notShownFree ? "office_more_break" : "office_not_shown", plan.notShown) : "", plan.unsigned.length ? fill(t(plan.unsigned.length === 1 ? "office_no_sign_one" : "office_no_sign"), "names", plan.unsigned.map(isolated).join(", ")) : ""].filter(Boolean);
   setText(note, notes.join(" · ")); show(note, notes.length);
   show($("#panel-empty"), !model.people.length);
 }
@@ -842,7 +845,9 @@ function fitSticks() {
 function fitButtons() {
   const room = $(".huds"), sizes = window.officeA11y.sizes, wanted = ways().text;
   room.style.removeProperty("--hud"); setAttr(room, "data-tight", null); setAttr(room, "data-scroll", null);
-  const fits = () => $(".hud--top").offsetHeight + $(".hud--bottom").offsetHeight <= 0.6 * window.innerHeight;
+  // (the notices somebody has opened are not counted: they lie on the scene until they are closed, and would make themselves smaller)
+  const opened = () => ($("#notices").open ? $("#banners").offsetHeight : 0);
+  const fits = () => $(".hud--top").offsetHeight - opened() + $(".hud--bottom").offsetHeight <= 0.6 * window.innerHeight;
   for (let i = sizes.indexOf(wanted); i > 0; i--) {
     room.style.setProperty("--hud", String(sizes[i] / wanted));
     if (fits()) { return; }
@@ -852,18 +857,19 @@ function fitButtons() {
   if (room.scrollHeight > room.clientHeight + 1) { setAttr(room, "data-scroll", ""); }       // and in a window too low even so (400% zoom), the buttons scroll
 }
 const sticksShown = () => stick.on && !stickPad.closest(".pads").hidden;
-new ResizeObserver(() => { window.requestAnimationFrame(() => { fitButtons(); fitSticks(); }); }).observe($(".hud--top"));       // (in the next frame: what it changes may change the row again)
+const rows = new ResizeObserver(() => { window.requestAnimationFrame(() => { fitButtons(); fitSticks(); }); });
+[".hud--top", ".hud--bottom"].forEach((row) => rows.observe($(row)));       // (in the next frame: what it changes may change the row again)
 window.addEventListener("resize", () => { fitButtons(); fitSticks(); });
 fitButtons();
 function setMove(mode, remember) {
   stick.on = mode === "stick"; stick.x = stick.y = look.x = look.y = 0;
   document.querySelectorAll('input[name="move"]').forEach((input) => { input.checked = input.value === (stick.on ? "stick" : "tap"); });
+  if (remember) { asked = true; show(moveAsk, false); }       // first, so that the room for the joysticks is measured without the question
   fitSticks();
   setText($("#move-now"), stick.on ? t("move_stick") : t("move_tap"));
   if (stick.on) { walkStick.draw(); lookStick.draw(); }
   if (world) { world.stop(); }
   if (remember) {
-    asked = true; show(moveAsk, false);
     try { window.localStorage.setItem(MOVE_KEY, stick.on ? "stick" : "tap"); } catch (error) { /* not remembered */ }
   }
 }
@@ -959,7 +965,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   let guest = null;       // whom the visitor was just taken to, and where from: named before anybody else while standing there
   let lost = false, restored = 0;
   let viewWidth = 1, keyboardFocus = false, focusId = null, slowFrames = [], lastInfo = { triangles: 0, calls: 0, ms: 0 };
-  const TEXT_FONT = () => getComputedStyle(document.documentElement).getPropertyValue("--font").trim() || "sans-serif";
+  let fontName = "";       // read once, and again after a choice in the menu (restyle)
+  const TEXT_FONT = () => (fontName = fontName || getComputedStyle(document.documentElement).getPropertyValue("--font").trim() || "sans-serif");
 
   // Everything written on a canvas follows the menu too: its size, the font and its weight, and the space between
   // letters and words. `scale`: how much larger; from 130% on the pictures themselves are larger, not stretched.
@@ -1376,7 +1383,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         const next = figure.path[0], dx = next.x - figure.x, dz = next.z - figure.z, distance = Math.hypot(dx, dz);
         if (distance > 1e-6) {
           const want = Math.atan2(dx, dz);
-          const diff = ((want - figure.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+          const diff = turnOf(want - figure.yaw);
           figure.yaw += diff * Math.min(1, dt / 0.15);          // turns to face its way within about 0.15 s
         }
         if (distance <= left) {
@@ -1397,7 +1404,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       if (k >= 1) { arrive(figure); }
     } else if (figure.phase === "turn") {
       const k = Math.min(1, figure.clock / 0.15);
-      const diff = ((figure.place.face - figure.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      const diff = turnOf(figure.place.face - figure.yaw);
       figure.yaw += diff * k;
       if (k >= 1) { arrive(figure); }
     }
@@ -1482,7 +1489,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   function drawTag(figure, p) {
     const late = p.late >= 0, blocked = p.state === "blocked";
     const text = isolated(p.name) + (late ? " · " + t("tag_late") : (blocked ? " · " + t("state_blocked") : ""));
-    const key = text + colors.bg.css;
+    const key = text + colors.bg.css;       // (a choice in the menu makes every figure and its tag anew)
+    if (figure.tag && figure.tagText === key) { return; }
     // One line, squeezed a little when the name is long; with larger or spaced text two lines, the word for late or stuck whole.
     const word = late ? t("tag_late") : (blocked ? t("state_blocked") : ""), probe = figure.tag ? figure.tag.ctx : document.createElement("canvas").getContext("2d");
     setFont(probe, 600, 34);
@@ -1495,7 +1503,6 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       sprite.center.set(0.5, 0); sprite.renderOrder = 3;
       scene.add(sprite); figure.tag = { ...made, sprite, width: 384, tall };
     }
-    if (figure.tagText === key) { return; }
     figure.tagText = key;
     const ctx = figure.tag.ctx;
     setFont(ctx, 600, 34);
@@ -1605,14 +1612,17 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       // Never under the page's own buttons, not even by half (review E7): the nearest free place, or no label at all.
       const clear = (cx, cy) => cy + halfHeight <= topLimit + 0.001 && cy - halfHeight >= bottomLimit - 0.001 && !placed.some((r) => r.page && Math.abs(r.x - cx) < r.halfWidth + halfWidth && Math.abs(r.y - cy) < r.halfHeight + halfHeight);
       if (!clear(x, y)) {
-        let best = null;
+        const must = p.late >= 0 || p.state === "blocked";
+        let best = null, over = null;
         for (let cy = topLimit - halfHeight; cy - halfHeight >= bottomLimit; cy -= 0.04) {
           for (let cx = -0.98 + halfWidth; cx <= 0.98 - halfWidth; cx += 0.04) {
             const far = Math.hypot((cx - at.x) * W, (cy - at.y) * H);
-            if (clear(cx, cy) && !covers(cx, cy) && (!best || far < best.far)) { best = { cx, cy, far }; }
+            if (!clear(cx, cy)) { continue; }
+            if (!covers(cx, cy)) { if (!best || far < best.far) { best = { cx, cy, far }; } } else if (!over || far < over.far) { over = { cx, cy, far }; }
           }
         }
-        if (!best || best.far > 240 * F) { return; }
+        if (must) { best = best || over; }       // late and stuck keep theirs wherever there is room between the buttons, over another label if need be
+        if (!best || (!must && best.far > 240 * F)) { return; }
         x = best.cx; y = best.cy;
       }
       placed.push({ x, y, halfWidth, halfHeight, full });
@@ -1695,7 +1705,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const dx = figure.x - visitor.x, dz = figure.z - visitor.z, distance = Math.hypot(dx, dz);
       if (distance > 6 || distance < 0.2) { return; }
       const bearing = Math.atan2(-dx, -dz);
-      const angle = Math.abs(((bearing - visitor.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      const angle = Math.abs(turnOf(bearing - visitor.yaw));
       if (angle < bestAngle) { bestAngle = angle; best = figure.id; }
     });
     return best;
@@ -1887,7 +1897,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   function faceSomebody() {
     if (!built) { return; }
     const near = [...figures.values()].map((f) => ({ f, d: Math.hypot(f.x - visitor.x, f.z - visitor.z) })).filter(({ d }) => d > 0.5 && d < 4.5).sort((a, b) => a.d - b.d);
-    const off = ({ f }) => Math.abs(((Math.atan2(-(f.x - visitor.x), -(f.z - visitor.z)) - visitor.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    const off = ({ f }) => Math.abs(turnOf(Math.atan2(-(f.x - visitor.x), -(f.z - visitor.z)) - visitor.yaw));
     const half = Math.atan(Math.tan(eyeLens() * Math.PI / 360) * camera.aspect) * 0.8;
     if (!near.length || near.some((one) => off(one) < half)) { return; }
     const { f } = near[0], to = { ...visitor, yaw: Math.atan2(-(f.x - visitor.x), -(f.z - visitor.z)) };
@@ -1898,7 +1908,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     if (distance < 0.05) { walkTo = walkTo.rest.length ? { ...walkTo.rest[0], rest: walkTo.rest.slice(1), stuck: 0 } : null; if (!walkTo) { faceSomebody(); } return; }
     const before = { x: visitor.x, z: visitor.z };
     if (distance > 0.8) {       // look where the walk is going, at most 140 degrees a second
-      const turn = ((Math.atan2(-dx, -dz) - visitor.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI, most = 140 * Math.PI / 180 * dt;
+      const turn = turnOf(Math.atan2(-dx, -dz) - visitor.yaw), most = 140 * Math.PI / 180 * dt;
       visitor.yaw += Math.max(-most, Math.min(most, turn));
     }
     moveVisitor(dx / distance * step, dz / distance * step);
@@ -2059,7 +2069,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     if (glide) {
       glide.clock += dt;
       const k = Math.min(1, glide.clock / (glide.time || 0.6)), a = glide.from, b = glide.to;
-      const turn = ((b.yaw - a.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      const turn = turnOf(b.yaw - a.yaw);
       visitor.x = a.x + (b.x - a.x) * k; visitor.y = a.y + (b.y - a.y) * k; visitor.z = a.z + (b.z - a.z) * k;
       visitor.yaw = a.yaw + turn * k; visitor.pitch = a.pitch + (b.pitch - a.pitch) * k;
       if (k >= 1) { const { done, small } = glide; glide = null; if (!small) { glideEnded = performance.now(); } if (done) { done(); } }
@@ -2221,6 +2231,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   // A choice in the menu, or something the device asks for, changed: colours, sizes and motion are taken again, once.
   function restyle() {
     try {
+      fontName = "";
       if (still()) { settle(); if (glide) { const { to, done } = glide; Object.assign(visitor, to); glide = null; if (done) { done(); } } }
       const framed = unmoved() && frameOf.name === "ceo";
       recolor();

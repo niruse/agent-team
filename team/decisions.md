@@ -26,7 +26,7 @@ variable.
 
 ## The arena
 
-Based on the open Arena skill: https://github.com/Jakeschincariol/arena-skill
+Based on the open Arena skill: https://github.com/Jakeschincariol/arena-skill (MIT, Jake Schincariol)
 
 1. Every competitor gets **the same question** plus **its own strategy card**: a reasoning mode, a
    workflow and a strategy. No two cards are alike.

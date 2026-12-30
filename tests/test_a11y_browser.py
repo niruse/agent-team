@@ -308,9 +308,14 @@ def test_journey_making_it_readable(lang):
 
 NOTICES = {"agents": [office_tests.UNREADABLE, office_tests.FAULTY, *whole_team()["agents"]], "tasks": whole_team()["tasks"]}
 # Every control of the office that cannot be brought into the window: scrolled to, as the keyboard does, it must be whole.
-UNREACHED = """(() => [...document.querySelectorAll('.hud .btn, #notices summary')].filter((e) => e.checkVisibility()).filter((e) => {
-  e.focus(); const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-  return r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1 || !(at && (at === e || e.contains(at))); }).map((e) => e.id || e.textContent.trim()))()"""
+# (WebKit scrolls to what has the focus a moment later and not at once, so each is looked at after a moment.)
+UNREACHED = """(async () => { const out = [];
+  for (const e of [...document.querySelectorAll('.hud .btn, #notices summary')].filter((one) => one.checkVisibility())) {
+    e.focus(); await new Promise((done) => setTimeout(done, 300));
+    const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1 || !(at && (at === e || e.contains(at)))) { out.push(e.id || e.textContent.trim()); }
+  }
+  return out; })()"""
 
 
 @pytest.mark.parametrize("choices", ['{"text": 200}', STRONGEST % "light"], ids=["200%", "everything"])
@@ -397,11 +402,82 @@ def test_the_words_about_the_keyboard_are_only_there_where_there_may_be_one(lang
         assert touch and mouse.startswith(touch) and "Alt" not in touch
 
 
-def test_departments_without_a_sign_are_named_in_the_list():
+@pytest.mark.parametrize("count", [10, 11])
+def test_departments_without_a_sign_are_named_in_the_list(count):
     """With more than nine departments the last ones have no block and no sign, and nothing said so."""
-    people = [office_tests.agent_file(name=f"p{i:02d}", role=f"תפקיד {i}", dept=f"מחלקה {i + 10}", state="working", task=None, doing="", updated=office_tests.iso(-60)) for i in range(11)]
+    people = [office_tests.agent_file(name=f"p{i:02d}", role=f"תפקיד {i}", dept=f"מחלקה {i + 10}", state="working", task=None, doing="", updated=office_tests.iso(-60)) for i in range(count)]
     with Office(agents=people, tasks=[]) as office:
         result = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 900, "snap": "list"}])
     signs = {sign["name"] for sign in result["snaps"]["list"]["signs"]}
-    missing = [f"מחלקה {i + 10}" for i in range(11) if f"מחלקה {i + 10}" not in signs]
-    assert len(missing) == 2 and result["snaps"]["list"]["panel"]["note"] == say("office_no_sign").replace("{names}", ", ".join(missing))
+    missing = [f"מחלקה {i + 10}" for i in range(count) if f"מחלקה {i + 10}" not in signs]
+    assert len(missing) == count - 9
+    said = say("office_no_sign" if count == 11 else "office_no_sign_one").replace("{names}", ", ".join(f"\u2067{name}\u2069" for name in missing))
+    assert result["snaps"]["list"]["panel"]["note"] == said            # each name keeps its own direction, so the commas stay between them
+
+
+# ---- the code review (2026-12-30): each of these failed on 7dbfea0 ----
+
+STICKS_SHOWN = "(() => { const c = document.querySelector('#stick'), r = c.getBoundingClientRect(); return c.checkVisibility() && r.width > 0 && r.bottom <= innerHeight + 1; })()"
+
+
+@pytest.mark.parametrize("viewport", ["750x295", "390x844"])
+def test_joysticks_chosen_in_the_first_question_are_there_at_once(lang, viewport):
+    """At 750 x 295 the room for them was measured with the question still on the screen, and never again."""
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, {"touchEl": "#view-toggle", "wait": 1300, "snap": "asked"}, {"touchEl": '#move-ask [data-move="stick"]', "wait": 400}, {"probe": STICKS_SHOWN}, {"probe": CONTROLS}], viewport=viewport, TOUCH="1")
+    assert result["snaps"]["asked"]["ask"] and result["probes"][0] is True and result["probes"][1]["over"] == [] and result["probes"][1]["out"] == []
+
+
+@pytest.mark.parametrize("viewport", ["390x664", "667x390", "750x400", "390x844"])
+def test_when_the_question_appears_the_buttons_are_fitted_again(lang, viewport):
+    """The rows are measured when either of them changes, so the scene keeps its share with the question on it too."""
+    share = "[document.querySelector('.hud--top').offsetHeight + document.querySelector('.hud--bottom').offsetHeight, innerHeight, document.querySelector('.huds').style.getPropertyValue('--hud')]"
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, keep(STRONGEST % "light"), {"goto": "/office", "wait": 600}, {"touchEl": "#view-toggle", "wait": 1500, "snap": "asked"}, {"probe": share}, {"probe": CONTROLS},
+                             {"probe": "window.dispatchEvent(new Event('resize'))"}, {"wait": 300}, {"probe": share}], viewport=viewport, TOUCH="1")
+    _, before, controls, _, again = result["probes"]
+    assert result["snaps"]["asked"]["ask"] and before == again and controls["over"] == [] and controls["out"] == []
+
+
+def test_after_many_turns_to_the_left_the_person_in_front_is_still_found():
+    with Office() as office:
+        result = office.run([{"goto": "/office#a-tester", "wait": 1200}, {"press": "Escape"}, {"focus": "#scene"}, {"press": "KeyQ", "snap": "before"}, *[{"probe": "window.__office.turnTo(window.__office.visitor().yaw + Math.PI / 4)"}] * 24, {"press": "KeyQ", "snap": "after"},
+                             {"press": "Enter", "wait": 700, "snap": "card"}, {"press": "Escape"}, {"click": "#ceo-go", "wait": 250, "snap": "gliding"}])
+    s = result["snaps"]
+    assert s["before"]["focused"] == s["after"]["focused"] == "tester" and s["card"]["card"]["id"] == "tester"
+    turned = (s["gliding"]["visitor"]["yaw"] - s["after"]["visitor"]["yaw"])
+    assert abs(turned) < 3.2                                                  # the shorter way round, not back through every turn
+
+
+@pytest.mark.parametrize("viewport", ["390x844", "1280x800"])
+def test_opened_notices_keep_the_chosen_size(lang, viewport):
+    see = "[document.querySelector('.huds').style.getPropertyValue('--hud'), parseFloat(getComputedStyle(document.querySelector('#banners .banner:not([hidden])')).fontSize), parseFloat(getComputedStyle(document.querySelector('#view-toggle')).fontSize)]"
+    with Office(**NOTICES) as office:
+        result = office.run([{"goto": "/office"}, keep('{"text": 200}'), {"goto": "/office", "wait": 600}, {"probe": see}, {"click": "#notices summary", "wait": 400}, {"probe": see}], viewport=viewport)
+    _, closed, opened = result["probes"]
+    assert opened[1] >= 28 and opened[2] == closed[2] and opened[0] == closed[0]          # the words of the notices are 200%, and the buttons did not shrink for them
+
+
+def test_a_kept_page_shown_again_takes_the_latest_choice():
+    """The browser's Back button may show a kept page, which heard nothing of a choice made since."""
+    back = "(() => { localStorage.setItem('office-a11y', '{\"text\": 150}'); const before = document.documentElement.getAttribute('data-text'); window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); return [before, document.documentElement.getAttribute('data-text')]; })()"
+    with Office() as office:
+        assert office.run([{"goto": "/office"}, {"probe": back}])["probes"][0] == [None, "150"]
+
+
+@pytest.mark.parametrize("viewport", ["390x844", "320x400", "1280x800"])
+def test_late_and_stuck_people_always_have_a_tag(lang, viewport):
+    """Section 20.4. They may be out of the picture at eye level; from above everybody is in it."""
+    team = whole_team()
+    states = office_tests.states_of(team)
+    with Office(**team) as office:
+        snap = office.run([{"goto": "/office"}, keep(STRONGEST % "light"), {"goto": "/office", "wait": 900, "snap": "above"}], viewport=viewport)["snaps"]["above"]
+    must = [f for f in snap["figures"] if states[f["id"]] == "blocked" or (f["text"] or {}).get("late")]
+    assert len(must) >= 2 and all(f["rect"] for f in must), [f["id"] for f in must if not f["rect"]]
+
+
+def test_a_still_scene_measures_no_text_again():
+    """Every tag measured its words in every frame that was drawn."""
+    count = "(async () => { const proto = CanvasRenderingContext2D.prototype, real = proto.measureText; let n = 0; proto.measureText = function (text) { n += 1; return real.call(this, text); }; await window.__office.frameTime(20); proto.measureText = real; return n; })()"
+    with Office(**whole_team()) as office:
+        assert office.run([{"goto": "/office"}, keep('{"text": 150}'), {"goto": "/office", "wait": 800}, {"probe": count}])["probes"][-1] == 0
