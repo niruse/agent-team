@@ -14,6 +14,7 @@ NAME, DEFAULT, MOST = "PACKAGE_WAIT_DAYS", 7, 90
 DOCUMENT = Path(__file__).resolve().parent.parent / "docs" / "packages.md"
 SECTION = "## Used before the waiting time was over\n"
 HEADING = ("| Package | Version | Instead of | Advisory | Written on |", "|---|---|---|---|---|")
+DASHES = re.compile(r"\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*")
 ADVISORY = re.compile(r"GHSA(?:-[0-9a-z]{4}){3}|CVE-[0-9]{4}-[0-9]{4,}|(?:PYSEC|RUSTSEC|MAL)-[0-9]{4}-[0-9]+")
 VERSION = r"v?[0-9]+(?:\.[0-9]+)+(?:[-+.][0-9A-Za-z.+-]+)?|[0-9a-f]{40}"        # as in team/toolbox.md: one version or one commit, never a range
 ANY = rf"{VERSION}|[0-9][^\s|*]*"                                             # a package of PyPI may also be at 1!2.0 or at 25
@@ -57,8 +58,8 @@ def day(text: str) -> date | None:
 def plain_lines(document: str, name: str) -> list[str]:
     """The lines of a Markdown document, those in a block of code empty. Markdown has many ways to hide a line from a reader,
     and a row that nobody sees must never permit anything. They are not followed here: a document that uses one is refused."""
-    lines, fence = [], ""
-    for number, line in enumerate(document.split("\n"), 1):              # not splitlines(): it also breaks a line where no reader sees a break
+    lines, fence, written = [], "", document.split("\n")                 # not splitlines(): it also breaks a line where no reader sees a break
+    for number, line in enumerate(written, 1):
         text = line.lstrip()
         mark = re.match(r"`{3,}|~{3,}", text)
         if mark and text != line:
@@ -72,9 +73,14 @@ def plain_lines(document: str, name: str) -> list[str]:
                 raise Invalid(f"{name} line {number}: a backtick after the start of a block of code.")
             fence = mark[0]
             lines.append("")
-        elif text.startswith("<") or "<!--" in line:
+        elif re.search(r"<[A-Za-z/!?]", line):                           # anywhere in it, also between backticks: no exceptions to get wrong
             raise Invalid(f"{name} line {number}: HTML and comments can hide a row, so this document has none.")
         else:
+            if text.startswith("|") and not (lines and lines[-1].lstrip().startswith("|")):
+                # a title or a footnote that runs on over a table ends at an empty line, and rows without their line of dashes are no table
+                below = written[number] if number < len(written) else ""
+                if number > 1 and written[number - 2].strip() or DASHES.fullmatch(line) or not DASHES.fullmatch(below) or below.count("|") != line.count("|"):
+                    raise Invalid(f"{name} line {number}: a table begins after an empty line, with its heading and the line of dashes.")
             lines.append(line)
     if fence:
         raise Invalid(f"{name}: a block of code never ends.")

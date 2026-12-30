@@ -264,9 +264,12 @@ def without(name: str, version: str, early: dict, releases: dict[Pair, Release],
 def malicious(pairs) -> None:
     """Also what has been out long enough, or is locked already, may have been found to be malicious since."""
     for name, version in pairs:
-        if bad := sorted(number for one in advisories(name, version) for number in one if number.startswith("MAL-")):
+        listed = advisories(name, version)
+        if bad := sorted(number for one in listed for number in one if number.startswith("MAL-")):
             raise SystemExit(f"OSV lists {name} {version} as malicious ({', '.join(bad)}). Nothing was written. "
                              "If it is locked now, name another version in the requirements, or use --urgent for a newer one.")
+        for one in listed:                                                # said and not a stop: whether it matters here is for a person to judge
+            print(f"OSV lists {min(one, key=lambda number: (not number.startswith('GHSA-'), number))} for {name} {version}.")
 
 
 def named(name: str, version: str, free: str = "") -> bool:

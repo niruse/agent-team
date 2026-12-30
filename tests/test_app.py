@@ -300,9 +300,9 @@ def test_dropping_a_full_table_takes_as_long_for_each_window_as_a_small_one():
             limiter = security.WindowLimiter(2, 60.0, max_clients=count + 2)
             for n in range(count):
                 limiter.hit(f"client-{n}", now=1.0)
-            start = time.perf_counter()
+            start = time.thread_time()
             limiter.hit("another", now=100.0)
-            best = min(best, time.perf_counter() - start)
+            best = min(best, time.thread_time() - start)
             assert len(limiter) == 1
         return best
     assert seconds(20000) / seconds(2500) < 24            # eight times as many: eight times as long; it was about sixty

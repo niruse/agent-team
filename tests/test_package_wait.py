@@ -443,7 +443,10 @@ def test_the_trace_does_not_go_away_by_running_again_with_the_default(index, mon
 
 # Ways to hide text from a reader, from the penetration tester's list. {} is what is hidden, lines and all.
 HIDDEN = ["<!--\n{}-->\n", "words <!-- a\n{} b -->\n", "<!-->\n{}\n", "<!-- never closed\n{}", "<?x\n{}?>\n", "<!X\n{}>\n", "<![CDATA[\n{}]]>\n", "<div hidden>\n{}</div>\n", "   <details>\n{}</details>\n",
-          "words\n\n    ```\n\n```\n{}```\n", "``` a`b\n{}```\n", "- a\n\n  ```\n{}  ```\n", "```\n    ```\n{}```\n", "```\nwords\n   ```\n{}", "```\n{}"]
+          "words\n\n    ```\n\n```\n{}```\n", "``` a`b\n{}```\n", "- a\n\n  ```\n{}  ```\n", "```\n    ```\n{}```\n", "```\nwords\n   ```\n{}", "```\n{}",
+          # from the vulnerability researcher's, of 94792c9
+          "words <details>\n\n{}\n</details>\n", "words <div hidden>\n\n{}\n</div>\n", "`<details>`\n\n{}"]
+RUNS_ON = ['[a]: /u "\n{}"\n', "[^x]: words\n{}"]          # the title of a link, or a footnote, that nobody uses: it goes on until an empty line
 
 def spoil(index, change) -> None:
     """The index gives something odd about the package In.direct."""
@@ -544,11 +547,17 @@ def test_a_row_that_no_reader_sees_permits_nothing(index, hidden):
     assert locked(index.folder) == "2.0"
 
 
-@pytest.mark.parametrize("hidden", HIDDEN)
+@pytest.mark.parametrize("hidden", HIDDEN + RUNS_ON)
 def test_a_document_that_could_hide_a_row_is_refused(index, hidden):
     """The penetration test of 2f8303d (B): the program followed Markdown, and there was always one more way to hide a row."""
     index.book("", hidden.format(f"| in-direct | 2.2 | 2.0 | {FIX} | 2030-03-10 |\n"))
     refused(index, [], "docs/packages.md")
+
+
+def test_what_osv_lists_besides_malicious_is_said_and_stops_nothing(index, capsys):
+    index.known["direct", "1.0"] = [{"id": "PYSEC-2030-7", "aliases": ["CVE-2030-22222", "GHSA-zzzz-zzzz-zzzz"]}]
+    lock.main([], NOW)
+    assert "OSV lists GHSA-zzzz-zzzz-zzzz for direct 1.0." in capsys.readouterr().out
 
 
 def test_a_row_is_never_written_where_nobody_sees_it(index):

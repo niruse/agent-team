@@ -45,7 +45,8 @@ Who may switch on:
   check does not count; the card's `doing`, or a comment in the project's file, says what was approved. **A yes covers one
   task**, and the command refuses it on the card of another. Only when the operator gave it for a whole project does it go
   into that project's file, with the name of the folder the file is in: `... approved 2030-03-04 for a-game`.
-  A folder with a name like a task's number, or one that is reached by a link, is refused.
+  A folder with a name like a task's number, or one that is reached by a link, is refused. The name of the folder must
+  be one that no other project of ours has.
 - `waiting` or `rejected`: nobody. The operator can ask for a new check, not skip it.
 
 A tool that needs a computer also needs its role in `COMPUTER_ROLES` (rule 21). Those are two separate approvals.

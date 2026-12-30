@@ -7,7 +7,7 @@ import pytest
 
 from tests.conftest import FakeDrive, live_settings, task_file
 from tests.test_app import make_client
-from tests.test_package_wait import HIDDEN
+from tests.test_package_wait import HIDDEN, RUNS_ON
 from tools import toolbox
 
 ROOT = Path(__file__).parent.parent
@@ -149,7 +149,7 @@ def test_a_fault_in_the_table_switches_nothing_on(tmp_path, capsys, old, new, fa
     assert code == 1 and out == "" and f"team/toolbox.md line 6: " in err and fault in err
 
 
-@pytest.mark.parametrize("table, fault", [("", "no tools found"), ("## Made up\n" + GOOD, "without the table's heading"),
+@pytest.mark.parametrize("table, fault", [("", "no tools found"), ("## Made up\n" + GOOD, "with its heading and the line of dashes"),
                                           (HEAD + WAITS.replace("| | | | |", "| | soon | | |"), "Published is not a date"),
                                           (HEAD + BAD.replace(": holds sign-in details", ""), "a rejected tool has no reason")])
 def test_a_table_that_cannot_be_trusted_is_refused(tmp_path, capsys, table, fault):
@@ -219,9 +219,18 @@ def test_a_table_that_could_hide_a_row_is_refused(tmp_path, capsys, hidden):
         assert code == 1 and out == "" and "team/toolbox.md" in err
 
 
+@pytest.mark.parametrize("hidden", RUNS_ON)
+def test_a_table_without_its_line_of_dashes_is_none(tmp_path, capsys, hidden):
+    """The vulnerability review of 94792c9: such a row was read, and no reader saw it."""
+    heading = "| " + " | ".join(toolbox.COLUMNS) + " |\n"
+    for table in (hidden.format(heading + GOOD), HEAD + READER + "\n" + hidden.format(heading + GOOD), HEAD + READER + "\n" + heading + GOOD, HEAD + READER + "\n" + heading + "|---|---|\n" + GOOD):
+        code, out, err = run(tmp_path, capsys, "path-finder", table=table)
+        assert code == 1 and out == "" and "a table begins after an empty line, with its heading and the line of dashes" in err
+
+
 def test_a_row_that_is_not_in_the_table_is_refused(tmp_path, capsys):
     code, _, err = run(tmp_path, capsys, "path-finder", table=HEAD + READER + "\nwords\n" + GOOD)
-    assert code == 1 and "a row without the table's heading above it" in err
+    assert code == 1 and "a table begins after an empty line, with its heading and the line of dashes" in err
 
 
 def test_a_project_has_a_clear_name(tmp_path, capsys):
