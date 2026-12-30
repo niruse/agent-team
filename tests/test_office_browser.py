@@ -51,6 +51,7 @@ def _spoken(request):
 
 
 LOOK = {"new": False}       # tests/test_new_look_browser.py runs a part of this file with the new look switched on
+CLEAR = {"on": False}       # these tests know the rows of buttons (FEATURE_CLEAR_VIEW off); tests/test_clear_view_browser.py runs a part of them with one menu
 
 
 
@@ -78,7 +79,7 @@ def say(key: str) -> str:
 
 class Office(Server):
     def __init__(self, agents=None, tasks=None, **settings):
-        super().__init__(**{"default_lang": SPOKEN["lang"], "feature_new_look": LOOK["new"], **settings})
+        super().__init__(**{"default_lang": SPOKEN["lang"], "feature_new_look": LOOK["new"], "feature_clear_view": CLEAR["on"], **settings})
         self.source.agents = people() if agents is None else agents
         self.source.tasks = [task_file(name="T-001 טופס הזמנה", owner="developer", deadline=iso(-600), updated=iso(-60)),
                              task_file(name="T-002 בדיקת הטופס", owner="tester", status="blocked", deadline=iso(3600), updated=iso(-60))] if tasks is None else tasks

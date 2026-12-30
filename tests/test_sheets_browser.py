@@ -1,0 +1,262 @@
+"""The four sheets on a phone (docs/office-spec.md, section 21), in both engines, in both languages and in both looks."""
+import math
+
+import pytest
+
+from tests import test_office_browser as office_tests
+from tests.conftest import agent_file
+from tests.test_axe_browser import STRONGEST, keep, lang  # noqa: F401  (`lang`: the page's language, a fixture)
+from tests.test_browser import FOUND_VERSION, PLAYWRIGHT_VERSION, USABLE, iso
+from tests.test_office_browser import Office, clean, near, people, say
+
+pytestmark = pytest.mark.skipif(not USABLE, reason=f"needs node and playwright {PLAYWRIGHT_VERSION} for Node (found: {FOUND_VERSION})")
+
+PHONES = ["390x664", "320x568"]
+LONG = [f"A lesson that takes a line or two of the card, number {n}" for n in range(14)]
+# What an open sheet shows about itself, and where its parts are.
+SHEET = """(() => { const sheet = document.querySelector('dialog[open]:not([data-beside])'); if (!sheet) { return null; }
+  const at = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height }; };
+  const seen = (e) => e.checkVisibility() && getComputedStyle(e).visibility !== 'hidden', head = sheet.querySelector('.sheet__head'), rest = sheet.querySelector('.sheet__rest'), tall = sheet.querySelector('[data-tall]');
+  const lines = [...sheet.children].filter((e) => e !== head && e !== rest && !e.matches('.sr-only') && seen(e)), words = getComputedStyle(rest, '::after'), line = (e, part) => { const s = getComputedStyle(e, part); return s.content === 'none' || s.content === 'normal' ? 0 : parseFloat(s.borderBlockStartWidth); };
+  return { id: sheet.id, more: (sheet.dataset.more || '').split(' ').filter(Boolean), size: sheet.dataset.size, loose: 'loose' in sheet.dataset, box: at(sheet), head: at(head), rest: at(rest), last: Math.max(...lines.map((e) => at(e).bottom)), top: sheet.scrollTop,
+    says: rest.textContent || (words.visibility === 'visible' && words.content !== 'none' ? rest.dataset.words : ''), under: line(rest, '::before'), over: line(head, '::after'), mark: line(head, '::before'), focus: document.activeElement.id || document.activeElement.className,
+    ring: getComputedStyle(sheet.querySelector('h2')).outlineStyle, close: at(sheet.querySelector('[data-close]')), sideways: sheet.scrollWidth - sheet.clientWidth,
+    tall: tall && seen(tall) ? { name: tall.getAttribute('aria-label'), off: tall.getAttribute('aria-disabled') === 'true', arrow: tall.textContent, ...at(tall) } : null }; })()"""
+# The visitor, the lens, the picture, and where the person of the open card is on the screen, with the label.
+SCENE = """((id) => { const o = window.__office, v = o.visitor(), s = o.slide(), f = o.figures().find((one) => one.id === id), box = document.querySelector('#scene').getBoundingClientRect(), y = (n) => box.top + (1 - n) / 2 * box.height, x = (n) => box.left + (n + 1) / 2 * box.width;
+  const head = o.point(f.x, 1.7 - 0.33 * f.sitting, f.z), feet = o.point(f.x, 0, f.z), label = f.rect && (f.tag || f.bubble) ? { top: y(f.rect.y + f.rect.halfHeight), bottom: y(f.rect.y - f.rect.halfHeight), left: x(f.rect.x - f.rect.halfWidth), right: x(f.rect.x + f.rect.halfWidth) } : null;
+  return { pose: [v.x, v.y, v.z, v.yaw, v.pitch], fov: s.fov, slide: [s.x, s.y], sliding: s.sliding, head, feet, label, rows: getComputedStyle(document.querySelector('.dock')).visibility }; })('%s')"""
+TO = "(() => { const s = document.querySelector('dialog[open]:not([data-beside])'); s.scrollTop = %s; })()"
+OPEN = {"panel": [{"touchEl": "#ceo-go", "wait": 1300}, {"touchElIf": "#everyone"}], "menu": [{"touchEl": "#menu-open"}],
+        "a11y": [{"touchEl": "#a11y-open"}], "card": [{"probe": "(() => { location.hash = '#a-developer'; })()", "wait": 1200}]}
+
+
+@pytest.fixture(autouse=True)
+def _clear_view(monkeypatch):
+    """As the office comes: with one menu. With the rows of buttons: the last test."""
+    monkeypatch.setitem(office_tests.CLEAR, "on", True)
+
+
+@pytest.fixture(params=[False, True], ids=["today", "new"])
+def look(request):
+    office_tests.LOOK["new"] = request.param
+    yield request.param
+    office_tests.LOOK["new"] = False
+
+
+def crowd(lessons=LONG):
+    more = [agent_file(name=f"more-{n}", role=f"Role {n}", dept="Yard", state="idle", task=None, doing="", updated=iso(-60)) for n in range(12)]
+    return people(developer={"lessons": lessons}) + more
+
+
+def office_with(**settings):
+    return Office(agents=crowd(settings.pop("lessons", LONG)), **settings)
+
+
+def probes(result):
+    assert clean(result) == [] and result["failed"] == []
+    return [one for one in result["probes"] if one is not None]
+
+
+# ---- more below, more above ----
+
+# (In a wide window the menu is no sheet, it stands beside the picture: test_clear_view_browser.py.)
+@pytest.mark.parametrize("name, viewport, text", [(name, *window) for name in OPEN for window in (("390x664", 100), ("320x568", 200), ("844x340", 100), ("1280x800", 200)) if (name, window[0]) != ("menu", "1280x800")])
+def test_a_sheet_says_whether_there_is_more_and_its_last_line_is_whole(lang, name, viewport, text):
+    with office_with() as office:
+        top, middle, end = probes(office.run([{"goto": "/office"}, keep('{"text": %d}' % text), {"goto": "/office"}, *OPEN[name], {"probe": SHEET}, {"probe": TO % "(s.scrollHeight - s.clientHeight) / 2", "wait": 200}, {"probe": SHEET},
+                                              {"probe": TO % "s.scrollHeight", "wait": 200}, {"probe": SHEET}], viewport=viewport, TOUCH="1"))
+    assert top["id"] == name and top["sideways"] <= 0
+    if not top["more"]:                                    # all of it is in view: no words, no lines, and the empty foot says that this is the end
+        assert end["top"] == 0 and top["says"] == "" and top["under"] == top["over"] == 0 and top["last"] <= top["rest"]["top"] + 1
+        return
+    assert top["more"] == ["below"] and top["says"] and top["under"] == 1 and top["over"] == 0
+    assert (top["says"] == say("sheet_more")) or name == "panel"
+    assert middle["more"] == ["below", "above"] and (middle["over"] == 1) is not middle["loose"]
+    assert end["more"] == ["above"] and end["says"] == "" and end["under"] == 0 and end["last"] <= end["rest"]["top"] + 1
+    assert abs(end["rest"]["height"] - top["rest"]["height"]) < 1 and abs(end["rest"]["bottom"] - end["box"]["bottom"]) <= 2       # nothing jumped
+    assert end["rest"]["height"] >= 32 and (end["loose"] or abs(end["head"]["top"] - end["box"]["top"]) <= 2)
+
+
+def test_new_data_that_makes_a_card_longer_brings_the_sign_and_moves_nothing():
+    grow = "(() => { const list = document.querySelector('.card__lessons'); list.hidden = false; for (let n = 0; n < 20; n++) { const li = document.createElement('li'); li.textContent = 'x'; list.append(li); } })()"
+    with office_with(lessons=[]) as office:
+        before, after = probes(office.run([{"goto": "/office"}, *OPEN["card"], {"probe": SHEET}, {"probe": grow, "wait": 200}, {"probe": SHEET}], TOUCH="1"))
+    assert before["more"] == [] and before["tall"]["off"] and after["more"] == ["below"] and not after["tall"]["off"]
+    assert after["size"] == before["size"] == "half" and after["top"] == 0
+
+
+@pytest.mark.parametrize("name", ["a11y", "panel"])
+@pytest.mark.parametrize("text", [100, 200])
+@pytest.mark.parametrize("viewport", PHONES)
+def test_what_has_the_focus_is_under_neither_the_head_nor_the_foot(name, text, viewport):
+    walk = """(async () => { const sheet = document.querySelector('dialog[open]:not([data-beside])'), head = sheet.querySelector('.sheet__head'), rest = sheet.querySelector('.sheet__rest'), out = [];
+      const all = [...sheet.querySelectorAll('button, a, input')].filter((e) => e.checkVisibility() && !head.contains(e));
+      for (const one of all.concat([...all].reverse())) { one.focus(); await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const r = one.getBoundingClientRect(), high = 'loose' in sheet.dataset ? sheet.getBoundingClientRect().top : head.getBoundingClientRect().bottom, low = rest.getBoundingClientRect().top;
+        if (r.height < low - high && (r.top < high - 1 || r.bottom > low + 1)) { out.push([one.textContent.trim() || one.value, r.top - high, low - r.bottom]); } }
+      return [all.length, out]; })()"""
+    with office_with() as office:
+        count, hidden = probes(office.run([{"goto": "/office"}, keep('{"text": %d}' % text), {"goto": "/office"}, *OPEN[name], {"probe": walk}], viewport=viewport, TOUCH="1"))[0]
+    assert count >= 8 and hidden == []
+
+
+# ---- the two heights ----
+
+def test_the_button_makes_a_sheet_taller_and_smaller_and_each_opening_starts_low(lang, look):
+    with office_with() as office:
+        found = office.run([{"goto": "/office"}, *OPEN["card"], {"probe": SHEET}, {"touchEl": "#card [data-tall]"}, {"probe": SHEET}, {"touchEl": "#card [data-tall]"}, {"probe": SHEET},
+                                                      {"touchEl": "#card [data-tall]"}, {"touchEl": "#card [data-close]"}, *OPEN["card"], {"probe": SHEET}, {"press": "Escape"}, {"probe": "document.querySelector('dialog[open]:not([data-beside])')"}], viewport="390x664", TOUCH="1")["probes"]
+    (half, tall, back, again), closed = [one for one in found if one], found[-1]
+    assert half["size"] == back["size"] == again["size"] == "half" and tall["size"] == "tall" and closed is None
+    assert abs(half["box"]["height"] - 0.58 * 664) <= 2 and abs(tall["box"]["height"] - (664 - 56)) <= 2 and near(back["box"]["height"], half["box"]["height"], 1)
+    assert (half["tall"]["name"], half["tall"]["arrow"]) == (say("sheet_taller"), "↑") and (tall["tall"]["name"], tall["tall"]["arrow"]) == (say("sheet_smaller"), "↓")
+    assert half["tall"]["width"] >= 44 and half["tall"]["height"] >= 44 and half["mark"] == 4
+    before, after = (half["tall"], half["close"]) if lang == "en" else (half["close"], half["tall"])
+    assert before["right"] <= after["left"] and abs(before["top"] - after["top"]) <= 1           # side by side, "Close" at the end of the line
+
+
+def test_the_same_with_the_keyboard_alone():
+    with office_with() as office:
+        opened, tall, half, closed = office.run([{"goto": "/office"}, {"focus": "#a11y-open"}, {"press": "Enter", "wait": 700}, {"probe": SHEET}, {"press": ["Tab", "Enter"], "wait": 300}, {"probe": SHEET}, {"press": "Space", "wait": 300}, {"probe": SHEET},
+                                                 {"press": "Escape"}, {"probe": "document.activeElement.id"}], viewport="320x568")["probes"]
+    assert opened["ring"] != "none" and opened["focus"] == "a11y-h" and (tall["size"], half["size"]) == ("tall", "half") and closed == "a11y-open"
+
+
+def test_the_ring_is_not_there_for_a_finger():
+    with office_with() as office:
+        assert probes(office.run([{"goto": "/office"}, *OPEN["menu"], {"probe": SHEET}], TOUCH="1"))[0]["ring"] == "none"
+
+
+def test_a_short_sheet_has_no_sign_and_its_button_waits():
+    with office_with(feature_clear_view=False) as office:
+        before, after = probes(office.run([{"goto": "/office"}, {"touchEl": "#move-open"}, {"probe": SHEET}, {"force": "#settings [data-tall]"}, {"probe": SHEET}], TOUCH="1"))
+    assert before["more"] == [] and before["tall"]["off"] and after["size"] == "half" and near(after["box"]["height"], before["box"]["height"], 1)
+
+
+@pytest.mark.parametrize("page", ["/office", "/"])
+def test_with_large_text_the_menu_opens_high_and_all_of_it_is_reached(lang, page):
+    last = "(() => { const e = document.querySelector('#a11y [data-reset]'); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(), rest = document.querySelector('#a11y .sheet__rest').getBoundingClientRect(); return [r.top, r.bottom, rest.top]; })()"
+    with office_with() as office:
+        sheet, (top, bottom, foot) = probes(office.run([{"goto": "/office"}, keep(STRONGEST % "dark"), {"goto": "/office"}, *([] if page == "/office" else [{"probe": "(() => { location.href = '/'; })()", "wait": 1200}]), *OPEN["a11y"], {"probe": SHEET}, {"probe": last}], viewport="320x568", TOUCH="1"))
+    assert sheet["size"] == "tall" and abs(sheet["box"]["height"] - (568 - 56)) <= 2 and 0 < top < bottom <= foot + 1 and sheet["sideways"] <= 0 and sheet["under"] == 2
+
+
+def test_the_page_behind_the_menu_stays_where_it_is():
+    with office_with() as office:
+        assert probes(office.run([{"goto": "/office"}, {"probe": "(() => { location.href = '/'; })()", "wait": 1200}, *OPEN["a11y"], {"probe": "getComputedStyle(document.documentElement).overflowY + ' ' + getComputedStyle(document.querySelector('#a11y')).overscrollBehaviorY"},
+                                  {"touchEl": "#a11y [data-close]"}, {"probe": "getComputedStyle(document.documentElement).overflowY"}], TOUCH="1")) == ["hidden contain", "visible"]
+
+
+@pytest.mark.parametrize("name, viewport, width", [(name, *window) for name in OPEN for window in (("1280x800", 380), ("844x340", 320)) if (name, window[0]) != ("menu", "1280x800")])
+def test_a_column_is_as_it_was_with_the_signs_and_nothing_else(lang, name, viewport, width):
+    with office_with() as office:
+        sheet = probes(office.run([{"goto": "/office"}, *OPEN[name], {"probe": SHEET}], viewport=viewport, TOUCH="1"))[0]
+    across, high = map(int, viewport.split("x"))
+    assert (sheet["box"]["left"], sheet["box"]["top"], sheet["box"]["width"], sheet["box"]["height"]) == (across - width if lang == "en" else 0, 0, width, high)
+    assert sheet["tall"] is None and sheet["mark"] == 0
+
+
+@pytest.mark.parametrize("env", [{"FORCED": "1"}, {"contrast": "light"}, {"contrast": "dark"}])
+@pytest.mark.parametrize("name", OPEN)
+def test_words_lines_and_the_arrow_are_seen_in_strong_colours(name, env):
+    env = dict(env)
+    choice = env.pop("contrast", None)
+    tones = """(() => { const sheet = document.querySelector('dialog[open]:not([data-beside])'), of = (e, part) => getComputedStyle(e, part), ground = of(sheet).backgroundColor, rest = sheet.querySelector('.sheet__rest'), head = sheet.querySelector('.sheet__head');
+      return [ground, of(rest, '::after').color, of(rest, '::before').borderBlockStartColor, of(head, '::after').color, of(head, '::after').borderBlockStartColor, of(sheet.querySelector('[data-tall]')).color]; })()"""
+    with office_with() as office:
+        sheet, (ground, *drawn) = probes(office.run([{"goto": "/office"}, keep('{"contrast": "%s"}' % choice if choice else "{}"), {"goto": "/office"}, *OPEN[name], {"probe": TO % "5", "wait": 200}, {"probe": SHEET}, {"probe": tones}], viewport="320x568", TOUCH="1", **env))
+    if "above" in sheet["more"]:
+        assert all(tone != ground for tone in drawn) and (choice is None or sheet["under"] == sheet["over"] == 2)
+
+
+# ---- the person above the card ----
+
+def beside(result, name="developer"):
+    """The sheet and the scene after each step that asked for both."""
+    found = probes(result)
+    return list(zip(found[::2], found[1::2]))
+
+
+def both(name="developer"):
+    return [{"probe": SHEET}, {"probe": SCENE % name}]
+
+
+def above_the_card(sheet, scene, edge=2):
+    assert scene["label"] is None or scene["label"]["top"] >= 8 - edge, scene
+    assert 0 < scene["head"]["y"] < sheet["box"]["top"] and (scene["label"] is None or scene["label"]["bottom"] <= sheet["box"]["top"]), scene
+    # As much of the body as there is room for: either the feet are clear, or the label is already at the top.
+    assert scene["feet"]["y"] <= sheet["box"]["top"] - 8 + edge or scene["label"] is None or scene["label"]["top"] <= 8 + edge + 30, scene
+
+
+def same_place(one, other):
+    return all(near(a, b, 1e-6) for a, b in zip(one["pose"], other["pose"])) and one["fov"] == other["fov"]
+
+
+@pytest.mark.parametrize("viewport", ["430x834", *PHONES])
+@pytest.mark.parametrize("who", ["developer", "tester"])            # one late, one stuck
+@pytest.mark.parametrize("lessons", [[], LONG], ids=["short", "long"])
+def test_the_person_and_the_label_stand_above_the_card(look, lessons, who, viewport):
+    with office_with(lessons=lessons) as office:
+        sheet, scene = beside(office.run([{"goto": "/office"}, {"probe": f"(() => {{ location.hash = '#a-{who}'; }})()", "wait": 1500}, *both(who)], viewport=viewport, TOUCH="1"))[0]
+    above_the_card(sheet, scene)
+    assert scene["slide"][0] == 0 and scene["slide"][1] >= 0 and not scene["sliding"] and scene["rows"] == "hidden"
+
+
+@pytest.mark.parametrize("above", [True, False], ids=["from above", "at eye level"])
+def test_only_the_picture_moves_and_closing_brings_it_back(lang, look, above):
+    there = [{"goto": "/office"}] + ([] if above else [{"probe": "(() => { const f = window.__office.figures().find((one) => one.id === 'developer'); window.__office.put(f.x, f.z + 3, 0, -0.2); })()", "wait": 400}])
+    with office_with() as office:
+        result = office.run([*there, {"probe": SCENE % "developer"}, {"touchFigure": "developer", "wait": 800}, {"probe": SHEET}, {"probe": SCENE % "developer"}, {"touchEl": "#card [data-tall]", "wait": 400}, {"probe": SCENE % "developer"},
+                             {"control": "developer_idle"}, {"waitPoll": True}, {"wait": 1500}, {"probe": SCENE % "developer"}, {"touchEl": "#card [data-close]", "wait": 600}, {"probe": SCENE % "developer"}], viewport="390x664", TOUCH="1")
+    before, sheet, opened, taller, walked, closed = probes(result)
+    above_the_card(sheet, opened)
+    assert before["slide"] == closed["slide"] == [0, 0] and all(same_place(before, one) for one in (opened, taller, walked, closed))
+    assert opened["slide"] == taller["slide"] == walked["slide"] and closed["rows"] == "visible"
+
+
+def test_from_the_list_to_a_person_is_one_movement(look):
+    watch = "(() => { window.__seen = []; const see = () => { const s = window.__office.slide(), v = window.__office.visitor(); window.__seen.push([performance.now(), s.y, v.x, v.z]); if (window.__seen.length < 90) { requestAnimationFrame(see); } }; requestAnimationFrame(see); })()"
+    with office_with() as office:
+        result = office.run([{"goto": "/office"}, *OPEN["panel"], {"probe": watch}, {"touchEl": '.row[data-id="developer"] .row__link', "wait": 1500}, {"probe": "window.__seen"}, *both()], viewport="390x664", TOUCH="1")
+    seen, sheet, scene = probes(result)
+    above_the_card(sheet, scene)
+    last = lambda column: max(at for (at, *one), (_, *two) in zip(seen[1:], seen) if one[column] != two[column])
+    assert scene["slide"][1] == 0 or abs(last(0) - last(2)) < 60                    # both end together
+
+
+def test_a_phone_held_sideways_slides_the_picture_away_from_the_column(lang, look):
+    with office_with() as office:
+        sheet, scene = beside(office.run([{"goto": "/office"}, *OPEN["card"], *both()], viewport="844x390", TOUCH="1"))[0]
+    left, right = (0, sheet["box"]["left"]) if lang == "en" else (sheet["box"]["right"], 844)
+    assert left <= scene["head"]["x"] <= right and scene["rows"] == "hidden" and scene["slide"][1] == 0
+    if scene["label"]:
+        assert left - 1 <= scene["label"]["left"] and scene["label"]["right"] <= right + 1
+
+
+def test_turning_the_phone_with_a_card_open_works_it_out_again(look):
+    with office_with() as office:
+        first, second, third = beside(office.run([{"goto": "/office"}, *OPEN["card"], *both(), {"size": [844, 390]}, *both(), {"size": [390, 844]}, *both()], viewport="390x844", TOUCH="1"))
+    above_the_card(*first); above_the_card(*third)
+    assert second[1]["slide"][1] == 0 and all(near(a, b, 1.5) for a, b in zip(first[1]["slide"], third[1]["slide"]))
+
+
+def test_a_wide_window_slides_nothing(look):
+    with office_with() as office:
+        assert beside(office.run([{"goto": "/office"}, *OPEN["card"], *both()], viewport="1280x800"))[0][1]["slide"] == [0, 0]
+
+
+@pytest.mark.parametrize("env, choice", [({"REDUCED": "1"}, "{}"), ({}, '{"still": true}')], ids=["system", "menu"])
+def test_with_motion_stopped_there_is_no_frame_in_between(look, env, choice):
+    watch = "(() => { window.__seen = []; const see = () => { window.__seen.push([window.__office.slide().y, document.querySelector('#card').getBoundingClientRect().height]); if (window.__seen.length < 80) { requestAnimationFrame(see); } }; requestAnimationFrame(see); })()"
+    with office_with() as office:
+        seen = probes(office.run([{"goto": "/office"}, keep(choice), {"goto": "/office"}, {"probe": watch}, *OPEN["card"], {"touchEl": "#card [data-tall]", "wait": 400}, {"probe": "window.__seen"}], viewport="390x664", TOUCH="1", **env))[0]
+    assert len({round(y, 3) for y, _ in seen}) <= 2 and len({round(high) for _, high in seen}) <= 3
+
+
+@pytest.mark.parametrize("clear", [True, False], ids=["menu", "rows"])
+def test_switched_off_a_card_is_as_before_with_the_signs(look, clear):
+    with office_with(feature_tall_sheets=False, feature_clear_view=clear) as office:
+        sheet, scene = beside(office.run([{"goto": "/office"}, *OPEN["card"], *both()], viewport="390x664", TOUCH="1"))[0]
+    assert sheet["tall"] is None and sheet["mark"] == 0 and sheet["more"] == ["below"] and sheet["says"] == say("sheet_more")
+    assert scene["slide"] == [0, 0] and scene["rows"] == ("hidden" if clear else "visible") and abs(sheet["box"]["height"] - 0.58 * 664) <= 2
