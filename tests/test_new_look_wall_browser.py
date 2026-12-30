@@ -7,6 +7,8 @@ from tests.test_office_browser import CLEAR, LOOK, SPOKEN, Office, _spoken, both
 
 pytestmark = pytest.mark.skipif(not USABLE, reason=f"needs node and playwright {PLAYWRIGHT_VERSION} for Node (found: {FOUND_VERSION})")
 SCREEN = {"probe": "window.__office.screen_()"}
+# (after a card is closed the picture slides back: a tap before that is a tap beside the line)
+AT_REST = {"probe": "(async () => { const at = () => JSON.stringify(window.__office.screen_().corners) + window.__office.slide().sliding; let last = '', same = 0; for (let i = 0; i < 100 && same < 4; i++) { await new Promise((done) => setTimeout(done, 50)); const now = at(); same = now === last ? same + 1 : 0; last = now; } })()", "wait": 100}
 LONG = {"he": "בודק תאימות של דפדפנים וטלפונים ותיקים", "en": "Older browsers and phones compatibility"}
 
 
@@ -111,12 +113,13 @@ def test_a_tap_on_a_person_opens_their_card_and_and_more_chooses_a_filter():
         mores = [one for one in start["hits"] if one["kind"] == "filter"][4:]
         steps = [*there]
         for one in people:
-            steps += [{"touch": middle(one), "snap": one["id"]}, {"press": "Escape", "wait": 600}]       # closed, the visitor still stands before the screen
+            steps += [{"touch": middle(one), "snap": one["id"]}, {"press": "Escape"}, AT_REST]       # closed, the visitor still stands before the screen
         for i, one in enumerate(mores):
             steps += [{"goto": "/office?show=all"}, {"click": "#ceo-go", "wait": 1300}, {"touch": middle(one)}, SCREEN]
         steps += [{"goto": "/office?show=all"}, {"click": "#ceo-go", "wait": 1300}, {"touch": middle(hit(start, "free"))}, SCREEN, {"snap": "free"}]
         result = office.run(steps, viewport="1280x800", TOUCH="1")
-    assert people[0]["id"].startswith("late") and len(people) == 1 + 2 + 4                     # the large card, two bubbles, four rows and "and n more"
+    result["probes"] = [one for one in result["probes"] if one is not None]
+    assert people[0]["id"].startswith("late") and len(people) == 1 + 1 + 4                     # the large card, one bubble over the button to everybody, four rows and "and n more"
     assert [one["id"] for one in people] == [(result["snaps"][one["id"]]["card"] or {}).get("id") for one in people]
     assert [one["id"] for one in mores] == ["late", "working"] == [screen["showing"] for screen in result["probes"][:2]]
     assert result["probes"][2]["showing"] == "resting" and len(result["snaps"]["free"]["panel"]["rows"]) == 9
@@ -144,6 +147,7 @@ def test_no_word_runs_out_of_the_screen_or_over_another(_spoken, choices, kind):
     steps = [{"goto": "/office"}, {"probe": f"(() => {{ localStorage.setItem('office-a11y', '{choices}'); }})()"}, {"goto": "/office"}, {"click": "#ceo-go", "wait": 1300}, SCREEN]
     for name in ("late", "working", "resting"):
         steps += [{"goto": f"/office?show={name}"}, {"click": "#ceo-go", "wait": 1300}, SCREEN]
+    steps += [{"goto": "/office?show=all"}, {"click": "#ceo-go", "wait": 1300}, {"focus": "#scene"}, {"press": "PageDown", "wait": 200}, SCREEN, {"press": "PageDown", "wait": 200}, SCREEN]       # and the pages of everybody
     with Office(**team(**kind)) as office:
         result = office.run(steps, viewport="1280x800")
     rtl = SPOKEN["lang"] == "he"
@@ -232,3 +236,89 @@ def test_with_one_menu_a_tap_on_the_screen_chooses_a_filter_and_opens_a_card(_on
         person = hit(start, "person")
         result = office.run([*there, {"touch": middle(hit(start, "filter", "working"))}, SCREEN, {"touch": middle(hit(start, "filter", "all"))}, SCREEN, {"touch": middle(person), "wait": 700, "snap": "card"}], viewport=viewport, TOUCH="1")
     assert [screen["showing"] for screen in result["probes"]] == ["working", "all"] and result["snaps"]["card"]["card"]["id"] == person["id"] and clean(result) == []
+
+
+# ---- everybody on the screen, page by page (the operator, 2026-12-30: "to see everybody there too") ----
+
+TURN = {"probe": "window.__office.screen_()"}
+WHERE = [("390x844", 6), ("750x295", 6), ("1280x800", 18)]
+
+
+def seen_pages(office, viewport, many, step, **env):
+    """The screen after each tap on its own button, from the overview to the last page: where the button stands is read from the page before."""
+    there = [{"goto": "/office?show=all"}, {"click": "#ceo-go", "wait": 1500}]
+    start, pages = office.run([*there, TURN], viewport=viewport, TOUCH="1", **env)["probes"][-1], -(-many // step)
+    first = office.run([*there, {"touch": middle(hit(start, "page", "everybody"))}, TURN], viewport=viewport, TOUCH="1", **env)["probes"][-1]
+    if pages == 1:
+        return start, [first], None
+    onward = {"touch": middle(hit(first, "page", "next"))}       # (the button stands in the same place on every page)
+    result = office.run([*there, {"touch": middle(hit(start, "page", "everybody"))}, TURN, *[one for _ in range(pages - 1) for one in (onward, TURN)], {"touch": middle(hit(first, "page", "back"))}, TURN, {"probe": ON_PICTURE},
+                         {"touchEl": "#everyone"}, {"touchEl": "#panel-more"}, {"probe": "[...document.querySelectorAll('#panel .row')].map((r) => r.dataset.id)"}], viewport=viewport, TOUCH="1", **env)
+    assert clean(result) == []
+    return start, result["probes"][:pages], result["probes"][pages:]
+
+
+@pytest.mark.parametrize("many", [7, 30, 60])
+@pytest.mark.parametrize("viewport, step", WHERE)
+@both_languages
+def test_everybody_is_seen_on_the_screen_page_by_page_in_the_order_of_the_list(_spoken, _one_menu, viewport, step, many):
+    """Only what the visitor sees from where they arrive counts: whole in the picture, free of the controls, and large enough to read and to press."""
+    board = team(working=3, late=1, stuck=1, free=many - 6)
+    board["agents"].append(agent_file(name="away", role="Away", dept="Team 1", state="off", task=None, doing="", updated=iso(-60)))
+    width, height = map(int, viewport.split("x"))
+    with Office(**board) as office:
+        start, pages, after = seen_pages(office, viewport, many, step)
+    assert any(word.endswith(f"· {many}") for word in words(start)) and len(start["everybody"]) == many
+    seen = []
+    for i, page in enumerate(pages):
+        edges = [corner["x"] for corner in (page["corners"] if step > 6 else page["corners"][:4])]       # (on a phone the first part: of the second a piece may be seen, under the buttons)
+        people = [one for one in page["hits"] if one["kind"] == "person" and one["left"] >= max(0, min(edges)) - 1 and one["right"] <= min(width, max(edges)) + 1]
+        seen += [one["id"] for one in people]
+        assert all(one["bottom"] - one["top"] >= 24 and one["top"] >= 0 and one["bottom"] <= height for one in people), (viewport, i)
+        left = many - min(many, (i + 1) * step)
+        nexts = [one for one in page["hits"] if one["kind"] == "page" and one["id"] == "next"]
+        assert len(nexts) == (1 if left else 0) and (not left or (say("wall_page_next_one") if left == 1 else say("wall_page_next").replace("{n}", str(left))) in words(page))
+        assert all(one["bottom"] - one["top"] >= 30 for one in page["hits"] if one["kind"] == "page")
+        if after:
+            for part in after[1]["parts"]:
+                assert all(part["right"] <= one["left"] + 1 or part["left"] >= one["right"] - 1 or part["bottom"] <= one["top"] + 1 or part["top"] >= one["bottom"] - 1 for one in people + nexts), (part, i)
+    assert seen == start["everybody"] and seen[0].startswith("late") and seen[1].startswith("stuck") and seen[-1] == "away"
+    if after:
+        assert after[0]["from"] == max(-1, (len(pages) - 2) * step) and after[2] == seen                                  # back is one page back; and the list says the same
+
+
+@pytest.mark.parametrize("viewport", ["390x844", "1280x800"])
+def test_a_tap_near_the_edge_of_a_line_opens_that_person_and_the_page_stays(_one_menu, viewport):
+    there = [{"goto": "/office?show=all"}, {"click": "#ceo-go", "wait": 1500}, {"focus": "#scene"}, {"press": ["PageDown", "PageDown"], "wait": 200}]
+    width = int(viewport.split("x")[0])
+    with Office(**team(free=40)) as office:
+        page = office.run([*there, TURN], viewport=viewport, TOUCH="1")["probes"][-1]
+        people = [one for one in page["hits"] if one["kind"] == "person" and one["left"] >= 0 and one["right"] <= width][:6]
+        spots = [(one["left"] + 4, one["top"] + 3) if i % 2 else (one["right"] - 4, one["bottom"] - 3) for i, one in enumerate(people)]
+        steps = [one for i, spot in enumerate(spots) for one in ({"touch": spot, "wait": 700, "snap": str(i)}, {"press": "Escape", "wait": 1200})]
+        result = office.run([*there, *steps, TURN], viewport=viewport, TOUCH="1")
+    assert [(result["snaps"][str(i)]["card"] or {}).get("id") for i in range(6)] == [one["id"] for one in people]
+    assert result["probes"][-1]["from"] == page["from"] > 0 and clean(result) == []
+
+
+@pytest.mark.parametrize("env", [{}, {"REDUCED": "1"}], ids=["usual", "no motion"])
+@both_languages
+def test_the_pages_by_keyboard_are_said_aloud(_spoken, _one_menu, env):
+    heard = "document.querySelector('#live').textContent"
+    with Office(**team(free=40)) as office:
+        result = office.run([{"goto": "/office?show=all"}, {"click": "#ceo-go", "wait": 1500}, {"focus": "#scene"}, {"press": "PageDown", "wait": 300}, TURN, {"probe": heard}, {"press": "PageDown", "wait": 300}, TURN, {"probe": heard},
+                             {"press": ["PageUp", "PageUp", "PageUp"], "wait": 300}, TURN], viewport="390x844", **env)
+    one, said, two, said_two, back = result["probes"]
+    plain = lambda text: text.replace("\u2066", "").replace("\u2069", "")
+    assert (one["from"], two["from"], back["from"]) == (0, 6, -1) and clean(result) == []
+    assert say("wall_range").replace("{range}", "1–6").replace("{n}", "47") in plain(said) and say("wall_range").replace("{range}", "7–12").replace("{n}", "47") in plain(said_two)
+
+
+def test_turning_the_phone_keeps_the_first_person_and_a_filter_brings_the_overview_back(_one_menu):
+    with Office(**team(free=40)) as office:
+        result = office.run([{"goto": "/office?show=all"}, {"click": "#ceo-go", "wait": 1500}, {"focus": "#scene"}, {"press": ["PageDown", "PageDown"], "wait": 200}, TURN, {"size": [844, 390]}, {"wait": 1200}, TURN, {"size": [1280, 800]}, {"wait": 1200}, TURN], viewport="390x844", TOUCH="1")
+        upright, sideways, wide = result["probes"]
+        again = office.run([{"goto": "/office?show=all"}, {"click": "#ceo-go", "wait": 1500}, {"focus": "#scene"}, {"press": "PageDown", "wait": 200}, {"touch": middle(hit(upright, "filter", "working"))}, TURN, {"touch": middle(hit(upright, "filter", "all"))}, TURN], viewport="390x844", TOUCH="1")
+    assert upright["from"] == sideways["from"] == wide["from"] == 6 and [hit(one, "page", "next")["kind"] for one in (upright, sideways, wide)] == ["page"] * 3
+    assert say("wall_page_next").replace("{n}", "35") in words(upright) and say("wall_page_next").replace("{n}", "23") in words(wide)
+    assert [(one["showing"], one["from"]) for one in again["probes"]] == [("working", -1), ("all", -1)] and clean(again) == []

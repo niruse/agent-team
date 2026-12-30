@@ -281,7 +281,7 @@ For page tests: the script exposes one read-only handle, `window.__office`, with
 | `office_title` | The office | המשרד |
 | `nav_office` | The office in 3D | המשרד בתלת־ממד |
 | `nav_list` | List view | תצוגת רשימה |
-| `office_keys` | Arrows: walk and turn. Shift and arrows: look around, or move the view when seen from above. Plus and minus: zoom, from above. Enter: the card of the employee in front of you. The "CEO room" button: the list of all employees. | חצים: הליכה וסיבוב. Shift וחצים: מבט סביב, ובמבט מלמעלה הזזת התצוגה. פלוס ומינוס: זום במבט מלמעלה. Enter: כרטיס העובד שמולך. הכפתור "חדר המנכ״ל": רשימת כל העובדים. |
+| `office_keys` | Arrows: walk and turn. Shift and arrows: look around, or move the view when seen from above. Plus and minus: zoom, from above. Enter: the card of the employee in front of you. The "CEO room" button: the list of all employees. In the CEO room, Page Down and Page Up: turn the pages of the screen. | חצים: הליכה וסיבוב. Shift וחצים: מבט סביב, ובמבט מלמעלה הזזת התצוגה. פלוס ומינוס: זום במבט מלמעלה. Enter: כרטיס העובד שמולך. הכפתור "חדר המנכ״ל": רשימת כל העובדים. בחדר המנכ״ל, Page Down ו־Page Up: דפדוף במסך. |
 | `office_ceo_go` | CEO room | חדר המנכ״ל |
 | `office_ceo_back` | Back to the office | חזרה למשרד |
 | `office_everyone` | All employees | כל העובדים |
@@ -835,6 +835,7 @@ first part (3.2 m)                       second part (2.8 m)
    - **Nobody late or stuck:** the same card in `--w-card`, with "Nothing is late or stuck" and under it the nearest deadline of an open task: time, title, role. The layout does not jump, and the calm state still says something useful.
    - **The finish line** follows the rule under "The expected finish" below.
 4. **People at work**, as bubbles, next to that card and on into the second part.
+   Beside the card, under one of them, stands **the button to everybody**, "All employees · 45" ("Everybody, page by page", below).
 5. **Free**, in the second part, 0.5 high: "Free · 28", then the departments with their numbers, largest first, in running text of 0.11, each with a small head in the department's colour before its name. At most four lines; the rest is "and 3 more". With six free people or fewer their roles are written instead of numbers.
 
 Names never run out of their place: one line, smaller down to 0.11, then "…". Minimum text height is 0.12 in the first part and 0.11 in the second.
@@ -845,10 +846,10 @@ A person at work is a card in `--w-work`: the face (the same skin, hair and shir
 
 | At work | First part, beside the card | Second part, above "Free" |
 |---|---|---|
-| none | "Nobody is working now", muted; from 130% text, where the first card fills the first part, it stands at the top of the second | only "Free", which may use the rest of the height |
-| 1 | one large card, 1.55 x 1.05: bubble of up to five lines | only "Free" |
-| 2 to 6 (so also 5) | two cards, 1.55 x 0.5, bubble of two lines | up to four cards, two by two, 1.3 x 0.62, bubble of two lines |
-| 7 or more (so also 12) | the same two cards | five rows the full width, 0.22 high, without a face: role in bold, then one line of `doing`; when there are more than seven at work the fifth row says "and 6 more" and a tap on it chooses "Working" |
+| none | "Nobody is working now", muted; from 130% text, where the first card and the button to everybody fill the first part, it stands at the top of the second | only "Free", which may use the rest of the height |
+| 1 | one card, 1.55 x 0.75, over the button to everybody: bubble of up to four lines | only "Free" |
+| 2 to 5 | the same card | up to four cards, two by two, 1.3 x 0.62, bubble of two lines |
+| 6 or more (so also 12) | the same card | five rows the full width, 0.22 high, without a face: role in bold, then one line of `doing`; when there are more than six at work the fifth row says "and 6 more" and a tap on it chooses "Working" |
 
 A long sentence is cut at a word with "…". **A tap anywhere on the card, the bubble or the row opens that person's card**, which has the sentence whole; there is no second kind of window.
 
@@ -865,6 +866,20 @@ Four choices, one always chosen: **All**, **Needs me** (late or stuck), **Workin
 - **The list** ("All employees") has the same four as a row of radio buttons at its top, 44 px high, real HTML, for keyboard and screen readers. Wall and list always show the same choice. With "Not working" chosen, those who are off are listed without `#panel-more`.
 - **Remembered:** the choice is in the address (`?show=late`, `working`, `resting`; nothing for All), so it can be shared, and on the device (`localStorage`, inside try/catch). The address wins, then the device, then All. The address changes without a page load and keeps its other parts.
 - The filter changes only the wall and the list. Nobody disappears from the office, and the late and stuck counts stay in view whatever is chosen.
+
+#### Everybody, page by page
+
+The operator, 2026-12-30: on this screen too he wants to see everybody. "All" opens as the overview above, because the first question is whether anything needs him. **"All employees · 45" on it leads to everybody**, one press away:
+
+- **The same people in the same order as the list:** late first, the latest at the top, then stuck, then the rest; those who are off too. Both read `model.people`, so they cannot differ.
+- **One line for each person:** the role, and at the end how late, "Stuck" or the state. Where "10 minutes late" does not fit it says "Late"; a number cut in half would say nothing. A tap opens the card, and after it is closed the same page is there.
+- **A page is what the visitor has in front of them:** six people in the first part; in a wide window twelve more in the second. On a phone the second part goes on with whoever comes next, and turning the page moves on by six, so nobody is passed over. With large text two, and five in the second part; the counts then give their row to the people.
+- **Buttons on the screen itself:** "Previous" and "39 more", with an arrow the way one reads, 0.3 high, and between them "1–6 of 45". They stand in the same place on every page. From the first page "Previous" leads to the overview; on the last there is no "more". A tap on a filter, "All" too, starts from its beginning.
+- **By keyboard** in this room, with the scene in focus: Page Down and Page Up. What is shown is read aloud ("7–12 of 45"); the people themselves are read in the list.
+- **No swipe.** A drag there looks round, and a page that turned when somebody wanted to look aside would be wrong half the time.
+- **No movement:** a page is there at once, for everybody.
+- When the phone is turned, the page begins with the same person. When people leave and the page is empty, the last page there is.
+- **Adding and taking off people** comes with hiring, when the site can write; until then the manager is told. In the row of filters about half a metre can be had for "Add" by drawing the four closer together (worked out, not built).
 
 #### The expected finish
 
@@ -932,6 +947,10 @@ Worked out for the first part (not measured in a browser):
 | `field_expected` | expected finish | סיום צפוי |
 | `wall_nobody` | Nobody is working now | אף אחד לא בעבודה עכשיו |
 | `wall_free` | Free · {n} | פנויים · {n} |
+| `wall_everybody` | All employees · {n} | כל העובדים · {n} |
+| `wall_page_back` | Previous | הקודמים |
+| `wall_page_next` / `_one` | {n} more / 1 more | עוד {n} / עוד אחד |
+| `wall_range` | {range} of {n} | {range} מתוך {n} |
 
 Reused: `state_*`, `task_late`, `task_late_soon`, `label_deadline`, `office_wall_more`, `office_wall_more_one`, `office_everyone`, `office_dept_none`.
 

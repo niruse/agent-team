@@ -264,7 +264,7 @@ def test_the_demo_is_all_in_one_language(lang, path):
         assert not HEBREW.search(text)
     else:
         shown = re.sub(r"<[^>]*>", " ", text)
-        assert set(re.findall(r"[A-Za-z]{2,}", shown)) <= {"Enter", "Shift", "Alt"}      # names of keys
+        assert set(re.findall(r"[A-Za-z]{2,}", shown)) <= {"Enter", "Shift", "Alt", "Page", "Up", "Down"}      # names of keys
 
 
 def test_the_sample_board_is_the_same_board_in_both_languages():

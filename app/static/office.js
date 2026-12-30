@@ -1492,15 +1492,22 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   }
 
   // The CEO room's screen wall: one picture, redrawn only when what it shows changes.
-  let wallKey = "";
+  let wallKey = "", wallFrom = -1;       // `wallFrom`: with "All", the first person of the page of everybody; -1: the overview
   // With larger text there are fewer and larger tiles; the list beside the wall has everybody.
   const wallGrid = () => (scale() > 1 ? { cols: 5, rows: 4, k: 1.45 } : { cols: 7, rows: 6, k: 1 });
   // What the new wall needs from here: the words, and the ways to write on a canvas.
   function wallWords(nowMs) {
     return {
-      say: { t, fill, countText, lateText, stateWord, number: (n) => numberFormat.format(n), time: parse, clock: (iso) => clock(parse(iso), nowMs), finish: (task) => finishText(task, nowMs), count: (name, n) => (n === 1 && t(name + "_one") !== name + "_one" ? t(name + "_one") : fill(t(name), "n", numberFormat.format(n))) },
+      say: { t, fill, countText, lateText, stateWord, number: (n) => numberFormat.format(n), range: (a, b, n) => rangeText(a, b, n), time: parse, clock: (iso) => clock(parse(iso), nowMs), finish: (task) => finishText(task, nowMs), count: (name, n) => (n === 1 && t(name + "_one") !== name + "_one" ? t(name + "_one") : fill(t(name), "n", numberFormat.format(n))) },
       pen: { setFont, measure, wrap, drawLine: (ctx, text, start, y, whole) => { wall.words.push([text, start, y, measure(ctx, text)]); drawLine(ctx, text, start, y, whole); } },       // (the words are kept for the tests: a picture cannot be read)
     };
+  }
+  const rangeText = (a, b, n) => fill(fill(t("wall_range"), "range", "\u2066" + (a === b ? numberFormat.format(a) : numberFormat.format(a) + "–" + numberFormat.format(b)) + "\u2069"), "n", numberFormat.format(n));
+  // Both parts of the screen are before the visitor in a wide window, the first part in any other (as in screenPose).
+  const wholeScreen = () => (canvas.clientWidth || stageWide()) >= 900 && (canvas.clientHeight || stageHigh()) >= 460;
+  function turnScreen(to) {
+    wallFrom = to; drawScreen(); invalidate();
+    if (to >= 0) { const many = model.people.length; tell(rangeText(to + 1, Math.min(many, to + newWall.perPage({ scale: scale(), whole: wholeScreen() })), many)); }
   }
   function drawScreen() {
     if (!wall) {
@@ -1511,10 +1518,12 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       scene.add(mesh); wall = { ...made, mesh, hits: [], drawn: 0 };
     }
     const nowMs = now(), minute = (iso) => (parse(iso) > nowMs ? 1 : 0);       // only what changes a word on it draws it again
-    const key = JSON.stringify([showing, ways(), model.people.map((p) => [p.id, p.name, p.state, p.late, p.dept, p.doing, p.task]), model.tasks.map((task) => [task.id, task.title, task.status, task.deadline, task.expected, minute(task.expected), minute(task.deadline), finishText(task, nowMs), task.owner_name])]) + colors.bg.css;
+    const whole = wholeScreen(), many = newWall.perPage({ scale: scale(), whole });
+    if (wallFrom >= model.people.length) { wallFrom = Math.max(-1, Math.floor((model.people.length - 1) / many) * many); }       // somebody left: the last page there is
+    const key = JSON.stringify([showing, showing === "all" && [wallFrom, whole], ways(), model.people.map((p) => [p.id, p.name, p.state, p.late, p.dept, p.doing, p.task]), model.tasks.map((task) => [task.id, task.title, task.status, task.deadline, task.expected, minute(task.expected), minute(task.deadline), finishText(task, nowMs), task.owner_name])]) + colors.bg.css;
     if (key === wallKey) { return; }
     wallKey = key; wall.drawn += 1; wall.people = model.people.length; wall.names = model.people.map((p) => p.name); wall.besides = 0; wall.words = [];
-    wall.hits = newWall.drawWall(wall.ctx, { people: model.people, tasks: model.tasks, filter: showing, now: nowMs, rtl: RTL, colors, look: plan.look, looksOf: newLook.looksOf, moodOf: newLook.moodOf, scale: scale(), highlight: ways().links ? "accent" : "", ...wallWords(nowMs) });
+    wall.hits = newWall.drawWall(wall.ctx, { people: model.people, tasks: model.tasks, filter: showing, from: wallFrom, whole, now: nowMs, rtl: RTL, colors, look: plan.look, looksOf: newLook.looksOf, moodOf: newLook.moodOf, scale: scale(), highlight: ways().links ? "accent" : "", ...wallWords(nowMs) });
     wall.texture.needsUpdate = true;
   }
   const SCREEN_Z = 0.16;
@@ -1531,7 +1540,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   function pressScreen(hit) {
     if (!hit) { return; }
     if (hit.kind === "person") { openCard(hit.id, canvas); return; }
-    if (hit.kind === "filter") { setShow(hit.filter); return; }
+    if (hit.kind === "page") { turnScreen(hit.to); return; }
+    if (hit.kind === "filter") { wallFrom = -1; setShow(hit.filter); drawScreen(); invalidate(); return; }
     if (hit.kind === "free") { setShow("resting"); }
     openSheet(panel, clearRule ? canvas : everyoneButton || canvas);
   }
@@ -2678,6 +2688,10 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const way = event.shiftKey ? { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[event.code] : null;
     const zoom = above() ? { "+": "in", "=": "in", "-": "out", "\u2212": "out" }[event.key] : null;
     if (way || zoom) { event.preventDefault(); press(way || zoom); return; }
+    if (["PageDown", "PageUp"].includes(event.code) && wall && newWall && inCeoRoom()) {       // the screen's pages
+      const hit = wall.hits.find((one) => one.kind === "page" && (event.code === "PageUp" ? one.id === "back" : one.id !== "back"));
+      event.preventDefault(); if (hit) { turnScreen(hit.to); } return;
+    }
     if (MOVE_KEYS.includes(event.code)) { keys.add(event.code); walkTo = null; event.preventDefault(); invalidate(); }
     if (event.code === "Enter" || event.code === "Space") {
       event.preventDefault();
@@ -2705,6 +2719,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     camera.aspect = width / height; camera.fov = eyeLens(); camera.updateProjectionMatrix();
     viewWidth = 2 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect;       // how wide the view is, per metre of distance
     if (look3d) { setLens(); }
+    if (newWall && wall) { drawScreen(); }       // (a page of everybody is as long as what is before the visitor)
   }
   function step(dt) {
     let moving = false;
@@ -3181,7 +3196,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       return false;
     }),
     stopped: (x, z, room) => blocked(x, z, room),
-    screen_: () => (wall && wall.hits ? { drawn: wall.drawn, showing, words: wall.words, hits: wall.hits.map((hit) => { const at = (u, v) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z), a = at(hit.u, hit.v), b = at(hit.u + hit.w, hit.v + hit.h); return { kind: hit.kind, id: hit.id || hit.filter || "", left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), top: a.y, bottom: b.y }; }),
+    screen_: () => (wall && wall.hits ? { drawn: wall.drawn, showing, from: wallFrom, everybody: model.people.map((p) => p.id), words: wall.words, hits: wall.hits.map((hit) => { const at = (u, v) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z), a = at(hit.u, hit.v), b = at(hit.u + hit.w, hit.v + hit.h); return { kind: hit.kind, id: hit.id || hit.filter || "", left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), top: a.y, bottom: b.y }; }),
       corners: [[0, 0], [3.2, 0], [0, 2], [3.2, 2], [6, 0], [6, 2]].map(([u, v]) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z)) } : null),
     texts: () => ({ scale: scale(), tags: [...figures.values()].filter((f) => f.tagShown).map((f) => ({ id: f.id, px: f.tag.sprite.scale.y / viewWidth * camera.aspect * (canvas.clientHeight || stageHigh()), lines: f.tag.tall > 72 ? 2 : 1 })), font: TEXT_FONT(), colors: Object.fromEntries(Object.entries(colors).map(([name, tone]) => [name, tone.css])) }),
     viewMode: () => viewMode(),

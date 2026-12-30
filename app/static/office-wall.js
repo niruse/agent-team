@@ -8,10 +8,15 @@ export const FILTERS = ["all", "late", "working", "resting"];
 const NAMES = { all: "wall_all", late: "wall_needs", working: "wall_working", resting: "wall_resting" };
 export const needs = (p) => p.late >= 0 || p.state === "blocked";
 export const working = (p) => !p.invalid && (p.state === "working" || p.state === "meeting");
+// "All" is an overview with a button to everybody, and everybody comes page by page (16.14). On a narrow window the visitor stands
+// before the first part of the screen: a page is what is written there, and the second part goes on with whoever comes next.
+const PAGE = { usual: { rows: 3, cols: 2, side: 6 }, large: { rows: 2, cols: 1, side: 5 } }, NEAR = 0.03, TURN = 0.3;
+const pageOf = (scale) => (scale >= 1.3 ? PAGE.large : PAGE.usual);
+export const perPage = ({ scale, whole }) => { const page = pageOf(scale); return page.cols * (page.rows + (whole ? page.side : 0)); };
 export const chosen = { all: () => true, late: needs, working, resting: (p) => !working(p) };
 
 // `say`: the words of office.js (t, fill, countText, lateText, stateWord, clock, number); `pen`: its ways to write on a canvas (setFont, measure, wrap, drawLine).
-export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, looksOf, moodOf, scale, highlight, say, pen }) {
+export function drawWall(ctx, { people, tasks, filter, from = -1, whole, now, rtl, colors, look, looksOf, moodOf, scale, highlight, say, pen }) {
   const S = ctx.canvas.width / WIDE, k = Math.min(1.5, scale), large = scale >= 1.3, hits = [], c = (name) => colors[name].css;
   const at = (u, w) => (rtl ? WIDE - u - w : u) * S;
   const block = (u, v, w, h, fill, edge, thick = 0.008, radius = 0.045) => {
@@ -101,7 +106,9 @@ export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, l
     let y = v + (big ? 0.15 : 0.085) * k;
     line(p.name, u + pad, y, w - 2 * pad, (big ? 0.17 : 0.125) * k, { ...ink, weight: 700 }); y += (big ? 0.2 : 0.128) * k;
     const tight = Boolean(count) && y > v + h - 0.21 * k, half = (w - 2 * pad - 0.08) / 2;       // large text: "and n more" stands beside how late, not on it
-    line(late ? say.lateText(p.late) : say.t("state_blocked"), u + pad, y, tight ? half : w - 2 * pad, (big ? 0.14 : 0.115) * k, { ...ink, weight: 700 }); const late_ = y; y += (big ? 0.18 : 0.124) * k;
+    pen.setFont(ctx, 700, 0.11 * S);
+    const how = !late ? say.t("state_blocked") : (tight && pen.measure(ctx, say.lateText(p.late)) > half * S ? say.t("tag_late") : say.lateText(p.late));       // (a number cut in half says nothing)
+    line(how, u + pad, y, tight ? half : w - 2 * pad, (big ? 0.14 : 0.115) * k, { ...ink, weight: 700, ...(tight ? { least: 0.11 } : {}) }); const late_ = y; y += (big ? 0.18 : 0.124) * k;
     const last = v + h - (count ? 0.17 : 0.02) * (count ? k : 1);
     if (task) {
       const room = Math.floor((last - y - (big ? 0.27 : 0.1) * k) / (0.145 * k)) + 1;
@@ -109,8 +116,8 @@ export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, l
       if (big && y < last - 0.04 * k) { line(say.t("label_deadline") + " " + say.clock(task.deadline), u + pad, y, w - 2 * pad, 0.12 * k, { ...ink, least: 0.09 }); y += 0.145 * k; }
       if (y < last - 0.03 * k) { line(finish(task), u + pad, y, w - 2 * pad, (big ? 0.12 : 0.115) * k, { ...ink, least: 0.09 }); }
     }
-    press("person", u, v, w, count ? h - 0.27 * k : h, { id: p.id });
-    if (count) { line(say.countText("office_wall_more", count), u + pad + (tight ? half + 0.08 : 0), tight ? late_ : v + h - 0.09 * k, tight ? half : w - 2 * pad, 0.12 * k, { ...ink, weight: 700 }); press("filter", tight ? u + pad + half : u, v + h - 0.27 * k, tight ? w - pad - half : w, 0.27 * k, { filter: "late" }); }
+    press("person", u, v, w, count && !tight ? h - 0.27 * k : h, { id: p.id });       // (beside it, the other half is drawn later and wins there)
+    if (count) { line(say.countText("office_wall_more", count), u + pad + (tight ? half + 0.08 : 0), tight ? late_ : v + h - 0.09 * k, tight ? half : w - 2 * pad, 0.12 * k, { ...ink, weight: 700, ...(tight ? { least: 0.11 } : {}) }); press("filter", tight ? u + pad + half : u, v + h - 0.27 * k, tight ? w - pad - half : w, 0.27 * k, { filter: "late" }); }
   };
   const calm = (u, v, w, h) => {
     block(u, v, w, h, "w-card");
@@ -132,8 +139,9 @@ export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, l
   const first = FIRST - 2 * IN, second = { u: FIRST + IN, w: WIDE - FIRST - 2 * IN };
   // ---- the counts: always of everybody ----
   const of = (test) => people.filter(test).length, valid = (p) => !p.invalid;
+  const paging = filter === "all" && from >= 0, brief = paging && large;       // (large text: the counts give their row to the people)
   const counts = [["late", of((p) => p.late >= 0), "w-late"], ["stuck", of((p) => p.state === "blocked"), "w-stuck"], ["working", of((p) => valid(p) && p.state === "working")], ["meeting", of((p) => valid(p) && p.state === "meeting")],
-    ["free", of((p) => valid(p) && p.state === "idle")], ["off", of((p) => valid(p) && p.state === "off")], ["unreadable", of((p) => p.invalid)]].filter(([, n]) => n);
+    ["free", of((p) => valid(p) && p.state === "idle")], ["off", of((p) => valid(p) && p.state === "off")], ["unreadable", of((p) => p.invalid)]].filter(([, n]) => n && !brief);
   let top = IN, size = 0.12 * k;
   const words = counts.map(([name, n]) => say.count("wall_n_" + name, n)), widths = () => { pen.setFont(ctx, 600, size * S); return words.map((text, i) => pen.measure(ctx, text) / S + (counts[i][2] ? 0.12 : 0.02)); };
   const space = 0.1, total = () => widths().reduce((a, b) => a + b, 0) + space * (words.length - 1);
@@ -147,8 +155,7 @@ export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, l
     line(words[i], u + (mark ? 0.06 : 0), v + 0.1 * k, w, size, { weight: 600, tint: mark ? "w-mark-text" : "w-text", least: size });
     u += w + space;
   });
-  hits.push({ kind: "list", u: IN, v: top, w: first, h: 0.2 * k * (row + 1) });
-  top += 0.2 * k * (row + 1) + GAP;
+  if (!brief) { hits.push({ kind: "list", u: IN, v: top, w: first, h: 0.2 * k * (row + 1) }); top += 0.2 * k * (row + 1) + GAP; }
   // ---- the filter ----
   const high = large ? 0.34 : 0.44, cols = large ? 2 : 4, fsize = 0.12 * k;
   pen.setFont(ctx, 700, fsize * S);
@@ -183,6 +190,40 @@ export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, l
     grid(cards.slice(0, 2 * rows), IN, top, first, room, 2, rows, draw); grid(cards.slice(2 * rows), second.u, IN, second.w, all, 2, side, draw);
     return hits;
   }
+  // A button of the screen's own: its words, and an arrow the way one reads (or back).
+  const button = (text, u, v, w, h, id, to, way = 1) => {
+    let size = 0.12 * k; const tip = 0.05 * k, room = w - 0.2 - 2 * tip, x = at(u + (way > 0 ? w - 0.07 - tip : 0.07), tip) + tip * S / 2, y = (v + h / 2) * S, d = tip * S / 2 * way * (rtl ? -1 : 1);
+    block(u, v, w, h, "w-card", "w-text", 0.012);
+    pen.setFont(ctx, 700, size * S);
+    let pieces = pen.wrap(ctx, text, room * S, 9);
+    while (pieces.length > Math.max(1, Math.floor(h / (size * 1.3))) && size > 0.1) { size *= 0.95; pen.setFont(ctx, 700, size * S); pieces = pen.wrap(ctx, text, room * S, 9); }
+    const wide = Math.min(room, Math.max(...pieces.map((piece) => pen.measure(ctx, piece))) / S), left = way > 0 ? u + 0.07 + (room - wide) / 2 : u + w - 0.07 - (room + wide) / 2;
+    if (pieces.length > 1 && h >= pieces.length * size * 1.25) { pieces.forEach((piece, i) => line(piece.replace(/^· /, ""), left, v + h / 2 + (i - (pieces.length - 1) / 2) * size * 1.25, room, size, { weight: 700, least: 0.09, whole: text })); } else { line(text, left, v + h / 2, room, size, { weight: 700, least: 0.09 }); }
+    ctx.beginPath(); ctx.moveTo(x - d, y - tip * S); ctx.lineTo(x + d, y); ctx.lineTo(x - d, y + tip * S); ctx.lineWidth = 0.022 * k * S; ctx.lineCap = ctx.lineJoin = "round"; ctx.strokeStyle = c("w-text"); ctx.stroke();
+    press("page", u, v, w, h, { id, to });
+  };
+  // One person in one line: the role, and at the end of the line how late, that they are stuck, or their state.
+  const row_ = (p, u, v, w, h) => {
+    const late = p.late >= 0, stuck = p.state === "blocked", ink = { tint: late || stuck ? "w-mark-text" : "w-text" }, size = Math.min(0.12 * k, h * 0.6);
+    block(u, v, w, h, late ? "w-late" : stuck ? "w-stuck" : working(p) ? "w-work" : "w-card", working(p) && !late ? "w-work-edge" : null);
+    let state = late ? say.lateText(p.late) : p.invalid ? say.t("chip_invalid") : say.stateWord(p), weight = late || stuck ? 700 : 400;
+    pen.setFont(ctx, weight, size * S);
+    if (late && pen.measure(ctx, state) > w * 0.46 * S) { state = say.t("tag_late"); }       // how late is on the card; a cut number says nothing
+    const wide = Math.min(w * 0.46, pen.measure(ctx, state) / S + 0.005);
+    line(state, u + w - 0.06 - wide, v + h / 2, wide, size, { ...ink, weight, least: 0.09 });
+    line(p.name, u + 0.06, v + h / 2, w - wide - 0.18, size, { ...ink, weight: 700 });
+    press("person", u, v, w, h, { id: p.id });
+  };
+  if (paging) {
+    const page = pageOf(scale), step = perPage({ scale, whole }), high_ = (room - TURN - GAP - NEAR * (page.rows - 1)) / page.rows, side = (all - NEAR * (page.side - 1)) / page.side, many = page.rows * page.cols;
+    const put = (list, u, v, w, h) => { const cw = (w - GAP * (page.cols - 1)) / page.cols; list.forEach((p, i) => row_(p, u + (i % page.cols) * (cw + GAP), v + Math.floor(i / page.cols) * (h + NEAR), cw, h)); };
+    put(people.slice(from, from + many), IN, top, first, high_); put(people.slice(from + many, from + many + page.side * page.cols), second.u, IN, second.w, side);
+    const last = Math.min(people.length, from + step), left = people.length - last, y = bottom - TURN, w = (first - 2 * GAP) * 0.36, range = say.range(from + 1, last, people.length);
+    button(say.t("wall_page_back"), IN, y, w, TURN, "back", from ? Math.max(0, from - step) : -1, -1);
+    line(range, IN + w + GAP, y + TURN / 2, first - 2 * w - 2 * GAP, 0.12 * k, { tint: "w-muted", least: 0.09 });
+    if (left) { button(say.count("wall_page_next", left), IN + first - w, y, w, TURN, "next", from + step); }
+    return hits;
+  }
   // roles in running text under the names of their departments
   const departments = (some) => { const by = Object.create(null); some.forEach((p) => { (by[p.dept || say.t("office_dept_none")] = by[p.dept || say.t("office_dept_none")] || []).push(p); }); return Object.entries(by).sort((a, b) => b[1].length - a[1].length); };
   if (filter === "resting") {
@@ -212,12 +253,14 @@ export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, l
   }
 
   // ---- all: what needs me, who is at work, who is free ----
-  const card = large ? first : 1.45, count = low.length - 1;
+  // Beside what needs me: whoever is at work, one of them, and the button to everybody. With large text only the button.
+  const card = large ? first * 0.58 : 1.45, count = low.length - 1;
   if (low.length) { troubled(low[0], IN, top, card, room, count > 0 ? count : 0); } else { calm(IN, top, card, room); }
-  const beside = { u: IN + card + GAP, w: first - card - GAP }, near = large ? 0 : (busy.length === 1 ? 1 : 2);
+  const beside = { u: IN + card + GAP, w: first - card - GAP }, atWork = busy.filter((p) => p !== low[0]), near = large ? 0 : Math.min(1, atWork.length), way = large ? room : 0.34, over = room - way - GAP;
   if (!busy.length && !large) { lines(say.t("wall_nobody"), beside.u + 0.05, top + 0.2, beside.w - 0.1, 0.13 * k, 3, 0.17 * k, { tint: "w-muted" }); }
-  if (near === 1) { worker(busy[0], beside.u, top, beside.w, room, 5); } else if (near) { grid(busy.slice(0, 2), beside.u, top, beside.w, room, 1, 2, (p, x, y, w, h) => worker(p, x, y, w, h, 2)); }
-  const rest = busy.slice(near), free = people.filter((p) => valid(p) && p.state === "idle"), resting = departments(free);
+  if (near) { worker(atWork[0], beside.u, top, beside.w, over, 4); }
+  if (people.length) { button(say.fill(say.t("wall_everybody"), "n", say.number(people.length)), beside.u, bottom - way, beside.w, way, "everybody", 0); }
+  const rest = atWork.slice(near), free = people.filter((p) => valid(p) && p.state === "idle"), resting = departments(free);
   // with large text there is no room beside the first card: that nobody is at work stands over who is free
   const alone = !busy.length && large ? lines(say.t("wall_nobody"), second.u + 0.03, IN + 0.09 * k, second.w - 0.03, 0.13 * k, 2, 0.17 * k, { tint: "w-muted" }) * 0.17 * k + GAP : 0;
   const freeHigh = rest.length ? 0.5 * (large ? 1.2 : 1) : all - alone, upper = all - (rest.length ? freeHigh + GAP : 0);
