@@ -124,7 +124,8 @@ unreadable records; faulty fields; an empty board; a section switched off; auto 
 ("refresh now" button).
 
 **What is stored in the browser**, all of it: in `localStorage` the refresh pause and, in the office,
-the way of moving and the drag direction, and the choices of the accessibility menu that are not at their first
+the way of moving, the drag direction and what the visitor set for the picture (`office-display`: hand, joystick size and
+strength, names, whether the menu stands open, whether the hint how to walk was shown), and the choices of the accessibility menu that are not at their first
 value (`office-a11y`); the cookie `board-lang`, which holds `en` or `he` and
 nothing else, set only when the visitor uses the language switch (HttpOnly, SameSite=Lax, Secure over
 HTTPS, one year); and the sign-in cookie when `VIEW_TOKEN` is set.
@@ -188,9 +189,13 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 - **The first view is from above**, framing the whole floor plan, so everybody in the office is in
   view, each with a name tag. In a crowded room (seven or more in the break corner or the meeting
   hall) only the names that fit are shown, more of them as the visitor comes closer, and the room's
-  sign says how many are there; whoever works, is late or is blocked always has a name. One button goes down to walk at eye level and back up. Names of rooms
-  and departments are on upright signs, shown whole or not at all. Notices are one compact line that
-  opens on demand: one notice in its own words, several as a count and the first one's words.
+  sign says how many are there. Whoever is late or blocked has a name, or a mark "!" where there is no room for one. One button goes down to walk at eye level and back up. Names of rooms
+  and departments are on upright signs, shown whole or not at all. Notices stand in the menu, whose
+  button has their number; what cannot wait (no connection, no access, a fault, old data) is said on the picture too.
+- **One menu.** On the picture are only the accessibility button, the menu, one quick button (from above or down into
+  the office) and what moves the visitor. A rule keeps them to 10 to 16% of the picture, by the window's size
+  (`app/static/clear-view.js`). Everything else is in the menu: the places to go, how to move, the hand, the size and
+  the strength of the joysticks, how many names, "Hide everything", and the language. In a wide window it stands open beside the scene.
 - **The operator's room.** One button jumps to the CEO room, where a screen wall shows everyone and
   a panel lists every employee, the ones in trouble first. A row, a tap on a figure, or Enter on the
   canvas opens that employee's card: what they are doing, rank and department, their tasks, tokens,
@@ -198,8 +203,8 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 - **Moving.** Mouse: click to walk, drag to look, wheel to zoom from above. Keyboard: arrows or
   WASD, Enter for the card of the figure in front. Touch: tap to walk (the walk finds its way round
   desks and through doors) and drag to look, or two on-screen joysticks, one that walks and one that
-  looks. The first time at eye level on a touch screen the page asks which; a button on the scene
-  shows the choice and opens the movement sheet, which also holds "invert drag". At eye level the
+  looks. The first time at eye level on a touch screen one line says how to walk; the choice is in the menu, with
+  "invert drag". While the visitor walks the quick button steps back. At eye level the
   view turns toward the drag; from above the plan moves with the finger and two fingers zoom. A tap
   on a room's sign walks into that room. The choices are remembered in the browser's `localStorage`.
   Only what is drawn stops the visitor (walls, desks, chairs, dividers). Nothing on the scene can be

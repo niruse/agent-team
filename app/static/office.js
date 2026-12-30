@@ -49,7 +49,7 @@ const news = [];
 // While a sheet is open the rest of the page is out of a screen reader's reach, #live too: so every sheet has a
 // place of its own for the same words.
 function speak(text) {
-  const open = document.querySelector("dialog[open] .sheet__live");
+  const open = document.querySelector("dialog[open]:not([data-beside]) .sheet__live");
   [$("#live"), open].filter(Boolean).forEach((node) => {
     if (node.textContent !== text) { node.textContent = text; return; }
     node.textContent = ""; window.setTimeout(() => { node.textContent = text; }, 60);       // the same words again are news again
@@ -402,6 +402,11 @@ const stick = { x: 0, y: 0, on: false };      // the walking joystick's push, -1
 const look = { x: 0, y: 0 };                  // the looking joystick's push
 let asked = false;                            // whether the way of moving was ever chosen on this device
 try { const kept = window.localStorage.getItem(MOVE_KEY); stick.on = kept === "stick"; asked = kept === "stick" || kept === "tap"; } catch (error) { stick.on = false; }
+// What the visitor set for the picture itself (section 22.3), kept in this browser only.
+const DISPLAY_KEY = "office-display";
+let display = null, hidden = false;       // `hidden`: "Hide everything" holds now; it is never kept
+try { display = clearRule && clearRule.clean(JSON.parse(window.localStorage.getItem(DISPLAY_KEY) || "{}")); } catch (error) { display = clearRule && clearRule.clean({}); }
+function keepDisplay() { try { window.localStorage.setItem(DISPLAY_KEY, JSON.stringify(display)); } catch (error) { /* it holds for this page */ } }
 let openedFrom = null;            // what to give the focus back to when a sheet closes
 try { paused = window.localStorage.getItem(PAUSE_KEY) === "1"; } catch (error) { paused = false; }
 
@@ -680,9 +685,11 @@ document.addEventListener("click", (event) => {
   const byKey = performance.now() - lastKey < 300 && lastKey > lastDown;
   if (!byKey && lastDown < sheetReady) { event.preventDefault(); event.stopPropagation(); }
 }, true);
-function closeSheets() { SHEETS.forEach((sheet) => { if (sheet.open) { sheet.close(); } }); }
+const beside = (sheet) => sheet.hasAttribute("data-beside");       // the menu standing open in a wide window lies on nothing and stays (section 22.3)
+const over = (sheet) => sheet.open && !beside(sheet);
+function closeSheets() { SHEETS.forEach((sheet) => { if (over(sheet)) { sheet.close(); } }); }
 function openSheet(sheet, from) {
-  SHEETS.forEach((other) => { if (other !== sheet && other.open) { other.setAttribute("data-quiet", "1"); other.close(); } });
+  SHEETS.forEach((other) => { if (other !== sheet && over(other)) { other.setAttribute("data-quiet", "1"); other.close(); } });
   openedFrom = from || openedFrom || canvas;
   if (!sheet.open) { sheet.showModal(); sheetOpened = performance.now(); sheetReady = sheetOpened + QUIET; sheet.classList.add("sheet--quiet"); window.setTimeout(wake, QUIET + 20); }
   $("h2", sheet).focus();
@@ -772,7 +779,8 @@ function makeStick(pad, push, glyph) {
     const style = getComputedStyle(body), tone = (name) => style.getPropertyValue(name).trim(), plain = Boolean(ways().contrast);
     ctx.clearRect(0, 0, 132, 132);
     ctx.beginPath(); ctx.arc(66, 66, 62, 0, Math.PI * 2);
-    if (steady()) { ctx.fillStyle = tone("--surface"); ctx.globalAlpha = plain ? 1 : 0.5; ctx.fill(); ctx.globalAlpha = 1; }
+    const ground = Math.max(clearRule.FILL[display.strength], steady() ? (plain ? 1 : 0.5) : 0);
+    if (ground) { ctx.fillStyle = tone("--surface"); ctx.globalAlpha = ground; ctx.fill(); ctx.globalAlpha = 1; }
     ctx.lineCap = ctx.lineJoin = "round";
     (plain ? [[4, "--line"]] : [[6, "--stick-dark"], [2.5, "--stick-light"]]).forEach(([width, name]) => {
       ctx.lineWidth = width; ctx.strokeStyle = ctx.fillStyle = tone(name);
@@ -827,7 +835,7 @@ function makeStick(pad, push, glyph) {
   const rest = () => {
     const held = pointer !== null || finger !== null;
     pointer = null; finger = null; push.x = push.y = 0;
-    if (clearRule && held && !still()) { until = performance.now() + 300; window.setTimeout(drawIt, 310); } else { until = 0; }
+    if (clearRule && held && !still()) { until = performance.now() + clearRule.STEP_BACK.joystick * 1000; window.setTimeout(drawIt, clearRule.STEP_BACK.joystick * 1000 + 10); } else { until = 0; }
     drawIt();
   };
   // The end of a touch may never be reported (a call, a notification, the page going to the
@@ -875,7 +883,6 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { let
 // one line, and in a window too low even for that they wait too (the keys and a tap do the same).
 const viewBox = $("#view-buttons");
 const quickButton = $("#quick"), alertButton = $("#alert"), CONTROLS = { a11y: "#a11y-open", menu: "#menu-open", alert: "#alert", quick: "#quick", walk: "#stick", look: "#look-stick" };
-const STICK_WISH = 124;
 let viewNow = null;       // what the rule said last
 // Every control on the picture with its place. `seen`: only what is not hidden under an open sheet.
 function controlBoxes(seen) {
@@ -885,6 +892,9 @@ function controlBoxes(seen) {
     return { name, left: box.left, right: box.right, top: box.top, bottom: box.bottom };
   });
 }
+// The picture's own window: the page's, less the menu that stands beside it.
+const stageBox = () => $("#stage").getBoundingClientRect();
+const onStage = (box) => { const stage = stageBox(); return box && { ...box, left: box.left - stage.left, right: box.right - stage.left }; };
 // The rule of section 22: how much may lie on the picture, for this window, this text size and this way of moving.
 // It is asked when one of those changes, never when its own answer moves something, so it cannot run in circles.
 function clearView() {
@@ -892,26 +902,68 @@ function clearView() {
   const mode = world ? world.viewMode() : "eye", sticks = stick.on && Boolean(world), buttons = Boolean(world) && !(sticks && mode === "eye");
   setAttr(dock, "data-mode", mode); setAttr(viewBox, "data-mode", mode);
   const at = (step) => {
-    setAttr(room, "data-step", step); dock.style.setProperty("--stick", clearRule.stickAt(step, STICK_WISH) + "px");
+    setAttr(room, "data-step", step); dock.style.setProperty("--stick", clearRule.stickAt(step, clearRule.SIZES[display.size]) + "px");
     show(quickButton, Boolean(world) && step < 5); show(pads, sticks && step < clearRule.LAST); show(viewBox, buttons && step < clearRule.LAST);
     setAttr(viewBox, "data-line", step >= 2 ? "" : null);
     show(alertButton, false);
-    return controlBoxes();
+    return controlBoxes().map(onStage);
   };
   const alertAt = () => {
     if (!noticed.alert) { return null; }
     setText($(".hud__word", alertButton), noticed.alert); setAttr(alertButton, "aria-label", noticed.alert); show(alertButton, true);
-    return controlBoxes().find((box) => box.name === "alert");
+    return onStage(controlBoxes().find((box) => box.name === "alert"));
   };
-  viewNow = clearRule.choose(window.innerWidth, window.innerHeight, at, alertAt);
+  const stage = stageBox();
+  setAttr(body, "data-hand", display.hand);
+  viewNow = clearRule.choose(stage.width, stage.height, at, alertAt);
+  if (hidden) { show(pads, false); show(viewBox, false); }       // tapping, dragging and the keys go on
   show(alertButton, viewNow.alert === "box");
+  [$("#set-size"), $("#set-strength")].forEach((part) => show(part, stick.on));       // they are about the joysticks
   const carries = viewNow.alert === "menu", count = $(".menu__count"), named = noticed.count ? t(noticed.count === 1 ? "menu_one" : "menu_n").replace("{n}", String(noticed.count)) : t("menu");
   setText(count, carries ? "!" : String(noticed.count)); show(count, carries || noticed.count);
-  setAttr(moveButton, "data-alert", carries ? "" : null); setAttr(moveButton, "aria-label", carries ? t("menu_alert").replace("{alert}", noticed.alert) : named);
+  setAttr(moveButton, "data-alert", carries ? "" : null); setAttr(moveButton, "aria-label", hidden && !carries ? t("show_controls") : carries ? t("menu_alert").replace("{alert}", noticed.alert) : named);
   if (had && had !== body && [quickButton, alertButton, ...(viewBox ? viewBox.children : [])].includes(had) && !had.getClientRects().length) { moveButton.focus({ preventScroll: true }); }
   if (pads.hidden && !before) { letGo(); }
   if (!pads.hidden) { walkStick.draw(); lookStick.draw(); }
   if (world) { world.wake(); }
+}
+// ---- what the visitor sets, and the menu beside the picture ----
+function setDisplay() { Object.keys(display).forEach((name) => settings.querySelectorAll('input[type="radio"][name="' + name + '"]').forEach((input) => { input.checked = input.value === display[name]; })); }
+function hideAll(on) {
+  if (hidden === on) { return; }
+  hidden = on;
+  if (on) { closeSheets(); }
+  setAttr(body, "data-hidden", on ? "" : null); fitMenu(); clearView();
+  if (on) { moveButton.focus({ preventScroll: true }); }
+}
+// In a wide window the menu may stand open: not over the picture but beside it, and the scene is drawn in what is left.
+const wideEnough = () => window.innerWidth >= clearRule.BESIDE.width && window.innerHeight >= clearRule.BESIDE.height;
+function fitMenu() {
+  const wanted = wideEnough() && display.beside && !hidden, stands = settings.open && beside(settings);
+  setAttr(moveButton, "aria-expanded", wideEnough() ? String(wanted) : null); setAttr(moveButton, "aria-haspopup", wideEnough() ? null : "dialog");
+  if (wanted === stands || (wanted && settings.open)) { return; }
+  // (`open` is set by hand: show() would take the focus)
+  if (wanted) { setAttr(settings, "data-beside", ""); settings.setAttribute("open", ""); } else { settings.removeAttribute("open"); setAttr(settings, "data-beside", null); }
+  window.dispatchEvent(new Event("resize")); clearView();       // the scene has another size now
+}
+function standOpen(on) { display.beside = on; keepDisplay(); fitMenu(); (on ? $("#menu-h") : moveButton).focus({ preventScroll: true }); }
+function openMenu(from) {
+  if (hidden) { hideAll(false); if (from === moveButton) { return; } }
+  hintDone();
+  if (!wideEnough()) { openSheet(settings, from); return; }
+  standOpen(from === alertButton || !(settings.open && beside(settings)));
+}
+// Whoever comes in for the first time on a touch screen is told once how to walk, until the first walk or the menu.
+const hint = $("#walk-hint");
+function walkHint(atEyeLevel) { show(hint, atEyeLevel && touchScreen && !asked && !display.walked && !stick.on && !hidden); }
+function hintDone() { if (hint.hidden) { return; } display.walked = true; keepDisplay(); show(hint, false); }
+// While the visitor walks the quick button steps back (section 22.5). Not for whoever needs a steady picture, and not while it has the focus.
+let walkingFor = 0, stayUntilStill = false, returned = false;
+function stepBack(on) { setAttr(body, "data-walking", on ? "" : null); }
+function walks(on, dt) {
+  if (!on) { walkingFor = 0; stayUntilStill = false; stepBack(false); return; }
+  walkingFor += dt;
+  stepBack(walkingFor >= clearRule.STEP_BACK.after && !stayUntilStill && !steady() && document.activeElement !== quickButton);
 }
 function fitSticks() {
   if (clearRule) { clearView(); return; }
@@ -954,7 +1006,27 @@ window.addEventListener("resize", () => {
 });
 fitButtons();
 if (clearRule) {
-  noticesChanged = clearView; clearView();
+  noticesChanged = clearView; setDisplay(); fitMenu(); clearView();
+  window.addEventListener("resize", fitMenu);
+  settings.addEventListener("change", (event) => {
+    if (event.target.type !== "radio" || !(event.target.name in clearRule.clean({}))) { return; }
+    display[event.target.name] = event.target.value; keepDisplay(); clearView();
+  });
+  $("#display-reset").addEventListener("click", () => {
+    display = clearRule.clean({ beside: display.beside, walked: display.walked });
+    try { [DISPLAY_KEY, MOVE_KEY].forEach((key) => window.localStorage.removeItem(key)); } catch (error) { /* nothing was kept */ }
+    keepDisplay(); setDisplay(); setMove("tap", false); fitMenu(); tell(t("a11y_was_reset"));
+  });
+  $("#hide-all").addEventListener("click", () => hideAll(true));
+  $("[data-fold]", settings).addEventListener("click", () => standOpen(false));
+  // Any key brings everything back; the key that would press the button does only that.
+  document.addEventListener("keydown", (event) => { if (!hidden) { return; } hideAll(false); if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); } }, true);
+  // A touch at the top of the screen, or on the quick button's place, brings back what stepped back, and does nothing else there.
+  document.addEventListener("pointerdown", (event) => {
+    returned = body.hasAttribute("data-walking") && event.clientY < hudTop.getBoundingClientRect().bottom;
+    if (returned) { stayUntilStill = true; stepBack(false); }
+  }, true);
+  document.addEventListener("click", (event) => { if (returned && event.target.closest && event.target.closest("#quick")) { event.preventDefault(); event.stopPropagation(); } returned = false; }, true);
   let steadyBefore = steady();
   ["keydown", "pointerdown"].forEach((kind) => document.addEventListener(kind, () => { if (steady() !== steadyBefore) { steadyBefore = steady(); walkStick.draw(); lookStick.draw(); } }));
 }
@@ -1021,10 +1093,10 @@ document.addEventListener("click", (event) => {
 // would toggle straight back: out of the room again, or up again.
 let lastPress = 0;
 const once = (act) => (event) => { if ((lastPress && event.timeStamp - lastPress < 400) || (world && world.gliding())) { return; } lastPress = event.timeStamp; act(event); };
-moveButton.addEventListener("click", () => openSheet(settings, moveButton));
+moveButton.addEventListener("click", () => { if (clearRule) { openMenu(moveButton); } else { openSheet(settings, moveButton); } });
 const changeView = once(() => { if (world) { closeSheets(); if (world.above()) { world.enter(); } else { world.toOverview(false); } } });
 viewButton.addEventListener("click", changeView);
-if (quickButton) { quickButton.addEventListener("click", changeView); alertButton.addEventListener("click", () => openSheet(settings, alertButton)); }
+if (quickButton) { quickButton.addEventListener("click", changeView); alertButton.addEventListener("click", () => openMenu(alertButton)); }
 if ($("#menu-a11y")) { $("#menu-a11y").addEventListener("click", () => $("#a11y-open").click()); }       // (as its own button does: the menu gives way to it)
 ceoButton.addEventListener("click", once(() => {
   if (world && world.inCeoRoom()) { closeSheets(); world.leaveCeoRoom(); return; }
@@ -1047,7 +1119,7 @@ if (viewBox) { viewBox.addEventListener("click", (event) => { const button = eve
 function no3d(why, error) {
   if (error) { console.error("office: " + why, error); }
   show($("#skeleton"), false); show(canvas, false); show($("#no-3d"), true); show(ceoButton, false);
-  show(viewButton, false); show(moveButton, Boolean(clearRule)); show($("#menu-move"), false); show(stickPad.closest(".pads"), false); show(viewBox, false); show(moveAsk, false);
+  show(viewButton, false); show(moveButton, Boolean(clearRule)); ["#menu-move", "#menu-names", "#menu-show", "#display-reset"].forEach((part) => show($(part), false)); show(stickPad.closest(".pads"), false); show(viewBox, false); show(moveAsk, false);
   world = null;
   if (clearRule) { clearView(); }
 }
@@ -1632,10 +1704,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   }
   // ---- names with a clear view (section 22.7) ----
   // How many names and signs may be shown now, and how much of the picture they may take together (as parts of the whole).
-  function namesFor(kind) {
-    const over = above();
-    return { kind, names: (over ? clearRule.NAMES_ABOVE : clearRule.NAMES)[kind], signs: over ? Infinity : clearRule.SIGNS[kind], space: over ? Infinity : clearRule.NAME_SHARE };
-  }
+  function namesFor(kind) { return hidden ? { kind, names: 0, signs: 0, space: 0, none: true } : clearRule.room(kind, above(), display.names, figures.size); }
   // Somebody late or stuck for whom there is no room for a name keeps a small mark over the head: a sign on its colour, never the colour alone.
   function drawMark(figure, p) {
     const late = p.late >= 0, key = [late, colors.bg.css, colors.late.css].join();
@@ -1655,6 +1724,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   // The order: the person ahead, the late ones with the latest first, the stuck ones, and the rest with the nearest first. A name
   // stands over its own person, or in the nearest free place not far from there, never on a control, on another name or on a face.
   function placeNames(all, placed, most, { W, H, F, viewHeight, topLimit, bottomLimit, right, up }) {
+    if (most.none) { return; }       // "Hide everything"
     const seen = all.map(({ figure, distance }) => {
       const p = person(figure.id), sit = figure.sit;
       if (!p || p.state === "off") { return null; }
@@ -1696,7 +1766,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     let bubbles = 0;
     row.forEach((one) => {
       const { figure, p, at, depth } = one, first = one === ahead, must = first || one.late >= 0 || one.stuck, far = clearRule.MOVE[must ? "must" : "name"] * F;
-      if (!must && (one.distance < 1.2 || crowded)) { return; }
+      if (!must && (one.distance < 1.2 || crowded || !most.others)) { return; }
       figure.ahead = first;
       const faces = seen.filter((other) => other === one || other.depth < one.depth + 0.1).map((other) => other.face);
       const room = (w, h) => first || (most.names > 0 && most.space >= w * h);
@@ -1744,7 +1814,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const placed = [];
     // With a clear view there are no rows: names and signs stay clear of each control where it really is, and of an open sheet.
     const pageBox = (keep) => { placed.push({ x: ((keep.left + keep.right) / 2 - box.left) / W * 2 - 1, y: 1 - ((keep.top + keep.bottom) / 2 - box.top) / H * 2, halfWidth: (keep.right - keep.left + 4) / W, halfHeight: (keep.bottom - keep.top + 4) / H, page: true }); };
-    if (clearRule) { controlBoxes(true).forEach(pageBox); SHEETS.filter((sheet) => sheet.open).forEach((sheet) => pageBox(sheet.getBoundingClientRect())); }
+    if (clearRule) { controlBoxes(true).forEach(pageBox); if (!hint.hidden) { pageBox(hint.getBoundingClientRect()); } SHEETS.filter(over).forEach((sheet) => pageBox(sheet.getBoundingClientRect())); }
     if (!clearRule && viewBox && !viewBox.hidden && !bare) {       // the view buttons are the page's: nothing is written under them
       const keep = viewBox.getBoundingClientRect();
       placed.push({ x: (keep.left + keep.width / 2 - box.left) / W * 2 - 1, y: 1 - (keep.top + keep.height / 2 - box.top) / H * 2, halfWidth: (keep.width + 8) / W, halfHeight: (keep.height + 8) / H, page: true });
@@ -2373,6 +2443,10 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         const words = viewButton.textContent;
         setAttr(quickButton, "data-now", above() ? "enter" : "over"); setAttr(quickButton, "aria-label", words); setText($(".hud__word", quickButton), words);
       } else if (everyoneButton && built) { show(viewButton, !inCeoRoom()); show(everyoneButton, inCeoRoom()); }
+      if (clearRule) {
+        const walking = !above() && (Boolean(walkTo) || (stick.on && Boolean(stick.x || stick.y)));
+        walks(walking, dt); walkHint(!above()); if (walking) { hintDone(); }
+      }
       askHowToMove(!above() && !(built && inCeoRoom()));       // (in front of the new screen there is something to read first)
       drawView();
       renderer.render(scene, camera);
@@ -2537,7 +2611,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   function screenPose() {
     const area = canvas.getBoundingClientRect(), W = area.width, H = area.height, spare = 4, whole = W >= 900 && H >= 460;
     const seen = (part) => part && part.getClientRects().length && getComputedStyle(part).visibility !== "hidden" ? part.getBoundingClientRect() : null;
-    const top = hudTop.getBoundingClientRect().bottom - area.top + spare, low = hudBottom.getBoundingClientRect().top - area.top - spare, sheet = SHEETS.map((one) => (one.open ? seen(one) : null)).find(Boolean);
+    const top = hudTop.getBoundingClientRect().bottom - area.top + spare, low = hudBottom.getBoundingClientRect().top - area.top - spare, sheet = SHEETS.map((one) => (over(one) ? seen(one) : null)).find(Boolean);
     let left = spare, right = W - spare, bottom = low;
     if (sheet) { if (sheet.width >= W - 1) { bottom = Math.min(bottom, sheet.top - area.top - spare); } else if (sheet.left <= area.left + 1) { left = sheet.right - area.left + spare; } else { right = sheet.left - area.left - spare; } }
     const low1 = [stickPad, lookPad, viewBox].map(seen).filter(Boolean).map((r) => ({ left: r.left - area.left, right: r.right - area.left, top: r.top - area.top }));
@@ -2566,7 +2640,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   function refit() {
     if (!newWall || !frameOf || frameOf.name !== "ceo" || !unmoved()) { return; }
     const { metre, pose } = screenPose();
-    if (metre < 90 && SHEETS.some((one) => one.open)) { return; }
+    if (metre < 90 && SHEETS.some(over)) { return; }
     // Nothing to do when it is the same place; and a move of the page's own never holds up the next press, as a journey does
     // (after the list was closed "Back to the office" did nothing for a second).
     if (["x", "y", "z", "yaw", "pitch"].every((name) => Math.abs(pose[name] - visitor[name]) < 1e-3)) { return; }
@@ -2713,7 +2787,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         const down = 0.33 * f.sit, middle = new THREE.Vector3(f.x, (low + high) / 2 - down, f.z), depth = -middle.clone().applyMatrix4(camera.matrixWorldInverse).z, a = toScreen(f.x, high - down, f.z), b = toScreen(f.x, low - down, f.z), wide = half * H / (Math.max(0.1, depth) * 2 * Math.tan(camera.fov * Math.PI / 360));
         return { left: a.x - wide, right: a.x + wide, top: a.y, bottom: b.y, depth };
       };
-      return { ...viewNow, kind: clearRule.kind(window.innerWidth, window.innerHeight), above: above(), controls: controlBoxes(true),
+      return { ...viewNow, kind: clearRule.kind(W, H), hidden, display: { ...display }, area: { left: area.left, width: W, height: H }, above: above(), controls: controlBoxes(true),
         names: seen.filter((f) => f.rect).map((f) => ({ id: f.id, mark: Boolean(f.markShown), full: Boolean(f.bubbleShown), ...pixels(f.rect) })), signs: labels.filter((label) => label.visible && label.rect).map((label) => ({ id: label.named, ...pixels(label.rect) })),
         people: seen.map((f) => ({ id: f.id, ahead: Boolean(f.ahead), late: person(f.id).late >= 0, stuck: person(f.id).state === "blocked", face: body_(f, 1.38, 1.69, 0.13), chest: body_(f, 0.85, 1.35, 0.2) })) };
     },

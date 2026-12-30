@@ -1388,7 +1388,7 @@ In both engines (one of them WebKit), by touch, in both languages, in both looks
 
 ## 22. A clear view of the office (T-052)
 
-**State: built in steps.** Built: the menu, the rule with its numbers, the see-through joysticks, and names that keep clear of the controls. **Planned, not built:** what a visitor sets himself in 22.3 (hand, joystick size and strength, names, hide everything, the reset, the menu that stands open on a wide screen) and stepping back while walking (22.5). **Nothing of it has been seen in a browser yet;** the tests are written and wait. It holds for both looks, behind `FEATURE_CLEAR_VIEW`, on by default; off gives the rows of buttons. Where it differs from an earlier section, this one holds. What was built differently is in 22.12.
+**State: built in steps.** Everything in it is built. **Nothing of it has been seen in a browser yet;** the tests are written and wait. It holds for both looks, behind `FEATURE_CLEAR_VIEW`, on by default; off gives the rows of buttons. Where it differs from an earlier section, this one holds. What was built differently is in 22.12.
 
 ### 22.1 The decision
 
@@ -1494,7 +1494,7 @@ Importance, from last to go to first: accessibility and Menu (never go), moving,
 - **An alert never makes a joystick smaller.** The step is chosen without it. If the budget then still holds, the alert has its own box; if not, Menu carries it: "!" instead of the number, in `--warn`, and its name begins with the alert.
 - **When:** at the start, when the window or its direction changes, the text size, the way of moving, the display settings, the language. Not when the rule's own changes move something, so it cannot run in circles. It writes the step on `.huds` as `data-step`, and CSS does the rest.
 - **Large text:** a sign grows to 56 px from 150% on; words appear only at step 0. The full words are always in the menu, at the full text size.
-- **The question "How to move?"** is asked in the first opening of the menu, as the first line of Movement, no longer on the picture. Tapping is the first value.
+- **The question "How to move?"** is no longer asked: the group Movement in the menu is the answer. Tapping is the first value, and a hint says so once (22.12).
 
 What it comes to, with the medium joystick (calculated):
 
@@ -1587,7 +1587,8 @@ Second step: the same at every size, with `clearView()` and the whole check. Thi
 | `menu` | Menu | תפריט |
 | `menu_n` / `menu_one` | Menu, {n} notices / Menu, 1 notice | תפריט, {n} הודעות / תפריט, הודעה אחת |
 | `menu_alert` | {alert}. Menu | {alert}. תפריט |
-| `menu_show` / `menu_hide` (wide screen's arrow) | Open the menu / Close the menu | פתיחת התפריט / סגירת התפריט |
+| `menu_hide` (wide screen's arrow) | Close the menu | סגירת התפריט |
+| `walk_hint` | Tap the floor to walk. For joysticks, open the menu. | כדי ללכת נוגעים ברצפה. לג'ויסטיקים פותחים את התפריט. |
 | `menu_notices` | Notices | הודעות |
 | `menu_view` | View | תצוגה |
 | `hand` | Hand | יד |
@@ -1616,4 +1617,10 @@ Used as they are: `move_setting`, `move_tap`, `move_stick`, `drag_invert`, `offi
 - **A new height alone** counts after it has stood still for 0.3 s; a new width counts at once.
 - **The person ahead always has a name.** Where no place is free within 96 px it is the nearest free one further away, at the last over a face behind.
 - **A mark "!"** is moved like a name. In a window so small that no place is free there is none.
+- **How a first-time visitor finds out how to walk.** Tapping is the way to start with. When somebody comes to eye level for the first time on a touch screen, one line stands under the menu's button: "Tap the floor to walk. For joysticks, open the menu." (`walk_hint`; in Hebrew "כדי ללכת נוגעים ברצפה. לג'ויסטיקים פותחים את התפריט."). It takes no press, so a tap on it goes to the floor; names keep clear of it. It goes with the first walk or the first opening of the menu, does not come back, and is not on a timer. Whoever has chosen a way of moving before never sees it.
+- **The menu beside the picture** has no button of its own on the picture: the menu's button opens and closes it, and the arrow in its head closes it. So `menu_show` is not used. It does not take the focus when the page opens. Its choice is kept with the others, and the reset leaves it as it is. While everything is hidden it is closed.
+- **Stepping back:** walking by the arrow keys does not count, since a keyboard asks for a steady picture anyway. After a touch at the top the quick button stays until the visitor has stopped once.
+- **"Hide everything":** Enter or Space on the outlined button only brings everything back; other keys also do what they always do. A press on an alert brings everything back and opens the menu.
+- **"Few"** halves the number of names, and of signs at eye level. Where all names may show, it is half of the people. "All" lifts the numbers and the share, but a name still moves no further than 22.7 says.
+- **The pictures to look at first** are taken by `tests/browser/pictures.py`.
 - **Without 3D** the menu stays, with the list, the language and the accessibility menu in it.

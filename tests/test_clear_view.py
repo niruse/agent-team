@@ -36,12 +36,26 @@ def test_everything_but_five_things_stands_in_the_menu(lang, new):
     for one in ('id="view-toggle"', 'id="ceo-go"', 'id="everyone"', 'id="nav-list"', 'name="move" value="stick"', 'name="move" value="tap" checked', 'id="drag-invert"', 'class="lang"', 'id="menu-a11y"', 'id="banners"'):
         assert menu.count(one) == html.count(one) == 1, one
     heads = re.findall(r"<h3[^>]*>([^<]+)</h3>", menu)
-    assert heads == [s(key) for key in ("menu_notices", "menu_view", "move_setting", "lang_label")]
+    assert heads == [s(key) for key in ("menu_notices", "menu_view", "move_setting", "names", "menu_look", "lang_label")]
     for gone in ("move-ask", "move-open", 'id="settings"', "<details", 'class="pad"><span'):
         assert gone not in html, gone
     ids = [e["attrs"]["id"] for e in Page(html).elements if e["attrs"].get("id")]
     assert len(ids) == len(set(ids))
     assert f'aria-label="{s("menu")}"' in picture and f'aria-label="{s("office_view_walk")}"' in picture
+
+
+@pytest.mark.parametrize("lang", sorted(strings.STRINGS))
+def test_every_setting_has_its_values_and_starts_with_the_first(lang):
+    html = office(lang)
+    found = {}
+    for name, value, checked, text in re.findall(r'<input type="radio" name="(\w+)" value="(\w+)"( checked)?>([^<]+)</label>', re.search(r'<dialog id="menu".*?</dialog>', html, flags=re.S)[0]):
+        found.setdefault(name, []).append((value, bool(checked), text))
+    s = lambda key: strings.t(key, lang)
+    assert {name: [value for value, *_ in values] for name, values in found.items()} == {"move": ["stick", "tap"], "hand": ["right", "left"], "size": ["small", "medium", "large"], "strength": ["outline", "half", "full"], "names": ["auto", "all", "few", "trouble"]}
+    assert {name: [value for value, checked, _ in values if checked] for name, values in found.items()} == {"move": ["tap"], "hand": ["right"], "size": ["medium"], "strength": ["outline"], "names": ["auto"]}
+    assert [text for *_, text in found["names"]] == [s(f"names_{one}") for one in ("auto", "all", "few", "trouble")] and [text for *_, text in found["size"]] == [s(f"size_{one}") for one in ("small", "medium", "large")]
+    hint = re.search(r'<p class="hint" id="walk-hint" hidden>([^<]+)</p>', html)
+    assert hint[1] == s("walk_hint").replace("'", "&#39;") and html.count('id="hide-all"') == html.count('id="display-reset"') == html.count(" data-fold ") == 1
 
 
 @pytest.mark.parametrize("flag, gone", [("feature_lang_switch", "menu-g-lang"), ("feature_a11y_menu", "menu-a11y"), ("feature_view_buttons", "view-buttons")])
@@ -62,7 +76,33 @@ def test_the_numbers_of_the_rule_are_in_one_place():
     assert "BUDGET" not in office_js and not re.search(r"0\.(12|16)\b", css)
     assert re.search(r"BUDGET = \{ low: 0\.12, narrow: 0\.16, wide: 0\.10 \}", RULE.read_text(encoding="utf-8"))
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    css = css.replace('[data-hand="left"]', "")                                # the visitor's own left hand
     assert not re.search(r"\b(left|right)\b|url\(|@import", css) and css.count("{") == css.count("}")
+
+
+# ---- what a visitor sets ----
+
+@needs_node
+def test_only_known_values_are_taken_from_what_was_kept():
+    first = {"hand": "right", "size": "medium", "strength": "outline", "names": "auto", "beside": True, "walked": False}
+    kept = [None, 7, "text", [], {}, {"hand": "both", "size": 144, "strength": None, "names": "<b>", "beside": "no", "walked": 1, "other": 1}, {"hand": "left", "size": "large", "strength": "full", "names": "few", "beside": False, "walked": True}]
+    *odd, good = node(f"console.log(JSON.stringify({json.dumps(kept)}.map(globalThis.officeClear.clean)));")
+    assert odd == [first] * 6 and good == {"hand": "left", "size": "large", "strength": "full", "names": "few", "beside": False, "walked": True}
+
+
+@needs_node
+def test_how_many_names_and_signs_there_are_for_each_setting():
+    code = """const r = globalThis.officeClear.room, brief = (m) => [m.names, m.signs, m.space, m.others].map((v) => (v === Infinity ? 'all' : v));
+      console.log(JSON.stringify([['low', false, 'auto'], ['low', true, 'auto'], ['narrow', false, 'auto'], ['wide', true, 'auto'], ['low', false, 'few'], ['wide', true, 'few'], ['low', false, 'all'], ['low', false, 'trouble']].map((one) => brief(r(...one, 36)))));"""
+    assert node(code) == [[4, 2, 0.1, True], [8, "all", "all", True], [6, 4, 0.1, True], ["all", "all", "all", True], [2, 1, 0.1, True], [18, "all", "all", True], ["all", "all", "all", True], [4, 2, 0.1, False]]
+
+
+@needs_node
+def test_the_settings_of_the_page_are_those_of_the_rule():
+    sets, sizes, fill = node("const r = globalThis.officeClear; console.log(JSON.stringify([r.clean({}), r.SIZES, r.FILL]));")
+    assert sizes == {"small": 96, "medium": 124, "large": 144} and fill == {"outline": 0, "half": 0.5, "full": 1}
+    chosen = dict(re.findall(r'name="(hand|size|strength|names)" value="(\w+)" checked', office()))
+    assert chosen == {name: sets[name] for name in chosen} and len(chosen) == 4
 
 
 # ---- the rule ----

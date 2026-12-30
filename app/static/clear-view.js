@@ -12,6 +12,11 @@
   var SIGNS = { low: 2, narrow: 4, wide: Infinity };               // at eye level
   var NAME_SHARE = 0.10;                                           // names and signs together, at eye level
   var MOVE = { name: 24, must: 96 };                               // px a name may move to find a free place; `must`: the person ahead, late and stuck people
+  var STEP_BACK = { after: 0.4, joystick: 0.3 };                    // s: of walking until the quick button goes; until a joystick that was let go is see-through again
+  var BESIDE = { width: 1200, height: 600 };                       // px: from this size the menu may stand open beside the picture
+  // What a visitor may set, the first value of each being the one to start with.
+  var SETS = { hand: ["right", "left"], size: ["medium", "small", "large"], strength: ["outline", "half", "full"], names: ["auto", "all", "few", "trouble"] };
+  var SIZES = { small: 96, medium: 124, large: 144 }, FILL = { outline: 0, half: 0.5, full: 1 };       // px; how much of the ground is seen behind a joystick at rest
   var LAST = 6, NEVER_GO = ["a11y", "menu"];
 
   function kind(width, height) { return height < LOW ? "low" : (width < WIDE ? "narrow" : "wide"); }
@@ -37,6 +42,20 @@
   function holds(boxes, width, height) {
     return share(boxes, width, height) <= BUDGET[kind(width, height)] && !boxes.some(function (box) { return NEVER_GO.indexOf(box.name) < 0 && inMiddle(box, width, height); });
   }
+  // What was kept, whatever it is: only a known name with a known value counts.
+  function clean(kept) {
+    var out = {}, from = kept && typeof kept === "object" ? kept : {};
+    Object.keys(SETS).forEach(function (name) { out[name] = SETS[name].indexOf(from[name]) >= 0 ? from[name] : SETS[name][0]; });
+    out.beside = from.beside !== false; out.walked = from.walked === true;
+    return out;
+  }
+  // How many names and signs, and how much of the picture for both together, for the setting "Names". `people`: how many there are.
+  function room(where, above, names, people) {
+    var most = { kind: where, names: (above ? NAMES_ABOVE : NAMES)[where], signs: above ? Infinity : SIGNS[where], space: above ? Infinity : NAME_SHARE, others: names !== "trouble" };
+    if (names === "all") { most.names = most.signs = most.space = Infinity; }
+    if (names === "few") { most.names = Math.ceil(Math.min(most.names, people) / 2); most.signs = most.signs === Infinity ? most.signs : Math.ceil(most.signs / 2); }
+    return most;
+  }
   function stickAt(step, wish) { return step < 2 ? wish : Math.min(wish, STICK[Math.min(step, STICK.length) - 1]); }
   // `at(step)`: the boxes of the controls at that step, without the alert. `alert(step)`: the alert's own box there, or null.
   function choose(width, height, at, alert) {
@@ -46,6 +65,6 @@
     var box = alert(step), fits = Boolean(box) && holds(boxes.concat(box), width, height);
     return { step: step, budget: BUDGET[kind(width, height)], share: share(fits ? boxes.concat(box) : boxes, width, height), alert: box ? (fits ? "box" : "menu") : "" };
   }
-  root.officeClear = { LOW: LOW, WIDE: WIDE, BUDGET: BUDGET, STICK: STICK, NAMES: NAMES, NAMES_ABOVE: NAMES_ABOVE, SIGNS: SIGNS, NAME_SHARE: NAME_SHARE, MOVE: MOVE, LAST: LAST,
-    kind: kind, share: share, inMiddle: inMiddle, stickAt: stickAt, choose: choose };
+  root.officeClear = { LOW: LOW, WIDE: WIDE, BUDGET: BUDGET, MOVE: MOVE, LAST: LAST, STEP_BACK: STEP_BACK, BESIDE: BESIDE, SIZES: SIZES, FILL: FILL,
+    kind: kind, share: share, inMiddle: inMiddle, clean: clean, room: room, stickAt: stickAt, choose: choose };
 }(typeof window === "undefined" ? globalThis : window));

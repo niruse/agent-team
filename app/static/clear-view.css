@@ -34,9 +34,33 @@
 .clear-view .view[data-line] > * { grid-area: auto; }
 
 /* Under an open sheet they do nothing. Accessibility and the menu stay in sight. */
-.clear-view:has(dialog[open]) :is(.dock, #quick) { visibility: hidden; }
+.clear-view:has(dialog[open]:not([data-beside])) :is(.dock, #quick) { visibility: hidden; }
+
+/* ---- what the visitor set (section 22.3) ---- */
+.clear-view[data-hand="left"] .pads { flex-direction: row-reverse; }
+.clear-view[data-hand="left"] .view { inset-inline: var(--s2) auto; }
+/* While somebody walks the quick button steps back. It keeps its place, its name and its press. */
+.clear-view #quick { transition: opacity 0.2s; }
+.clear-view[data-walking] #quick { opacity: 0; }
+/* Everything hidden: one outline, which brings it all back. */
+.clear-view[data-hidden] :is(#a11y-open, #quick, .dock, .menu__count, .hint) { visibility: hidden; }
+.clear-view[data-hidden] #menu-open { background: none; color: var(--stick-light); border-color: var(--stick-light); outline: 1px solid var(--stick-dark); filter: drop-shadow(0 0 1px var(--stick-dark)); }
+/* Said once, to whoever walks by tapping for the first time. It takes no press: a tap goes through it to the floor. */
+.hint { position: absolute; inset-block-start: 100%; inset-inline: var(--s2) auto; max-inline-size: min(22rem, 100% - 2 * var(--s2)); margin: 0; padding: var(--s1) var(--s2); pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); font-weight: 600; }
+
+/* ---- the menu beside the picture, in a wide window: the scene is drawn in what is left, so it covers nothing ---- */
+.menu__fold { display: none; }
+.sheet[data-beside] { z-index: 3; inline-size: 300px; }
+.sheet[data-beside] .menu__fold { display: inline-grid; place-items: center; padding: 0; min-inline-size: var(--target); }
+.sheet[data-beside] [data-close] { display: none; }
+[dir="rtl"] .menu__fold svg { transform: scaleX(-1); }
+.clear-view:has(dialog[data-beside][open]) :is(#stage, .huds, .dock) { inset-inline-end: 300px; }
 
 /* ---- the menu ---- */
+.menu__part { margin-block-start: var(--s3); }
+.menu__part > span { display: block; margin-block-end: var(--s1); color: var(--muted); font-size: var(--fs-sm); }
+.menu__grid--three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); }
+.menu__grid--three .btn { padding-inline: var(--s2); }
 .menu__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--s2); }
 .menu__grid .btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; min-inline-size: 0; }
 .menu__last { margin-block-start: var(--s4); }

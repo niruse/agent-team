@@ -52,6 +52,7 @@
 <button class="btn" id="alert" type="button" aria-haspopup="dialog" hidden><span aria-hidden="true">!</span><span class="hud__word" aria-hidden="true"></span></button>
 <button class="btn" id="quick" type="button" data-now="enter" aria-label="{{ s.office_view_walk }}" hidden><svg class="sign--over" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h16v16H4zM4 11h9M13 4v16M13 14h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><svg class="sign--enter" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4h8v16h-8M4 12h10M10 8l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><span class="hud__word" aria-hidden="true">{{ s.office_view_walk }}</span></button>
 </div>
+<p class="hint" id="walk-hint" hidden>{{ s.walk_hint }}</p>
 </div>
 {% else %}<div class="huds">
 <div class="hud hud--top">
@@ -106,15 +107,20 @@
 </dialog>
 
 {% if clear_view %}<dialog id="menu" class="sheet" aria-labelledby="menu-h">
-<div class="sheet__head"><h2 id="menu-h" tabindex="-1">{{ s.menu }}</h2>{% include "sheet_buttons.html" %}</div>
+<div class="sheet__head"><h2 id="menu-h" tabindex="-1">{{ s.menu }}</h2><button class="btn menu__fold" type="button" data-fold aria-label="{{ s.menu_hide }}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>{% include "sheet_buttons.html" %}</div>
 <div id="notices" role="group" aria-labelledby="menu-g-notices" hidden><h3 id="menu-g-notices">{{ s.menu_notices }}</h3>
 {{ banners() }}</div>
 <div role="group" aria-labelledby="menu-g-view"><h3 id="menu-g-view">{{ s.menu_view }}</h3><div class="menu__grid"><button class="btn" id="view-toggle" type="button">{{ s.office_view_walk }}</button><button class="btn btn--primary" id="ceo-go" type="button">{{ s.office_ceo_go }}</button><button class="btn" id="everyone" type="button">{{ s.office_everyone }}</button><a class="btn btn--link" id="nav-list" href="/{{ carried }}">{{ s.nav_list }}</a></div></div>
 <div role="group" id="menu-move" aria-labelledby="menu-g-move"><h3 id="menu-g-move">{{ s.move_setting }}</h3><div class="menu__grid" id="move-setting"><label class="btn pick"><input type="radio" name="move" value="stick">{{ s.move_stick }}</label><label class="btn pick"><input type="radio" name="move" value="tap" checked>{{ s.move_tap }}</label></div>
+<div role="group" class="menu__part" id="set-hand" aria-labelledby="set-hand-h"><span id="set-hand-h">{{ s.hand }}</span><div class="menu__grid"><label class="btn pick"><input type="radio" name="hand" value="right" checked>{{ s.hand_right }}</label><label class="btn pick"><input type="radio" name="hand" value="left">{{ s.hand_left }}</label></div></div>
+<div role="group" class="menu__part" id="set-size" aria-labelledby="set-size-h"><span id="set-size-h">{{ s.stick_size }}</span><div class="menu__grid menu__grid--three"><label class="btn pick"><input type="radio" name="size" value="small">{{ s.size_small }}</label><label class="btn pick"><input type="radio" name="size" value="medium" checked>{{ s.size_medium }}</label><label class="btn pick"><input type="radio" name="size" value="large">{{ s.size_large }}</label></div></div>
+<div role="group" class="menu__part" id="set-strength" aria-labelledby="set-strength-h"><span id="set-strength-h">{{ s.stick_strength }}</span><div class="menu__grid menu__grid--three"><label class="btn pick"><input type="radio" name="strength" value="outline" checked>{{ s.strength_outline }}</label><label class="btn pick"><input type="radio" name="strength" value="half">{{ s.strength_half }}</label><label class="btn pick"><input type="radio" name="strength" value="full">{{ s.strength_full }}</label></div></div>
 <p class="setting"><label><input type="checkbox" id="drag-invert"> {{ s.drag_invert }}</label></p></div>
+<div role="group" id="menu-names" aria-labelledby="menu-g-names"><h3 id="menu-g-names">{{ s.names }}</h3><div class="menu__grid"><label class="btn pick"><input type="radio" name="names" value="auto" checked>{{ s.names_auto }}</label><label class="btn pick"><input type="radio" name="names" value="all">{{ s.names_all }}</label><label class="btn pick"><input type="radio" name="names" value="few">{{ s.names_few }}</label><label class="btn pick"><input type="radio" name="names" value="trouble">{{ s.names_trouble }}</label></div></div>
+<div role="group" id="menu-show" aria-labelledby="menu-g-show"><h3 id="menu-g-show">{{ s.menu_look }}</h3><button class="btn" type="button" id="hide-all">{{ s.hide_all }}</button></div>
 {% if languages %}<div role="group" aria-labelledby="menu-g-lang"><h3 id="menu-g-lang">{{ s.lang_label }}</h3>{% include "lang.html" %}</div>
-{% endif %}{% if a11y_menu %}<p class="menu__last"><button class="btn" type="button" id="menu-a11y" aria-haspopup="dialog">{{ s.a11y_title }}</button></p>
-{% endif %}{% include "sheet_rest.html" %}
+{% endif %}<p class="menu__grid menu__last"><button class="btn" type="button" id="display-reset">{{ s.display_reset }}</button>{% if a11y_menu %}<button class="btn" type="button" id="menu-a11y" aria-haspopup="dialog">{{ s.a11y_title }}</button>{% endif %}</p>
+{% include "sheet_rest.html" %}
 <p class="sr-only sheet__live" role="status" aria-live="polite" aria-atomic="true"></p>
 </dialog>
 

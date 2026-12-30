@@ -114,7 +114,7 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 .view[data-mode="eye"] :nth-child(5) { grid-area: 2 / 2; }
 .view[data-mode="eye"] :nth-child(6) { grid-area: 2 / 3; }
 .view[data-line] { display: flex; }
-body:has(dialog[open]) .view { visibility: hidden; }
+body:has(dialog[open]:not([data-beside])) .view { visibility: hidden; }
 .hud .btn { white-space: nowrap; }
 .hud .lang { flex: 0 0 auto; }
 /* Notices: one compact line; the full text opens on demand, so it does not sit on the scene. */
@@ -222,7 +222,7 @@ body:has(dialog[open]) .view { visibility: hidden; }
 .show label { display: inline-flex; align-items: center; gap: var(--s1); min-block-size: var(--target); }
 .show input { inline-size: 1.25rem; block-size: 1.25rem; accent-color: var(--accent); }
 /* The joysticks do nothing under an open sheet and only cover the scene; and on a phone held sideways they are smaller. */
-body.look-new:has(dialog[open]) .pads { visibility: hidden; }
+body.look-new:has(dialog[open]:not([data-beside])) .pads { visibility: hidden; }
 @media (max-height: 459px) {
   .look-new .pad canvas { inline-size: 104px; block-size: 104px; }
   .look-new .pads:not([hidden]) + .view { margin-inline-end: 128px; }

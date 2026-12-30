@@ -97,7 +97,7 @@ async function snapshot(page, requests) {
   }
   const ready = () => page.waitForFunction(() => window.__office || !document.querySelector('#no-3d') || !document.querySelector('#no-3d').hidden, null, { timeout: 20000 });
   const still = (timeout) => page.waitForFunction(() => window.__office.figures().every((f) => f.phase === 'still') && !window.__office.stats().drawing, null, { timeout: timeout || 40000, polling: 200 });
-  const openSheet = () => page.evaluate(() => { const d = document.querySelector('dialog[open]'); return d ? d.id : ''; }).catch(() => '');
+  const openSheet = () => page.evaluate(() => { const d = document.querySelector('dialog[open]:not([data-beside])'); return d ? d.id : ''; }).catch(() => '');
   // With a clear view most controls stand in the menu: a press on one of them opens it first, as a person would. The question
   // how to move is not on the picture there, so a step that answers it has nothing to do.
   const reach = async (selector, press) => {

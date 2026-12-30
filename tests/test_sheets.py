@@ -24,7 +24,7 @@ def test_every_sheet_has_the_same_head_and_foot(path, lang):
     assert list(found) == PAGES[path]
     for name, sheet in found.items():
         head = re.search(r'<div class="sheet__head">.*?</div>', sheet, flags=re.S)[0]
-        buttons = re.findall(r"<button[^>]*>", head)
+        buttons = [one for one in re.findall(r"<button[^>]*>", head) if " data-fold " not in one]        # (the menu's arrow, for a wide window)
         assert len(buttons) == 2 and " data-tall " in buttons[0] and " data-close>" in buttons[1], name       # in the order of Tab
         for part in (f'aria-label="{strings.t("sheet_taller", lang)}"', f'data-taller="{strings.t("sheet_taller", lang)}"', f'data-smaller="{strings.t("sheet_smaller", lang)}"'):
             assert part in buttons[0], name

@@ -54,9 +54,9 @@ LETTERS = re.compile("[A-Za-z\u0590-\u05ff]{2,}")
 def template_literals(text: str) -> list[str]:
     """Words a template would show that do not come from the tables: between tags, or in an attribute people read."""
     text = re.sub(r"\{#.*?#\}|\{%.*?%\}|\{\{.*?\}\}", " ", text, flags=re.S)
+    text = re.sub(r'(<input type="(?:radio|checkbox)"[^>]*?) value="[^"]*"', r"\1", text)        # a radio button's value is never shown
     text = re.sub(r"<!doctype[^>]*>|<(script|style)\b.*?</\1>", " ", text, flags=re.S | re.I)
     found = re.findall(r'\b(?:aria-label|aria-description|title|alt|placeholder|value)="([^"]*[^\W\d_]{2,}[^"]*)"', text)
-    found = [value for value in found if value not in ("tap", "stick")]       # the radio buttons' values, never shown
     return found + LETTERS.findall(re.sub(r"<[^>]*>", " ", text))
 
 

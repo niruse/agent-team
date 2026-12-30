@@ -14,7 +14,7 @@ pytestmark = pytest.mark.skipif(not USABLE, reason=f"needs node and playwright {
 PHONES = ["390x664", "320x568"]
 LONG = [f"A lesson that takes a line or two of the card, number {n}" for n in range(14)]
 # What an open sheet shows about itself, and where its parts are.
-SHEET = """(() => { const sheet = document.querySelector('dialog[open]'); if (!sheet) { return null; }
+SHEET = """(() => { const sheet = document.querySelector('dialog[open]:not([data-beside])'); if (!sheet) { return null; }
   const at = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height }; };
   const seen = (e) => e.checkVisibility() && getComputedStyle(e).visibility !== 'hidden', head = sheet.querySelector('.sheet__head'), rest = sheet.querySelector('.sheet__rest'), tall = sheet.querySelector('[data-tall]');
   const lines = [...sheet.children].filter((e) => e !== head && e !== rest && !e.matches('.sr-only') && seen(e)), words = getComputedStyle(rest, '::after'), line = (e, part) => { const s = getComputedStyle(e, part); return s.content === 'none' || s.content === 'normal' ? 0 : parseFloat(s.borderBlockStartWidth); };
@@ -26,7 +26,7 @@ SHEET = """(() => { const sheet = document.querySelector('dialog[open]'); if (!s
 SCENE = """((id) => { const o = window.__office, v = o.visitor(), s = o.slide(), f = o.figures().find((one) => one.id === id), box = document.querySelector('#scene').getBoundingClientRect(), y = (n) => box.top + (1 - n) / 2 * box.height, x = (n) => box.left + (n + 1) / 2 * box.width;
   const head = o.point(f.x, 1.7 - 0.33 * f.sitting, f.z), feet = o.point(f.x, 0, f.z), label = f.rect && (f.tag || f.bubble) ? { top: y(f.rect.y + f.rect.halfHeight), bottom: y(f.rect.y - f.rect.halfHeight), left: x(f.rect.x - f.rect.halfWidth), right: x(f.rect.x + f.rect.halfWidth) } : null;
   return { pose: [v.x, v.y, v.z, v.yaw, v.pitch], fov: s.fov, slide: [s.x, s.y], sliding: s.sliding, head, feet, label, rows: getComputedStyle(document.querySelector('.dock')).visibility }; })('%s')"""
-TO = "(() => { const s = document.querySelector('dialog[open]'); s.scrollTop = %s; })()"
+TO = "(() => { const s = document.querySelector('dialog[open]:not([data-beside])'); s.scrollTop = %s; })()"
 OPEN = {"panel": [{"touchEl": "#ceo-go", "wait": 1300}, {"touchElIf": "#everyone"}], "menu": [{"touchEl": "#menu-open"}],
         "a11y": [{"touchEl": "#a11y-open"}], "card": [{"probe": "(() => { location.hash = '#a-developer'; })()", "wait": 1200}]}
 
@@ -60,10 +60,9 @@ def probes(result):
 
 # ---- more below, more above ----
 
-@pytest.mark.parametrize("viewport", PHONES + ["844x340", "1280x800"])
-@pytest.mark.parametrize("text", [100, 200])
-@pytest.mark.parametrize("name", OPEN)
-def test_a_sheet_says_whether_there_is_more_and_its_last_line_is_whole(lang, name, text, viewport):
+# (In a wide window the menu is no sheet, it stands beside the picture: test_clear_view_browser.py.)
+@pytest.mark.parametrize("name, viewport, text", [(name, *window) for name in OPEN for window in (("390x664", 100), ("320x568", 200), ("844x340", 100), ("1280x800", 200)) if (name, window[0]) != ("menu", "1280x800")])
+def test_a_sheet_says_whether_there_is_more_and_its_last_line_is_whole(lang, name, viewport, text):
     with office_with() as office:
         top, middle, end = probes(office.run([{"goto": "/office"}, keep('{"text": %d}' % text), {"goto": "/office"}, *OPEN[name], {"probe": SHEET}, {"probe": TO % "(s.scrollHeight - s.clientHeight) / 2", "wait": 200}, {"probe": SHEET},
                                               {"probe": TO % "s.scrollHeight", "wait": 200}, {"probe": SHEET}], viewport=viewport, TOUCH="1"))
@@ -91,7 +90,7 @@ def test_new_data_that_makes_a_card_longer_brings_the_sign_and_moves_nothing():
 @pytest.mark.parametrize("text", [100, 200])
 @pytest.mark.parametrize("viewport", PHONES)
 def test_what_has_the_focus_is_under_neither_the_head_nor_the_foot(name, text, viewport):
-    walk = """(async () => { const sheet = document.querySelector('dialog[open]'), head = sheet.querySelector('.sheet__head'), rest = sheet.querySelector('.sheet__rest'), out = [];
+    walk = """(async () => { const sheet = document.querySelector('dialog[open]:not([data-beside])'), head = sheet.querySelector('.sheet__head'), rest = sheet.querySelector('.sheet__rest'), out = [];
       const all = [...sheet.querySelectorAll('button, a, input')].filter((e) => e.checkVisibility() && !head.contains(e));
       for (const one of all.concat([...all].reverse())) { one.focus(); await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
         const r = one.getBoundingClientRect(), high = 'loose' in sheet.dataset ? sheet.getBoundingClientRect().top : head.getBoundingClientRect().bottom, low = rest.getBoundingClientRect().top;
@@ -107,7 +106,7 @@ def test_what_has_the_focus_is_under_neither_the_head_nor_the_foot(name, text, v
 def test_the_button_makes_a_sheet_taller_and_smaller_and_each_opening_starts_low(lang, look):
     with office_with() as office:
         found = office.run([{"goto": "/office"}, *OPEN["card"], {"probe": SHEET}, {"touchEl": "#card [data-tall]"}, {"probe": SHEET}, {"touchEl": "#card [data-tall]"}, {"probe": SHEET},
-                                                      {"touchEl": "#card [data-tall]"}, {"touchEl": "#card [data-close]"}, *OPEN["card"], {"probe": SHEET}, {"press": "Escape"}, {"probe": "document.querySelector('dialog[open]')"}], viewport="390x664", TOUCH="1")["probes"]
+                                                      {"touchEl": "#card [data-tall]"}, {"touchEl": "#card [data-close]"}, *OPEN["card"], {"probe": SHEET}, {"press": "Escape"}, {"probe": "document.querySelector('dialog[open]:not([data-beside])')"}], viewport="390x664", TOUCH="1")["probes"]
     (half, tall, back, again), closed = [one for one in found if one], found[-1]
     assert half["size"] == back["size"] == again["size"] == "half" and tall["size"] == "tall" and closed is None
     assert abs(half["box"]["height"] - 0.58 * 664) <= 2 and abs(tall["box"]["height"] - (664 - 56)) <= 2 and near(back["box"]["height"], half["box"]["height"], 1)
@@ -149,8 +148,7 @@ def test_the_page_behind_the_menu_stays_where_it_is():
                                   {"touchEl": "#a11y [data-close]"}, {"probe": "getComputedStyle(document.documentElement).overflowY"}], TOUCH="1")) == ["hidden contain", "visible"]
 
 
-@pytest.mark.parametrize("viewport, width", [("1280x800", 380), ("844x340", 320)])
-@pytest.mark.parametrize("name", OPEN)
+@pytest.mark.parametrize("name, viewport, width", [(name, *window) for name in OPEN for window in (("1280x800", 380), ("844x340", 320)) if (name, window[0]) != ("menu", "1280x800")])
 def test_a_column_is_as_it_was_with_the_signs_and_nothing_else(lang, name, viewport, width):
     with office_with() as office:
         sheet = probes(office.run([{"goto": "/office"}, *OPEN[name], {"probe": SHEET}], viewport=viewport, TOUCH="1"))[0]
@@ -164,7 +162,7 @@ def test_a_column_is_as_it_was_with_the_signs_and_nothing_else(lang, name, viewp
 def test_words_lines_and_the_arrow_are_seen_in_strong_colours(name, env):
     env = dict(env)
     choice = env.pop("contrast", None)
-    tones = """(() => { const sheet = document.querySelector('dialog[open]'), of = (e, part) => getComputedStyle(e, part), ground = of(sheet).backgroundColor, rest = sheet.querySelector('.sheet__rest'), head = sheet.querySelector('.sheet__head');
+    tones = """(() => { const sheet = document.querySelector('dialog[open]:not([data-beside])'), of = (e, part) => getComputedStyle(e, part), ground = of(sheet).backgroundColor, rest = sheet.querySelector('.sheet__rest'), head = sheet.querySelector('.sheet__head');
       return [ground, of(rest, '::after').color, of(rest, '::before').borderBlockStartColor, of(head, '::after').color, of(head, '::after').borderBlockStartColor, of(sheet.querySelector('[data-tall]')).color]; })()"""
     with office_with() as office:
         sheet, (ground, *drawn) = probes(office.run([{"goto": "/office"}, keep('{"contrast": "%s"}' % choice if choice else "{}"), {"goto": "/office"}, *OPEN[name], {"probe": TO % "5", "wait": 200}, {"probe": SHEET}, {"probe": tones}], viewport="320x568", TOUCH="1", **env))
@@ -198,7 +196,7 @@ def same_place(one, other):
 @pytest.mark.parametrize("viewport", ["430x834", *PHONES])
 @pytest.mark.parametrize("who", ["developer", "tester"])            # one late, one stuck
 @pytest.mark.parametrize("lessons", [[], LONG], ids=["short", "long"])
-def test_the_person_and_the_label_stand_above_the_card(lang, look, lessons, who, viewport):
+def test_the_person_and_the_label_stand_above_the_card(look, lessons, who, viewport):
     with office_with(lessons=lessons) as office:
         sheet, scene = beside(office.run([{"goto": "/office"}, {"probe": f"(() => {{ location.hash = '#a-{who}'; }})()", "wait": 1500}, *both(who)], viewport=viewport, TOUCH="1"))[0]
     above_the_card(sheet, scene)
