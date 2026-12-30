@@ -215,6 +215,7 @@ def test_a_small_run_can_do_no_more_than_the_full_one(name):
 def test_the_gate_cannot_take_a_small_run_for_the_full_one(name):
     from tools import release_check
     assert release_check.TESTS == ".github/workflows/tests.yml" != f".github/workflows/{name}"
+    assert sorted(release_check.SMALL_RUNS) == sorted(f".github/workflows/{one}" for one in SMALL_RUNS)
     assert release_check.LAST_JOB not in (WORKFLOWS / name).read_text(encoding="utf-8")
     assert release_check.required([f".github/workflows/{name}"], "fix") == ["qa-tester", "security-defender"]
 

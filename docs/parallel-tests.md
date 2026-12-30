@@ -70,9 +70,33 @@ The check file gets one line, `- Tests: run <number> on <commit>`; the number is
 - it is finished, every job passed, the last one among them, at the first attempt.
 
 When GitHub does not answer, the release stops. Failed runs of the same commit are named in the gate's answer, and
-the check file says why they failed. Without the line the gate only says that no run is named (`RUN_NEEDED`).
+the check file says why they failed. **Without the line, or without such a run, the release stops** (`RUN_NEEDED`; only the operator
+changes it), and the gate says what to do. A release that changes documentation only needs no run.
 The run is the QA tester's evidence. It takes no role's place. The gate is still a guard against forgetting, not a
 security barrier.
+
+## If GitHub's machines are no longer free
+
+They are free for a public repository. **Nothing is switched to a paid machine or a paid plan without the operator's yes.** If a run would
+cost money, the full run is made on a machine of our own. That is not built yet; this is what it takes.
+
+- **What runs:** the same 17 parts, by `tools/parts.py`, both engines, on a fresh clone of exactly the commit, with the locked packages. The
+  same check at the end (`tools/parts.py --expected ... --results ...`).
+- **How long.** On GitHub the parts of the last version took 2.9 hours together (run 52770205053, 2186 tests), and those of the version with
+  the new look 6.8 hours (run 52794657461, 4250 tests). An estimate from that, not measured:
+
+  | Our machine, with nothing else on it | 2186 tests | 4250 tests |
+  |---|---|---|
+  | 2 cores, one part after another | 3 to 5 hours | 7 to 12 hours |
+  | 8 cores, three or four parts at once | 1 to 2 hours | 2 to 4 hours |
+
+  There is no graphics card, so each browser draws with the processor. Too many parts at once make the tests that depend on time fail:
+  the right number has to be tried. Beside other work it takes several times as long.
+- **What the gate would have to accept instead of GitHub's word:** the result files of all parts and the list of all tests, for this commit. It
+  makes that list again itself, and stops when a test is missing, ran twice, was skipped without being allowed to, or failed. The run is started
+  by the QA tester, not by whoever built the version.
+- **What is weaker:** GitHub's answer cannot be edited by us, a file of our own can. So this is a new form of the check: the security defender reviews
+  it, and the operator says yes to it before it counts.
 
 ## Tests that depend on time
 
