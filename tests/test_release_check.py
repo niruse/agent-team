@@ -74,7 +74,7 @@ def test_a_version_needs_every_checking_role_whatever_changed(repo):
 
 def test_the_legal_advisor_is_asked_when_visitors_texts_personal_data_or_licences_change(repo):
     assert "legal-advisor" not in gate.required(["app/static/office.js"], "version")
-    for name in ("app/strings.py", "app/board.py", "LICENSE", "docs/packages.md"):
+    for name in ("app/strings.py", "app/board.py", "LICENSE", "docs/packages.md", "tests/android/machine.env"):
         assert "legal-advisor" in gate.required(["app/static/office.js", name], "version"), name
 
 
@@ -141,7 +141,8 @@ def test_other_projects_files_in_the_tests_are_the_vulnerability_researchers(rep
     assert code == 1 and "vulnerability-researcher: checked" in said and said.count("MISSING") == 1
 
 
-PACKAGES = ["tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md"]
+PACKAGES = ["tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md",
+            "tests/android/machine.env", "tests/android/terms.py", "tests/android/emulator.sh"]
 
 
 @pytest.mark.parametrize("name", PACKAGES)

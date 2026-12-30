@@ -163,6 +163,22 @@ The workflow (`.github/workflows/tests.yml`) uses four actions. All are GitHub's
 | `actions/upload-artifact` | 7.0.2 | MIT | Hands each job's results to the last one. |
 | `actions/download-artifact` | 8.0.2 | MIT | Collects them there. |
 
+## The Android emulator (`docs/android.md`), only when asked for
+
+Two files that GitHub's machine downloads for a run and that are deleted with it. The operator accepted the terms on 2026-12-30, for this
+use only; the vulnerability researcher's check (rule 9) is in `team/toolbox.md`, under `android-emulator`. Their names and checksums stand in `tests/android/machine.env` only.
+
+| What | Published | Source | Licence |
+|---|---|---|---|
+| Android Emulator 37.3.10, the stable release | 2026-11-19 | Google, https://dl.google.com/android/repository/ | Android SDK licence (`android-sdk-license`) |
+| Android 16 with the Play mark, revision 7, with Google Chrome in it | 2025-08-05 | the same | the same; Chrome and Google's apps have Google's own terms |
+
+- Every download is compared with our size and SHA-256. Those are of the files of the first run, after they had been compared with the size and the
+  SHA-1 in Google's own index, the only checksum it gives. `terms.py` still compares the index with the two SHA-1.
+- No outside action and no `sdkmanager`: that would install the newest version, whatever it is, and accept licences by a switch.
+- `adb` is on GitHub's machine already. The code that speaks to it and to Chrome is ours and uses the standard library only.
+- The index has no dates; the vulnerability researcher found the two above. Both had been out for longer than `PACKAGE_WAIT_DAYS`.
+
 ## Checks done by the developer (2026-12-29), to be repeated by the reviewer
 
 - Names: each name was copied from an already reviewed pinned list, not typed from memory (typosquatting).

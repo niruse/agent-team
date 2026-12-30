@@ -34,6 +34,7 @@ HOST = re.compile(r"(?<![\w@.-])((?:[a-z0-9-]+\.)+(?:com|org|net|io|xyz|il|co\.u
 ALLOWED_HOSTS = ("pypi.org", "github.com", "users.noreply.github.com", "googleapis.com", "drive.google.com",
                  "example.com", "example.org", "example.net", "render.com",
                  "registry.npmjs.org",        # public: where the vendored browser library was taken from
+                 "dl.google.com", "developer.android.com",      # public: Google's index of the Android packages, and their terms
                  "news.sulat.com",            # public: the article the team's design rules are taken from
                  "agent-team-demo.onrender.com")   # public: this project's own demo, linked from the README
 BARE_ONLY = ("onrender.com",)   # the hosting domain may be named; a service's own host name under it may not

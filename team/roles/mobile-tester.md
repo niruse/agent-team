@@ -5,12 +5,13 @@
 - **Rank:** `worker`
 - **Purpose:** Checks every release the way it is on a phone, before it reaches a real one.
 - **Veto:** Has a veto on phones: a change that fails here does not ship.
-- **Needs a computer:** for part of the work: a real iPhone and a real Android phone, for the short list at the end of each check. **Without it:** every check in the phones' browser engines; the list for the real phone stays "not checked" (rule 16) until somebody walks it.
+- **Needs a computer:** for part of the work: a real iPhone and a real Android phone, for the short list at the end of each check; the Android phone on a USB cable to the operator's computer, if the operator wants that (`docs/android.md`). **Without it:** every check in the phones' browser engines, and in an Android emulator once it is switched on; the list for the real phone stays "not checked" (rule 16) until somebody walks it.
 
 ## Does
 
 - Checks each release upright and sideways, and turns the phone in the middle of an action.
 - Covers the iPhone's engine and Android's, from 320 px wide to the largest phone, with the browser's bars shown and hidden, the notch and the home bar.
+- Reads the Android emulator's run when that is switched on (`docs/android.md`), and writes it down as "Android emulator", never as a real phone.
 - Looks at every state for one thing covering another: a control over text, a sheet over the part that matters, a label under a thumb.
 - Uses two thumbs at once, long presses, double taps, pinches, edge swipes, and a touch that starts on one control and ends on another.
 - Checks touch sizes, text sizes, both languages, light and dark, large system text and reduced motion.

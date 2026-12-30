@@ -47,7 +47,8 @@ DEPENDENCIES = ("requirements*", "app/static/vendor/*")
 INPUT = ("app/main.py", "app/security.py", "app/config.py", "app/language.py", "app/board.py", "app/drive.py", "app/folder.py", VIEW, "render.yaml", ".github/*", *DEPENDENCIES)
 CODE = ("app/*", "tests/*", "tools/*", ".github/*", "render.yaml", "requirements*")
 DOCS = ("*.md", "docs/*")
-PACKAGES = ("tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md")      # what decides which packages and outside tools are let in
+PACKAGES = ("tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md",
+            "tests/android/machine.env", "tests/android/terms.py", "tests/android/emulator.sh")      # what decides which packages and outside tools are let in
 GATE = ("team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "tools/permissions.py", "tools/worklog.py", "tools/release_check.py", "tools/hooks/*")       # what the team may do alone, and what stops a release
 BINDING = ("team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "team/toolbox.md", "docs/packages.md")       # documents that permit or forbid: a change in one is never "documentation only"
 RECORDS = ("docs/checks/*", "docs/review*.md")       # what the checkers themselves write: it never calls for a check
@@ -71,7 +72,7 @@ VERSION = {
     "security-defender": (*INPUT, *GATE),        # two lines of the table are this role's: it answers for both
     "vulnerability-researcher": (*INPUT, *PACKAGES, "tests/browser/vendor/*", "tests/browser/playwright.sha512"),
 }
-LEGAL = ("legal-advisor", (*TEXTS, *DATA, *DEPENDENCIES, "LICENSE*", "docs/packages.md"))
+LEGAL = ("legal-advisor", (*TEXTS, *DATA, *DEPENDENCIES, "LICENSE*", "docs/packages.md", "tests/android/machine.env", "tests/android/terms.py"))
 ANSWERS_FOR = {**VERSION, LEGAL[0]: LEGAL[1]}
 TESTS = ".github/workflows/tests.yml"
 SMALL_RUNS = (".github/workflows/tests-light.yml", ".github/workflows/tests-part.yml")          # they never count; one that failed on the released commit is said
