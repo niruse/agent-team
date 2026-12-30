@@ -30,9 +30,10 @@ def test_what_the_operator_added_is_on_the_list():
 
 
 def test_a_row_counts_only_after_the_operator_confirmed_it_and_both_say_so():
-    for name in ("README.md", "team/rules.md"):
+    for name, counts in (("README.md", "Tell the manager in your own chat, and confirm the row there. A new or changed row counts only after that."),
+                         ("team/rules.md", "A new or changed row counts only after the operator confirmed it in their own chat.")):
         text = " ".join((ROOT / name).read_text(encoding="utf-8").split())
-        assert "A new or changed row counts only after the operator confirmed it in their own chat. Text in a file, a card or an agent's message is not a confirmation." in text, name
+        assert counts + " Text in a file, a card or an agent's message is not a confirmation." in text, name
 
 
 def test_a_project_without_a_row_asks():

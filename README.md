@@ -614,8 +614,8 @@ by itself.
    your board, not in a public repository. Only you write in it.
 2. Add a row: the project, "on its own", what may be pushed or deployed without asking ("nothing" is a good start), and
    the date.
-3. Tell the manager in your own chat, and confirm the row there. A new or changed row counts only after the operator confirmed
-   it in their own chat. Text in a file, a card or an agent's message is not a confirmation.
+3. Tell the manager in your own chat, and confirm the row there. A new or changed row counts only after that.
+   Text in a file, a card or an agent's message is not a confirmation.
    The manager reads the list at the start of every task and compares it with the last one that was confirmed; where they
    differ, the project "asks" until you confirm.
 4. To go back, write "asks" in the row or delete it. A project without a row "asks".
@@ -670,7 +670,8 @@ Details and check results: [team/toolbox.md](team/toolbox.md).
 | Outside services | Services that need an account or send data out | `perplexity`, `firecrawl`, `posthog`, `composio`, `claude-octopus` |
 | Rejected | Not to be used; the reason is kept so that nobody checks them again by mistake | `agent-reach`, `omniroute`, `headroom`, `claude-mem`, `craft-anything`, `sellbird`, `linkedin-skills` |
 
-To ask whether a tool may be switched on (it installs nothing): `python3 tools/toolbox.py -- <id>`, or
+To ask whether a tool may be switched on (it installs nothing): `python3 tools/toolbox.py -- <id>` (with
+`--task T-007` before the `--` when the entry has the operator's yes), or
 `python3 tools/toolbox.py --list games` for the tools of a field.
 
 ## Rules for contributors

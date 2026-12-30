@@ -83,8 +83,9 @@ Ids and descriptions are ours. Being listed here is no endorsement, in either di
   first. Never suggest that the source endorses us.
 - **A package that our site serves takes its licence text along**, as a file beside it, as with the libraries in `docs/packages.md`.
   Two need care. `fastnoise-lite` has no licence file: its text stands only at the head of `FastNoiseLite.js`, and a tool that
-  makes files smaller removes it. The packages of `recast-navigation` have the MIT text of the browser build only: the
-  Zlib licence of Recast itself is added from Recast's own repository.
+  makes files smaller removes it. The licence file of the `recast-navigation` packages has the MIT text only. Recast's own
+  Zlib text stands at the head of the files of `@recast-navigation/wasm`; a tool that makes files smaller may remove it, so
+  keep it beside them.
 - What a check covers: for a `package`, rule 9 in full. For `rules`: that the source, its licence and what its
   package runs were looked at. The text itself was not cleared. For a `service`, also what data leaves, who gets it, and the price with its date.
 - **Limits of the check of 2026-12-30:** it was made by reading pages, registries and advisory lists. No source code was
@@ -113,7 +114,7 @@ Ids and descriptions are ours. Being listed here is no endorsement, in either di
 |---|---|---|---|---|---|---|---|---|---|---|
 | web-design-guidelines | Rules for good web interfaces | ui-ux-designer, frontend-developer, usability-tester | https://github.com/vercel-labs/web-interface-guidelines | rules | - | checked: rules only; adapt from this repository only, and never run its install script | none | | MIT | 2026-12-30 |
 | taste-skill | Advice on visual taste for web pages | ui-ux-designer, frontend-developer | https://github.com/Leonxlnx/taste-skill | rules | - | checked: rules only; its install script is not run | none | | MIT | 2026-12-30 |
-| impeccable | Rules against machine-looking design | ui-ux-designer, frontend-developer, qa-tester | https://github.com/pbakaus/impeccable | rules | - | checked: rules only; the package has an edit hook and telemetry, so it is not installed; its NOTICE.md names other people's work, which keeps its own terms: platform-design-skills by ehmo (MIT) and three fonts (OFL); whoever adapts its words credits them as well | none | | Apache-2.0 | 2026-12-30 |
+| impeccable | Rules against machine-looking design | ui-ux-designer, frontend-developer, qa-tester | https://github.com/pbakaus/impeccable | rules | - | checked: rules only; the package has an edit hook and telemetry, so it is not installed; its NOTICE.md, read by the legal advisor, names other people's work, which keeps its own terms: platform-design-skills by ehmo (MIT) and three fonts (OFL); whoever adapts its words credits them as well | none | | Apache-2.0 | 2026-12-30 |
 | hallmark | A design skill with themes and a browser check | ui-ux-designer, qa-tester | | | | waiting: not checked yet; the tester would use it for audit only, and `design-rules.md` wins where they disagree | | | | |
 | chrome-devtools-mcp | Lets an agent inspect a page in a real browser | frontend-developer, usability-tester, performance-tester | https://github.com/ChromeDevTools/chrome-devtools-mcp | package | sends data | checked: npm `chrome-devtools-mcp`, never @latest; by default it reports usage, and page addresses may go to Google, so run it with --no-usage-statistics and --no-performance-crux, and with CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS set; a separate empty browser profile that is never signed in | 1.17.0 | 2026-12-17 | BSD-3-Clause | 2026-12-30 |
 
@@ -185,7 +186,7 @@ Ids and descriptions are ours. Being listed here is no endorsement, in either di
 | Id | For | Roles | Link | Kind | Needs | Result | Version | Published | Licence | Checked |
 |---|---|---|---|---|---|---|---|---|---|---|
 | agent-reach | Lets an agent read social sites | - | https://github.com/Panniantong/Agent-Reach | | | rejected: as its own pages describe it on 2026-12-30, it uses copies of the browser's signed-in sessions, and its installation follows a remote document that can change | | | MIT | 2026-12-30 |
-| omniroute | Sends model requests through other providers | - | https://github.com/diegosouzapw/OmniRoute | | | rejected: as of 2026-12-30 OSV lists a critical remote code execution up to 3.8.50 and names no fixed version (https://osv.dev/vulnerability/GHSA-hf57-cqmx-p4gr), and code goes to other providers | | | | 2026-12-30 |
+| omniroute | Sends model requests through other providers | - | https://github.com/diegosouzapw/OmniRoute | | | rejected: as of 2026-12-30 OSV lists a critical remote code execution up to 3.8.50 and names no fixed version; later versions were not checked (https://osv.dev/vulnerability/GHSA-hf57-cqmx-p4gr), and code goes to other providers | | | | 2026-12-30 |
 | headroom | A proxy in front of the model | - | https://github.com/headroomlabs-ai/headroom | | | rejected: as of 2026-12-30 it stands between the team and the model, and reports usage unless that is switched off | | | | 2026-12-30 |
 | claude-mem | A memory for coding agents | - | https://github.com/thedotmack/claude-mem | | | rejected: as of 2026-12-30 a second memory beside ours, with hooks on nine events and analytics unless they are switched off | | | | 2026-12-30 |
 | craft-anything | Rebuilds an existing product | - | | | | rejected: does not fit how we work, because we do not rebuild what other people made | | | | 2026-12-30 |
