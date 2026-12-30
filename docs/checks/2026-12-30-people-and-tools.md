@@ -125,10 +125,11 @@ other project, run by hand on the released commit: …
 - a real iPhone
 - high contrast on a real Windows computer
 - a private board, from inside
-- the two hooks of the work log: not checked, not in use. They are installed nowhere
+- a real Android phone. On an emulator it was checked: see above
+- the two hooks of the work log, in a real session. They are switched off and installed nowhere
 
-The first four are covered by the operator's standing decision of 2026-12-30, 15:21, for this project. What else was not checked waits for the operator (rule 16).
-A real Android phone was not used either; nothing waits for that: the run on the emulator is what a version needs (runbook, step 9).
+The first four are covered by the operator's standing decision of 2026-12-30, 15:21, for this project; the Android phone by the decision of 2026-12-31, 01:22; the two hooks by the one of 01:23,
+for this version. Nothing in this list waits. Whatever else was not checked would wait for the operator (rule 16).
 
 **The way back.** `FEATURE_NEW_LOOK`, `FEATURE_CLEAR_VIEW` and `FEATURE_TALL_SHEETS` all off give the screen from before the new look. The people, the walls and the CEO's screen of points 1 and 2
 belong to `FEATURE_NEW_LOOK` and go off with it. Back to the new look as it was on b3e5eb5: a rollback. `PARALLEL_WORK` off switches the new role off.
@@ -139,6 +140,8 @@ belong to `FEATURE_NEW_LOOK` and go off with it. Back to the new look as it was 
 - Google's terms for the emulator and for Chrome, only for checking this project's website (17:23), what the phone sends while it starts (17:36), and the emulator's question for updates (18:45).
 - An urgent security fix before the waiting time is over (17:18). Everything is a setting, `ask` by default (18:15). A release needs a full run (20:19).
 - A role that is responsible for work side by side, in this repository, with a switch (19:29).
+- On Android a green run of the emulator check on the released code is enough for every version of this project, without a real Android phone, until the operator says otherwise (2026-12-31, 01:22).
+- The two hooks of the work log go up with this version switched off and not tried in a real session. They are installed nowhere; installing them is a separate question to the operator (2026-12-31, 01:23).
 
 **Decided by the team**
 
