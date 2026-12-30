@@ -383,6 +383,43 @@ def test_journey_9_changing_how_to_move_and_using_both_joysticks(lang, look):
     assert (before["x"] - after["x"]) ** 2 + (before["z"] - after["z"]) ** 2 > 1.4 and not s["tap"]["stick"] and s["tap"]["move"] == "tap"
 
 
+# ---- the phone review of the release before (2026-12-30) ----
+
+@pytest.mark.parametrize("viewport", ["396x690", "750x295"])
+def test_p1_after_the_card_is_closed_the_middle_of_the_picture_is_still_that_person(lang, look, viewport):
+    """Somebody else stood right in front, and a tap on the middle opened their card."""
+    with Office(**whole_team()) as office:
+        middle = [int(n) // 2 for n in viewport.split("x")]
+        s = office.run([{"goto": "/office#a-network-specialist"}, {"wait": 1200, "snap": "card"}, {"press": "Escape", "wait": 600}, {"touch": middle, "wait": 700, "snap": "again"}], viewport=viewport, TOUCH="1")["snaps"]
+    assert s["card"]["card"]["id"] == "network-specialist" and s["again"]["card"] and s["again"]["card"]["id"] == "network-specialist"
+
+
+@pytest.mark.parametrize("clear", [True, False], ids=["menu", "rows"])
+def test_p2_no_name_is_drawn_without_a_place_after_the_text_grows(look, clear):
+    """New tags stood at the corner of the plan until the next frame, and there was none until a reload."""
+    with Office(**whole_team(), feature_clear_view=clear) as office:
+        result = office.run([{"goto": "/office"}] + [step for size in (150, 200, 115) for step in ({"probe": f"(() => {{ window.officeA11y.choose('text', {size}); return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(window.__office.stray())))); }})()"}, {"wait": 300}, {"probe": "window.__office.stray()"})], viewport="396x690", TOUCH="1")
+    assert result["probes"] == [[]] * 6
+
+
+@pytest.mark.parametrize("choice", ['{"text": 200}', '{"text": 200, "spacing": true}'])
+@pytest.mark.parametrize("sheet", ["panel", "menu", "a11y", "card"])
+def test_p4_the_title_of_a_sheet_covers_none_of_its_buttons(lang, sheet, choice):
+    press = {"panel": {"touchEl": "#everyone"}, "menu": {"touchEl": "#menu-open"}, "a11y": {"touchEl": "#a11y-open"}, "card": {"probe": "(() => { location.hash = '#a-accessibility-and-privacy'; })()", "wait": 1200}}[sheet]
+    parts = "(() => { const s = document.querySelector('dialog[open]'), box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }, h = s.querySelector('h2'), range = document.createRange(); range.selectNodeContents(h); return [[...range.getClientRects()].map((r) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom })), [...s.querySelectorAll('.sheet__head button')].filter((b) => b.checkVisibility()).map(box), s.scrollWidth - s.clientWidth]; })()"
+    with Office(**whole_team()) as office:
+        title, buttons, sideways = [one for one in office.run([{"goto": "/office"}, keep(choice), {"goto": "/office"}, press, {"probe": parts}], viewport="320x568", TOUCH="1")["probes"] if one][-1]
+    assert title and buttons and sideways <= 0 and [(a, b) for a in title for b in buttons if over(a, b)] == []
+    assert all(0 <= one["left"] and one["right"] <= 320 for one in title + buttons)
+
+
+def test_p5_joysticks_without_room_are_said_where_they_are_chosen(lang):
+    told = "[document.querySelector('#no-stick-room').checkVisibility(), document.querySelector('#no-stick-room').textContent]"
+    with Office() as office:
+        low = office.run([{"goto": "/office"}, {"touchEl": "#menu-open"}, {"probe": told}, {"touchEl": '#menu input[name="move"][value="stick"]'}, {"probe": told}, {"wait": 300}, {"probe": "document.querySelector('#menu .sheet__live').textContent"}, {"size": [390, 664]}, {"wait": 400}, {"probe": told}], viewport="320x200", TOUCH="1")["probes"]
+    assert low[0][0] is False and low[1] == [True, say("stick_no_room")] and say("stick_no_room").rstrip(".") in low[2] and low[3][0] is False
+
+
 # ---- pages for the checker ----
 
 @pytest.mark.parametrize("viewport", ["390x844", "750x295", "1280x800"])

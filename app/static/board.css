@@ -124,8 +124,8 @@ h2, .card { scroll-margin-block-start: var(--s6); }
   margin-block-start: var(--s1); overflow-wrap: anywhere;
 }
 /* A text in the other direction stands at its own side of the card, in every browser (mobile review, N1: WebKit left it at the page's). */
-[dir="ltr"] :is(.card__doing, .card__lessons li):has(> bdi[dir="rtl"]:only-child) { direction: rtl; }
-[dir="rtl"] :is(.card__doing, .card__lessons li):has(> bdi[dir="ltr"]:only-child) { direction: ltr; }
+[dir="ltr"] :is(.card__doing, .card__lessons li):has(> bdi[dir="rtl"]:only-child) { direction: rtl; text-align: start; }
+[dir="rtl"] :is(.card__doing, .card__lessons li):has(> bdi[dir="ltr"]:only-child) { direction: ltr; text-align: start; }
 .card__meta { margin-block-start: var(--s1); font-size: var(--fs-sm); color: var(--muted); overflow-wrap: anywhere; }
 .meta__state { color: var(--text); font-weight: 600; }
 /* The dots between the parts follow the page's direction: a text in another language stands in a <bdi> of its own

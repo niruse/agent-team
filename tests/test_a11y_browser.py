@@ -3,9 +3,10 @@ import json
 
 import pytest
 
+from tests.conftest import agent_file
 from tests import test_office_browser as office_tests
 from tests.test_axe_browser import STRONGEST, board, keep, lang  # noqa: F401  (`lang`: the page's language, a fixture)
-from tests.test_browser import FOUND_VERSION, PLAYWRIGHT_VERSION, USABLE
+from tests.test_browser import FOUND_VERSION, PLAYWRIGHT_VERSION, USABLE, iso
 from tests.test_office_browser import CUT_WORDS, UNREACHED, Office, clean, figure, near, say, whole_team
 
 pytestmark = pytest.mark.skipif(not USABLE, reason=f"needs node and playwright {PLAYWRIGHT_VERSION} for Node (found: {FOUND_VERSION})")
@@ -489,3 +490,23 @@ def test_with_a_notice_open_every_button_can_still_be_reached(lang, many, viewpo
     assert opened and unreached == [] and controls["over"] == [] and len(banners) == (2 if many else 1)
     assert all(wide <= 1 and tall <= 1 and size >= 28 for wide, tall, size in banners), banners
     assert not still_open and scrolls is higher                               # closed again, the scene takes presses as before
+
+
+# ---- the phone review of 2026-12-30 ----
+
+@pytest.mark.parametrize("path", ["/", "/nothing"])
+def test_p3_no_button_is_wider_than_a_narrow_page(lang, path):
+    """"Accessibility" was 3 to 9 px wider than a page of 320 px, with the text at 200% and wider spacing."""
+    probe = "[document.documentElement.scrollWidth - innerWidth, Math.max(...[...document.querySelectorAll('.top__actions .btn')].map((b) => Math.max(b.getBoundingClientRect().right, b.getBoundingClientRect().left + b.scrollWidth))) - innerWidth, Math.min(...[...document.querySelectorAll('.top__actions .btn')].map((b) => b.getBoundingClientRect().left))]"
+    with Office(**board()) as office:
+        page, right, left = office.run([{"goto": "/office"}, keep('{"text": 200, "spacing": true}'), {"probe": f"(() => {{ location.href = '{path}'; }})()", "wait": 1200}, {"probe": probe}], viewport="320x568", TOUCH="1")["probes"][-1]
+    assert page <= 0 and right <= 0 and left >= 0
+
+
+def test_n1_a_text_in_the_other_direction_stands_at_its_own_side_of_the_card(lang):
+    """WebKit put Hebrew at the left of an English list."""
+    said = {"en": "כותבת בדיקות לטופס ההזמנה ובודקת שכל השדות נשמרים גם כשחוזרים אחורה", "he": "Writing the tests of the order form and checking that every field is kept on the way back"}[lang]
+    probe = "(() => { const text = document.querySelector('.card__doing bdi'), box = text.parentElement.getBoundingClientRect(); return [...text.getClientRects()].map((r) => [r.left - box.left, box.right - r.right]); })()"
+    with Office(agents=[agent_file(name="developer", role="Developer", doing=said, updated=iso(-60))], tasks=[]) as office:
+        lines = office.run([{"goto": "/office"}, {"probe": "(() => { location.href = '/'; })()", "wait": 1200}, {"probe": probe}], viewport="320x568", TOUCH="1")["probes"][-1]
+    assert len(lines) >= 2 and all(abs(right if lang == "en" else left) < 1 for left, right in lines), lines

@@ -2797,6 +2797,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       corners: [[0, 0], [3.2, 0], [0, 2], [3.2, 2], [6, 0], [6, 2]].map(([u, v]) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z)) } : null),
     texts: () => ({ scale: scale(), tags: [...figures.values()].filter((f) => f.tagShown).map((f) => ({ id: f.id, px: f.tag.sprite.scale.y / viewWidth * camera.aspect * (canvas.clientHeight || window.innerHeight), lines: f.tag.tall > 72 ? 2 : 1 })), font: TEXT_FONT(), colors: Object.fromEntries(Object.entries(colors).map(([name, tone]) => [name, tone.css])) }),
     viewMode: () => viewMode(),
+    stray: () => [...figures.values()].filter((f) => !f.rect && [f.bubble, f.tag, f.mark].some((one) => one && one.sprite.visible)).map((f) => f.id),       // names that are drawn and have no place
     // Everything the check of section 22.9 asks for: what the rule said, and what is on the screen where, in pixels.
     view: () => {
       if (!clearRule) { return null; }
