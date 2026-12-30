@@ -384,3 +384,23 @@ def test_without_a_run_the_gate_says_so_and_stops_only_when_told_to(repo, github
 
 def test_a_change_of_the_workflow_calls_for_the_security_defender():
     assert gate.required([gate.TESTS], "fix") == ["qa-tester", "security-defender"]
+
+
+@pytest.mark.parametrize("head", ["", FIX])
+@pytest.mark.parametrize("name", ["team/permissions.md", "team/rules.md", "tools/release_check.py", "tools/hooks/pre-push"])
+def test_the_defender_is_never_left_out_when_the_gate_itself_changes(repo, name, head):
+    """N-M1: "accepted by the operator" lets a role be left out, but not this one for what permits and what stops a release."""
+    left_out = ("-", "not checked, accepted by the operator (P-014)")
+    commit = repo.change({name: "b", "app/main.py": "b"})
+    repo.record({**{role: (commit, "pass") for role in gate.VERSION}, "security-defender": left_out}, head)
+    code, said = repo.gate()
+    assert code == 1 and f'MISSING  security-defender: "not checked" never counts for a release that changes {name}' in said and said.count("MISSING") == 1
+    repo.record({role: (commit, "pass") for role in gate.VERSION}, head)
+    assert repo.gate()[0] == 0
+
+
+def test_the_defender_may_be_left_out_of_another_release_when_the_operator_said_so(repo):
+    commit = repo.change({"app/main.py": "b"})
+    repo.record({**{role: (commit, "pass") for role in gate.VERSION}, "security-defender": ("-", "not checked, accepted by the operator (P-014)")})
+    code, said = repo.gate()
+    assert code == 0 and "note: security-defender was not checked, accepted by the operator" in said

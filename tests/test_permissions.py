@@ -205,7 +205,11 @@ def test_every_written_form_is_one_that_the_tool_reads():
 def test_what_the_tool_settled_stands_in_the_document():
     for words in ("**A contract needs a date.**", "**The last day ends where it ends first on earth** (at UTC+14)", "At UTC+2 that is noon of the last day",
                   "**One line in `permissions` that cannot be read stops every permission,**", "Then run `tools/permissions.py check` on that fresh copy, once for each use. Only \"allowed\" goes on",
-                  f"**No number of times or messages is higher than {permissions.MOST_TIMES}.**", "in a private folder outside the board", "While it is not written how a use ended, the same permission is `ask`"):
+                  f"**No number of times or messages is higher than {permissions.MOST_TIMES}.**", "in a private folder outside the board", "While it is not written how a use ended, the same permission is `ask`",
+                  "Before a line that changes a rule is shown to the operator, the security defender writes what else it would loosen",
+                  "A release without the `security-defender` never leaves out the search of rules 7 and 13: another role that did not write the change does it, with the private word list, and the check file names who did",
+                  "And it does not count for a release that changes what permits or what stops a release (`GATE` in `tools/release_check.py`)",
+                  "**A use of the computer names one program and what it is for.**", "**Passwords, keys and identity papers are in no permission for private data.**"):
         assert words in FLAT, words
     assert "date or version" not in FLAT and permissions.FIRST_ZONE.utcoffset(None).total_seconds() == 14 * 3600
     board = (ROOT / "team" / "board-format.md").read_text(encoding="utf-8")

@@ -229,6 +229,8 @@ def check(base: str, commit: str) -> tuple[bool, list[str]]:
     roles = required(files, kind)
     refused, notes = tests_run(run, commit)
     faults = wrong + [f"tests: {why}" for why in refused] + [f"{role}: {why}" for role in roles if (why := missing(role, rows.get(role), commit))]
+    if matching(files, GATE) and rows.get("security-defender", ("", ""))[1].startswith("not checked"):       # no yes covers this one: team/permissions.md, "Checks"
+        faults.append(f"security-defender: \"not checked\" never counts for a release that changes {', '.join(matching(files, GATE)[:4])}")
     lines.append(f"{kind}, {len(files)} files, {len(roles)} roles required: {', '.join(roles)}")
     lines += [f"MISSING  {fault}" for fault in faults]
     lines += [f"note: {role} was not checked, {ACCEPTED}" for role in roles if role in rows and rows[role][1].startswith("not checked") and ACCEPTED in rows[role][1]]
