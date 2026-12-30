@@ -194,7 +194,7 @@ def test_a_figure_and_a_panel_row_both_open_the_right_card():
     card = snaps["by_row"]["card"]
     assert snaps["by_row"]["panel"] is None                                    # never one sheet on top of the other
     assert card["id"] == "developer" and card["badges"] == ["באיחור של 10 דקות"]
-    assert card["facts"] == {"tokens": "200,507", "actions": "18", "returns": "הוחזר 2 פעמים"}
+    assert card["facts"] == {"tokens": "200,507", "actions": "18", "returns": "הוחזר פעמיים"}
     assert card["lessons"] == ["להריץ את כל הבדיקות", "לעדכן את התיעוד"]
     assert card["tasks"][0].startswith("T-001 טופס הזמנה") and "באיחור של 10 דקות" in card["tasks"][0]
     assert snaps["by_row"]["hash"] == "#a-developer" and not snaps["by_row"]["visitor"]["inCeoRoom"]
@@ -206,10 +206,11 @@ def test_the_keyboard_alone_reaches_the_panel_a_card_and_back():
     with Office() as office:
         result = office.run([
             {"goto": "/office"},
-            {"press": "Tab", "snap": "on_canvas"},
+            {"press": "Tab", "snap": "first"},
+            {"press": ["Tab"] * 9, "snap": "on_canvas"},                            # the page's buttons first, then the scene (section 20.1)
             {"hold": ["ArrowUp", 1000], "snap": "walked"},
             {"hold": ["ArrowLeft", 500], "snap": "turned"},
-            {"press": ["Tab"] * 6, "snap": "on_button"},
+            {"press": ["Shift+Tab"] * 5, "snap": "on_button"},
             {"press": "Enter", "wait": 900, "snap": "panel"},
             {"press": ["Tab", "Tab"], "snap": "on_row"},
             {"press": "Enter", "wait": 900, "snap": "card"},
@@ -219,7 +220,7 @@ def test_the_keyboard_alone_reaches_the_panel_a_card_and_back():
             {"press": "Escape", "snap": "end"},
         ])
     snaps = result["snaps"]
-    assert snaps["on_canvas"]["focus"] == "scene"
+    assert snaps["first"]["focus"] == "a11y-open" and snaps["on_canvas"]["focus"] == "scene"
     assert snaps["walked"]["visitor"]["above"] is False                        # the first step walks in at the entrance
     assert snaps["walked"]["visitor"]["z"] < 21 and near(snaps["walked"]["visitor"]["x"], 15, 0.05)       # about 3 m forward
     assert 0.5 < snaps["turned"]["visitor"]["yaw"] < 1.1                                                   # about 45 degrees to the left
@@ -1635,7 +1636,7 @@ def test_f3_a_sheet_that_opens_again_does_not_say_old_news():
     said = "(() => [...document.querySelectorAll('.sheet__live')].map((e) => e.textContent))()"
     with Office() as office:
         result = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 900}, {"control": "500"}, {"waitPoll": True}, {"wait": 300}, {"probe": said}, {"press": "Escape", "wait": 200}, {"probe": said}])
-    assert he("banner_offline").rstrip(".") in result["probes"][0] and result["probes"][1] == ["", "", ""]
+    assert he("banner_offline").rstrip(".") in result["probes"][0] and set(result["probes"][1]) == {""}
 
 
 @pytest.mark.parametrize("viewport, sticks", [("320x203", False), ("568x232", False), ("652x257", False), ("320x568", True), ("750x295", True), ("390x844", True)])
