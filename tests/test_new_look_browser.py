@@ -14,7 +14,7 @@ from tests.test_office_browser import (  # noqa: F401  (collected here again, wi
     test_journey_5_opening_a_figures_card_and_closing_it, test_journey_6_going_to_the_ceo_room_and_back,
     test_journey_7_the_list_of_everyone_in_the_ceo_room, test_journey_8_a_card_from_the_list_and_back_to_the_room,
     test_journey_9_changing_how_to_move_and_using_both_joysticks, test_journey_10_back_to_the_list_page,
-    test_the_scene_draws_and_everyone_is_where_the_data_says, test_a_state_change_makes_a_figure_walk_and_arrive,
+    test_the_scene_draws_and_everyone_is_where_the_data_says, test_a_state_change_makes_a_figure_walk_and_arrive, test_a_refresh_does_not_send_somebody_who_is_walking_back_to_the_aisle,
     test_an_agent_that_goes_off_walks_out_and_is_removed, test_reduced_motion_is_honoured,
     test_o1_the_opening_view_shows_where_everyone_is, test_o2_labels_are_not_cropped_and_do_not_cover_each_other,
     test_o3_signs_are_upright_and_readable, test_u3_at_eye_level_signs_are_whole_capped_and_cover_nothing,

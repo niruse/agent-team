@@ -26,7 +26,8 @@ export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, s
     const wide = pen.measure(ctx, text);
     if (wide > w * S) { px = Math.max(Math.min(least, size) * S, px * w * S / wide); pen.setFont(ctx, weight, px); }
     const shown = pen.measure(ctx, text) > w * S + 1 ? pen.wrap(ctx, text, w * S, 1)[0] : text;
-    ctx.fillStyle = c(tint); ctx.textBaseline = "middle"; pen.drawLine(ctx, shown, rtl ? (WIDE - u) * S : u * S, v * S, whole || text);
+    ctx.fillStyle = c(tint); ctx.textBaseline = "middle";
+    pen.drawLine(ctx, shown, rtl ? (WIDE - u) * S : u * S, v * S, whole || text);
     return pen.measure(ctx, shown) / S;
   };
   const lines = (text, u, v, w, size, most, step, how = {}) => {       // returns how many
@@ -90,8 +91,8 @@ export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, s
       if (big && y < last - 0.04 * k) { line(say.t("label_deadline") + " " + say.clock(task.deadline), u + pad, y, w - 2 * pad, 0.12 * k, ink); y += 0.145 * k; }
       if (y < last - 0.03 * k) { line(finish(task), u + pad, y, w - 2 * pad, (big ? 0.12 : 0.115) * k, ink); }
     }
-    press("person", u, v, w, count ? h - 0.17 * k : h, { id: p.id });
-    if (count) { line(say.countText("office_wall_more", count), u + pad, v + h - 0.09 * k, w - 2 * pad, 0.12 * k, { ...ink, weight: 700 }); press("filter", u, v + h - 0.17 * k, w, 0.17 * k, { filter: "late" }); }
+    press("person", u, v, w, count ? h - 0.25 * k : h, { id: p.id });
+    if (count) { line(say.countText("office_wall_more", count), u + pad, v + h - 0.09 * k, w - 2 * pad, 0.12 * k, { ...ink, weight: 700 }); press("filter", u, v + h - 0.25 * k, w, 0.25 * k, { filter: "late" }); }
   };
   const calm = (u, v, w, h) => {
     block(u, v, w, h, "w-card");

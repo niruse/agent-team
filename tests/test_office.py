@@ -70,7 +70,7 @@ def test_office_page_has_nothing_inline_and_loads_only_from_this_server():
             value = element["attrs"].get(name)
             assert value is None or value.startswith(("/", "#")), value
     assert not re.search(r"https?://", TEMPLATE) and not re.search(r"https?://", SCRIPT) and not re.search(r"url\(|@import", CSS)
-    assert re.findall(r"import\(([^)]*)\)", SCRIPT) == ['"./vendor/three.module.min.js"', '"./office-look.js"'] and not re.search(r"^import ", SCRIPT, re.M)
+    assert re.findall(r"import\(([^)]*)\)", SCRIPT) == ['"./vendor/three.module.min.js"', '"./office-wall.js"', '"./office-look.js"'] and not re.search(r"^import ", SCRIPT, re.M)
     assert "innerHTML" not in SCRIPT and "eval(" not in SCRIPT and "document.write" not in SCRIPT and "new Function" not in SCRIPT
     assert not re.search(r"\b(left|right)\b", re.sub(r"/\*.*?\*/", "", CSS, flags=re.S))
 

@@ -89,7 +89,7 @@ def test_no_template_holds_a_text_of_its_own(path):
     assert template_literals(path.read_text(encoding="utf-8")) == []
 
 
-@pytest.mark.parametrize("name", ["board.js", "office.js", "office-look.js", "a11y.js", "a11y-first.js"])
+@pytest.mark.parametrize("name", ["board.js", "office.js", "office-look.js", "office-wall.js", "a11y.js", "a11y-first.js"])
 def test_no_script_holds_a_text_of_its_own(name):
     assert script_literals((APP / "static" / name).read_text(encoding="utf-8")) == []
 

@@ -1138,7 +1138,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   function wallWords(nowMs) {
     return {
       say: { t, fill, countText, lateText, stateWord, number: (n) => numberFormat.format(n), time: parse, clock: (iso) => clock(parse(iso), nowMs), finish: (task) => finishText(task, nowMs), count: (name, n) => (n === 1 && t(name + "_one") !== name + "_one" ? t(name + "_one") : fill(t(name), "n", numberFormat.format(n))) },
-      pen: { setFont, measure, wrap, drawLine },
+      pen: { setFont, measure, wrap, drawLine: (ctx, text, start, y, whole) => { wall.words.push([text, start, y, measure(ctx, text)]); drawLine(ctx, text, start, y, whole); } },       // (the words are kept for the tests: a picture cannot be read)
     };
   }
   function drawScreen() {
@@ -1152,7 +1152,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const nowMs = now(), minute = (iso) => (parse(iso) > nowMs ? 1 : 0);       // only what changes a word on it draws it again
     const key = JSON.stringify([showing, ways(), model.people.map((p) => [p.id, p.name, p.state, p.late, p.dept, p.doing, p.task]), model.tasks.map((task) => [task.id, task.title, task.status, task.deadline, task.expected, minute(task.expected), minute(task.deadline), finishText(task, nowMs), task.owner_name])]) + colors.bg.css;
     if (key === wallKey) { return; }
-    wallKey = key; wall.drawn += 1; wall.people = model.people.length; wall.names = model.people.map((p) => p.name); wall.besides = 0;
+    wallKey = key; wall.drawn += 1; wall.people = model.people.length; wall.names = model.people.map((p) => p.name); wall.besides = 0; wall.words = [];
     wall.hits = newWall.drawWall(wall.ctx, { people: model.people, tasks: model.tasks, filter: showing, now: nowMs, rtl: RTL, colors, look: plan.look, scale: scale(), highlight: ways().links ? "accent" : "", ...wallWords(nowMs) });
     wall.texture.needsUpdate = true;
   }
@@ -1340,7 +1340,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   }
   const samePlace = (a, b) => a.kind === b.kind && Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.z - b.z) < 1e-6;
   function send(figure, place, leaving) {
-    if (!leaving && samePlace(figure.target, place) && !figure.leaving) { figure.target = place; return; }
+    if (!leaving && samePlace(figure.target, place) && !figure.leaving) { return; }       // the same object stays: a new one would send somebody who is on the way there back to the aisle at every refresh
     figure.target = place; figure.leaving = Boolean(leaving);
     if (still()) { snap(figure); return; }
     if (figure.phase === "still") { depart(figure); }       // otherwise it finishes its phase or segment first
@@ -2058,7 +2058,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         const sin = Math.sin(visitor.yaw), cos = Math.cos(visitor.yaw);
         moveVisitor((-sin * ahead + cos * side) * 3 * dt, (-cos * ahead - sin * side) * 3 * dt); moving = true;
       }
-      if (walkTo) { walkStep(dt); moving = moving || Boolean(walkTo); }
+      if (walkTo) { walkStep(dt); moving = moving || Boolean(walkTo) || Boolean(glide); }
       if (stick.on && (look.x || look.y)) {       // the looking joystick: right turns right, up looks up; from above it moves over the plan
         if (above()) { panAbove(-look.x * 320 * dt, -look.y * 320 * dt); } else {
           visitor.yaw -= look.x * Math.PI / 2 * dt;
@@ -2400,7 +2400,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       for (let i = 0; i < data.length; i += 4) { if (data.slice(i, i + 3).join() !== first) { return true; } }
       return false;
     }),
-    screen_: () => (wall && wall.hits ? { drawn: wall.drawn, showing, hits: wall.hits.map((hit) => { const at = (u, v) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z), a = at(hit.u, hit.v), b = at(hit.u + hit.w, hit.v + hit.h); return { kind: hit.kind, id: hit.id || hit.filter || "", left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), top: a.y, bottom: b.y }; }),
+    stopped: (x, z, room) => blocked(x, z, room),
+    screen_: () => (wall && wall.hits ? { drawn: wall.drawn, showing, words: wall.words, hits: wall.hits.map((hit) => { const at = (u, v) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z), a = at(hit.u, hit.v), b = at(hit.u + hit.w, hit.v + hit.h); return { kind: hit.kind, id: hit.id || hit.filter || "", left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), top: a.y, bottom: b.y }; }),
       corners: [[0, 0], [3.2, 0], [0, 2], [3.2, 2], [6, 0], [6, 2]].map(([u, v]) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z)) } : null),
     texts: () => ({ scale: scale(), tags: [...figures.values()].filter((f) => f.tagShown).map((f) => ({ id: f.id, px: f.tag.sprite.scale.y / viewWidth * camera.aspect * (canvas.clientHeight || window.innerHeight), lines: f.tag.tall > 72 ? 2 : 1 })), font: TEXT_FONT(), colors: Object.fromEntries(Object.entries(colors).map(([name, tone]) => [name, tone.css])) }),
     viewMode: () => viewMode(),

@@ -52,6 +52,23 @@ def _spoken(request):
 
 LOOK = {"new": False}       # tests/test_new_look_browser.py runs a part of this file with the new look switched on
 
+
+
+def by_look(today, new):
+    """Where the two looks of the office differ on purpose (spec sections 16.12 and 16.14), a test names both."""
+    return new if LOOK["new"] else today
+
+
+# the first two places of the break corner, and the third of the meeting
+def break_place(n):
+    return by_look([(22.6, 1.6), (23.45, 1.6)], [(33.6, 4.65), (34.45, 5.5)])[n]
+
+
+# in the new look the button to the CEO room brings the screen, and the list has a button of its own there
+def open_the_list(touch=True):
+    return by_look([], [{"touchEl" if touch else "click": "#everyone"}])
+
+
 both_languages = pytest.mark.parametrize("_spoken", ["en", "he"], indirect=True)
 
 
@@ -114,8 +131,8 @@ def test_the_scene_draws_and_everyone_is_where_the_data_says():
     developer, designer, tester, manager = (figure(start, n) for n in ("developer", "designer", "tester", "manager"))
     assert developer["place"] == "seat" and developer["sitting"] and near(developer["x"], 4) and near(developer["z"], 9.45)
     assert tester["place"] == "approach" and not tester["sitting"] and near(tester["x"], 12) and near(tester["z"], 8.9)
-    assert designer["place"] == "break" and near(designer["x"], 22.6) and near(designer["z"], 1.6)        # spot number 0
-    assert manager["place"] == "meeting" and near(manager["x"], 11.5) and near(manager["z"], 1.6)       # spot number 2
+    assert designer["place"] == "break" and near(designer["x"], break_place(0)[0]) and near(designer["z"], break_place(0)[1])        # spot number 0
+    assert manager["place"] == "meeting" and near(manager["x"], by_look(11.5, 17.45)) and near(manager["z"], by_look(1.6, 3))       # spot number 2
     assert all(f["phase"] == "still" for f in start["figures"])                # nobody walks in on the first load
     # the developer owns a late task and the tester is blocked: both show their strip from across the office
     assert developer["text"]["strip"] == "באיחור של 10 דקות" and developer["text"]["late"] is True
@@ -146,13 +163,26 @@ def test_a_state_change_makes_a_figure_walk_and_arrive():
     assert moving["stats"]["drawing"] is True
     assert "מפתח: " + he("state_idle") in moving["live"]               # announced for screen readers
     there = figure(arrived, "developer")
-    assert there["phase"] == "still" and there["at"] == "break" and not there["sitting"]
-    assert near(there["x"], 23.45) and near(there["z"], 1.6)                      # break spot number 1
+    assert there["phase"] == "still" and there["at"] == "break" and there["sitting"] is by_look(False, True)      # the new look has stools
+    assert near(there["x"], break_place(1)[0]) and near(there["z"], break_place(1)[1])      # break spot number 1
     assert arrived["stats"]["drawing"] is False                                # a still scene draws no frames
     assert figure(result["snaps"]["second"], "designer")["phase"] in ("walk", "up", "down")
     sitter = figure(seated, "designer")
     assert sitter["phase"] == "still" and sitter["at"] == "seat" and sitter["sitting"] and near(sitter["x"], 2) and near(sitter["z"], 9.45)
     assert clean(result) == []
+
+
+def test_a_refresh_does_not_send_somebody_who_is_walking_back_to_the_aisle():
+    """Each refresh of the data (every five seconds) made a new route from the aisle, although the place was the same:
+    somebody already in the room turned round, went out and came in again, until the 60 second limit put them down."""
+    watch = """(async () => { const out = [], from = performance.now();
+      while (performance.now() - from < 45000) { const f = window.__office.figures().find((one) => one.id === 'developer'); out.push([f.x, f.z]); if (f.phase === 'still') { break; } await new Promise((done) => setTimeout(done, 100)); }
+      return out; })()"""
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, {"control": "developer_idle", "waitPoll": True}, {"probe": watch}])
+    way = result["probes"][0]
+    walked = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(way, way[1:]))
+    assert near(way[-1][0], break_place(1)[0]) and near(way[-1][1], break_place(1)[1]) and walked < by_look(36, 50), walked
 
 
 def test_an_agent_that_goes_off_walks_out_and_is_removed():
@@ -288,9 +318,9 @@ def test_reduced_motion_is_honoured():
             {"click": "#ceo-go", "snap": "ceo"},
         ], REDUCED="1")
     moved = figure(result["snaps"]["changed"], "developer")
-    assert moved["phase"] == "still" and moved["at"] == "break" and near(moved["x"], 23.45) and near(moved["z"], 1.6)   # there at once
+    assert moved["phase"] == "still" and moved["at"] == "break" and near(moved["x"], break_place(1)[0]) and near(moved["z"], break_place(1)[1])   # there at once
     assert result["snaps"]["changed"]["stats"]["drawing"] is False
-    assert result["snaps"]["ceo"]["visitor"]["inCeoRoom"] is True and 2 < result["snaps"]["ceo"]["visitor"]["z"] < 5 and result["snaps"]["ceo"]["visitor"]["x"] > 6   # a cut, not a glide
+    assert result["snaps"]["ceo"]["visitor"]["inCeoRoom"] is True and by_look(2, 1.5) < result["snaps"]["ceo"]["visitor"]["z"] < 5.7 and result["snaps"]["ceo"]["visitor"]["x"] > by_look(6, 4)   # a cut, not a glide
     assert clean(result) == []
 
 
@@ -481,7 +511,7 @@ def test_the_scene_comes_back_after_the_3d_context_is_lost():
     assert after["pixels"]["colours"] >= 12 and after["pixels"]["top"] == BG   # a real picture again
     assert [f["id"] for f in after["figures"]] == [f["id"] for f in before["figures"]]
     assert all(f["inView"] and f["tag"] for f in after["figures"]) and after["visitor"]["above"] is True      # the view is kept
-    assert result["snaps"]["still_works"]["panel"] is not None and result["snaps"]["still_works"]["visitor"]["inCeoRoom"]
+    assert (result["snaps"]["still_works"]["panel"] is not None) is by_look(True, False) and result["snaps"]["still_works"]["visitor"]["inCeoRoom"]
     assert [line for line in clean(result) if "CONTEXT_LOST" not in line and "context lost" not in line.lower()] == []
 
 
@@ -926,8 +956,8 @@ def test_journey_5_opening_a_figures_card_and_closing_it(_spoken):
 @both_languages
 def test_journey_6_going_to_the_ceo_room_and_back(_spoken):
     s = journey([*at_the_desk(), {"snap": "desk"}, {"touchEl": "#ceo-go", "wait": 1300, "snap": "room"},
-                 {"touchEl": "#panel [data-close]", "snap": "looking"}, {"touchEl": "#ceo-go", "wait": 1300, "snap": "back"}])
-    assert s["room"]["visitor"]["inCeoRoom"] and s["room"]["panel"] and s["room"]["wall"]["shown"]
+                 *by_look([{"touchEl": "#panel [data-close]"}], []), {"snap": "looking"}, {"touchEl": "#ceo-go", "wait": 1300, "snap": "back"}])
+    assert s["room"]["visitor"]["inCeoRoom"] and bool(s["room"]["panel"]) is by_look(True, False) and s["room"]["wall"]["shown"]
     assert s["looking"]["panel"] is None and s["looking"]["ceo"] == say("office_ceo_back") and s["looking"]["visitor"]["inCeoRoom"]
     back, desk = s["back"]["visitor"], s["desk"]["visitor"]
     assert not back["inCeoRoom"] and near(back["x"], desk["x"], 0.1) and near(back["z"], desk["z"], 0.1) and s["back"]["ceo"] == say("office_ceo_go")
@@ -935,19 +965,19 @@ def test_journey_6_going_to_the_ceo_room_and_back(_spoken):
 
 @both_languages
 def test_journey_7_the_list_of_everyone_in_the_ceo_room(_spoken):
-    s = journey([{"goto": "/office"}, {"touchEl": "#ceo-go", "wait": 1300, "snap": "list"}])["list"]
+    s = journey([{"goto": "/office"}, {"touchEl": "#ceo-go", "wait": 1300}, *open_the_list(), {"snap": "list"}])["list"]
     assert [row["id"] for row in s["panel"]["rows"]] == ["developer", "tester", "manager", "designer"]       # the ones in trouble first
-    assert s["focus"] == "panel-h" and s["panelBox"]["top"] >= 0.4 * 844 and s["wall"]["tile"]["y"] < s["panelBox"]["top"]
+    assert s["focus"] == "panel-h" and s["panelBox"]["top"] >= 0.4 * 844 and (LOOK["new"] or s["wall"]["tile"]["y"] < s["panelBox"]["top"])
 
 
 @both_languages
 def test_journey_8_a_card_from_the_list_and_back_to_the_room(_spoken):
-    s = journey([{"goto": "/office"}, {"touchEl": "#ceo-go", "wait": 1300}, {"touchEl": '.row[data-id="tester"] .row__link', "snap": "card"},
+    s = journey([{"goto": "/office"}, {"touchEl": "#ceo-go", "wait": 1300}, *open_the_list(), {"touchEl": '.row[data-id="tester"] .row__link', "snap": "card"},
                  {"touchEl": "#card [data-close]", "snap": "closed"}, {"touchEl": "#ceo-go", "wait": 1300, "snap": "left"}])
     assert s["card"]["card"]["id"] == "tester" and s["card"]["panel"] is None
     there, who = s["card"]["visitor"], figure(s["card"], "tester")
     assert not there["inCeoRoom"] and math.hypot(there["x"] - who["x"], there["z"] - who["z"]) < 4      # the visitor now stands by that employee
-    assert s["closed"]["card"] is None and s["left"]["visitor"]["inCeoRoom"] and s["left"]["panel"]     # and the button goes back to the room and its list
+    assert s["closed"]["card"] is None and s["left"]["visitor"]["inCeoRoom"] and bool(s["left"]["panel"]) is by_look(True, False)     # and the button goes back to the room and its list
 
 
 @both_languages
