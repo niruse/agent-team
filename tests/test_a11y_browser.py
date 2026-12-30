@@ -481,3 +481,20 @@ def test_a_still_scene_measures_no_text_again():
     count = "(async () => { const proto = CanvasRenderingContext2D.prototype, real = proto.measureText; let n = 0; proto.measureText = function (text) { n += 1; return real.call(this, text); }; await window.__office.frameTime(20); proto.measureText = real; return n; })()"
     with Office(**whole_team()) as office:
         assert office.run([{"goto": "/office"}, keep('{"text": 150}'), {"goto": "/office", "wait": 800}, {"probe": count}])["probes"][-1] == 0
+
+
+@pytest.mark.parametrize("viewport", ["320x568", "320x225", "390x664"])
+@pytest.mark.parametrize("many", [False, True], ids=["the demo notice", "two notices"])
+def test_with_a_notice_open_every_button_can_still_be_reached(lang, many, viewport):
+    """An opened notice is as large as the text that was chosen (200%), and pushed the buttons at the bottom out of the
+    window, which did not scroll: whether it must was only looked at when the buttons did not fit without the notice."""
+    with Office(**(NOTICES if many else whole_team())) as office:
+        if not many:
+            office.source.mode = "demo"
+        result = office.run([{"goto": "/office"}, keep('{"text": 200}'), {"goto": "/office", "wait": 600}, {"focus": "#notices summary"}, {"press": "Enter", "wait": 500}, {"probe": "document.querySelector('#notices').open"}, {"probe": UNREACHED}, {"probe": CONTROLS},
+                             {"probe": "[...document.querySelectorAll('#banners .banner')].filter((b) => b.checkVisibility()).map((b) => [b.scrollWidth - b.clientWidth, b.scrollHeight - b.clientHeight, parseFloat(getComputedStyle(b).fontSize)])"},
+                             {"focus": "#notices summary"}, {"press": "Enter", "wait": 500}, {"probe": "[document.querySelector('#notices').open, document.querySelector('.huds').scrollHeight - document.querySelector('.huds').clientHeight > 1, document.querySelector('.huds').hasAttribute('data-scroll')]"}], viewport=viewport)
+    _, opened, unreached, controls, banners, (still_open, higher, scrolls) = result["probes"]
+    assert opened and unreached == [] and controls["over"] == [] and len(banners) == (2 if many else 1)
+    assert all(wide <= 1 and tall <= 1 and size >= 28 for wide, tall, size in banners), banners
+    assert not still_open and scrolls is higher                               # closed again, the scene takes presses as before

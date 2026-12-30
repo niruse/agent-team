@@ -404,7 +404,7 @@ What the operator reported from an iPhone, and what the page does now. Sections 
 - **A sheet takes no press until it is ready** (the seventh review, X1): it has opened, the finger that opened it has lifted, and 0.6 s have passed. A press counts only if the finger went down after that moment; the keyboard is not held back. On a phone the list ends in an empty strip as high as the bottom row of buttons, which stays in place while the rows scroll above it, so no row and no button of the sheet is ever where the button that opened it was: a second tap there presses nothing.
 - **Labels and signs stay clear of the page's own buttons**, top and bottom: nothing is placed above the bottom edge of the top row or below the top edge of the bottom row. A sign is at most 30 px high.
 - **A bubble is as large as its text** (at most 2 x 0.75 m) and sits over its figure.
-- **The notices line:** one notice shows its short label whole ("מצב הדגמה"); when the row has no room for it, it takes a row of its own. The two notices that share the label "שים לב" show their own words.
+- **The notices line:** one notice shows its short label whole ("מצב הדגמה"); when the row has no room for it, it takes a row of its own. The two notices that share the label "לתשומת לב" show their own words.
 - **The screen wall** is drawn only within 7 m of it at eye level; from further away its tiles are unreadable specks.
 
 ### User journeys
@@ -780,7 +780,7 @@ One button, `#a11y-open`, on every page. Its icon is a plain drawing of a person
 | Sign-in and message pages | first in the header's row, before the language switch | icon and word |
 | Office, upright and sideways | first in the top row, at the start of the line (right in Hebrew, left in English), before the notices | icon alone, 44 x 44 |
 
-- **Nothing is covered.** In the office it is an ordinary item of the top row, which signs, labels, the wall and the sticks already stay clear of (sections 14, 15, 16.14). At 390 px it fits in the first of the two rows there are today: 44 + notices + movement come to about 340 of 374 px. At 844 and 667 px sideways everything is one row. The sticks and the view buttons are at the bottom.
+- **Nothing is covered.** In the office it is an ordinary item of the top row, which signs, labels, the wall and the sticks already stay clear of (sections 14, 15). At 390 px the top takes two rows in Hebrew and three in English, where the movement button goes to the second. At 844 and 667 px sideways everything is one row. The sticks and the view buttons are at the bottom.
 - **Tab order.** List: the skip link, then this button. Office: this button, the notices, the movement button, the list link, the languages, and only then the scene; for that `.hud--top` moves before `#stage` in the HTML. Message pages: it is the first stop.
 - **Alt+A** opens it from anywhere except a text field. It is written in the sheet's last line.
 - Without the script the button stays `hidden`; the pages work as they do now.
@@ -794,7 +794,7 @@ Accessibility                          [Close]
 Text size        [ − ]   115%   [ + ]
 Contrast         (✓ Site colours) (Light) (Dark)
 Text             [Wider spacing] [Readable font]
-Movement         [Stop motion]
+Motion           [Stop motion]
 Finding things   [Highlight links and buttons] [Large cursor]
 [Reset all]
 Saved in this browser only. Keyboard shortcut: Alt+A.
@@ -863,7 +863,7 @@ In brackets: contrast against the page or the floor. Colour stays only where it 
 
 ### 20.6 One source of truth
 
-One small script, `app/static/a11y.js`, on all pages, owns the choices and works out what holds now. Nothing else reads the storage or asks the system. It puts the result on `<html>` as attributes (`data-text="130"`, `data-contrast="dark"`, `data-spacing`, `data-font`, `data-still`, `data-links`, `data-cursor`) and sends one event, `a11y:change`. The office's `reducedMotion` and its question about day and evening are replaced by the answers of this script, and on the event it recolours, measures and draws again once.
+One small script, `app/static/a11y-first.js`, on all pages, owns the choices and works out what holds now (`a11y.js` is only the button and the sheet). Nothing else reads the storage or asks the system. It puts the result on `<html>` as attributes (`data-text="130"`, `data-contrast="dark"`, `data-spacing`, `data-font`, `data-still`, `data-links`, `data-cursor`) and sends one event, `a11y:change`. The office's `reducedMotion` and its question about day and evening are replaced by the answers of this script, and on the event it recolours, measures and draws again once.
 
 | What holds | Is worked out so |
 |---|---|
@@ -873,7 +873,7 @@ One small script, `app/static/a11y.js`, on all pages, owns the choices and works
 
 - **Controls that exist stay where they are, and only there.** "Pause refresh" stops new data and stays in the list's header and at the foot of the office's list. "Stop motion" stops gliding and does not stop the data. The way of moving and the drag direction stay in the movement sheet. The menu has none of these, and says nothing about them.
 - Options do not switch each other on or off. When two touch the same thing, contrast decides colours, readable font decides the family and weight, spacing decides distances, size multiplies last.
-- **With today's look** (`FEATURE_NEW_LOOK` off) the same options work; the scene then takes its four `--scene-*` tokens from the floor, wall and furniture rows of 20.5.
+- **With today's look** (section 16 is not built) the same options work; the scene takes its four `--scene-*` tokens so, light / dark: floor `#FFFFFF` / `#000000`, walls `#B5B5B5` / `#8C8C8C`, desks `#5A5A5A` / `#B5B5B5`, chairs `#2C3440` / `#C8CED8`.
 
 ### 20.7 Zooming, moving the plan and turning by buttons
 
@@ -997,7 +997,7 @@ First everything with the menu untouched. Then:
 
 - **Where the code is.** `app/static/a11y-first.js` works out what holds and puts it on `<html>`; `a11y.js` is the button and the sheet; `a11y.css` is the sheet, the menu and what the choices do to ordinary HTML; the drawn part is in `office.js` (`setFont`, `scale`, `edge`, `restyle`). `a11y-first.js` is loaded with the menu switched off too: what the device itself asks for always holds.
 - **Wider spacing.** The space after a paragraph is put after running texts ("doing", messages), not after the one-line facts of a card, which are not paragraphs.
-- **The CEO wall of today's look** has 7 by 6 tiles. With larger text, at any step, it has 5 by 4, 1.45 times larger, and a phone is pointed at the first one instead of the first two; the last tile says "and n more". The rules of 20.4 for the wall of 16.14 come with that wall.
+- **The CEO wall of today's look** has 7 by 6 tiles. With larger text, at any step, it has 5 by 4, 1.45 times larger, and a phone is pointed at the first one instead of the first two; the last tile says "and n more". The rules of 20.4 for the new look's wall come with that wall.
 - **A sign far from its place** is left out when the text is larger than 100% and there is no room for it within 60 px (times the factor): it would name the wrong room.
 - **The smallest screens.** When the buttons on the scene take more than 60% of the height even at their usual size, their letters and words are not spaced. The sheets always are.
 - **Low windows.** The view buttons stand in one line where two do not fit, and in a window too low for that (under about 260 px) they wait, like the joysticks. The keys of 20.7 and a tap on a sign do the same there.

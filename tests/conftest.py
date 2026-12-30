@@ -124,7 +124,7 @@ def _faked_system_clock(monkeypatch, request):
     The browser tests are left on the real clock: they need time to pass, not a time of day."""
     import os
     moment = os.environ.get("BOARD_TEST_NOW")
-    if moment and "test_browser" not in request.node.nodeid:
+    if moment and not request.module.__name__.endswith("browser"):
         fixed = datetime.fromisoformat(moment)
         monkeypatch.setattr("app.clock.utc_now", lambda: fixed)
 

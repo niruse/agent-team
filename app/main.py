@@ -67,6 +67,7 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
     static_limit = security.WindowLimiter(security.STATIC_PER_MINUTE, 60.0)
     wrong_tokens = security.WindowLimiter(security.AUTH_TRIES, security.AUTH_WINDOW)
     past_proxy = security.WindowLimiter(1, security.AUTH_WINDOW)       # only for the log: one line in a quarter of an hour
+    strange_host = security.WindowLimiter(1, security.AUTH_WINDOW)     # the same
     files = StaticFilesByRelease(HERE / "static")
     templates.env.globals["static"] = files.address
     templates.env.globals["a11y_menu"] = settings.feature_a11y_menu
@@ -98,7 +99,7 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
         language switch for a person, a line of text for the API and the static files."""
         lang = language.of_page(request, settings)
         message = strings.t(STATUS_STRINGS.get(status, "error_bad_request") if status != 500 else "error_server", lang) + extra
-        path = request.url.path
+        path = request.scope["path"]       # as the router reads it: `request.url` leaves out a line break, and "/heal%0Athz" looked like "/healthz"
         if path == API_PATH or path.startswith("/static/") or path in security.EXEMPT_PATHS:
             return PlainTextResponse(message, status_code=status, headers=headers)
         context = {"s": strings.lang_strings(lang), "lang": lang, "direction": strings.DIRECTION[lang], "message": message,
@@ -122,7 +123,7 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
             if len(offered) == 1 and security.token_ok(token, offered[0]):
                 # Only ever to one of our own two addresses, never to anything taken from the request.
                 # A known `?lang=` goes along, so a full link can also say the language.
-                target = request.url.path if request.url.path in (API_PATH, OFFICE_PATH) else "/"
+                target = request.scope["path"] if request.scope["path"] in (API_PATH, OFFICE_PATH) else "/"
                 response = RedirectResponse(target + language.carried(request, settings), status_code=303)
                 response.set_cookie(security.COOKIE, security.cookie_value(token), max_age=security.COOKIE_MAX_AGE,
                                     path="/", secure=True, httponly=True, samesite="lax")
@@ -146,7 +147,8 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
         if request.method not in ("GET", "HEAD"):
             return refuse(request, 405, {"Allow": "GET, HEAD"})
         if not security.host_allowed(request.headers.get("host", ""), settings.allowed_hosts):
-            log.warning("host: refused a request for an unexpected host")
+            if strange_host.hit("").wait == 0:
+                log.warning("host: refused a request for an unexpected host")
             return refuse(request, 400)
         if len(request.url.query) > security.MAX_QUERY:
             return refuse(request, 400)
@@ -175,12 +177,12 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
-        path = request.url.path
+        path = request.scope["path"]       # as the router reads it: `request.url` leaves out a line break, and "/heal%0Athz" looked like "/healthz"
         try:
             response = check(request, path) or await call_next(request)
         except Exception:  # nothing of the error reaches the client but an id to look up in the log
             error_id = secrets.token_hex(4)
-            log.exception("error %s: %s %s", error_id, request.method, path)
+            log.exception("error %s: %s %r", error_id, request.method, path)
             response = refuse(request, 500, extra=f" {error_id}")
         for name, value in security.HEADERS.items():
             response.headers[name] = value

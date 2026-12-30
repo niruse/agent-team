@@ -18,7 +18,8 @@ Demo (sample data only): https://agent-team-demo.onrender.com
 
 More: `docs/design.md` (the page design and its strings), `docs/design-changes.md` (the audit that
 led to the current look), `docs/review.md` (the reviewer's findings on the first version),
-`docs/packages.md` (every package, why, and its pinned version).
+`docs/packages.md` (every package, why, and its pinned version), `docs/office-spec.md` (the 3D office and the
+accessibility menu), `team/README.md` (the team).
 
 ## Endpoints
 
@@ -29,11 +30,11 @@ led to the current look), `docs/review.md` (the reviewer's findings on the first
 | `GET /office` | The 3D office: the same data as a model office you walk through (see "The 3D office"). 404 when `FEATURE_OFFICE` or `FEATURE_AGENTS` is off. |
 | `GET /api/board` | The board as JSON (below). `?lang=en` or `?lang=he`: the language of the service's own words in it (`problems[].message`) and of the sample board in demo mode. |
 | `GET /lang` | The language switch: `?to=en` or `?to=he` remembers the choice in a cookie and goes back to `next` (`/` or `/office`; anything else becomes `/`). Another language: 400. 404 when `FEATURE_LANG_SWITCH` is off. It needs no token, so the switch also works on the sign-in page. |
-| `GET /static/...` | The stylesheets and scripts (`board.css`, `board.js`, `office.css`, `office.js`) and the one vendored library (`vendor/three.module.min.js`, loaded by the office page only). |
+| `GET /static/...` | The stylesheets and scripts (`board.*`, `office.*`, `a11y.css`, `a11y.js`, `a11y-first.js`), the large cursor (`cursor.png`) and the one vendored library (`vendor/three.module.min.js`, loaded by the office page only). |
 
 The five routes also answer `HEAD`. Any other path or method answers with a short error in the
 visitor's language, a small page with the language switch (plain text for the API and static files)
-(400, 401, 403, 404, 405, 429, or 500 with an error id that can be looked up in the log). The
+(400, 401, 403, 404, 405, 429, 503 for a closed board, or 500 with an error id that can be looked up in the log). The
 service redirects in two cases only: after a correct `?token=`, to `/`, `/office` or `/api/board`, and
 after the language switch, to `/` or `/office`; never to an address taken from the request. There is no trailing-slash
 redirect (`/api/board/` is a 404). There are no interactive API docs.
@@ -133,14 +134,19 @@ Every piece of text comes from `app/strings.py`; the script receives the same ta
 
 The first button of every page, the sign-in and message pages included, and Alt+A anywhere: text size (100 to
 200%), contrast (the site's colours, light, dark), text spacing, a readable font, stopping motion, highlighting
-links and buttons, a large cursor, and a reset. The choices hold for all pages, for the 3D scene and what is drawn in
+links and buttons, a large cursor (offered only where there is a mouse or a trackpad), and a reset. The choices hold for all pages, for the 3D scene and what is drawn in
 it too, and stay in this browser only: they are never sent anywhere. What the device asks for itself is respected
 without the menu.
+
+![The accessibility menu, open on a phone](docs/screens/a11y-menu-en-phone.png)
 
 The pages are built to meet WCAG 2.2 AA with the menu untouched, and were checked for it with automated tests and by
 review. Not yet checked: a real screen reader, a real phone, and high contrast on a real Windows computer. This is
 not a certification and not a statement that any law is met. The menu is an addition and repairs nothing
 (`docs/office-spec.md`, section 20).
+
+The demo has no accessibility statement, no contact and no privacy page yet; all three are planned by 2027-01-10. Until
+then, what is kept in the browser is under "The page", and what the service does with visitors' addresses under "Logs".
 
 ### Languages
 
@@ -193,8 +199,11 @@ CSP and strings as the list page; the two pages link to each other. The list pag
   a panel lists every employee, the ones in trouble first. A row, a tap on a figure, or Enter on the
   canvas opens that employee's card: what they are doing, rank and department, their tasks, tokens,
   actions, how often their work was returned, and what to improve.
-- **Moving.** Mouse: click to walk, drag to look, wheel to zoom from above. Keyboard: arrows or
-  WASD, Enter for the card of the figure in front. Touch: tap to walk (the walk finds its way round
+- **Moving.** Mouse: click to walk, drag to look, wheel to zoom from above. Keyboard, with the focus on the scene: arrows or
+  WASD to walk and turn, Shift with an arrow to look around (from above: to move the plan), `+` and `-` to zoom from
+  above, Enter for the card of the figure in front. **View buttons**, bottom right, do the same by single presses: from
+  above `+` and `−` zoom, and arrows move the plan once it is zoomed in; at eye level arrows turn and look up or down.
+  With joysticks the looking stick takes the place of the arrows. `FEATURE_VIEW_BUTTONS` switches the buttons off. Touch: tap to walk (the walk finds its way round
   desks and through doors) and drag to look, or two on-screen joysticks, one that walks and one that
   looks. The first time at eye level on a touch screen the page asks which; a button on the scene
   shows the choice and opens the movement sheet, which also holds "invert drag". At eye level the
@@ -203,7 +212,8 @@ CSP and strings as the list page; the two pages link to each other. The list pag
   Only what is drawn stops the visitor (walls, desks, chairs, dividers). Nothing on the scene can be
   selected or long-pressed, so a finger held on a joystick drives it.
 - **User journeys.** The ten things a visitor does in the office are written in
-  `docs/office-spec.md` section 15, and each is walked end to end by touch at phone size by its own test.
+  `docs/office-spec.md` section 15, and an eleventh, making it readable with the accessibility menu, in section 20.11;
+  each is walked end to end by its own test.
 - **When 3D is not available** (no WebGL, or the library fails to load) the page shows one plain
   line and a link to the list page.
 - **The library.** three.js 0.170.0, one file, served from this service
@@ -270,6 +280,7 @@ plain address `/static/...` works too and is asked about every time (`no-cache`)
 python3.13 -m venv .venv
 .venv/bin/pip install --require-hashes -r requirements-dev.lock
 .venv/bin/uvicorn app.main:app --port 8000 --no-access-log     # demo mode: no key needed
+# in a second terminal:
 curl http://127.0.0.1:8000/healthz
 curl http://127.0.0.1:8000/api/board
 ```
@@ -285,8 +296,8 @@ Open http://127.0.0.1:8000/ for the page. To read a real board, set `GOOGLE_SERV
 
 The tests use no network: the source is a fake, and Drive's HTTP calls are a fake session.
 
-- **Browser tests** (`tests/test_browser.py`, `tests/test_office_browser.py` and
-  `tests/test_language_browser.py`) load the pages in a headless browser and take a long time. **Every browser test runs in two engines**, Chromium and
+- **Browser tests** (every `tests/test_*browser.py`: the list page, the office, languages, names, the accessibility
+  menu, and axe-core over every page) load the pages in a headless browser and take a long time. **Every browser test runs in two engines**, Chromium and
   WebKit (the engine of every browser on an iPhone): each test appears twice, as `[chromium]` and
   `[webkit]`. `ENGINE=chromium` or `ENGINE=webkit` limits a run to one of them. Taps go through
   each browser's own touch input. Finger drags and pinches go through Chromium's own input in
@@ -324,16 +335,19 @@ Nothing here deploys by itself. Deploying, creating services and spending money 
 | Service | What it is | Settings |
 |---|---|---|
 | `agent-team-demo` | The public demo for this repository. Sample data only. | `BOARD_SOURCE=demo`. No key, no folder id, no token. It cannot show real data: in demo mode the key is dropped and the Drive code is never loaded. |
-| `agent-team` | The real, private board. | `BOARD_SOURCE=drive`, plus `GOOGLE_SERVICE_ACCOUNT_JSON`, `BOARD_FOLDER_ID`, `VIEW_TOKEN` and `ALLOWED_HOSTS` typed in the dashboard. |
+| `agent-team` | The real, private board. | `BOARD_SOURCE=drive`, plus `GOOGLE_SERVICE_ACCOUNT_JSON`, `BOARD_FOLDER_ID`, `VIEW_TOKEN`, `ALLOWED_HOSTS` and, only with a proxy of your own, `PROXY_SECRET` typed in the dashboard. |
 
 Steps for the real one:
 
 1. In Google Cloud: create a service account, enable the Drive API, create a JSON key.
-2. In Drive: share the board folder with the service account's address as **Viewer**.
+2. In Drive: create a folder with two folders in it, `agents` and `tasks` (what goes in them:
+   `team/board-format.md`), and share it with the service account's address as **Viewer**. Its id is `BOARD_FOLDER_ID`.
 3. In Render: New > Blueprint, pick this repository. The build installs from `requirements.lock`
    with `--require-hashes`, so nothing unlisted or altered can be installed.
 4. Type the secrets of `agent-team` in the dashboard. For `VIEW_TOKEN` use a long random string, for
    example `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+   `ALLOWED_HOSTS` is the service's host name without `https://`; empty means any host. Leave `PROXY_SECRET` empty
+   unless a proxy of your own stands in front.
 5. Open `https://<host>/?token=<VIEW_TOKEN>` once.
 
 `COMPUTER_ROLES` stays empty on both services unless you want a role to use your own computer or phone; then
@@ -434,11 +448,12 @@ in two cases: when it passes the rate limit (one line in a window), and when it 
 logs for a time that depends on its plan. The host, and the network in front of it, also handle visitors' addresses
 themselves, under their own terms.
 
-Everything goes to standard output. Prefixes: `config:` (a bad environment value), `sources:` (an
+Everything goes to standard output. Prefixes: `config:` (a bad environment value), `start:` (what is switched on, and warnings about missing settings),
+`proxy:` (a request that did not come through your proxy), `sources:` (an
 unknown source name), `store:` (reads and failures of the source), `board:` (a record that could not
 be read cleanly, logged once when it appears), `view:` (a card that could not be rendered), `drive:`
 (Drive oddities), `auth:` (a wrong token), `rate:` (a client over the limit, once per client per
-minute), `host:` (an unexpected host), `error <id>:` (an unexpected error with its traceback; the
+minute), `host:` (an unexpected host; like `proxy:` one line in a quarter of an hour), `error <id>:` (an unexpected error with its traceback; the
 visitor sees only the id). The page script writes its own faults to the browser console.
 
 ## Layout
@@ -460,6 +475,10 @@ app/templates/board.html   app/static/board.css   app/static/board.js     the li
 app/templates/office.html  app/static/office.css  app/static/office.js    the 3D office
 app/templates/lang.html    app/templates/error.html                       the language switch, the error page
 app/static/vendor/         three.js 0.170.0 (one file) and its licence
+app/templates/a11y.html, a11y_button.html; app/static/a11y-first.js, a11y.js, a11y.css, cursor.png   the accessibility menu
+tests/browser/vendor/      axe-core (tests only) and its licences
+docs/checks/               who checked each release
+LICENSE                    MIT
 tests/            pytest tests (tests/browser/run.js, office.js and lang.js drive Chromium and WebKit)
 team/             the team itself: rules, design rules, board format, decisions, runbook, role files
 tools/lock.py     regenerates the hashed lock files
