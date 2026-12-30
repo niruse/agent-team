@@ -1759,7 +1759,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   const READ = 13;
   function readable(depth, widthOfView) {
     if (scale() >= 1.5) { return { unit: 0, room: 464 }; }       // (large text: a name tag takes its place where it would be squeezed)
-    const metre = (canvas.clientWidth || stageWide()) / (depth * widthOfView), unit = Math.max(2 * scale() / 512, READ * scale() / 28 / metre);       // metres for one of the picture's 512 steps
+    const metre = (canvas.clientWidth || stageWide()) / (depth * widthOfView), least = READ * scale() / 28 / metre, unit = Math.max(least, Math.min(2 * scale() / 512, 1.2 * least));       // metres for one of the picture's 512 steps; from close by no larger than it needs, or it has no room over the head
     return { unit, room: Math.max(220, Math.min(464, Math.floor((0.8 * depth * widthOfView / unit - 48) / 16) * 16)) };
   }
   function bubbleSize(figure, depth, widthOfView, first) {
@@ -2949,7 +2949,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const { x, z } = side || landing(place.x + Math.sin(place.face) * 2.5, place.z + Math.cos(place.face) * 2.5, place);
       leaveGuest(); guest = { id, x, z };
       if (side) {       // the face, the hands and what they do in the picture, with room above for the words
-        const figure = figures.get(id), most = 70 * Math.PI / 180, chest = (camera.aspect < 1 ? 1.05 : 1.15) + (place.sit ? 0 : 0.25);
+        const figure = figures.get(id), most = 70 * Math.PI / 180, chest = place.sit ? 1.15 : 1.4;
         if (figure) { figure.gaze = Math.max(-most, Math.min(most, turnOf(Math.atan2(x - place.x, z - place.z) - place.face))); pose(figure); }
         jump({ x, y: EYE, z, yaw: Math.atan2(x - place.x, z - place.z), pitch: -Math.atan2(EYE - chest, Math.hypot(x - place.x, z - place.z)) });
         return;
