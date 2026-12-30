@@ -326,6 +326,12 @@ The tests use no network: the source is a fake, and Drive's HTTP calls are a fak
 - **Copied code** (`tests/test_original_code.py`) compares `app/`, in the working tree and in every
   commit, with another project when `OTHER_PROJECT_DIR` points at it, and is skipped otherwise.
 
+### On several machines
+
+A push to a branch named `test/...` runs all of this on GitHub's free machines, in 17 jobs side by side, and a last job
+fails when any test was left out (`.github/workflows/tests.yml`, `tools/parts.py`). How to start it, how a run counts in
+a release, and what may appear in its public log: [docs/parallel-tests.md](docs/parallel-tests.md).
+
 ## Deploy
 
 Nothing here deploys by itself. Deploying, creating services and spending money need the operator's approval.
@@ -482,6 +488,8 @@ LICENSE                    MIT
 tests/            pytest tests (tests/browser/run.js, office.js and lang.js drive Chromium and WebKit)
 team/             the team itself: rules, design rules, board format, decisions, runbook, role files
 tools/lock.py     regenerates the hashed lock files
+tools/parts.py    splits the tests over several machines and checks that none was left out
+.github/workflows/tests.yml   all the tests on GitHub's machines
 tools/release_check.py, tools/hooks/       was a release checked by every role that has to (see "Release")
 docs/             design spec and its change list, the office spec, review, packages, screenshots
 requirements.txt, requirements-dev.txt     the direct packages, pinned

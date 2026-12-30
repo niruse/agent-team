@@ -106,6 +106,22 @@ Both browsers are tools on the test machine. Nothing of them is in this reposito
 requirements or on the server. Playwright's WebKit is a build of the WebKit engine for Linux; it is
 not Safari and not iOS, so it is evidence about the engine, not about a particular phone.
 
+## On GitHub's machines (`docs/parallel-tests.md`)
+
+There Playwright is not installed by a package manager: its two npm packages are
+downloaded and compared with `tests/browser/playwright.sha512`, whose values equal the registry's own, and they have no
+install scripts. Playwright then downloads the browsers itself, by build number and not by hash, and installs the system
+libraries and letters they need from Ubuntu's own packages.
+
+The workflow (`.github/workflows/tests.yml`) uses four actions. All are GitHub's own, pinned to the full commit id of the version. None of them is given a secret of ours; they get GitHub's own token for the job, which may only read this public repository.
+
+| Action | Version | Why it is needed |
+|---|---|---|
+| `actions/checkout` | 7.0.1 | Takes the commit from the repository. |
+| `actions/setup-python` | 7.1.0 | Installs the Python the tests run on. |
+| `actions/upload-artifact` | 7.0.2 | Hands each job's results to the last one. |
+| `actions/download-artifact` | 8.0.2 | Collects them there. |
+
 ## Checks done by the developer (2026-12-29), to be repeated by the reviewer
 
 - Names: each name was copied from an already reviewed pinned list, not typed from memory (typosquatting).

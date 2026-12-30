@@ -19,6 +19,8 @@ Which roles those are is in `team/runbook.md`, step 7.
 
 - **Kind:** `version`, which is also what a file without this line is, or `fix`, with its reason. A fix that adds a
   feature flag, a route or a dependency is treated as a version.
+- **Tests** (a line `- Tests: run 12345678901 on 1a2b3c4` under Kind and Reason): the run on GitHub that passed. The gate asks GitHub
+  whether it really ran this code ([how](../parallel-tests.md)).
 - **Commit:** the one the role really checked. When something that role answers for changed after it, the role
   checks again.
 - **Verdict:** `pass`, `pass with lows` or `pass with findings`, word for word, or `not checked, accepted by the operator`.
