@@ -38,6 +38,20 @@
 /* In a low window three beside one another reach into the middle of the picture: two columns, then. */
 .clear-view .view[data-line] { display: grid; grid-template-columns: repeat(2, var(--target)); grid-auto-flow: row; }
 .clear-view .view[data-line] > * { grid-area: auto; }
+/* The four directions as a cross all the same, two wide: up over the middle, the two sides, down under the middle (in rows of two
+   one side's arrow stood on the other side: usability, N3). In the page's order: 2 up, 4 and 6 the sides, 5 down. */
+.clear-view .view[data-line] :nth-child(2) { grid-area: 1 / 1 / 2 / 3; justify-self: center; }
+.clear-view .view[data-line] :nth-child(4) { grid-area: 2 / 1; }
+.clear-view .view[data-line] :nth-child(6) { grid-area: 2 / 2; }
+.clear-view .view[data-line] :nth-child(5) { grid-area: 3 / 1 / 4 / 3; justify-self: center; }
+
+/* In the demo the people are made up, and the picture says so. It takes no press. Where a window is wider than high it stands in the
+   middle of the top row, otherwise between what stands in the lower corners. It goes with "Hide everything" and under an open sheet. */
+.demo { position: absolute; inset-block-end: var(--foot); inset-inline: 0; margin: 0 auto; inline-size: fit-content; padding: 0 var(--s2); pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); font-weight: 600; font-size: min(0.875rem, 20px); line-height: 1.5; }
+.demo[hidden] { display: none; }
+/* (without joysticks the arrows reach over the middle of a narrow window: then it has the other corner, by itself. Written one way in every language, like them.) */
+@media (orientation: portrait) { .dock:has(.pads[hidden]) .demo { direction: ltr; margin: 0; inset-inline: var(--s2) auto; } [data-hand="left"] .dock:has(.pads[hidden]) .demo { inset-inline: auto var(--s2); } }
+@media (orientation: landscape) { .demo { position: fixed; inset-block: calc(var(--s2) + var(--sign) / 2) auto; transform: translateY(-50%); } .clear-view:has(dialog[data-beside][open]) .demo { inset-inline-end: 300px; } }
 
 /* Under an open sheet they do nothing. Accessibility and the menu stay in sight. */
 .clear-view:has(dialog[open]:not([data-beside], #placing)) :is(.dock, #quick, .hint) { visibility: hidden; }

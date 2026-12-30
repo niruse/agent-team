@@ -383,7 +383,10 @@ const SHOW_KEY = "office-show", showParts = { all: "", late: "late", working: "w
 let showing = "all";
 if (features.new_look) {
   let kept = new URLSearchParams(window.location.search).get("show");
+  // (a filter that came in the address, from somebody who shared it, stays when the language is changed: kept in this tab for that one loading)
+  try { const now = window.sessionStorage.getItem(SHOW_KEY); window.sessionStorage.removeItem(SHOW_KEY); kept = kept === null ? now : kept; } catch (error) { /* then the device's own */ }
   if (kept === null) { try { kept = window.localStorage.getItem(SHOW_KEY); } catch (error) { kept = null; } }
+  document.addEventListener("click", (event) => { if (event.target.closest && event.target.closest(".lang__option")) { try { window.sessionStorage.setItem(SHOW_KEY, showing); } catch (error) { /* it starts from the device's own */ } } });
   if (kept && Object.hasOwn(showParts, kept)) { showing = kept; }
 }
 function setShow(part) {
@@ -620,7 +623,7 @@ function drawPage() {
   const staleText = labelRest(isNaN(snapshot) ? t("banner_stale_never") : t("banner_stale")), rest = around(staleText[1], "time");
   setText($(".banner__label", staleBanner), staleText[0]); setText($(".pre", staleBanner), rest[0]);
   setText($(".post", staleBanner), rest[1]); setText($("time", staleBanner), clock(snapshot, nowMs)); show(staleBanner, stale);
-  setBanner("demo", board.mode === "demo", t("banner_demo"));
+  setBanner("demo", board.mode === "demo", t("banner_demo")); show($("#demo-sign"), board.mode === "demo");
   const items = model.people.concat(model.tasks);
   const unreadable = items.filter((item) => item.invalid).length;
   const faulty = items.filter((item) => !item.invalid && item.faults && item.faults.length).length;
@@ -656,7 +659,7 @@ function load() {
         let data;
         try { data = JSON.parse(text); } catch (error) { faultSeen = true; scriptFault("the server's answer was not JSON", error); return; }
         if (!data || !data.features || !Array.isArray(data.agents) || !Array.isArray(data.tasks)) { faultSeen = true; scriptFault("the server's answer was not a board", data); return; }
-        if (["agents", "tasks", "auto_refresh", "office", "new_look", "a11y_menu", "view_buttons"].some((name) => Boolean(data.features[name]) !== Boolean(features[name]))) { window.location.reload(); return; }
+        if (["agents", "tasks", "auto_refresh", "office", "new_look", "a11y_menu", "view_buttons", "clear_view", "tall_sheets"].some((name) => Boolean(data.features[name]) !== Boolean(features[name]))) { window.location.reload(); return; }
         board = data; receivedAt = performance.now(); slowed = false; goodAnswer = true;
         // the connection is back only when a good answer came, and the data is up to date only when it is not old
         if (!data.stale && !$('[data-banner="offline"]').hidden) { tell(t("live_fresh")); }
@@ -956,14 +959,15 @@ function clearView() {
   if (!pads.hidden) { walkStick.draw(); lookStick.draw(); }
   if (world) { world.replan(); }
   if (world) { world.wake(); }
+  if (placing.open) { stickMoved(true); }       // (the phone was turned meanwhile: another place)
 }
 // ---- the joysticks where the visitor wants them (22.4). A tap or a drag moves one only while #placing is open. ----
 const placing = $("#placing"), PADS = { walk: stickPad.closest(".pad"), look: lookPad.closest(".pad") };
 const turned = () => { const stage = stageBox(); return stage.height > stage.width ? "upright" : "sideways"; };
 const movedTo = (name) => display && display.place[turned()] && display.place[turned()][name];
 let ways2go = {};       // for each joystick: the way it can go, in px of the window
-function placeSticks() {
-  const stage = stageBox(), edge = clearRule.PLACE.edge, names = Object.keys(PADS);
+function placeSticks(mover) {       // `mover`: the one in somebody's hand; it gives way to the other, never the other to it
+  const stage = stageBox(), edge = clearRule.PLACE.edge, names = Object.keys(PADS).sort((a, b) => (a === mover) - (b === mover));
   names.forEach((name) => PADS[name].style.removeProperty("translate"));
   const shown = names.filter((name) => PADS[name].getClientRects().length), home = {};
   shown.forEach((name) => { home[name] = PADS[name].getBoundingClientRect(); });
@@ -990,12 +994,12 @@ function moveStick(name, left, top) {
   const way = ways2go[name], here = turned(), kept = display.place[here] || (display.place[here] = {}), part = (one) => Math.max(0, Math.min(1, one));
   if (!way) { return; }
   kept[name] = [part((left - way.left) / way.across), part(1 - (top - way.top) / way.up)];
-  placeSticks(); kept[name] = shareOf(name);
+  placeSticks(name); kept[name] = shareOf(name);
 }
-function stickMoved(quiet, name) {
+function stickMoved(quiet, name, sideways) {       // `sideways`: an arrow key moved it to a side, so that is what is said
   const [low, high] = ["lower", "higher"].map((way) => $('[data-place="' + way + '"]', placing)), shares = Object.keys(ways2go).map(shareOf);
   setAttr(low, "aria-disabled", String(shares.every((share) => share[1] <= 0.001)));
-  if (!quiet) { keepDisplay(); setText($(".sheet__live", placing), t("place_height").replace("{n}", String(Math.round((name ? shareOf(name) : shares[0])[1] * 100)))); }
+  if (!quiet) { keepDisplay(); setText($(".sheet__live", placing), t(sideways ? "place_side" : "place_height").replace("{n}", String(Math.round((name ? shareOf(name) : shares[0])[sideways ? 0 : 1] * 100)))); }
   setAttr(high, "aria-disabled", String(shares.every((share) => share[1] >= 0.999)));
   if (world) { world.wake(); }
 }
@@ -1019,10 +1023,11 @@ if (clearRule) {
   });
   placing.addEventListener("pointerup", (event) => {
     if (!held || event.pointerId !== held.id) { return; }
-    // A press on a free place brings the nearer joystick there: the same as dragging, without a drag.
+    // A press on a free place brings a joystick there: the same as dragging, without a drag. In the left half that of the left
+    // side, in the right half the other: "the nearer one" crossed to the other thumb (usability, N7).
     if (!held.name && Math.hypot(event.clientX - held.x, event.clientY - held.y) < 12) {
-      const [name, box] = Object.keys(ways2go).map((one) => [one, PADS[one].getBoundingClientRect()]).sort(([, a], [, b]) => far(a) - far(b))[0], size = box.width;
-      function far(r) { return Math.hypot(r.left + r.width / 2 - event.clientX, r.top + r.height / 2 - event.clientY); }
+      const stage = stageBox(), both = Object.keys(ways2go).map((one) => [one, PADS[one].getBoundingClientRect()]).sort(([, a], [, b]) => a.left - b.left);
+      const [name, box] = both[event.clientX < (stage.left + stage.right) / 2 ? 0 : both.length - 1], size = box.width;
       moveStick(name, event.clientX - size / 2, event.clientY - size / 2);
     }
     const moved = held.name; held = null; stickMoved(false, moved);
@@ -1032,7 +1037,7 @@ if (clearRule) {
     const name = event.target.getAttribute("data-stick"), by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
     if (!name || !by) { return; }
     const box = PADS[name].getBoundingClientRect(), far = clearRule.PLACE.key;
-    event.preventDefault(); moveStick(name, box.left + by[0] * far, box.top + by[1] * far); stickMoved(false, name);
+    event.preventDefault(); moveStick(name, box.left + by[0] * far, box.top + by[1] * far); stickMoved(false, name, by[0] !== 0);
   });
   placing.addEventListener("click", (event) => {
     const button = event.target.closest("[data-place]"), what = button && button.getAttribute("data-place");
@@ -1068,8 +1073,8 @@ function openMenu(from) {
   openNotices(from === alertButton);       // (whoever pressed the alert came to read it)
   if (hidden) { hideAll(false); if (from === moveButton) { return; } }
   hintDone();
-  if (!wideEnough()) { openSheet(settings, from); return; }
-  standOpen(from === alertButton || !(settings.open && beside(settings)));
+  if (!wideEnough()) { openSheet(settings, from); } else { standOpen(from === alertButton || !(settings.open && beside(settings))); }
+  settings.scrollTop = 0;       // always from its top: "!" opened it where it was last read, and the message was out of sight (usability, N1)
 }
 // Whoever comes in for the first time on a touch screen is told once how to walk, until the first walk or the menu.
 const hint = $("#walk-hint");
@@ -1996,7 +2001,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const placed = [];
     // With a clear view there are no rows: names and signs stay clear of each control where it really is, and of an open sheet.
     const pageBox = (keep) => { placed.push({ x: ((keep.left + keep.right) / 2 - box.left) / W * 2 - 1, y: 1 - ((keep.top + keep.bottom) / 2 - box.top) / H * 2, halfWidth: (keep.right - keep.left + 4) / W, halfHeight: (keep.bottom - keep.top + 4) / H, page: true }); };
-    if (clearRule) { controlBoxes(true).forEach(pageBox); if (!hint.hidden && getComputedStyle(hint).visibility !== "hidden") { pageBox(hint.getBoundingClientRect()); } SHEETS.filter(over).forEach((sheet) => pageBox(sheet.getBoundingClientRect())); }
+    if (clearRule) { controlBoxes(true).forEach(pageBox); if (!hint.hidden && getComputedStyle(hint).visibility !== "hidden") { pageBox(hint.getBoundingClientRect()); } if ($("#demo-sign").checkVisibility()) { pageBox($("#demo-sign").getBoundingClientRect()); } if (placing.open) { pageBox($(".placing__bar").getBoundingClientRect()); } SHEETS.filter(over).forEach((sheet) => pageBox(sheet.getBoundingClientRect())); }
     if (!clearRule && viewBox && !viewBox.hidden && !bare) {       // the view buttons are the page's: nothing is written under them
       const keep = viewBox.getBoundingClientRect();
       placed.push({ x: (keep.left + keep.width / 2 - box.left) / W * 2 - 1, y: 1 - (keep.top + keep.height / 2 - box.top) / H * 2, halfWidth: (keep.width + 8) / W, halfHeight: (keep.height + 8) / H, page: true });
@@ -2729,7 +2734,9 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         // not show a picture drawn in the moment its canvas appears: the office stayed empty until the next
         // poll (review Z3, seen at an iPhone's pixel density). So it is drawn again:
         // in the next frame, a little later, and once the page has loaded and its fonts are ready.
-        const again = () => { resize(); invalidate(); };
+        // (whoever stands before the CEO's screen from the start is placed by what the picture and the controls leave: only now they have a size)
+        const again = () => { resize(); if (newWall && unmoved() && frameOf.name === "ceo") { ceoView(true); } invalidate(); };
+        again();
         window.requestAnimationFrame(again); window.setTimeout(again, 250); window.setTimeout(again, 1000);
         if (document.readyState !== "complete") { window.addEventListener("load", again, { once: true }); }
         if (document.fonts && document.fonts.ready) { document.fonts.ready.then(again, again); }
@@ -2847,7 +2854,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         if (walksIn) { made.place = { ...place, kind: "door", sit: false, anchor: { x: 15, z: 23 }, via: EXIT }; made.target = made.place; send(made, place, false); }
       } else { dress(figure, p); send(figure, place, false); }
     });
-    if (firstSync && !startedAbove) { startedAbove = true; resize(); const spot = whereLeft(); if (spot) { Object.assign(visitor, spot); } else { toOverview(true); } }
+    if (firstSync && !startedAbove) { startedAbove = true; resize(); const spot = whereLeft(); if (spot && spot.wall) { ceoView(true); } else if (spot) { Object.assign(visitor, spot); } else { toOverview(true); } }
     firstSync = false;
     invalidate();
   }
@@ -2858,11 +2865,12 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     let spot = null;
     try { spot = JSON.parse(window.sessionStorage.getItem(PLACE_KEY)); window.sessionStorage.removeItem(PLACE_KEY); } catch (error) { return null; }
     const good = spot && ["x", "z", "yaw", "pitch"].every((name) => Number.isFinite(spot[name])) && Math.abs(spot.pitch) <= 1 && spot.x >= 0.3 && spot.x <= EAST && spot.z >= 0.3 && spot.z <= 23.7 && !blocked(spot.x, spot.z);
-    return good ? { x: spot.x, y: EYE, z: spot.z, yaw: spot.yaw, pitch: spot.pitch } : null;
+    return good ? { x: spot.x, y: EYE, z: spot.z, yaw: spot.yaw, pitch: spot.pitch, ...(spot.wall === true && newWall ? { wall: true } : {}) } : null;
   }
   document.addEventListener("click", (event) => {
     if (above() || !event.target.closest || !event.target.closest(".lang__option")) { return; }
-    try { window.sessionStorage.setItem(PLACE_KEY, JSON.stringify({ x: visitor.x, z: visitor.z, yaw: visitor.yaw, pitch: visitor.pitch })); } catch (error) { /* then the page opens from above, as always */ }
+    const wall = inCeoRoom() && Math.cos(visitor.yaw) > 0.8;       // before the CEO's screen: it is written from the other end in the other language, so whoever reads it is placed before it again (usability, N2)
+    try { window.sessionStorage.setItem(PLACE_KEY, JSON.stringify({ x: visitor.x, z: visitor.z, yaw: visitor.yaw, pitch: visitor.pitch, wall })); } catch (error) { /* then the page opens from above, as always */ }
   });
   let firstSync = true;
   function settle() { figures.forEach((figure) => { if (figure.phase !== "still" || figure.leaving) { snap(figure); } }); invalidate(); }

@@ -462,3 +462,15 @@ def test_the_menu_of_the_list_page_is_pulled_down_to_close_and_gives_the_focus_b
         there = office.run([{"goto": "/office"}, {"probe": "(() => { location.href = '/'; })()", "wait": 1200}, {"touchEl": "#a11y-open", "wait": 300}, pull(250, "a11y", mouse=True), {"probe": NOW}, {"probe": "document.activeElement.id"}], viewport="390x664", TOUCH="1")
     held, after, focus = probes(there)[-3:]
     assert not held["shut"] and after["shut"] and focus == "a11y-open"
+
+
+def test_the_title_can_be_selected_by_a_double_click_and_not_while_the_sheet_moves():
+    """The rule for every sheet: its text can be selected. The drag had taken that from the title for good (run 8)."""
+    state = "[getSelection().toString().trim(), ['#card', '#card .sheet__head', '#card-h', '#card-h bdi'].some((q) => { const c = getComputedStyle(document.querySelector(q)); return (c.userSelect || c.webkitUserSelect) === 'none'; }) ? 'none' : 'free']"       # (WebKit does not say on a part what holds on the whole)
+    at = "(() => { const r = document.querySelector('#card-h bdi').getBoundingClientRect(); return [r.left + 20, r.top + r.height / 2]; })()"
+    with office_with() as office:
+        spot = office.run([{"goto": "/office"}, *OPEN["card"], {"probe": at}], viewport="390x664")["probes"][-1]
+        quiet, held, after, chosen = office.run([{"goto": "/office"}, *OPEN["card"], {"probe": state}, {"pull": {"on": "#card h2", "by": -50, "ms": 240, "rest": 250, "mouse": True, "probe": state, "after": state}}, {"wait": 300},
+                                                 {"doubleClick": spot}, {"probe": state}], viewport="390x664")["probes"][-4:]
+    assert quiet[0] == held[0] == after[0] == "" and quiet[1] != "none" and held[1] == "none" and after[1] != "none"
+    assert chosen[0]
