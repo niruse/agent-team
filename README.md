@@ -376,7 +376,7 @@ python3 tools/release_check.py --install-hook
 
 The release adds one file in `docs/checks/` that says which role checked which commit ([the form](docs/checks/README.md)).
 A version needs every checking role; a small fix, declared as one with its reason, needs the QA tester and the
-roles its files call for (`team/runbook.md`, step 7); documentation only needs none. To ask without pushing:
+roles its files call for (`team/runbook.md`, step 7); documentation only needs none, but a change to the rules, the toolbox or the packages document is never that. To ask without pushing:
 `python3 tools/release_check.py`. When the check file names a run of the tests, the gate asks GitHub about it, so it needs
 a network connection. The hook is a copy in `.git/hooks` and runs the checker that is on the server's
 `main`, so a branch that is checked out cannot change either (a new table takes effect one release later). In a

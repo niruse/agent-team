@@ -70,6 +70,7 @@ report through the board.
    | Anything seen or used on a phone | Mobile tester |
    | Screens or personal data | Accessibility and privacy |
    | Input, sign-in or secrets | Security defender |
+   | What lets a package or an outside tool in | Vulnerability researcher |
 
    A small fix that touches several gets all of them. Every release, small or not, is also checked on a made-up board
    shaped like a real one, not only on the demo (rule 19).
