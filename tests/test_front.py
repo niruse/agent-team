@@ -121,6 +121,32 @@ def test_two_lines_of_the_address_header_do_not_let_a_visitor_choose_an_address(
     assert security.counting_key(unknown) == security.UNKNOWN
 
 
+@pytest.mark.parametrize("value", ["9.9.9.9, 203.0.113.5", "9.9.9.9,203.0.113.5", "9.9.9.9, not-an-address"])
+def test_two_addresses_in_one_line_do_not_let_a_visitor_choose_one_either(value):
+    """The penetration tester on 5f3e756: a proxy that adds to the visitor's own line left the visitor's address first."""
+    headers = {"cf-connecting-ip": value}
+    assert security.counting_key(security.visitor_address(headers, "10.0.0.1", "cf-connecting-ip")) == security.UNKNOWN
+    assert security.visitor_address({"cf-connecting-ip": "203.0.113.5"}, "10.0.0.1", "cf-connecting-ip") == "203.0.113.5"
+    client = make_client(Settings(rate_per_minute=10, client_ip_header="cf-connecting-ip"))
+    assert [client.get("/", headers={"cf-connecting-ip": f"9.9.9.{n}, 203.0.113.5"}).status_code for n in range(11)] == [200] * 10 + [429]
+
+
+@pytest.mark.parametrize("ask, refused", [
+    (lambda client: client.post("/"), 405), (lambda client: client.get("/", headers={"host": "other.example"}), 400), (lambda client: client.get("/?x=" + "y" * 600), 400),
+])
+def test_what_is_refused_early_is_limited_too(ask, refused):
+    client = make_client(Settings(rate_per_minute=10, allowed_hosts=("testserver",)))
+    answers = [ask(client) for _ in range(11)]
+    assert [answer.status_code for answer in answers] == [refused] * 10 + [429] and int(answers[-1].headers["retry-after"]) >= 1
+    assert client.get("/").status_code == 429 and client.get("/healthz").status_code == 200
+
+
+def test_requests_past_the_proxy_are_limited_and_use_up_nobody_elses_count():
+    client = make_client(Settings(proxy_secret=SECRET, rate_per_minute=10))
+    assert [client.get("/", headers={"X-Proxy-Client": f"203.0.113.{n}"}).status_code for n in range(12)] == [403] * 10 + [429] * 2
+    assert [client.get("/", headers=FRONT).status_code for _ in range(11)] == [200] * 10 + [429]          # the same address, without a word from the proxy
+
+
 def test_the_start_names_the_header_that_visitors_are_counted_by(caplog):
     """With a proxy of one's own the advice to set CLIENT_IP_HEADER was the wrong one."""
     with caplog.at_level(logging.INFO):

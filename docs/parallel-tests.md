@@ -68,7 +68,7 @@ the pages get; compare that first when such a test fails only there.
 Logs and uploaded files are public, and stay up to 90 days (the uploaded results 7). Allowed: names of tests, how each
 ended, how long it took, versions, and the made-up data that the tests themselves contain. Never: a secret, the list of
 private words, a real board, a name of a person or of another project, a picture of a page. That holds because the jobs
-are given nothing private; do not add any. The private-data test prints what it finds, so step 1 above comes first. If
+are given nothing private; do not add any. GitHub itself also shows the account that started the run. The private-data test prints what it finds, so step 1 above comes first. If
 something private does get out: delete the run and the branch, and treat it as published.
 
 ## How long it takes

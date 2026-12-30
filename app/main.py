@@ -65,6 +65,7 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
     templates.env.filters["tongue"] = lambda text, lang: Markup("".join(f' {name}="{value}"' for name, value in strings.said(text, lang).items()))
     page_limit = security.WindowLimiter(settings.rate_per_minute, 60.0)
     static_limit = security.WindowLimiter(security.STATIC_PER_MINUTE, 60.0)
+    outside_limit = security.WindowLimiter(settings.rate_per_minute, 60.0)       # what did not come through the operator's proxy
     wrong_tokens = security.WindowLimiter(security.AUTH_TRIES, security.AUTH_WINDOW)
     past_proxy = security.WindowLimiter(1, security.AUTH_WINDOW)       # only for the log: one line in a quarter of an hour
     strange_host = security.WindowLimiter(1, security.AUTH_WINDOW)     # the same
@@ -140,7 +141,21 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
         """Everything that is decided before a route runs. None: go on to the route."""
         if path in security.EXEMPT_PATHS:
             return None
-        if settings.proxy_secret and not security.through_proxy(settings.proxy_secret, request.headers):
+        through = not settings.proxy_secret or security.through_proxy(settings.proxy_secret, request.headers)
+        peer = request.client.host if request.client else None
+        # Behind the operator's own proxy every visitor comes from the proxy's one address, so the proxy says whose
+        # request it is. It is believed here only because its secret was right.
+        said = request.headers.getlist(security.PROXY_CLIENT_HEADER) if settings.proxy_secret and through else []
+        key = security.counting_key(said[0] if len(said) == 1 else security.visitor_address(request.headers, peer, settings.client_ip_header))
+        # Counted first, so that what is refused below is limited too. What did not come through the proxy has a count of
+        # its own: it may have the same address as everybody who did.
+        is_static = path.startswith("/static/")
+        verdict = (outside_limit if not through else static_limit if is_static else page_limit).hit(key)
+        if verdict.wait:
+            if verdict.first_refusal:  # one line per client per window, however many requests follow
+                log.warning("rate: %s is over the limit", key)
+            return refuse(request, 429, {"Retry-After": str(math.ceil(verdict.wait))})
+        if not through:
             if past_proxy.hit("").wait == 0:
                 log.warning("proxy: refused a request that did not come through the proxy (PROXY_SECRET)")
             return refuse(request, 403)
@@ -152,17 +167,6 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
             return refuse(request, 400)
         if len(request.url.query) > security.MAX_QUERY:
             return refuse(request, 400)
-        peer = request.client.host if request.client else None
-        # Behind the operator's own proxy every visitor comes from the proxy's one address, so the proxy says whose
-        # request it is. It is believed here only because its secret was right.
-        said = request.headers.getlist(security.PROXY_CLIENT_HEADER) if settings.proxy_secret else []
-        key = security.counting_key(said[0] if len(said) == 1 else security.visitor_address(request.headers, peer, settings.client_ip_header))
-        is_static = path.startswith("/static/")
-        verdict = (static_limit if is_static else page_limit).hit(key)
-        if verdict.wait:
-            if verdict.first_refusal:  # one line per client per window, however many requests follow
-                log.warning("rate: %s is over the limit", key)
-            return refuse(request, 429, {"Retry-After": str(math.ceil(verdict.wait))})
         if is_static:
             return None  # the stylesheet and the script hold nothing private
         if path == language.PATH:

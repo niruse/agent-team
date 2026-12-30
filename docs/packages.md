@@ -120,14 +120,14 @@ already on the machine (`tests/browser/run.js`), and are skipped where it is mis
 
 | Tool | Version | Why it is needed | Source |
 |---|---|---|---|
-| Playwright for Node | 1.63.0 (pinned in `tests/test_browser.py`) | Drives the browsers in the browser tests. | npm `playwright` (github.com/microsoft/playwright) |
+| Playwright for Node | 1.63.0 (pinned in `tests/test_browser.py`) | Drives the browsers in the browser tests. | npm `playwright` (github.com/microsoft/playwright), licence Apache-2.0 |
 | Chromium (Playwright's build) | build 1243, the one that Playwright 1.63.0 installs | First engine of the browser tests. | Playwright's own download host, by `npx playwright install chromium` |
 | WebKit (Playwright's build) | build 2359, the one that Playwright 1.63.0 installs | Second engine of the browser tests: WebKit is the engine of every browser on an iPhone, and the office was first tried by its operator on one (rule 14). Approved by the operator and installed by the manager on 2026-12-29. | Playwright's own download host, by `npx playwright install webkit` |
 
 The machine that runs the tests today does not have all of this as it was published. Marker files there say that its
 provider modified, for use on that machine only: `chrome-headless-shell` and the full Chromium's `chrome`, each with its
 `libvk_swiftshader.so`; `libswscale` or the program that contains it, in Playwright's `ffmpeg` folder; and, in the
-`playwright-core` package, `coreBundle.js` and `utilsBundle.js` (the copy that belongs to Playwright for Python also has a
+`playwright-core` package, `index.js`, `coreBundle.js` and `utilsBundle.js` (the copy that belongs to Playwright for Python also has a
 modified `node`; the tests do not use that copy). WebKit's folder has no such marker. So a result there is evidence about
 those builds; `npx playwright install chromium` on another machine gives the published one.
 
@@ -140,16 +140,17 @@ not Safari and not iOS, so it is evidence about the engine, not about a particul
 There Playwright is not installed by a package manager: its two npm packages are
 downloaded and compared with `tests/browser/playwright.sha512`, whose values equal the registry's own, and they have no
 install scripts. Playwright then downloads the browsers itself, by build number and not by hash, and installs the system
-libraries and letters they need from Ubuntu's own packages.
+libraries and letters they need from Ubuntu's own packages. Python is fixed by its version, not by hash:
+`actions/setup-python` takes it from GitHub's own builds.
 
 The workflow (`.github/workflows/tests.yml`) uses four actions. All are GitHub's own, pinned to the full commit id of the version. None of them is given a secret of ours; they get GitHub's own token for the job, which may only read this public repository.
 
-| Action | Version | Why it is needed |
-|---|---|---|
-| `actions/checkout` | 7.0.1 | Takes the commit from the repository. |
-| `actions/setup-python` | 7.1.0 | Installs the Python the tests run on. |
-| `actions/upload-artifact` | 7.0.2 | Hands each job's results to the last one. |
-| `actions/download-artifact` | 8.0.2 | Collects them there. |
+| Action | Version | Licence | Why it is needed |
+|---|---|---|---|
+| `actions/checkout` | 7.0.1 | MIT | Takes the commit from the repository. |
+| `actions/setup-python` | 7.1.0 | MIT | Installs the Python the tests run on. |
+| `actions/upload-artifact` | 7.0.2 | MIT | Hands each job's results to the last one. |
+| `actions/download-artifact` | 8.0.2 | MIT | Collects them there. |
 
 ## Checks done by the developer (2026-12-29), to be repeated by the reviewer
 

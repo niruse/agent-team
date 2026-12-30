@@ -60,7 +60,7 @@ FIX = {
 # A version: every checking role, with the files it answers for (a change there makes an older verdict too old).
 VERSION = {
     "qa-tester": CODE, "code-reviewers": CODE, "usability-tester": (*SCREENS, *TEXTS), "performance-tester": ("app/*",),
-    "penetration-tester": INPUT, "vulnerability-researcher": INPUT, "documentation-writer": DOCS,
+    "penetration-tester": INPUT, "vulnerability-researcher": (*INPUT, "tests/browser/vendor/*", "tests/browser/playwright.sha512"), "documentation-writer": DOCS,
     **{role: files for role, files in FIX.values()},
 }
 LEGAL = ("legal-advisor", (*TEXTS, *DATA, *DEPENDENCIES, "LICENSE*", "docs/packages.md"))
@@ -100,7 +100,7 @@ def too_big_for_a_fix(base: str, commit: str) -> list[str]:
         lines = git("diff", "--unified=0", base, commit, "--", path).splitlines()
         plus, minus = ({m for line in lines if line.startswith(sign) for m in re.findall(pattern, line)} for sign in "+-")
         return plus - minus
-    flags, routes = added("app/config.py", r"FEATURE_[A-Z_]+"), added("app/main.py", r"@app\.[a-z_]+\(([^,)]+)")
+    flags, routes = added("app/config.py", r"FEATURE_[A-Z0-9_]+"), added("app/main.py", r"@app\.[a-z_]+\(([^,)]+)")
     packages = matching(changed(base, commit), DEPENDENCIES)
     return [f"a feature ({name})" for name in sorted(flags)] + [f"a route ({name})" for name in sorted(routes)] + [f"a dependency ({name})" for name in packages]
 

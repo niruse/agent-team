@@ -117,6 +117,22 @@ def test_a_fix_that_adds_something_is_a_version(repo, grown, why):
     assert code == 1 and why in said and "code-reviewers: did not check it" in said
 
 
+def test_the_whole_name_of_a_new_feature_is_said(repo):
+    """It stopped at a digit: FEATURE_A11Y_MENU was "FEATURE_A"."""
+    repo.change({"app/config.py": 'x = "FEATURE_A11Y_MENU"'})
+    repo.record({}, FIX)
+    assert "a feature (FEATURE_A11Y_MENU)" in repo.gate()[1]
+
+
+@pytest.mark.parametrize("name", ["tests/browser/vendor/axe.min.js", "tests/browser/playwright.sha512"])
+def test_other_projects_files_in_the_tests_are_the_vulnerability_researchers(repo, name):
+    first = repo.change({"tests/test_x.py": "b"})
+    second = repo.change({name: "b"})
+    repo.record({**{role: (second, "pass") for role in gate.VERSION}, "vulnerability-researcher": (first, "pass")})
+    code, said = repo.gate()
+    assert code == 1 and "vulnerability-researcher: checked" in said and said.count("MISSING") == 1
+
+
 def test_a_fix_without_a_reason_is_a_version(repo):
     commit = repo.change({"app/strings.py": "b"})
     repo.record({role: (commit, "pass") for role in ("qa-tester", "translator")}, "- Kind: fix")

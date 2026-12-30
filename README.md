@@ -238,8 +238,8 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `ALLOWED_HOSTS` | any host | Comma-separated host names the service answers to. |
 | `OPEN_BOARD` | `off` | `on`: a real board without a `VIEW_TOKEN` may be read by anyone who has the address. |
 | `PROXY_SECRET` | none | For a service that stands behind a proxy of your own (see "Behind a proxy of your own"): every request except `/healthz` must carry it, or is refused with 403. At least 32 random characters, and not the same as `VIEW_TOKEN` (the start of the log warns of that, and says `proxy_secret=on` or `off`). |
-| `CLIENT_IP_HEADER` | none (peer address) | The request header that carries the visitor's address when the service is behind a proxy. Without it, behind a proxy, all visitors share one address and therefore one rate limit and one wrong-token count; the server logs a warning at start when `VIEW_TOKEN` is set and this is not. |
-| `RATE_LIMIT_PER_MINUTE` | `60` | Page and API requests one client may make in a minute (10 to 6000). Static files: 300. Over the limit: 429 with `Retry-After`, and one log line per client per minute. At most 20,000 clients are remembered at a time; beyond that, new clients share one counter. **Known limit:** someone who sends requests from 20,000 or more addresses within a minute fills the table, and every new visitor then shares that one counter and can be refused for up to a minute. Clients already in the table are not affected. |
+| `CLIENT_IP_HEADER` | none (peer address) | The request header that carries the visitor's address when the service is behind a proxy. Without it, behind a proxy, all visitors share one address and therefore one rate limit and one wrong-token count; the server logs a warning at start when `VIEW_TOKEN` is set and this is not. Of `X-Forwarded-For` the last address counts. Any other header must hold one address: with more, the visitor is unknown, and all unknown visitors share one count. |
+| `RATE_LIMIT_PER_MINUTE` | `60` | Page and API requests one client may make in a minute (10 to 6000), refused ones included. Static files: 300. Over the limit: 429 with `Retry-After`, and one log line per client per minute. At most 20,000 clients are remembered at a time; beyond that, new clients share one counter. **Known limit:** someone who sends requests from 20,000 or more addresses within a minute fills the table, and every new visitor then shares that one counter and can be refused for up to a minute. Clients already in the table are not affected. |
 | `FEATURE_AGENTS` | `on` | Feature flag. `off`: the team section is not rendered and that part of the source is not read. |
 | `FEATURE_TASKS` | `on` | Feature flag. `off`: the tasks section is not rendered and that part of the source is not read. |
 | `FEATURE_AUTO_REFRESH` | `on` | Feature flag. `off`: the page does not poll; it shows a "refresh now" button. |
@@ -266,6 +266,7 @@ constant time; one line in the log each quarter of an hour, without the value).
 - The proxy must **remove** any `X-Proxy-Secret` and `X-Proxy-Client` that a visitor sends.
 - Every request then comes from the proxy's one address. For the rate limit to count people and not the proxy, the
   proxy may add `X-Proxy-Client` with the visitor's address. It is believed only beside the right secret.
+- Requests without the secret are limited too, in a count of their own, so that they use up nobody else's.
 - `VIEW_TOKEN` keeps working as before, in addition.
 - To change the secret: change it in the proxy and here; in between, everything is refused.
 
@@ -329,8 +330,8 @@ The tests use no network: the source is a fake, and Drive's HTTP calls are a fak
 
 ### On several machines
 
-A push to a branch named `test/...` runs all of this on GitHub's free machines, in 17 jobs side by side, and a last job
-fails when any test was left out (`.github/workflows/tests.yml`, `tools/parts.py`). How to start it, how a run counts in
+A push to a branch named `test/...` runs all of this, except three tests that need something private, on
+GitHub's free machines, in 17 jobs side by side, and a last job fails when any test was left out (`.github/workflows/tests.yml`, `tools/parts.py`). How to start it, how a run counts in
 a release, and what may appear in its public log: [docs/parallel-tests.md](docs/parallel-tests.md).
 
 ## Deploy
@@ -375,7 +376,8 @@ python3 tools/release_check.py --install-hook
 The release adds one file in `docs/checks/` that says which role checked which commit ([the form](docs/checks/README.md)).
 A version needs every checking role; a small fix, declared as one with its reason, needs the QA tester and the
 roles its files call for (`team/runbook.md`, step 7); documentation only needs none. To ask without pushing:
-`python3 tools/release_check.py`. The hook is a copy in `.git/hooks` and runs the checker that is on the server's
+`python3 tools/release_check.py`. When the check file names a run of the tests, the gate asks GitHub about it, so it needs
+a network connection. The hook is a copy in `.git/hooks` and runs the checker that is on the server's
 `main`, so a branch that is checked out cannot change either (a new table takes effect one release later). In a
 clone that still has the old setting `core.hooksPath tools/hooks`, do not check out a stranger's branch before running
 the command above: git would run that branch's files. The push that first brings the checker to a server is made with the
@@ -516,59 +518,6 @@ are enough to run the same team; start at [team/README.md](team/README.md).
 Every role below is defined; a role is started when the work needs it, and the board shows who is
 active.
 
-### Roles that need your computer
-
-**Everything else runs in the cloud. The roles in this table need a computer or a phone of your own, and
-that is off until you switch it on.** The setting is `COMPUTER_ROLES`: a comma-separated list of role ids,
-empty by default, for example `COMPUTER_ROLES=video-maker,mobile-tester`.
-
-- **Yes:** the role is not started at all until its id is in the list.
-- **For part of the work:** the role runs as usual in the cloud. Only the part named here waits until its
-  id is in the list.
-
-| Role | Needs it | What it needs | Without it |
-|---|---|---|---|
-| `video-maker` | **Yes** | A desktop computer with a strong graphics card, and the rendering program the operator approved | No films and no rendered pictures; the designer can still use plain screenshots of the demo |
-| `manager` | For part of the work | The operator's own browser, signed in to the image tool, when concept images are made that way (`team/design-rules.md`) | Everything else; the image is made with a tool that runs in the cloud, or the operator is told that there is none |
-| `mobile-developer` | For part of the work | A Mac with Apple's developer tools, to build, sign and try an iPhone app | The code, its automated tests, and websites for phones |
-| `mobile-tester` | For part of the work | A real iPhone and a real Android phone, for the short list at the end of each check | Every check in the phones' browser engines; the list for the real phone stays "not checked" (rule 16) until somebody walks it |
-| `performance-tester` | For part of the work | A real phone and an ordinary computer with a screen, to measure frame rate, heat and battery | Load time, behaviour under load, and memory and processor use on the server |
-| `accessibility-and-privacy` | For part of the work | A Windows computer (real high contrast, a screen reader) and a real phone with its screen reader | Every other line of its checklist; lines A17 and A18 are written as emulated or "not checked" |
-| `reverse-engineer` | For part of the work | The device itself, and a computer near it with Bluetooth or on the same network, to record what it sends | Reading files, apps and recordings that were already made |
-| `storage-specialist` | For part of the work | Access to the machine that holds the disks, for local disks and network storage | Cloud storage, plans, and the design of backups |
-
-On the board: a role that needs a computer for all its work and is not in the list is shown as "Off", with
-"Needs a computer, not enabled", whatever its board file says, and is never counted as working. If the file says
-that it is at work, the board also shows a problem with that file: either the setting or the file is wrong. A role in
-the list has a small "Needs a computer" beside its state. A role that needs one only for a part of its work
-is never shown as off because of that. In the API it is `computer`: `"on"`, `"off"` or `""`.
-
-No other role may quietly depend on a computer: a task that turns out to need one stops and says so (rule
-21 in [team/rules.md](team/rules.md)).
-
-### The toolbox
-
-Optional outside tools the team may use, each with a tag. **All of them are off.** The manager switches on a checked
-tool for one task or one project. A tool that needs your computer, costs money or sends data out also waits for your
-yes, and a yes covers one task unless you write otherwise. Most tools here are not in use; some are listed so that
-the team is ready for work it does not do yet, such as games. The switch is a guard against forgetting, not a lock.
-Details and check results: [team/toolbox.md](team/toolbox.md).
-
-| Field | What it is for | Tools |
-|---|---|---|
-| Way of working | How the team plans, reviews, reads and writes | `elephant-goldfish-model`, `ponytail`, `superpowers`, `claude-code-setup`, `graphify`, `markitdown`, `humanizer`, `everything-claude-code`, `spec-kit` |
-| Design and screens | How screens look, and checking them in a browser | `web-design-guidelines`, `taste-skill`, `impeccable`, `hallmark`, `chrome-devtools-mcp` |
-| Security | Testing our own systems | `strix` |
-| Business | Search engines, advertising and new products | `claude-seo`, `claude-ads`, `marketing-skills`, `founder-skill` |
-| Games: browser and general | 3D, movement, physics and effects | `recast-navigation`, `meshoptimizer`, `fastnoiselite`, `jolt-physics`, `effekseer`, `material-maker`, `ozz-animation`, `bgfx`, `terrain3d`, `voxel-tools`, `bob` |
-| Games: Roblox | Building games for Roblox | `roblox-studio-mcp`, `roblox-brain`, `rojo`, `profilestore`, `selene`, `stylua`, `luau-lsp`, `fusion`, `wally`, `rokit`, `blink` |
-| Video | Short films | `stickman-director` |
-| Outside services | Services that need an account or send data out | `perplexity`, `firecrawl`, `posthog`, `composio`, `claude-octopus` |
-| Rejected | Not to be used; the reason is kept so that nobody checks them again by mistake | `agent-reach`, `omniroute`, `headroom`, `claude-mem`, `craft-anything`, `sellbird`, `linkedin-skills` |
-
-To ask whether a tool may be switched on (it installs nothing): `python3 tools/toolbox.py <id>`, or
-`python3 tools/toolbox.py --list games` for the tools of a field.
-
 ### All the roles
 
 | Department | Roles |
@@ -664,6 +613,59 @@ by itself.
    the date.
 3. Tell the manager. It reads the list at the start of every task.
 4. To go back, write "asks" in the row or delete it. A project without a row "asks".
+
+### Roles that need your computer
+
+**Everything else runs in the cloud. The roles in this table need a computer or a phone of your own, and
+that is off until you switch it on.** The setting is `COMPUTER_ROLES`: a comma-separated list of role ids,
+empty by default, for example `COMPUTER_ROLES=video-maker,mobile-tester`.
+
+- **Yes:** the role is not started at all until its id is in the list.
+- **For part of the work:** the role runs as usual in the cloud. Only the part named here waits until its
+  id is in the list.
+
+| Role | Needs it | What it needs | Without it |
+|---|---|---|---|
+| `video-maker` | **Yes** | A desktop computer with a strong graphics card, and the rendering program the operator approved | No films and no rendered pictures; the designer can still use plain screenshots of the demo |
+| `manager` | For part of the work | The operator's own browser, signed in to the image tool, when concept images are made that way (`team/design-rules.md`) | Everything else; the image is made with a tool that runs in the cloud, or the operator is told that there is none |
+| `mobile-developer` | For part of the work | A Mac with Apple's developer tools, to build, sign and try an iPhone app | The code, its automated tests, and websites for phones |
+| `mobile-tester` | For part of the work | A real iPhone and a real Android phone, for the short list at the end of each check | Every check in the phones' browser engines; the list for the real phone stays "not checked" (rule 16) until somebody walks it |
+| `performance-tester` | For part of the work | A real phone and an ordinary computer with a screen, to measure frame rate, heat and battery | Load time, behaviour under load, and memory and processor use on the server |
+| `accessibility-and-privacy` | For part of the work | A Windows computer (real high contrast, a screen reader) and a real phone with its screen reader | Every other line of its checklist; lines A17 and A18 are written as emulated or "not checked" |
+| `reverse-engineer` | For part of the work | The device itself, and a computer near it with Bluetooth or on the same network, to record what it sends | Reading files, apps and recordings that were already made |
+| `storage-specialist` | For part of the work | Access to the machine that holds the disks, for local disks and network storage | Cloud storage, plans, and the design of backups |
+
+On the board: a role that needs a computer for all its work and is not in the list is shown as "Off", with
+"Needs a computer, not enabled", whatever its board file says, and is never counted as working. If the file says
+that it is at work, the board also shows a problem with that file: either the setting or the file is wrong. A role in
+the list has a small "Needs a computer" beside its state. A role that needs one only for a part of its work
+is never shown as off because of that. In the API it is `computer`: `"on"`, `"off"` or `""`.
+
+No other role may quietly depend on a computer: a task that turns out to need one stops and says so (rule
+21 in [team/rules.md](team/rules.md)).
+
+### The toolbox
+
+Optional outside tools the team may use, each with a tag. **All of them are off.** The manager switches on a checked
+tool for one task or one project. A tool that needs your computer, costs money or sends data out also waits for your
+yes, and a yes covers one task unless you write otherwise. Most tools here are not in use; some are listed so that
+the team is ready for work it does not do yet, such as games. The switch is a guard against forgetting, not a lock.
+Details and check results: [team/toolbox.md](team/toolbox.md).
+
+| Field | What it is for | Tools |
+|---|---|---|
+| Way of working | How the team plans, reviews, reads and writes | `elephant-goldfish-model`, `ponytail`, `superpowers`, `claude-code-setup`, `graphify`, `markitdown`, `humanizer`, `everything-claude-code`, `spec-kit` |
+| Design and screens | How screens look, and checking them in a browser | `web-design-guidelines`, `taste-skill`, `impeccable`, `hallmark`, `chrome-devtools-mcp` |
+| Security | Testing our own systems | `strix` |
+| Business | Search engines, advertising and new products | `claude-seo`, `claude-ads`, `marketing-skills`, `founder-skill` |
+| Games: browser and general | 3D, movement, physics and effects | `recast-navigation`, `meshoptimizer`, `fastnoiselite`, `jolt-physics`, `effekseer`, `material-maker`, `ozz-animation`, `bgfx`, `terrain3d`, `voxel-tools`, `bob` |
+| Games: Roblox | Building games for Roblox | `roblox-studio-mcp`, `roblox-brain`, `rojo`, `profilestore`, `selene`, `stylua`, `luau-lsp`, `fusion`, `wally`, `rokit`, `blink` |
+| Video | Short films | `stickman-director` |
+| Outside services | Services that need an account or send data out | `perplexity`, `firecrawl`, `posthog`, `composio`, `claude-octopus` |
+| Rejected | Not to be used; the reason is kept so that nobody checks them again by mistake | `agent-reach`, `omniroute`, `headroom`, `claude-mem`, `craft-anything`, `sellbird`, `linkedin-skills` |
+
+To ask whether a tool may be switched on (it installs nothing): `python3 tools/toolbox.py <id>`, or
+`python3 tools/toolbox.py --list games` for the tools of a field.
 
 ## Rules for contributors
 
