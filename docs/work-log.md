@@ -14,8 +14,10 @@ Without them the run is still logged, as "not said".
 
 **The text in the first line goes to the board.** Name no person in it; the tool cannot recognise a name. What it does recognise it refuses, and
 in a run that started without the hook it puts "…" instead of the whole text: anything with `@`, `/` or `\`, a number of seven or
-more digits (also with spaces or dashes in it, so dates too), an unbroken run of 20 or more letters and
-digits, and the words password, token, secret and key, or the same in Hebrew, with `:` or `=` after them.
+more digits (also with up to three signs between two of them, so dates too), four numbers with dots between them, an address of a site such as
+`www.` or a word with `.com`, `.org`, `.il` or another common ending, an unbroken run of 20 or more letters and digits, and the words password,
+token, secret and key, or the same in Hebrew, with `:` or `=` after them. **A password or a key without `:` or `=` is not recognised,**
+unless it is one of those long runs; nor is a site with a rarer ending.
 
 ## The commands
 

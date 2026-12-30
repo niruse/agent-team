@@ -50,13 +50,15 @@ LOCK_OLD = 60            # seconds after which a lock was left behind by a run t
 FORM = ("The first line of a brief is, for example:\nRun: T-007 developer: tests for the export button\n"
         "Without a card: Run: none developer: the reason")
 
-RUN = re.compile(r"Run:[ \t]*(?P<task>T-\d{1,6}|none)[ \t]+(?P<who>[a-z][a-z0-9_-]{0,31})[ \t]*:[ \t]*(?P<did>\S.*)")
+RUN = re.compile(r"Run:[ \t]*(?P<task>T-[0-9]{1,6}|none)[ \t]+(?P<who>[a-z][a-z0-9_-]{0,31})[ \t]*:[ \t]*(?P<did>\S.*)")
 RUN_NONE = re.compile(r"Run:[ \t]*none[ \t]*,[ \t]*(?P<did>\S.*)")
 RESULT = re.compile(r"\**Result:\**[ \t]*(done|passed|sent back)[ \t.]*\**[ \t]*", re.IGNORECASE)
 VERSION = re.compile(r"\**Version:\**[ \t]*`?([0-9a-f]{7,40})`?[ \t.]*\**[ \t]*")
 WOKEN = "The coordinator sent a message while you were working:"       # Claude Code puts this line before the message
 # What is not let into a line: addresses, paths, links, long numbers (also with spaces and dashes in them), keys and passwords.
-PRIVATE = re.compile(r"[@/\\]|\d(?:[\s().+-]*\d){6}|[^\W_]{20}"
+PRIVATE = re.compile(r"[@/\\]|\d(?:(?:[\s().+-]*|[\W_]{0,3})\d){6}|[^\W_]{20}"
+                     r"|(?<![^\W_])www\.|(?<![\d.])\d+(?:\.\d+){3}"
+                     r"|[^\W_]\.(?:com|net|org|io|il|dev|app|ai|eu|uk|de|fr|ru|gov|edu|biz|xyz|online|cloud)(?![^\W_])"
                      r"|(?:password|passwd|token|secret|key|סיסמ[האת]|סיסמאות|טוקן|אסימון|סוד|מפתח)s?[\s\"'`]*[:=]", re.IGNORECASE)
 # Control characters and those that change the direction of a text, as in app/board.py.
 STRANGE = re.compile("[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff\ud800-\udfff]")
@@ -181,9 +183,9 @@ class ClaudeCode:
             moment = datetime.fromisoformat(line["timestamp"])
             if moment.utcoffset() is None:
                 raise ValueError
-        except (KeyError, TypeError, ValueError):
+            return moment.astimezone(timezone.utc).replace(microsecond=0)       # may fall out of the calendar: year 1, year 9999
+        except (KeyError, TypeError, ValueError, OverflowError):
             raise UnknownForm("a line of a transcript has no time") from None
-        return moment.astimezone(timezone.utc).replace(microsecond=0)
 
     @staticmethod
     def _blocks(line: dict) -> list[dict]:

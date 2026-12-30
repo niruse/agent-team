@@ -524,6 +524,15 @@ def test_the_tool_keeps_a_files_rights_and_a_new_file_is_its_writers_alone(home)
     assert mode(home / "agents" / "writer.json") == mode(home / "agents" / "spy.json") == 0o600
 
 
+def test_only_plain_digits_make_a_number(home):
+    """Digits of another script look alike and would be a second name for the same number."""
+    strange = "T-\u0660\u0660\u0662"
+    assert write(home, "tasks", strange).returncode == 1 and write(home, "meetings", strange.replace("T", "M")).returncode == 1
+    assert write(home, "tasks", "T-002", state=json.loads(TASK)).returncode == 0
+    (home / "tasks" / f"{strange}.json").write_text(json.dumps({**json.loads(TASK), "title": "Title"}), encoding="utf-8")
+    assert strange in [record["name"] for record in FolderSource(str(home)).read()["tasks"]]       # not taken for a number: no title is added
+
+
 # ---- Windows has no time zone database ------------------------------------------------------------------
 
 def test_the_time_is_right_without_a_time_zone_database(monkeypatch):

@@ -30,8 +30,8 @@ from pathlib import Path
 
 NAMES = {
     "agents": re.compile(r"[a-z][a-z0-9_-]{0,31}"),
-    "tasks": re.compile(r"T-\d{1,6}"),
-    "meetings": re.compile(r"M-\d{1,6}(?:-\d{1,6})?"),
+    "tasks": re.compile(r"T-[0-9]{1,6}"),
+    "meetings": re.compile(r"M-[0-9]{1,6}(?:-[0-9]{1,6})?"),
 }
 # Windows opens a device under these names, also with an ending.
 DEVICES = re.compile(r"con|prn|aux|nul|com\d|lpt\d")
