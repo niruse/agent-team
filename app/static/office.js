@@ -789,7 +789,7 @@ function makeStick(pad, push, glyph) {
       ctx.beginPath(); ctx.arc(66, 66, 62, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath();
       if (glyph === "walk") {
-        [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(([dx, dy]) => { ctx.moveTo(66 + dx * 10 + dy * 7, 66 + dy * 10 + dx * 7); ctx.lineTo(66 + dx * 18, 66 + dy * 18); ctx.lineTo(66 + dx * 10 - dy * 7, 66 + dy * 10 - dx * 7); });
+        [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(([dx, dy]) => { ctx.moveTo(66 + dx * 17 + dy * 6, 66 + dy * 17 + dx * 6); ctx.lineTo(66 + dx * 24, 66 + dy * 24); ctx.lineTo(66 + dx * 17 - dy * 6, 66 + dy * 17 - dx * 6); });
         ctx.stroke();
       } else {
         ctx.ellipse(66, 66, 18, 10, 0, 0, Math.PI * 2); ctx.stroke();
@@ -1779,14 +1779,14 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const count = (w, h) => { most.names -= 1; most.space -= w * h; };
       // a full bubble for whoever is near; in a low window only for the person ahead
       if (one.distance >= 1.2 && one.distance <= FULL_NEAR && bubbles < (most.kind === "low" ? 1 : (F >= 1.5 ? 3 : FULL_MOST)) && (first || most.kind !== "low")) {
-        drawBubble(figure, p, figure.id === focusId);
+        drawBubble(figure, p, figure.id === focusId); figure.bubble.sprite.visible = false;       // (a new sprite is seen until somebody says otherwise)
         const [wide, tall] = bubbleSize(figure, depth, viewWidth), w = wide / (depth * viewWidth), h = tall / (depth * viewHeight), x = side(at.x, w);
         if (room(w, h) && at.y + 2 * h <= topLimit && !hits(placed, x, at.y + h, w, h) && !hits(faces, x, at.y + h, w, h)) {
           bubbles += 1; count(w, h); figure.bubble.sprite.scale.set(wide, tall, 1); put(one, figure.bubble.sprite, x, at.y + h, w, h); figure.bubbleShown = true;
           return;
         }
       }
-      drawTag(figure, p);
+      drawTag(figure, p); figure.tag.sprite.visible = false;
       const w = TAG_PX * F * figure.tag.width / 72 / W, h = TAG_PX * F * figure.tag.tall / 72 / H, x = side(at.x, w), y = Math.max(bottomLimit + h, Math.min(topLimit - h, at.y + h));
       const spot = room(w, h) ? free(x, y, w, h, far, faces) || (first ? free(x, y, w, h, Math.max(W, H), faces) || free(x, y, w, h, Math.max(W, H), []) : null) : null;
       if (spot) {
@@ -1794,7 +1794,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         return;
       }
       if (one.late < 0 && !one.stuck) { return; }
-      drawMark(figure, p);
+      drawMark(figure, p); figure.mark.sprite.visible = false;
       const mw = 24 * F / W, mh = 24 * F / H, my = Math.max(bottomLimit + mh, Math.min(topLimit - mh, at.y + mh)), mark = free(side(at.x, mw), my, mw, mh, far, []);
       if (mark) { figure.mark.sprite.scale.set(24 * F / W * viewWidth, 24 * F / H * viewHeight, 1); put(one, figure.mark.sprite, mark.x, mark.y, mw, mh); figure.markShown = true; }
     });
@@ -1914,8 +1914,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       if (figure.mark) { figure.mark.sprite.visible = false; }
       figure.rect = null; figure.bubbleShown = false; figure.tagShown = false; figure.markShown = false; figure.ahead = false;
     });
-    const most = clearRule ? namesFor(clearRule.kind(W, H)) : null;
-    if (clearRule) { placeNames(all, placed, most, { W, H, F, viewHeight, topLimit, bottomLimit, right, up }); } else { musts.forEach(name); }
+    const limits = clearRule ? namesFor(clearRule.kind(W, H)) : null;
+    if (clearRule) { placeNames(all, placed, limits, { W, H, F, viewHeight, topLimit, bottomLimit, right, up }); } else { musts.forEach(name); }
     // A sign gives way. It is shown whole or not at all: moved in from a screen edge it would cross,
     // moved clear of a label or a nearer sign it would cover, and hidden where its
     // place is outside the view, or where there is no free room for it.
@@ -1932,7 +1932,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         label.visible = false; label.position.copy(label.home); label.rect = null;
         label.material.depthTest = !above();       // from above a sign shows over the walls; at eye level a wall hides it
         if (depth < 0.5) { return; }
-        if (most && most.signs <= 0) { return; }
+        if (limits && limits.signs <= 0) { return; }
         const at = label.home.clone().project(camera);
         const halfWidth = label.scale.x / (depth * viewWidth), halfHeight = label.scale.y / (depth * viewHeight);
         if (Math.abs(at.x) > 1 || at.y > 1 || at.y < -1 || halfWidth > 0.9) { return; }
@@ -1950,12 +1950,12 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         };
         // From above a sign goes under the name tag it would cover; at eye level it goes up, clear of the figures.
         const y = above() ? (seek(-1) ?? seek(1)) : (seek(1) ?? seek(-1));
-        if (most && y !== null && most.space < halfWidth * halfHeight) { return; }
+        if (limits && y !== null && limits.space < halfWidth * halfHeight) { return; }
         if (y === null || (F > 1 && Math.abs(y - start) * H / 2 > 60 * F)) { return; }       // large text: a sign far from its place would name the wrong one
         label.position.addScaledVector(right, (x - at.x) * depth * viewWidth / 2).addScaledVector(up, (y - first) * depth * viewHeight / 2);
         label.visible = true; label.rect = { x, y, halfWidth, halfHeight };
         placed.push(label.rect);
-        if (most) { most.signs -= 1; most.space -= halfWidth * halfHeight; }
+        if (limits) { limits.signs -= 1; limits.space -= halfWidth * halfHeight; }
       });
     putSigns(crowdSign, 40);
     if (!clearRule) { all.filter((item) => !musts.includes(item)).forEach(name); }
@@ -2469,7 +2469,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       } else if (everyoneButton && built) { show(viewButton, !inCeoRoom()); show(everyoneButton, inCeoRoom()); }
       if (clearRule) {
         const walking = !above() && (Boolean(walkTo) || (stick.on && Boolean(stick.x || stick.y)));
-        walks(walking, dt); walkHint(!above()); if (walking) { hintDone(); }
+        walks(walking, dt); walkHint(!above() && !(built && inCeoRoom()));       // (it would lie on the CEO's screen; it is said on the first way out)
+        if (walking) { hintDone(); }
       }
       askHowToMove(!above() && !(built && inCeoRoom()));       // (in front of the new screen there is something to read first)
       drawView();

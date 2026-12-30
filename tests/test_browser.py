@@ -228,8 +228,10 @@ def test_auto_refresh_off_and_the_done_cap_in_chromium():
     assert result["console"] == [] and result["failed"] == []
 
 
-def test_the_whole_team_on_a_phone_leaves_the_tasks_within_reach():
+@pytest.mark.parametrize("letters", ["", "DejaVu Sans"], ids=["these letters", "wide letters"])
+def test_the_whole_team_on_a_phone_leaves_the_tasks_within_reach(monkeypatch, letters):
     """The list page with the demo board: everybody who does something, three of those who are free, a button for the rest."""
+    monkeypatch.setenv("LETTERS", letters)
     board = sources.demo_files(datetime.now(timezone.utc), "he")
     with Server(feature_auto_refresh=False) as server:
         server.source.agents, server.source.tasks = board["agents"], board["tasks"]
@@ -237,7 +239,8 @@ def test_the_whole_team_on_a_phone_leaves_the_tasks_within_reach():
     start, everybody, later = (result["snaps"][k] for k in ("start", "all", "later"))
     free = len(sources.DEMO_TEAM) - 13       # twelve at work, and one off (rule 21)
     assert len(start["agentsShown"]) == 12 + 3 + 1 and start["idleMore"] == f"עוד {free - 3} פנויים"
-    assert start["tasksTop"] < 3 * 844 and start["sideways"] <= 0                # three screens of a phone, not eight
+    # About three screens of a phone, not eight. How many exactly depends on the letters, so also: 16 cards take not much more than their part of the 38
+    assert start["tasksTop"] < min(3.5 * 844, 0.6 * everybody["tasksTop"]) and start["sideways"] <= 0
     assert len(everybody["agentsShown"]) == len(sources.DEMO_TEAM) and everybody["idleMore"] == ""
     assert everybody["focusedAgent"] == everybody["agents"][15]                  # the keyboard goes on from the first new card
     assert len(later["agentsShown"]) == len(sources.DEMO_TEAM)                   # the choice survives a refresh
