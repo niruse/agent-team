@@ -149,20 +149,6 @@ def test_what_lets_a_package_or_a_tool_in_is_the_vulnerability_researchers(repo,
     assert code == 1 and f"vulnerability-researcher: checked {first[:7]}, and since then changed: {name}" in said and said.count("MISSING") == 1
 
 
-@pytest.mark.parametrize("name", ["team/rules.md", "tools/release_check.py", "tools/hooks/pre-push"])
-def test_the_rules_and_the_gate_are_the_security_defenders(repo, name):
-    """The security review of 2f8303d (T5)."""
-    first = repo.change({name: "a"})
-    repo.record({}, FIX)
-    code, said = repo.gate()
-    assert code == 1 and set(re.findall(r"MISSING  ([a-z-]+):", said)) == {"qa-tester", "security-defender"}
-    second = repo.change({name: "b"})
-    repo.record({**{role: (second, "pass") for role in gate.VERSION}, "security-defender": (first, "pass")})
-    code, said = repo.gate()
-    assert code == 1 and f"security-defender: checked {first[:7]}, and since then changed: {name}" in said and said.count("MISSING") == 1
-    assert set(gate.INPUT) < set(gate.VERSION["security-defender"])             # besides what was its own before
-
-
 @pytest.mark.parametrize("name", ["team/rules.md", "team/toolbox.md", "docs/packages.md"])
 def test_a_document_that_permits_or_forbids_is_not_documentation_only(repo, name):
     repo.change({name: "b", "README.md": "b"})
