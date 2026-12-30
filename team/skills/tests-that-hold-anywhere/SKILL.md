@@ -10,7 +10,9 @@ Fourteen tests passed on one machine and failed on another. The page was right o
 1. **Ask for what matters to the visitor,** not for the number you happened to measure. "Every button can be reached
    and is whole", not "the button is at 312 px". Where a number is needed, say in the test why it is that one.
 2. **Other machines have other letters,** often wider. Run what depends on the length of a text in the machine's own
-   letters and in wide ones. If the wide font is not installed the test must fail; quietly using another one proves nothing.
+   letters and in wide ones, **both before the push**: in this repository, once without `LETTERS` and once with
+   `LETTERS="DejaVu Sans"`. A new test of a layout has both built in. If the wide font is not installed the test must
+   fail; quietly using another one proves nothing.
 3. **Prove that the test can fail.** Put the fault back, see it red, take the fault out, see it green (rule 17). Write
    in the report that you did.
 4. **Count at the server.** What the page tells about its own requests is not complete. A test about sending, fetching or

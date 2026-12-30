@@ -35,7 +35,8 @@ labels, dialogs, rows, lists and badges are there and not repeated here.
    *Check:* look at them over the lightest and the darkest part of the scene.
 6. **The screen makes room by itself** when the phone is turned, the browser's bars come and go, or the text grows.
    One rule for all sizes, not a special case for each.
-   *Check:* turn the phone in the middle of an action, with a window open.
+   *Check:* turn the phone in the middle of an action, with a window open. Look at every new layout in wide letters
+   too (here `LETTERS="DejaVu Sans"`): other devices have other letters, and a line that just fits breaks there.
 
 ## Nothing hidden, nothing wrong
 

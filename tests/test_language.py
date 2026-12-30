@@ -2,11 +2,12 @@
 pages, the sample board, and that no template or script holds a text of its own."""
 import json
 import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
-from app import config, language, strings
+from app import config, language, strings, view
 from app.config import Settings
 from tests.conftest import DEMO_AGENTS, DEMO_TASKS, FakeDrive, agent_file, live_settings, make_client, said, task_file
 from tests.test_page import Page
@@ -304,3 +305,23 @@ def test_a_date_is_written_the_way_the_language_writes_it(lang, short, full):
     page = Page(make_client(live_settings(default_lang=lang), drive).get("/").text)
     time = [t for t in page.find("time") if t["attrs"].get("datetime", "").startswith("2026-12-28T23")][0]
     assert time["text"] == short and time["attrs"]["title"] == full and time["attrs"]["dir"] == "ltr"
+
+
+@pytest.mark.parametrize("now, then, english, hebrew", [
+    ("2030-12-31T12:00", "2031-01-01T09:30", "1 Jan 09:30", "01.01 09:30"),                    # another year, tomorrow: nobody asks which
+    ("2031-01-01T12:00", "2030-12-31T09:30", "31 Dec 09:30", "31.12 09:30"),                   # and yesterday
+    ("2030-12-31T12:00", "2031-07-02T13:00", "2 Jul 13:00", "02.07 13:00"),                    # exactly 183 days (an hour later by the clock: summer time)
+    ("2030-12-31T12:00", "2031-07-02T13:01", "2 Jul 2031 13:01", "02.07.2031 13:01"),          # a minute more
+    ("2031-01-01T12:00", "2030-07-02T12:59", "2 Jul 2030 12:59", "02.07.2030 12:59"),          # and as far back
+    ("2030-01-02T12:00", "2030-12-30T09:30", "30 Dec 09:30", "30.12 09:30"),                   # further away, but in the same year
+    ("2030-12-31T12:00", "2030-12-31T23:59", "23:59", "23:59")])
+def test_a_date_says_its_year_only_in_another_one_and_more_than_half_a_year_away(now, then, english, hebrew):
+    """The rule of app/view.py, without a browser. What the two scripts make of it: tests/test_new_look_review_browser.py."""
+    at = lambda text: datetime.fromisoformat(text).replace(tzinfo=timezone(timedelta(hours=3 if "-07-" in text else 2)))       # Israel's own time
+    said = {lang: view.clock(strings.STRINGS[lang], at(then), at(now)) for lang in ("en", "he")}
+    assert said == {"en": english, "he": hebrew}
+
+
+def test_the_three_clocks_have_the_same_number():
+    for script in ("board.js", "office.js"):
+        assert re.findall(r"YEAR_AWAY = (\d+) \* 86400000;", (APP / "static" / script).read_text(encoding="utf-8")) == [str(view.YEAR_AWAY)], script
