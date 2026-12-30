@@ -90,6 +90,7 @@ async function snapshot(page, requests) {
   page.on('request', (r) => { if (new URL(r.url()).pathname === '/api/board') requests.count += 1; });
   await page.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => console.error('CSP violation: ' + e.violatedDirective)));
   await require('./letters.js')(page);
+  if (process.env.BLOCK) { await page.route('**/' + process.env.BLOCK + '*', (route) => route.abort()); }       // a file of the page that does not arrive
   if (process.env.NOWEBGL === '1') {
     await page.addInitScript(() => {
       const real = HTMLCanvasElement.prototype.getContext;

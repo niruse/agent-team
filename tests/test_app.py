@@ -372,3 +372,9 @@ def test_a_crash_gives_an_error_id_and_no_stack_trace(caplog):
     error_id = response.text.split()[-1]
     assert f"error {error_id}" in caplog.text and "secret detail" in caplog.text  # traceable in the log
     assert response.headers["x-content-type-options"] == "nosniff"
+
+
+def test_the_start_line_of_the_log_says_which_look_is_on(caplog):
+    with caplog.at_level(logging.INFO, logger="agent_team.main"):
+        make_client(Settings(feature_new_look=True, feature_tall_sheets=False))
+    assert "new_look=True clear_view=True tall_sheets=False" in caplog.text

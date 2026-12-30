@@ -149,7 +149,7 @@ function day(name, p) {       // a date the way the page's language writes it (d
 function clock(ms, nowMs) {
   if (isNaN(ms)) { return ""; }
   const p = parts(ms), n = parts(nowMs), text = p.hour + ":" + p.minute;
-  return (p.day === n.day && p.month === n.month && p.year === n.year) ? text : day(t("date_short"), p) + " " + text;
+  return (p.day === n.day && p.month === n.month && p.year === n.year) ? text : day(t(p.year === n.year ? "date_short" : "date_full"), p) + " " + text;       // (a date in another year says which)
 }
 function absolute(ms) {
   if (isNaN(ms)) { return ""; }
@@ -380,7 +380,7 @@ let features = board ? board.features : {};
 // The CEO's screen and the list show everybody, or a part (new look, section 16.14). Kept in the address, so that it can be
 // shared, and on the device; the address wins.
 const SHOW_KEY = "office-show", showParts = { all: "", late: "late", working: "working", resting: "resting" };
-let showing = "all";
+let showing = "all", listPart = null;       // `listPart`: who belongs to each choice, from office-wall.js; the list needs it also where there is no 3D
 if (features.new_look) {
   let kept = new URLSearchParams(window.location.search).get("show");
   // (a filter that came in the address, from somebody who shared it, stays when the language is changed: kept in this tab for that one loading)
@@ -457,7 +457,7 @@ panel.addEventListener("scroll", countBelow, { passive: true });
 window.addEventListener("resize", countBelow);
 function drawPanel(nowMs) {
   const list = $("#panel-rows");
-  const part = newWall ? newWall.chosen[showing] : () => true;
+  const part = listPart ? listPart[showing] : () => true;
   document.querySelectorAll('input[name="show"]').forEach((input) => { input.checked = input.value === showing; });
   const off = showing === "resting" ? [] : model.people.filter((p) => p.state === "off" && part(p));
   const rows = model.people.filter((p) => part(p) && (showOff || p.state !== "off" || showing === "resting"));
@@ -933,14 +933,14 @@ function clearView() {
   const stage = stageBox();
   setAttr(body, "data-hand", display.hand);
   // The quick button has its word on an upright phone, and in a low window until it was pressed once: its sign alone was taken for
-  // "sign in" (M4). Never at the price of a smaller joystick there, nor of the button itself.
+  // "sign in" (M4). There a joystick may be one size smaller for it, once, never the button itself be gone.
   const wordless = () => { quickButton.removeAttribute("data-word"); return clearRule.choose(stage.width, stage.height, at, alertAt); };
   const upright = stage.height > stage.width && stage.width < clearRule.WIDE, wordy = upright || (stage.height < clearRule.LOW && !display.quick);
   viewNow = wordless();
   if (wordy && viewNow.step > 0 && viewNow.step < 5) {
     const plain = viewNow;
     quickButton.setAttribute("data-word", ""); viewNow = clearRule.choose(stage.width, stage.height, at, alertAt);
-    if (upright ? viewNow.step >= 5 : viewNow.step > plain.step || (plain.alert === "box" && viewNow.alert !== "box")) { viewNow = wordless(); }
+    if (upright ? viewNow.step >= 5 : viewNow.step > plain.step + 1 || viewNow.step >= 5 || (plain.alert === "box" && viewNow.alert !== "box")) { viewNow = wordless(); }
   }
   if (hidden) { show(pads, false); show(viewBox, false); }       // tapping, dragging and the keys go on
   show(alertButton, viewNow.alert === "box");
@@ -960,6 +960,7 @@ function clearView() {
   if (!pads.hidden) { walkStick.draw(); lookStick.draw(); }
   if (world) { world.replan(); }
   if (world) { world.wake(); }
+  if (placing.open && waiting) { placing.close(); }       // (the window has become too low for them: there is nothing left to move)
   if (placing.open) { stickMoved(true); }       // (the phone was turned meanwhile: another place)
 }
 // ---- the joysticks where the visitor wants them (22.4). A tap or a drag moves one only while #placing is open. ----
@@ -1010,7 +1011,8 @@ function moveStick(name, left, top) {
 function stickMoved(quiet, name, sideways) {       // `sideways`: an arrow key moved it to a side, so that is what is said
   const [low, high] = ["lower", "higher"].map((way) => $('[data-place="' + way + '"]', placing)), shares = Object.keys(ways2go).map(shareOf);
   setAttr(low, "aria-disabled", String(shares.every((share) => share[1] <= 0.001)));
-  if (!quiet) { keepDisplay(); setText($(".sheet__live", placing), t(sideways ? "place_side" : "place_height").replace("{n}", String(Math.round((name ? shareOf(name) : shares[0])[sideways ? 0 : 1] * 100)))); }
+  if (!quiet) { keepDisplay(); }
+  if (!quiet && shares.length) { setText($(".sheet__live", placing), t(sideways ? "place_side" : "place_height").replace("{n}", String(Math.round((name ? shareOf(name) : shares[0])[sideways ? 0 : 1] * 100)))); }
   setAttr(high, "aria-disabled", String(shares.every((share) => share[1] >= 0.999)));
   if (world) { world.wake(); }
 }
@@ -1023,6 +1025,7 @@ if (clearRule) {
     setText($(".sheet__live", placing), ""); clearView();
   });
   let held = null;
+  placing.addEventListener("close", () => { held = null; });
   placing.addEventListener("pointerdown", (event) => {
     if (held || event.button || !event.isPrimary || event.target.closest(".placing__bar")) { return; }
     const name = event.target.getAttribute("data-stick"), box = name && PADS[name].getBoundingClientRect();
@@ -1036,7 +1039,7 @@ if (clearRule) {
     if (!held || event.pointerId !== held.id) { return; }
     // A press on a free place brings a joystick there: the same as dragging, without a drag. In the left half that of the left
     // side, in the right half the other: "the nearer one" crossed to the other thumb (usability, N7).
-    if (!held.name && Math.hypot(event.clientX - held.x, event.clientY - held.y) < 12) {
+    if (!held.name && Object.keys(ways2go).length && Math.hypot(event.clientX - held.x, event.clientY - held.y) < 12) {
       const stage = stageBox(), both = Object.keys(ways2go).map((one) => [one, PADS[one].getBoundingClientRect()]).sort(([, a], [, b]) => a.left - b.left);
       const [name, box] = both[event.clientX < (stage.left + stage.right) / 2 ? 0 : both.length - 1], size = box.width;
       moveStick(name, event.clientX - size / 2, event.clientY - size / 2);
@@ -1067,6 +1070,7 @@ function hideAll(on) {
   if (on) { closeSheets(); }
   setAttr(body, "data-hidden", on ? "" : null); fitMenu(); clearView();
   if (on) { moveButton.focus({ preventScroll: true }); }
+  else if (world) { window.requestAnimationFrame(() => { if (world) { world.wake(); } }); }       // (once more when the page has its new layout: in WebKit the names came back only with the next movement)
 }
 // In a wide window the menu may stand open: not over the picture but beside it, and the scene is drawn in what is left.
 const wideEnough = () => window.innerWidth >= clearRule.BESIDE.width && window.innerHeight >= clearRule.BESIDE.height;
@@ -1089,15 +1093,21 @@ function openMenu(from) {
 }
 // Whoever comes in for the first time on a touch screen is told once how to walk, until the first walk or the menu.
 const hint = $("#walk-hint");
-function walkHint(atEyeLevel) { show(hint, atEyeLevel && touchScreen && !asked && !display.walked && !stick.on && !hidden); }
+function walkHint(atEyeLevel) {
+  const before = hint.hidden;
+  show(hint, atEyeLevel && touchScreen && !asked && !display.walked && !stick.on && !hidden);
+  if (before && !hint.hidden && world) { world.wake(); }       // the names of this frame were placed before it was there
+}
 function hintDone() { if (hint.hidden) { return; } display.walked = true; keepDisplay(); show(hint, false); }
 // While the visitor walks the quick button steps back (section 22.5). Not for whoever needs a steady picture, and not while it has the focus.
 let walkingFor = 0, stayUntilStill = false, returned = false;
+let quickByKey = false;       // whoever came to the quick button by keyboard still sees it; a finger leaves the focus on it too, and that is no reason to stay
+if (clearRule) { quickButton.addEventListener("focus", () => { quickByKey = document.documentElement.getAttribute("data-by") !== "finger"; }); document.addEventListener("keydown", () => { quickByKey = document.activeElement === quickButton; }); }
 function stepBack(on) { setAttr(body, "data-walking", on ? "" : null); }
 function walks(on, dt) {
   if (!on) { walkingFor = 0; stayUntilStill = false; stepBack(false); return; }
   walkingFor += dt;
-  stepBack(walkingFor >= clearRule.STEP_BACK.after && !stayUntilStill && !steady() && document.activeElement !== quickButton);
+  stepBack(walkingFor >= clearRule.STEP_BACK.after && !stayUntilStill && !steady() && !(quickByKey && document.activeElement === quickButton));
 }
 function fitSticks() {
   if (clearRule) { clearView(); return; }
@@ -1153,8 +1163,8 @@ if (clearRule) {
   });
   $("#display-reset").addEventListener("click", () => {
     display = clearRule.clean({ beside: display.beside, walked: display.walked, quick: display.quick });
-    try { [DISPLAY_KEY, MOVE_KEY].forEach((key) => window.localStorage.removeItem(key)); } catch (error) { /* nothing was kept */ }
-    keepDisplay(); setDisplay(); setMove("tap", false); fitMenu(); tell(t("display_was_reset"));
+    try { [DISPLAY_KEY, MOVE_KEY, DRAG_KEY].forEach((key) => window.localStorage.removeItem(key)); } catch (error) { /* nothing was kept */ }
+    keepDisplay(); setDisplay(); drag.invert = false; $("#drag-invert").checked = false; setMove("tap", false); fitMenu(); tell(t("display_was_reset"));
   });
   $("#notices-open").addEventListener("click", () => openNotices(!$("#notices").hasAttribute("data-open")));
   // Beside a wide picture the menu is no dialog, so nobody else closes it by Escape. Only from inside it, or from its button.
@@ -2569,7 +2579,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   function drawView() {
     if (!viewBox) { return; }
     const mode = viewMode(), v = glide ? glide.to : visitor;
-    if (mode !== viewShown) {
+    if (mode !== viewShown || viewBox.getAttribute("data-mode") !== mode) {       // (the phone was turned: the buttons were set out for the view before it was framed again)
       viewShown = mode;
       const had = viewBox.contains(document.activeElement) ? document.activeElement : null;
       viewBox.querySelectorAll("[data-view]").forEach((button) => {
@@ -2885,6 +2895,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     let spot = null;
     try { spot = JSON.parse(window.sessionStorage.getItem(PLACE_KEY)); window.sessionStorage.removeItem(PLACE_KEY); } catch (error) { return null; }
     const good = spot && ["x", "z", "yaw", "pitch"].every((name) => Number.isFinite(spot[name])) && Math.abs(spot.pitch) <= 1 && spot.x >= 0.3 && spot.x <= EAST && spot.z >= 0.3 && spot.z <= 23.7 && !blocked(spot.x, spot.z);
+    if (good && spot.wall === true && !newWall && !blocked(8 - spot.x, spot.z)) { return { x: 8 - spot.x, y: EYE, z: spot.z, yaw: -spot.yaw, pitch: spot.pitch }; }       // today's wall is the mirror image in the other language
     return good ? { x: spot.x, y: EYE, z: spot.z, yaw: spot.yaw, pitch: spot.pitch, ...(spot.wall === true && newWall ? { wall: true } : {}) } : null;
   }
   document.addEventListener("click", (event) => {
@@ -3202,6 +3213,9 @@ async function start() {
   render();                      // the sheets and banners work even if the scene never comes up
   schedule();
   setMove(stick.on ? "stick" : "tap", false);
+  // The filter of the list comes with the CEO's screen, and works without a scene too. Where its file does not come there is no filter.
+  const screenFile = features.new_look ? import("./office-wall.js").then((file) => { listPart = file.chosen; render(); return file; })
+    .catch((error) => { showing = "all"; show($("#show"), false); render(); scriptFault("the new look did not load", error); return null; }) : null;
   let THREE;
   try { THREE = await import("./vendor/three.module.min.js"); } catch (error) { no3d("the 3D library did not load", error); followAddress(); return; }
   try {
@@ -3209,7 +3223,7 @@ async function start() {
     if (!(window.WebGLRenderingContext && (probe.getContext("webgl2") || probe.getContext("webgl")))) { no3d("WebGL is not available"); followAddress(); return; }
     let newLook = null;
     if (features.new_look) {       // its own file, so without the flag nothing of it is even loaded
-      try { newWall = await import("./office-wall.js"); newLook = await import("./office-look.js"); } catch (error) { newWall = null; scriptFault("the new look did not load", error); body.classList.remove("look-new"); }
+      try { newWall = await screenFile; if (newWall) { newLook = await import("./office-look.js"); } else { body.classList.remove("look-new"); } } catch (error) { newWall = null; scriptFault("the new look did not load", error); body.classList.remove("look-new"); }
     }
     if (newLook) { built = newLook.PLAN; plan = layout(model.people); }       // its rooms are not where they were
     world = buildWorld(THREE, newLook);

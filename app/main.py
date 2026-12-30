@@ -92,9 +92,10 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
         log.warning("start: VIEW_TOKEN is set but CLIENT_IP_HEADER is not; behind a proxy every visitor "
                     "then shares one address for the rate limit and for the wrong-token count")
 
-    log.info("start: source=%s token_gate=%s proxy_secret=%s agents=%s tasks=%s auto_refresh=%s office=%s cache=%ss hosts=%s",
+    log.info("start: source=%s token_gate=%s proxy_secret=%s agents=%s tasks=%s auto_refresh=%s office=%s new_look=%s clear_view=%s tall_sheets=%s cache=%ss hosts=%s",
              settings.board_source, "on" if settings.view_token else "off", "on" if settings.proxy_secret else "off",
              settings.feature_agents, settings.feature_tasks, settings.feature_auto_refresh, settings.feature_office,
+             settings.feature_new_look, settings.feature_clear_view, settings.feature_tall_sheets,
              settings.cache_seconds, len(settings.allowed_hosts) or "any")
 
     def refuse(request: Request, status: int, headers: dict | None = None, extra: str = "") -> Response:

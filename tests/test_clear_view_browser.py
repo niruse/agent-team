@@ -296,6 +296,9 @@ def test_journey_making_it_mine(lang, look):
     assert after["walk"][0] > after["look"][0] and after["walk"][1] == after["look"][1] == 96 and again == after
     assert {name: kept[name] for name in ("hand", "size", "strength", "names")} == {"hand": "left", "size": "small", "strength": "full", "names": "few"} and 1 <= names <= 3
     assert chosen == ["stick", "left", "small", "full", "few"] and first == ["tap", "right", "medium", "outline", "auto"] and cleared["hand"] == "right" and clean(result) == []
+    with Office() as office:                              # and the direction of dragging, which stands in the same group of the menu
+        turned = "[document.querySelector('#drag-invert').checked, localStorage.getItem('office-drag'), window.__office.stats().invert]"
+        assert office.run([{"goto": "/office"}, {"touchEl": "#drag-invert"}, {"probe": turned}, {"touchEl": "#display-reset"}, {"probe": turned}], TOUCH="1")["probes"] == [[True, "invert", True], [False, None, False]]
     assert said == say("display_was_reset")                                        # not "all options": the accessibility choices stay
 
 
@@ -369,7 +372,7 @@ def test_journey_walking_with_a_clear_view(look):
     top = "document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 400, clientY: 10 })); await wait(300); seen.push(look()); await wait(900); seen.push(look());"
     with Office() as office:
         result = office.run([{"goto": "/office"}, *BY_STICK, {"probe": "(() => { document.querySelector('#scene').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); })()"}, ENTER, push(900, ""), push(900, top),
-                             {"probe": "(() => { document.querySelector('#quick').focus(); })()"}, push(900, ""), {"touchEl": "#quick", "wait": 1300}, {"probe": "window.__office.visitor().above"}], viewport="852x295", TOUCH="1")
+                             {"press": "Shift"}, {"probe": "(() => { document.querySelector('#quick').focus(); })()"}, push(900, ""), {"touchEl": "#quick", "wait": 1300}, {"probe": "window.__office.visitor().above"}], viewport="852x295", TOUCH="1")
     walked, touched, focused, above = [one for one in result["probes"] if one is not None]
     assert walked == [1, 0, 1]
     assert touched[:2] == [1, 0] and touched[2:4] == [1, 1] and touched[-1] == 1          # a touch at the top brings it back, until the next walk
@@ -612,12 +615,12 @@ def test_a_tag_far_from_somebody_late_or_stuck_has_a_line_to_them(viewport):
 
 def test_m2_in_a_low_window_the_list_shows_two_people_whole_at_once(lang, look):
     """Head, two rows of filters and the foot left room for one."""
-    boxes = "(() => { const box = (e) => { const r = e.getBoundingClientRect(); return [r.top, r.bottom]; }; return { rows: [...document.querySelectorAll('#panel .row')].slice(0, 2).map(box), foot: box(document.querySelector('#panel .sheet__rest'))[0], show: [...document.querySelectorAll('.show label')].map(box) }; })()"
+    boxes = "(() => { const box = (e) => { const r = e.getBoundingClientRect(); return [r.top, r.bottom, r.width]; }; return { rows: [...document.querySelectorAll('#panel .row')].slice(0, 2).map(box), foot: box(document.querySelector('#panel .sheet__rest'))[0], show: [...document.querySelectorAll('.show label')].map(box) }; })()"
     with Office(**whole_team()) as office:
         seen = office.run([{"goto": "/office"}, {"touchEl": "#everyone"}, {"probe": boxes}], viewport="750x295", TOUCH="1")["probes"][-1]
     assert len(seen["rows"]) == 2 and seen["rows"][1][1] <= seen["foot"] + 2, seen
-    assert all(bottom - top >= 44 for top, bottom in seen["rows"])
-    assert not look or (len(seen["show"]) == 4 and len({round(top) for top, _ in seen["show"]}) == 1 and all(bottom - top >= 43.5 for top, bottom in seen["show"]))
+    assert all(bottom - top >= 44 for top, bottom, _ in seen["rows"])
+    assert not look or (len(seen["show"]) == 4 and len({round(top) for top, _, _ in seen["show"]}) == 1 and all(bottom - top >= 43.5 and wide >= 43.5 for top, bottom, wide in seen["show"]))
 
 
 def test_m3_the_menu_opens_on_its_actions_and_the_notices_are_one_line(lang):

@@ -224,15 +224,18 @@ body:has(dialog[open]:not([data-beside], #placing)) .view { visibility: hidden; 
   #panel .row__link { font-size: 0.9375rem; min-block-size: 0; }       /* (the whole row takes the press, and it is never lower than a target) */
 }
 
+/* On a short upright phone the rows stand closer, so that two people are seen whole there too (N4). */
+@media (max-width: 419px) and (max-height: 699px) { #panel .row { padding-block: 4px; } }
+
 /* ---- the new look only ---- */
 /* The choice of the CEO's screen, in the list too. */
 .show { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); margin-block-end: var(--s2); }
 .show label { display: inline-flex; align-items: center; gap: var(--s1); min-block-size: var(--target); }
 .show input { inline-size: 1.25rem; block-size: 1.25rem; accent-color: var(--accent); }
-/* In a low window the filter is one line of words, which can be moved sideways where it is still too long. */
-@media (max-height: 459px) {
+/* In a low window and on a small phone the filter is one line of words, which can be moved sideways where it is still too long. */
+@media (max-height: 459px), (max-width: 419px) {
   .show { flex-wrap: nowrap; justify-content: space-between; gap: 3px; margin: 0; overflow-x: auto; scrollbar-width: none; }
-  .show label { position: relative; flex: none; justify-content: center; padding-inline: 5px; border: 1px solid var(--line); border-radius: var(--r-sm); white-space: nowrap; font-size: var(--fs-sm); }
+  .show label { position: relative; flex: none; min-inline-size: var(--target); justify-content: center; padding-inline: 5px; border: 1px solid var(--line); border-radius: var(--r-sm); white-space: nowrap; font-size: var(--fs-sm); }
   .show input { position: absolute; inset: 0; margin: 0; inline-size: 100%; block-size: 100%; opacity: 0; }
   .show label:has(input:checked) { background: var(--text); color: var(--surface); border-color: var(--text); font-weight: 600; }
   .show label:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: -3px; }

@@ -1466,7 +1466,7 @@ One sheet, `#menu`, built like the others and with the heights and signs of sect
 
 **Hide everything.** Joysticks, names, signs, quick button and accessibility button go; the Menu button stays, half see-through with a strong edge (as an outline alone it was not found), with its name "Show everything". One press on it, or any key, brings all back. Tapping and dragging go on working. An alert always shows. It is not kept: a reload shows everything again.
 
-**Kept in this browser,** one entry `office-display` (hand, size, strength, names, menu open, the joysticks' places), inside try/catch; unknown values are ignored. "Reset the display" returns these and the way of moving to their first values. It does not touch the accessibility choices, the language or the paused refresh, so it says "The display was reset", not "All options".
+**Kept in this browser,** one entry `office-display` (hand, size, strength, names, menu open, the joysticks' places), inside try/catch; unknown values are ignored. "Reset the display" returns these, the way of moving and the direction of dragging to their first values. It does not touch the accessibility choices, the language or the paused refresh, so it says "The display was reset", not "All options".
 
 ### 22.4 The joysticks
 
@@ -1511,7 +1511,7 @@ NAME_SHARE     = 0.10       // of the picture, names and signs together, at eye 
 | Step | What changes |
 |---|---|
 | 0 | Accessibility, Menu, alert and quick button with their words. Only from 600 px of width and 460 of height |
-| 1 | Signs without words. The quick button keeps its word on an upright phone, and in a low window until it was pressed once there (`quick` in `office-display`), if that makes no joystick smaller: its sign alone was taken for "sign in" |
+| 1 | Signs without words. The quick button keeps its word on an upright phone, and in a low window until it was pressed once there (`quick` in `office-display`), if that makes a joystick at most one size smaller: its sign alone was taken for "sign in" |
 | 2, 3, 4 | Joysticks 104, 96, 88 px. (Tapping: the view buttons in one line) |
 | 5 | The quick button goes into the menu |
 | 6 | Joysticks and view buttons wait; tapping, dragging and keys still work |
@@ -1623,7 +1623,7 @@ Second step: the same at every size, with `clearView()` and the whole check. Thi
 | `menu_n` / `menu_one` | Menu, {n} notices / Menu, 1 notice | תפריט, {n} הודעות / תפריט, הודעה אחת |
 | `menu_alert` | {alert}. Menu | {alert}. תפריט |
 | `menu_hide` (the X on a wide screen) | Close the menu | סגירת התפריט |
-| `walk_hint` | Tap the floor to walk. Joysticks are in the menu. | כדי ללכת נוגעים ברצפה. הג'ויסטיקים בתפריט. |
+| `walk_hint` | Tap the floor to walk. Joysticks: in the menu. | כדי ללכת נוגעים ברצפה. הג'ויסטיקים בתפריט. |
 | `menu_notices` | Notices | הודעות |
 | `menu_view` | Navigation | ניווט |
 | `hand` | Main hand | היד המובילה |
@@ -1665,7 +1665,7 @@ Used as they are: `move_setting`, `move_tap`, `move_stick`, `drag_invert`, `offi
 - **A sign gives way to whoever is late or stuck,** from above too: it lay on them, right under their name, and a tap on them went to the room.
 - **A change of language** loads the page again. Whoever walks about at eye level stays where they are (`office-place` in the tab's `sessionStorage`, for that one loading). Whoever reads the CEO's screen is placed before it as on arrival, because in the other language it is written from the other end.
 - **A mark "!"** is moved like a name. In a window so small that no place is free there is none.
-- **How a first-time visitor finds out how to walk.** Tapping is the way to start with. When somebody comes to eye level for the first time on a touch screen, one line stands under the menu's button: "Tap the floor to walk. Joysticks are in the menu." (`walk_hint`; in Hebrew "כדי ללכת נוגעים ברצפה. הג'ויסטיקים בתפריט."). It takes no press, so a tap on it goes to the floor; names keep clear of it. Under an open sheet it is not shown. It goes with the first walk or the first opening of the menu, does not come back, and is not on a timer. Whoever has chosen a way of moving before never sees it.
+- **How a first-time visitor finds out how to walk.** Tapping is the way to start with. When somebody comes to eye level for the first time on a touch screen, one line stands under the menu's button: "Tap the floor to walk. Joysticks: in the menu." (`walk_hint`; in Hebrew "כדי ללכת נוגעים ברצפה. הג'ויסטיקים בתפריט."). It takes no press, so a tap on it goes to the floor; names keep clear of it. Under an open sheet it is not shown. It goes with the first walk or the first opening of the menu, does not come back, and is not on a timer. Whoever has chosen a way of moving before never sees it.
 - **The menu beside the picture** has no button of its own on the picture: the menu's button opens and closes it, and the X in its head closes it, in the same corner as every other X. So `menu_show` is not used. It does not take the focus when the page opens. Its choice is kept with the others, and the reset leaves it as it is. Escape closes it from inside it or from its button. While everything is hidden it is closed.
 - **Stepping back:** walking by the arrow keys does not count, since a keyboard asks for a steady picture anyway. After a touch at the top the quick button stays until the visitor has stopped once.
 - **"Hide everything":** Enter or Space on the outlined button only brings everything back; other keys also do what they always do. A press on an alert brings everything back and opens the menu.
