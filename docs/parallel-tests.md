@@ -38,6 +38,16 @@ changed, **before** the full run: most full runs that failed did so in those. It
 A name that is not a file `tests/test_..._browser.py` of this repository stops the run (`tools/chosen_tests.py`). Files that both hold few
 tests may leave a machine without any; that is an error and not a pass. **It never counts in a release,** like the light run.
 
+## The folder on Windows and Mac
+
+`.github/workflows/folder-systems.yml` runs `tests/test_folder.py` and `tests/test_folder_systems.py` on a real Windows (`windows-2025`) and a
+real Mac (`macos-15`, Apple's own processor): the board in a local folder, and the service started as the README says, on a folder with sample files, a Hebrew
+name, Windows line ends and, on Windows, a file that another program keeps to itself. Everything else is tested on Linux only. It starts for a branch named
+`test/folder<something>`, where `tests.yml` does not, or by hand once it is on `main`. Both are standard machines, free for a public repository; the
+labels that end in `-large` or `-xlarge` cost money. The packages are the locked ones, by their hashes; on Windows `pytest` would also like `colorama`, which is not in the lock and is left
+out. Python is 3.13.17 there, because GitHub has 3.13.18 for Linux only. What it does not show: a user without an administrator's rights, a folder on a network or in OneDrive, a
+virus scanner, PowerShell itself. **It never counts in a release,** like the light run.
+
 ## How the tests are divided
 
 - `light`: every test without a browser. `chromium-1-of-8` ... `webkit-8-of-8`: the browser tests of one engine.

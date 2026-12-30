@@ -179,14 +179,16 @@ def test_the_workflow_runs_every_part_of_both_engines():
 def test_the_workflow_has_read_only_rights_no_secrets_and_no_strangers():
     assert CODE.count("permissions") == 1 and re.search(r"(?m)^permissions:\n  contents: read *\n\n", CODE)
     triggers = CODE.split("\non:\n")[1].split("\npermissions:")[0]
-    assert re.findall(r"(?m)^  (\w+):", triggers) == ["push", "workflow_dispatch"] and '["test/**", "!test/light-*", "!test/part-*", "!test/android*"]' in triggers
+    assert re.findall(r"(?m)^  (\w+):", triggers) == ["push", "workflow_dispatch"] and '["test/**", "!test/light-*", "!test/part-*", "!test/android*", "!test/folder*"]' in triggers
     for word in ("secrets", "pull_request", "id-token", "write", "deploy", "github.token", "GITHUB_TOKEN", "environment:"):
         assert word not in CODE, word
     assert CODE.count("persist-credentials: false") == CODE.count("actions/checkout@") == 2
     assert not re.search(r"(?m)^\s+ref:", CODE)                    # what is tested is the commit that the run belongs to
 
 
-SMALL_RUNS = {"tests-light.yml": ["test/light-*", "test/android*"], "tests-part.yml": ["test/part-*"]}
+SMALL_RUNS = {"tests-light.yml": ["test/light-*", "test/android*"], "tests-part.yml": ["test/part-*"], "folder-systems.yml": ["test/folder*"]}
+BY_HAND = {"folder-systems.yml"}
+MACHINES = {"folder-systems.yml": ["windows-2025", "macos-15"]}       # standard ones, free for a public repository; the others have ubuntu-24.04
 
 
 def test_the_small_runs_start_exactly_where_the_full_one_does_not():
@@ -198,15 +200,17 @@ def test_the_small_runs_start_exactly_where_the_full_one_does_not():
 def test_a_small_run_can_do_no_more_than_the_full_one(name):
     code = re.sub(r"(?m)(^|\s)#.*$", "", (WORKFLOWS / name).read_text(encoding="utf-8"))
     triggers = code.split("\non:\n")[1].split("\npermissions:")[0]
-    assert re.findall(r"(?m)^  (\w+):", triggers) == ["push"] and re.findall(r'"([^"]+)"', triggers) == SMALL_RUNS[name]
+    assert re.findall(r"(?m)^  (\w+):", triggers) == ["push"] + ["workflow_dispatch"] * (name in BY_HAND) and re.findall(r'"([^"]+)"', triggers) == SMALL_RUNS[name]
     assert code.count("permissions") == 1 and re.search(r"(?m)^permissions:\n  contents: read *\n\n", code)
     for word in ("secrets", "pull_request", "id-token", "write", "deploy", "github.token", "GITHUB_TOKEN", "environment:", "upload-artifact", "npx", "npm "):
         assert word not in code, word
-    assert "persist-credentials: false" in code and not re.search(r"(?m)^\s+ref:", code)
-    assert set(re.findall(r"runs-on: (\S+)", code)) == {"ubuntu-24.04"} and code.count("timeout-minutes:") == 1
+    machines = MACHINES.get(name, ["ubuntu-24.04"])
+    assert code.count("persist-credentials: false") == code.count("actions/checkout@") == len(machines) and not re.search(r"(?m)^\s+ref:", code)
+    assert re.findall(r"runs-on: (\S+)", code) == machines and code.count("timeout-minutes:") == len(machines)
     used = re.findall(r"uses: (\S+)", code)
-    assert len(used) == 2 and set(used) < set(re.findall(r"uses: (\S+)", CODE))       # the same pinned commits
-    assert code.count("pip install") == code.count("--require-hashes") == code.count("--only-binary :all:") == 1
+    assert len(used) == 2 * len(machines) and set(used) < set(re.findall(r"uses: (\S+)", CODE))       # the same pinned commits
+    installs = re.findall(r"pip install.*", code)
+    assert installs and all("--require-hashes" in one and "--only-binary :all:" in one and re.search(r"-r requirements(-dev)?\.lock'?$", one) for one in installs)
     for block in re.findall(r"(?m)^( +)run: (.*(?:\n(?:\1  .*|\s*$))*)", code):
         assert "${{" not in block[1], block[1]
 

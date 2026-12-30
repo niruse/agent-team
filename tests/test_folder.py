@@ -112,7 +112,7 @@ def test_a_broken_file_is_counted_and_the_rest_stays(home, part, name, content, 
 
 def test_a_huge_file_is_not_read_to_its_end(home, monkeypatch):
     with open(home / "agents" / "huge.json", "wb") as file:
-        file.truncate(10 ** 10)       # ten gigabytes that take no place on the disk
+        file.truncate(10 ** (9 if os.name == "nt" else 10))       # ten gigabytes that take no place on the disk; on Windows they do, so one
     taken, read = [], os.read
     monkeypatch.setattr(folder.os, "read", lambda fd, n: taken.append(n) or read(fd, n))
     assert codes(model(home)) == [("huge", "too_long")]
@@ -157,6 +157,8 @@ def shown_everywhere(path, caplog) -> str:
 
 @pytest.mark.parametrize("kind", ["link", "link by ..", "hard link", "broken link", "pipe"])
 def test_nothing_but_a_plain_file_of_the_folder_is_read(home, caplog, kind):
+    if kind == "pipe" and not hasattr(os, "mkfifo"):
+        pytest.skip("this system has no such files")
     away, here = outside(home), home / "agents" / "spy.json"
     if kind == "link":
         here.symlink_to(away)
@@ -196,10 +198,9 @@ def test_a_file_swapped_for_a_link_between_looking_and_opening(home, monkeypatch
     assert records == [{"name": "developer", "description": None}]
 
 
+@pytest.mark.parametrize("way", [False], ids=["paths"], indirect=True)       # only for opening by path; a skipped test would stop the full run
 def test_a_file_swapped_for_a_link_where_links_cannot_be_refused_at_opening(home, monkeypatch, way):
     """Windows has no "do not follow": there the file that was opened is compared with the one that was looked at."""
-    if way:
-        pytest.skip("only for opening by path")
     monkeypatch.setattr(folder, "_FILE", folder._FILE & ~folder._NO_LINK)
     test_a_file_swapped_for_a_link_between_looking_and_opening(home, monkeypatch)
 
@@ -222,10 +223,13 @@ def test_the_folder_swapped_for_a_link_while_it_is_read(home, monkeypatch, way):
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows does not allow such names")
 def test_names_that_look_like_paths_stay_names(home):
-    for name in ("x\\..\\..\\y.json", "%2e%2e.json", "a\nb.json", "<img src=x onerror=alert(1)>.json", b"\xff.json".decode("utf-8", "surrogateescape")):
+    names = ["x\\..\\..\\y.json", "%2e%2e.json", "a\nb.json", "<img src=x onerror=alert(1)>.json"]
+    if sys.platform != "darwin":       # a Mac refuses a name that is not UTF-8
+        names.append(b"\xff.json".decode("utf-8", "surrogateescape"))
+    for name in names:
         (home / "agents" / name).write_text(AGENT, encoding="utf-8")
     built = model(home)
-    assert len(built["agents"]) == 6 and {code for _, code in codes(built)} == {"bad_name"}
+    assert len(built["agents"]) == len(names) + 1 and {code for _, code in codes(built)} == {"bad_name"}
     client = make_client(settings(home))
     for page in ("/", "/office"):
         assert "<img src=x" not in client.get(page).text
@@ -398,7 +402,8 @@ def test_the_sample_has_every_field_of_the_format_and_fits_together():
 def test_the_sample_permits_nothing_and_holds_nothing_else():
     assert sorted(path.name for path in SAMPLE.iterdir()) == ["agents", "meetings", "tasks"]
     for path in SAMPLE.rglob("*"):
-        assert path.is_dir() or path.suffix == ".json" and path.read_bytes() == path.read_text(encoding="utf-8").encode()
+        ends = b"\r\n" if os.name == "nt" else b"\n"       # git may give the files Windows line ends there
+        assert path.is_dir() or path.suffix == ".json" and path.read_bytes().replace(ends, b"\n") == path.read_text(encoding="utf-8").encode()
 
 
 def test_the_page_shows_the_sample_in_both_languages():
@@ -527,7 +532,10 @@ def test_the_tool_keeps_a_files_rights_and_a_new_file_is_its_writers_alone(home)
 # ---- Windows has no time zone database ------------------------------------------------------------------
 
 def test_the_time_is_right_without_a_time_zone_database(monkeypatch):
-    real = ZoneInfo("Asia/Jerusalem")
+    try:
+        real = ZoneInfo("Asia/Jerusalem")
+    except ZoneInfoNotFoundError:
+        pytest.skip("this system has no database to compare with")
 
     def missing(name):
         raise ZoneInfoNotFoundError(name)

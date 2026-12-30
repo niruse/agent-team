@@ -4,7 +4,7 @@ name: Tests
 
 on:
   push:
-    branches: ["test/**", "!test/light-*", "!test/part-*", "!test/android*"]        # only somebody who may write to this repository can push one; the last three have a smaller run of their own
+    branches: ["test/**", "!test/light-*", "!test/part-*", "!test/android*", "!test/folder*"]        # only somebody who may write to this repository can push one; the last four have a smaller run of their own
   workflow_dispatch:             # by hand; works once this file is on the default branch
   # Never pull_request or pull_request_target. A fork's pull request can still bring a workflow of its own: the setting
   # "Require approval for all external contributors" is what holds that back.
