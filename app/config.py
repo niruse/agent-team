@@ -27,6 +27,7 @@ RATE_DEFAULT, RATE_MIN, RATE_MAX = 60, 10, 6000
 TOKEN_MAX = 200          # longer than any sane token; also the longest one accepted from a visitor
 TOKEN_WEAK = 16
 SECRET_WEAK = 32
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
 TRUE, FALSE = ("1", "true", "yes", "on"), ("0", "false", "no", "off")
 
 
@@ -40,7 +41,7 @@ class Settings:
     open_board: bool = False             # a real board may be read by anyone who has the address
     proxy_secret: str = ""               # set: only requests that come through the operator's own proxy are answered
     cache_seconds: int = CACHE_DEFAULT
-    allowed_hosts: tuple[str, ...] = ()  # empty: any host
+    allowed_hosts: tuple[str, ...] = ()  # empty: any host (the source `folder` is never without: LOCAL_HOSTS)
     client_ip_header: str = ""
     rate_per_minute: int = RATE_DEFAULT  # page and API requests one client may make in a minute
     feature_agents: bool = True
@@ -166,6 +167,11 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
             hosts.append(host)
         else:
             notes.append("ALLOWED_HOSTS has an entry that is not a host name; it is ignored")
+
+    if source == "folder" and not hosts:
+        # A board on somebody's own computer: a web page elsewhere can point its own name at 127.0.0.1 and read it through
+        # the visitor's browser. Its requests carry that name, so only the names of this computer are answered.
+        hosts = list(LOCAL_HOSTS)
 
     header = env.get("CLIENT_IP_HEADER", "").strip().lower()
     if header and not HEADER_RE.match(header):

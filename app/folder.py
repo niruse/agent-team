@@ -9,7 +9,9 @@ are forbidden on Windows) and a new title would otherwise leave a second file be
 Everything in the folder is outside input:
 - No link is followed, neither the two folders nor a file, and a second name (hard link) of a file that also stands
   elsewhere is refused. Where the system can, each step is opened relative to the folder that is already open, so a
-  folder swapped for a link in the middle of a read leads nowhere either.
+  folder swapped for a link in the middle of a read leads nowhere either. Windows has no such way to open a file. There the
+  folder is looked at again after each file is opened, and one gap stays: a folder that is swapped for a link and back
+  again between two of these looks. Whoever can do that can already write in the board's folder.
 - Size and number have a limit, and nothing but a plain file is opened.
 - A file that cannot be read is still a record, without a state: board.py lists it and counts it as a problem.
 - No path is ever written into an error or the log, only the names `agents` and `tasks` and numbers.

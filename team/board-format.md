@@ -27,7 +27,7 @@ the fixed part (what the role or the task is) and the description is the part th
 
 ### In a local folder
 
-With `BOARD_SOURCE=folder` the same folders stand on a computer's disk, and the files hold the same JSON. Three things differ:
+With `BOARD_SOURCE=folder` the same folders stand on a computer's disk, and the files hold the same JSON. Four things differ:
 
 - **The state is the content of the file,** as UTF-8 text, and there is no fixed part. A file on a disk has no description that works
   the same on Windows, Mac and Linux, and its content can be replaced in one step.
@@ -37,6 +37,7 @@ With `BOARD_SOURCE=folder` the same folders stand on a computer's disk, and the 
 - **Write a whole file and then replace the old one,** never into the old one: `python tools/board_file.py BOARD agents developer
   --from state.json --now`. The tool writes `agents`, `tasks` and `meetings`. It refuses `rules`, `projects` and the
   two permission folders.
+- **Read the file again right before writing it.** Nothing on a disk warns that somebody else wrote it since; the last writer wins.
 
 Who writes what stays as below, but nothing on the disk holds it: every program that runs under the same user can change every file.
 A line that stands in `permissions` therefore proves nothing by itself (`rules.md`, "It counts only when all of these are true").

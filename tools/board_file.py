@@ -8,7 +8,8 @@ BOARD is the board's folder (BOARD_PATH). The state, one JSON object, comes from
 `--from -`. `--now` puts this computer's time in `updated`, so that no time is guessed.
 
 The state is written to a new file beside the old one, which then takes its name with `os.replace`. Whoever reads
-at that moment gets the whole old state or the whole new one. If anything is wrong, nothing is changed.
+at that moment gets the whole old state or the whole new one. If anything is wrong, nothing is changed. The file keeps
+the rights it had; a new one can be read and written only by the user who runs this.
 
 It writes `agents`, `tasks` and `meetings`, the folders whose files are rewritten all the time. Not `rules`, `projects`
 and the two permission folders: what the operator decided is not changed by a quick command.
@@ -21,6 +22,7 @@ import json
 import os
 import re
 import secrets
+import stat
 import sys
 import time
 from datetime import datetime, timezone
@@ -88,10 +90,16 @@ def write(target: Path, line: str) -> None:
     # The dot and the ending keep the service from reading it, should it be left behind by a power cut.
     fresh = target.with_name(f".{target.stem}.{secrets.token_hex(6)}.tmp")
     try:
-        with open(fresh, "xb") as file:
+        old = target.lstat()
+        mode = stat.S_IMODE(old.st_mode) & 0o777 if stat.S_ISREG(old.st_mode) else 0o600
+    except FileNotFoundError:
+        mode = 0o600       # a new file is its writer's alone
+    try:
+        with open(fresh, "xb", opener=lambda path, flags: os.open(path, flags, 0o600)) as file:
             file.write(line.encode("utf-8") + b"\n")
             file.flush()
             os.fsync(file.fileno())
+        os.chmod(fresh, mode)
         replace(fresh, target)
     finally:
         fresh.unlink(missing_ok=True)

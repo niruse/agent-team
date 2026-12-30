@@ -338,6 +338,23 @@ def test_without_both_settings_it_is_the_demo_and_the_log_says_why(env, source, 
     assert "BOARD_PATH" in caplog.text and SECRET not in caplog.text
 
 
+def test_an_open_folder_board_answers_only_to_the_names_of_this_computer(home):
+    """A web page that points its own name at 127.0.0.1 reaches the service, but its requests carry its own name."""
+    env = {"BOARD_SOURCE": "folder", "BOARD_PATH": str(home), "OPEN_BOARD": "on"}
+    for given in ({}, {"ALLOWED_HOSTS": " , "}, {"ALLOWED_HOSTS": "bad host!"}):
+        client = make_client(load_settings({**env, **given}))
+        for host in ("127.0.0.1:8000", "localhost", "LOCALHOST:8000", "[::1]", "[::1]:8000"):
+            assert client.get("/api/board", headers={"host": host}).status_code == 200, host
+        for host in ("evil.example.com", "evil.example.com:8000", "127.0.0.1.example.com", "[::2]", "[::1", "[::1]x", "[::1].example.com", "[::1]:x"):
+            for address in ("/", "/office", "/api/board"):
+                answer = client.get(address, headers={"host": host})
+                assert answer.status_code == 400 and "developer" not in answer.text, host
+    client = make_client(load_settings({**env, "ALLOWED_HOSTS": "board.example.com"}))       # a name that was chosen counts alone
+    assert client.get("/api/board", headers={"host": "board.example.com"}).status_code == 200
+    assert client.get("/api/board", headers={"host": "localhost"}).status_code == 400
+    assert load_settings({}).allowed_hosts == ()       # the demo and Drive: as before
+
+
 # ---- the sample board ----------------------------------------------------------------------------------
 
 def sample(part: str) -> dict[str, dict]:
@@ -491,6 +508,20 @@ def test_the_tool_and_the_service_agree():
         assert bool(board_file.NAMES["agents"].fullmatch(name)) == bool(board.AGENT_ID_RE.match(name)), name
     for name in ("T-1", "T-000001", "T-0000001", "t-1"):
         assert bool(board_file.NAMES["tasks"].fullmatch(name)) == bool(board.TASK_NAME_RE.match(name)), name
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has other rights")
+def test_the_tool_keeps_a_files_rights_and_a_new_file_is_its_writers_alone(home):
+    target, mode = home / "agents" / "developer.json", lambda path: path.stat().st_mode & 0o777
+    for rights in (0o640, 0o644, 0o600):
+        target.chmod(rights)
+        board_file.write(target, "{}")
+        assert mode(target) == rights
+    board_file.write(home / "agents" / "writer.json", "{}")
+    outside(home).chmod(0o666)
+    (home / "agents" / "spy.json").symlink_to(home.parent / f"{SECRET}.json")
+    board_file.write(home / "agents" / "spy.json", "{}")
+    assert mode(home / "agents" / "writer.json") == mode(home / "agents" / "spy.json") == 0o600
 
 
 # ---- Windows has no time zone database ------------------------------------------------------------------

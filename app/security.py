@@ -161,8 +161,10 @@ def host_allowed(host_header: str, allowed: tuple[str, ...]) -> bool:
     if not allowed:
         return True
     host = host_header.strip().lower()
-    if host.startswith("["):  # an IPv6 literal is never a configured name
-        return False
+    if host.startswith("["):  # an IPv6 address: only this computer's own can be on the list (config.LOCAL_HOSTS)
+        end = host.find("]") + 1
+        address, port = host[:end], host[end:]
+        return address in allowed and (not port or port.startswith(":") and port[1:].isdecimal())
     return host.split(":", 1)[0] in allowed
 
 
