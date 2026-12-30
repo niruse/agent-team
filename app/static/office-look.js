@@ -2,9 +2,9 @@
 // FEATURE_NEW_LOOK is on. This file only makes what is seen: colours, materials, light, the two
 // pictures and the figures' parts. Where things are, who is where and what stops the visitor stay in
 // office.js, the same for both looks. The plan of the rooms (16.12) is here too, since only this look has it.
-// Built in the steps of section 16.9; so far steps 1 and 2.
+// Built in the steps of section 16.9; all three steps are here.
 export const COLORS = ["o-floor", "o-plank", "o-wall", "o-wall-top", "o-frame", "o-glass", "o-window", "o-desk", "o-leg", "o-wood", "o-monitor", "o-screen", "o-screen-off",
-  "o-key", "o-leaf", "o-pot", "o-shade", "o-pool", "o-shadow", "o-sky", "o-ground", "o-sun", "o-sign", "o-sign-text"];
+  "o-key", "o-trousers", "o-shoe", "o-leaf", "o-pot", "o-shade", "o-pool", "o-shadow", "o-sky", "o-ground", "o-sun", "o-sign", "o-sign-text"];
 
 // ---- the plan of the rooms (16.12), in metres; x east, z south ----
 const TURN = Math.PI / 4, facing = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);       // a figure's yaw: 0 looks south
@@ -16,7 +16,15 @@ function ring(centre, radius, from, to) {
   return points;
 }
 const TABLES = [16, 21.5, 27].map((x) => ({ x, z: 3 })), STOOLS = [5.5, 13, 20.5].map((z) => ({ x: 33.6, z }));
-const GROUPS = [2.4, 9.25, 16.75, 7.6, 18.4, 10.9, 15.1].flatMap((z) => [{ x: 32.95, z }, { x: 34.95, z }]).concat({ x: 32.95, z: 22.6 });
+// The groups who stand over coffee: the middle (x, z), the turn, how many, and the turning point (x, z) of the way there. Nobody
+// stands nearer than 0.85 to anybody. The first eleven groups, 36 people, keep 1.4 from each other; the others fill the gaps.
+const GROUPS = [
+  [34.84, 7.34, 3.86, 4, 34.6, 8.5], [32.85, 22.96, 5.14, 3, 32.1, 22.45], [32.9, 3.79, 2.21, 2, 32.6, 3.55], [34.9, 2.11, 0.89, 4, 32.1, 2.15], [34.61, 11.26, 1.85, 3, 33.6, 11.5],
+  [33.12, 17.02, 4.82, 3, 32.6, 16.35], [32.49, 18.93, 0.18, 2, 32.1, 18.95], [32.85, 9.34, 2.38, 4, 32.1, 9.35], [35.11, 21.64, 0.52, 3, 34.1, 22.8], [34.74, 18.92, 5.95, 4, 34.1, 17.85],
+  [34.54, 14.85, 1.38, 4, 34.1, 14.3], [34.78, 3.93, 5.66, 3, 35.1, 3.1], [34.74, 9.51, 5.46, 4, 33.1, 9.35], [34.15, 22.73, 0.37, 2, 33.1, 22.8], [34.8, 16.95, 2.24, 3, 33.6, 17.85],
+  [32.84, 2.1, 5.52, 4, 32.1, 2.1], [32.82, 10.95, 1.82, 2, 32.6, 10.55], [32.78, 7.5, 1.44, 3, 32.1, 7.4], [32.97, 15.41, 5.59, 3, 32.6, 15.35]];
+const STANDING = GROUPS.flatMap(([x, z, turn, size, byX, byZ]) => [...Array(size).keys()].map((k) => ({ centre: { x, z }, size, angle: turn + k * 2 * Math.PI / size, by: { x: byX, z: byZ } })));
+const APART = { 2: 0.44, 3: 0.5, 4: 0.62 };       // from the middle of a group to its people
 const VP = { x: 10.5, desk: 2.4, seat: 1.7, row: 0 };
 export const PLAN = {
   width: 36, depth: 24,
@@ -42,7 +50,7 @@ export const PLAN = {
     const table = TABLES[Math.floor(n / 8)], k = n % 8, seat = round(table, 1.45, k * TURN);
     return { kind: "meeting", ...seat, face: facing(seat, table), sit: true, steps: [door, { x: table.x, z: 5.5 }, ...ring(table, 2.05, 0, k)], anchor };
   },
-  // Twelve stools at three tables, then fifteen groups of four who face each other.
+  // Twelve stools at three tables, then nineteen small groups who face each other.
   breakRoom: 72,
   break(n) {
     const lane = 31;
@@ -50,8 +58,8 @@ export const PLAN = {
       const table = STOOLS[Math.floor(n / 4)], k = [4, 2, 0, 6][n % 4], seat = round(table, 0.85, k * TURN), north = table.z <= 13;       // north, east, south, west
       return { kind: "break", ...seat, face: facing(seat, table), sit: true, steps: [{ x: lane, z: table.z }, { x: 32.2, z: table.z }, ...ring(table, 1.4, 6, k)], anchor: { x: lane, z: north ? 8 : 18 } };
     }
-    const group = GROUPS[Math.floor((n - 12) / 4)], spot = { x: group.x + (n % 2 ? 0.42 : -0.42), z: group.z + (n % 4 < 2 ? -0.42 : 0.42) }, below = group.z + 0.82;
-    return { kind: "break", ...spot, face: facing(spot, group), sit: false, steps: [{ x: lane, z: below }, { x: group.x, z: below }, { x: group.x, z: group.z }], anchor: { x: lane, z: group.z <= 13 ? 8 : 18 } };
+    const { centre, size, angle, by } = STANDING[n - 12], spot = round(centre, APART[size], angle);
+    return { kind: "break", ...spot, face: facing(spot, centre), sit: false, steps: [{ x: lane, z: by.z }, by, centre], anchor: { x: lane, z: by.z <= 13 ? 8 : 18 } };
   },
 };
 // Plants, each with a floor lamp beside it (plant x, z, lamp x, z).
@@ -272,46 +280,94 @@ export function makeLook(THREE, colors, tools) {
     return meshes;
   }
 
-  // ---- figures, by part (16.7): one instanced mesh for each kind of part, however many people there are ----
-  function people(most) {
-    const cap = () => new THREE.SphereGeometry(0.15, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), plain = (pieces) => merge(pieces.map((piece) => [piece, WHITE]));
-    const WHITE = new THREE.Color(1, 1, 1), limb = (radius, length) => new THREE.CylinderGeometry(radius, radius, length, 8).translate(0, -length / 2, 0);
-    const thigh = (x) => new THREE.CylinderGeometry(0.07, 0.07, 0.42, 8).rotateX(Math.PI / 2).translate(x, 0.5, 0.21);
-    const shin = (x) => new THREE.CylinderGeometry(0.07, 0.07, 0.45, 8).translate(x, 0.275, 0.42), open = 70 * Math.PI / 180;
-    const eye = (x) => new THREE.BoxGeometry(0.03, 0.03, 0.03).translate(x, 1.54, 0.135), lapel = (side) => new THREE.BoxGeometry(0.06, 0.3, 0.03).rotateZ(-0.3 * side).translate(0.105 * side, 1.2, 0.172);
-    const shapes = {
-      head: [new THREE.IcosahedronGeometry(0.14, 1).translate(0, 1.52, 0)],
-      eyes: [eye(0.05), eye(-0.05)],
-      hair0: [cap().translate(0, 1.52, 0)],
-      hair1: [cap().translate(0, 1.52, 0), new THREE.BoxGeometry(0.26, 0.2, 0.06).translate(0, 1.45, -0.13)],
-      hair2: [cap().rotateZ(0.3).translate(0, 1.52, 0)],
-      torso: [new THREE.CylinderGeometry(0.17, 0.17, 0.55, 8).rotateY(Math.PI / 8).translate(0, 1.075, 0)],
-      jacket: [new THREE.CylinderGeometry(0.2, 0.2, 0.58, 10, 1, true, open / 2, Math.PI * 2 - open).translate(0, 1.075, 0), lapel(1), lapel(-1), new THREE.BoxGeometry(0.44, 0.04, 0.3).translate(0, 1.355, -0.01)],
-      arm: [limb(0.05, 0.5)], sleeve: [limb(0.058, 0.5)], leg: [limb(0.07, 0.8)], sitting: [thigh(0.085), thigh(-0.085), shin(0.085), shin(-0.085)],
+  // ---- figures, by part (16.5, 16.7): one instanced mesh for each kind of part, however many people there are. Whoever is
+  // near is drawn whole, everybody else with fewer sides in the same place, pose and colours. ----
+  function people(most, near) {
+    const WHITE = new THREE.Color(1, 1, 1), fixed = (name) => colors[name].three;
+    const tube = (radius, sides, from, to, { x = 0, z = 0, top = false, low = false, tint = WHITE } = {}) => {       // upright, open at both ends unless asked
+      const pieces = [[new THREE.CylinderGeometry(radius, radius, from - to, sides, 1, true).rotateY(Math.PI / sides).translate(x, (from + to) / 2, z), tint]];
+      if (top) { pieces.push([new THREE.CircleGeometry(radius, sides).rotateZ(Math.PI / 2 + Math.PI / sides).rotateX(-Math.PI / 2).translate(x, from, z), tint]); }
+      if (low) { pieces.push([new THREE.CircleGeometry(radius, sides).rotateZ(Math.PI / 2 + Math.PI / sides).rotateX(Math.PI / 2).translate(x, to, z), tint]); }
+      return pieces;
     };
-    EMBLEMS.forEach((emblem, n) => { shapes["emblem" + n] = emblem().map((piece) => piece.translate(0, 1.17, 0.1605)); });
-    const twice = ["arm", "sleeve", "leg"], parts = {};
-    Object.entries(shapes).forEach(([name, pieces]) => {
-      const mesh = new THREE.InstancedMesh(plain(pieces), lambert(), most * (twice.includes(name) ? 2 : 1));
-      mesh.frustumCulled = false; mesh.count = 0; mesh.setColorAt(0, WHITE); parts[name] = mesh;
+    // Only the faces of a shape that can be seen: `hidden` says which are not, by the middle and the direction of each.
+    const without = (shape, hidden) => {
+      const flat = shape.index ? shape.toNonIndexed() : shape, at = flat.attributes.position, up = flat.attributes.normal, position = [], normal = [];
+      for (let i = 0; i < at.count; i += 3) {
+        const middle = (axis) => (at[axis](i) + at[axis](i + 1) + at[axis](i + 2)) / 3, lowest = Math.min(at.getY(i), at.getY(i + 1), at.getY(i + 2));
+        if (hidden({ y: lowest, x: middle("getX"), z: middle("getZ"), up: up.getY(i), front: up.getZ(i) })) { continue; }
+        for (let k = i; k < i + 3; k++) { position.push(at.getX(k), at.getY(k), at.getZ(k)); normal.push(up.getX(k), up.getY(k), up.getZ(k)); }
+      }
+      const out = new THREE.BufferGeometry();
+      out.setAttribute("position", new THREE.Float32BufferAttribute(position, 3)); out.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
+      return out;
+    };
+    const HEAD = 1.54, open = 70 * Math.PI / 180;
+    // The hair clears the head also in the middle of its flat faces, and is tilted back: the forehead is free above the eyes, the nape is covered.
+    const TILT = 0.35, cap = (radius, sides, rows, parted = 0) => new THREE.SphereGeometry(radius, sides, rows, 0, Math.PI * 2, 0, Math.PI / 2).rotateZ(parted).rotateX(-TILT).translate(0, HEAD, 0);
+    const hair = (radius, sides, rows) => [[[cap(radius, sides, rows), WHITE]], [[cap(radius, sides, rows), WHITE], [back(), WHITE]], [[cap(radius, sides, rows, 0.3), WHITE]]];
+    const back = () => without(new THREE.BoxGeometry(0.3, 0.22, 0.07).translate(0, HEAD - 0.07, -0.15), (face) => face.up > 0.9);
+    const shoe = (x, y, z) => [without(new THREE.BoxGeometry(0.1, 0.07, 0.2).translate(x, y + 0.035, z + 0.04), (face) => face.up < -0.9), fixed("o-shoe")];
+    const leg = (sides) => [...tube(0.075, sides, 0, -0.8, { top: true, tint: fixed("o-trousers") }), shoe(0, -0.8, 0)];
+    const lap = (sides) => [0.09, -0.09].flatMap((x) => {
+      const thigh = tube(0.075, sides, 0.42, 0, { top: true, tint: fixed("o-trousers") });
+      thigh.forEach(([shape]) => shape.rotateX(Math.PI / 2).translate(x, 0.5, 0));
+      return [...thigh, ...tube(0.07, sides, 0.5, 0, { x, z: 0.4, tint: fixed("o-trousers") }), shoe(x, 0, 0.4)];
     });
-    const shade = shadows(most);
-    const put = (name, holder, tint) => { const mesh = parts[name]; mesh.setMatrixAt(mesh.count, holder.matrixWorld); mesh.setColorAt(mesh.count, colors[tint].three); mesh.count += 1; };
+    const jacket = (sides) => [[new THREE.CylinderGeometry(0.225, 0.225, 0.56, sides, 1, true, open / 2, Math.PI * 2 - open).translate(0, 1.05, 0), WHITE],
+      [without(new THREE.BoxGeometry(0.48, 0.05, 0.3).translate(0, 1.33, -0.01), (face) => face.up < -0.9), WHITE]];
+    const lapel = (side) => [without(new THREE.BoxGeometry(0.06, 0.3, 0.03).rotateZ(-0.3 * side).translate(0.115 * side, 1.17, 0.19), (face) => face.front < -0.9), fixed("emblem")];
+    const eye = (x) => [without(new THREE.BoxGeometry(0.035, 0.035, 0.02).translate(x, HEAD + 0.005, 0.153), (face) => face.front < -0.9), fixed("o-monitor")];
+    // A mouth of two short strokes that rise a little to the sides; its ends and its back are never seen.
+    const mouth = (side) => [without(new THREE.BoxGeometry(0.036, 0.011, 0.03).rotateZ(0.25 * side).translate(0.017 * side, HEAD - 0.068, 0.136), (face) => face.front < -0.9 || (Math.abs(face.up) < 0.5 && face.front < 0.9)), fixed("o-monitor")];
+    const neck = (sides) => tube(0.065, sides, 1.42, 1.31);
+    const covered = (face) => face.y > HEAD + 0.06 + face.z * Math.tan(TILT);       // the part of a head that is under the hair, whatever its shape
+    const near3 = hair(0.192, 10, 3), far3 = hair(0.2, 8, 2);
+    const shapes = {
+      head: [[without(new THREE.IcosahedronGeometry(0.17, 1).translate(0, HEAD, 0), covered), WHITE], ...neck(6)], bald: [[new THREE.IcosahedronGeometry(0.17, 1).translate(0, HEAD, 0), WHITE], ...neck(6)], face: [eye(0.06), eye(-0.06), mouth(1), mouth(-1)],
+      hair0: near3[0], hair1: near3[1], hair2: near3[2],
+      torso: tube(0.19, 8, 1.32, 0.8, { top: true }), jacket: jacket(8), lapels: [lapel(1), lapel(-1)],
+      arm: tube(0.055, 6, 0, -0.43, { top: true }), hand: tube(0.052, 6, -0.43, -0.52, { low: true }), leg: leg(6), lap: lap(6),
+      // the same with fewer sides, for whoever is far away: no eyes and mouth, no emblem, no lapels
+      farHead: [[without(new THREE.SphereGeometry(0.17, 6, 4).translate(0, HEAD, 0), covered), WHITE], ...neck(4)], farBald: [[new THREE.SphereGeometry(0.17, 6, 4).translate(0, HEAD, 0), WHITE], ...neck(4)],
+      farHair0: far3[0], farHair1: far3[1], farHair2: far3[2],
+      farTorso: tube(0.19, 6, 1.32, 0.8, { top: true }), farJacket: jacket(6), farArm: tube(0.055, 4, 0, -0.43, { top: true }), farHand: tube(0.052, 4, -0.43, -0.52, { low: true }), farLeg: leg(4), farLap: lap(4),
+      cup: tube(0.04, 6, 0.045, -0.045, { top: true }),
+    };
+    EMBLEMS.forEach((emblem, n) => { shapes["emblem" + n] = emblem().map((piece) => [piece.translate(0, 1.15, 0.179), WHITE]); });
+    const twice = ["arm", "hand", "leg", "farArm", "farHand", "farLeg"], parts = {};
+    Object.entries(shapes).forEach(([name, pieces]) => {
+      const mesh = new THREE.InstancedMesh(merge(pieces), lambert({ vertexColors: true, side: /hair|jacket/i.test(name) ? THREE.DoubleSide : THREE.FrontSide }), (/^far|cup/.test(name) ? most : near) * (twice.includes(name) ? 2 : 1));
+      mesh.name = name; mesh.frustumCulled = false; mesh.count = 0; mesh.setColorAt(0, WHITE); parts[name] = mesh;
+    });
+    const shade = shadows(most), rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.42, 0.55, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), most);
+    rings.frustumCulled = false; rings.count = 0; rings.setColorAt(0, WHITE);
+    const drawn = [...Object.values(parts), shade, rings], spot = new THREE.Object3D(), hold = new THREE.Vector3();
+    const put = (name, holder, tint) => { const mesh = parts[name]; mesh.setMatrixAt(mesh.count, holder.matrixWorld); mesh.setColorAt(mesh.count, tint ? colors[tint].three : WHITE); mesh.count += 1; };
     return {
-      meshes: [...Object.values(parts), shade],
+      meshes: drawn,
+      // `figure.whole3d`: near enough for the whole figure; `figure.ring`: "late", "block" or ""; `figure.cup`: holds a cup (office.js decides all three)
       write(figures) {
-        Object.values(parts).forEach((mesh) => { mesh.count = 0; }); shade.count = 0;
+        drawn.forEach((mesh) => { mesh.count = 0; });
         figures.forEach((figure) => {
-          const [hair, { dept, manager }] = JSON.parse(figure.look), shirt = "dept-" + dept, arm = manager ? "sleeve" : "arm", sleeve = manager ? "jacket" : shirt;
+          const [hair, { dept, manager }] = JSON.parse(figure.look), far = !figure.whole3d, name = (one) => (far ? "far" + one[0].toUpperCase() + one.slice(1) : one);
+          const skin = "skin-" + figure.spot % 5, shirt = "dept-" + dept, sleeve = manager ? "jacket" : shirt;
           figure.group.updateMatrixWorld(true);
-          put("head", figure.upper, "muted"); put("eyes", figure.upper, "text"); put("torso", figure.upper, shirt); put("emblem" + dept, figure.upper, "emblem");
-          if (hair < 3) { put("hair" + hair, figure.upper, "text"); }
-          if (manager) { put("jacket", figure.upper, "jacket"); }
-          put(arm, figure.armL, sleeve); put(arm, figure.armR, sleeve);
-          if (figure.sitting.visible) { put("sitting", figure.group, "muted"); } else { put("leg", figure.legL, "muted"); put("leg", figure.legR, "muted"); }
-          lay(shade, figure.x, figure.z, 0.7, 0.7);
+          put(name(hair < 3 ? "head" : "bald"), figure.upper, skin); put(name("torso"), figure.upper, shirt);
+          if (hair < 3) { put(name("hair" + hair), figure.upper, "hairc-" + figure.spot * 7 % 6); }
+          if (manager) { put(name("jacket"), figure.upper, "jacket"); }
+          if (!far) { put("face", figure.upper); put("emblem" + dept, figure.upper, "emblem"); if (manager) { put("lapels", figure.upper); } }
+          [figure.armL, figure.armR].forEach((arm) => { put(name("arm"), arm, sleeve); put(name("hand"), arm, skin); });
+          if (figure.sitting.visible) { put(name("lap"), figure.group); } else { put(name("leg"), figure.legL); put(name("leg"), figure.legR); }
+          if (figure.cup) {       // upright, whatever the arm does
+            hold.set(0, -0.5, 0.055).applyMatrix4(figure.armR.matrixWorld); spot.position.copy(hold); spot.updateMatrixWorld(); put("cup", spot, "o-key");
+          }
+          if (figure.ring) {
+            spot.position.set(figure.x, 0.015, figure.z); spot.updateMatrixWorld();
+            rings.setMatrixAt(rings.count, spot.matrixWorld); rings.setColorAt(rings.count, colors[figure.ring].three); rings.count += 1;
+          } else { lay(shade, figure.x, figure.z, 0.7, 0.7); }
         });
-        [...Object.values(parts), shade].forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) { mesh.instanceColor.needsUpdate = true; } });
+        drawn.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) { mesh.instanceColor.needsUpdate = true; } });
       },
     };
   }

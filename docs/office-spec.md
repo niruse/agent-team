@@ -576,13 +576,15 @@ All boxes are 12 triangles. "cyl N" is a cylinder with N sides and no bottom cap
 
 ### 16.5 Figures
 
-Standing height 1.70. Chunkier than today so a figure reads from above: bigger head, wider torso, clear colour blocks.
+Standing height 1.73. Chunkier than today so a figure reads from above: bigger head, wider torso, clear colour blocks.
 
 | Part | Shape | Colour |
 |---|---|---|
-| Head | icosahedron detail 1, radius 0.17, centre `y 1.50` | `--skin-N` |
-| Hair | the cap shapes of section 4, radius 0.18 | `--hairc-N` |
-| Eyes | two boxes 0.035 on the front of the head | `--o-monitor` |
+| Head | icosahedron detail 1, radius 0.17, centre `y 1.54` | `--skin-N` |
+| Neck | cyl 6 (simple figure: 4), radius 0.065, `y 1.31..1.42`, drawn with the head | `--skin-N` |
+| Hair | the cap shapes of section 4, radius 0.192 with 10 sides (simple figure: 0.2 with 8), tilted back 0.35 so the forehead is free and the nape covered; no skin may show through it from any side | `--hairc-N` |
+| Eyes | two boxes 0.035 x 0.035, below the hairline, standing out of the face by less than 0.02 | `--o-monitor` |
+| Mouth | two short strokes 0.036 x 0.011 that rise a little to the sides, 0.07 below the middle of the head; drawn with the eyes, the same on everybody and in every state | `--o-monitor` |
 | Torso | cyl 8, radius 0.19, `y 0.80..1.32` | `--dept-N` |
 | Arm | cyl 6, radius 0.055, length 0.52; the lowest 0.09 is the hand | sleeve `--dept-N` (a manager: `--jacket`); hand `--skin-N` |
 | Leg | cyl 6, radius 0.075, length 0.80, with a shoe box 0.1 x 0.07 x 0.2 at the foot | `--o-trousers`, `--o-shoe` |
@@ -595,13 +597,13 @@ Standing height 1.70. Chunkier than today so a figure reads from above: bigger h
 - **Poses.** Standing, walking and sitting as section 4 (the sitting drop is 0.33; hands forward on the keyboard). **Holding a cup:** a figure in the break corner has its right arm bent 70 degrees forward with a cup (cyl 6, 0.09 high, `--o-key`) at the hand; the cup appears when the figure arrives and goes when it leaves. All cups are one instanced mesh.
 - **Late or blocked, seen from above.** As well as the label with its word, the figure's soft shadow is replaced by a flat ring on the floor (12 sides, inner radius 0.42, outer 0.55; `--late`, or `--block` for blocked; late wins). The ring never appears without the label, does not move or pulse, and is the only place those two colours appear in the scene itself. No shirt, chair or object uses them: the department palette above keeps away from both.
 - **Triangles:** about 290 for a whole figure. Arms and legs have six sides, and faces that can never be seen are left out: the ends of a part that sit inside another part, the head under the hair, the soles. A part that is uncovered in some pose keeps its face there (the hip end of a leg, the shoulder end of an arm): no hole may show in any pose, walking included.
-- **The simple figure**, about 150 triangles, for people far away:
+- **The simple figure**, at most 198 triangles (the whole one: 351), for people far away:
 
   | | Whole figure | Simple figure |
   |---|---|---|
   | Stays exactly the same | height, place, facing, pose (standing, sitting, cup in hand); skin, hair, shirt, jacket, trousers and shoe colours; soft shadow, ring, label | the same |
   | Stays recognisable | hair in its own shape, torso, two separate arms with hands, two separate legs, a manager's jacket with the shirt showing in front | the same shapes with 4 to 6 sides, outline within 2 cm of the whole figure's |
-  | Left out | | eyes, chest emblem, lapels |
+  | Left out | | eyes, mouth, chest emblem, lapels |
 
   The emblem is under 7 px at that distance on a phone. The department is still not told by colour alone: it is the zone and its sign, and the word on the card.
 - **When each is used.** The whole figure within 8 m of the visitor, and back to the simple one only beyond 9 m, so nobody flickers at the border. **At most 24 whole figures at a time:** the nearest ones that are in view; the rest are simple even when nearer than 8 m. Without this limit up to 56 people stand within 8 m in a full break corner, and the scene would pass 32,000 triangles.
@@ -643,7 +645,7 @@ The first draft of this section came to 251 calls at 40 people, because each fig
 | Labels and signs | sprites: one per figure at most, and 13 signs | up to 73 | about 180 | about 180 |
 | **Total** | | **about 110** | **about 24,500** | **about 27,900** |
 
-With everybody late as well it is about 29,200, still inside the limit. With ten people walking, the view from above is about 25,700. These are calculated, not measured. Draw calls have wide room, triangles do not: every further desk costs 142, so nothing is added to the scene without taking something out.
+With everybody late as well it is about 29,200, still inside the limit. With ten people walking, the view from above is about 25,700. These are calculated, before the neck and the mouth, which add at most 480 from above and 860 at eye level. Measured with them, with 60 people, from 50 points in and around a full break corner: at most 27,510; with all 60 blocked, from 54 points among the desks: 26,690. Draw calls have wide room, triangles do not: every further desk costs 142, so nothing is added to the scene without taking something out.
 
 **More people than the cap** (60; 40 until step 3). The figures drawn are chosen in trouble order as in section 9, so the ones left out are idle. They are counted on the break corner's sign and listed in the panel like everyone else. For them the note `office_not_shown` is not needed and is not shown; it stays for anyone left out who is not idle.
 
@@ -688,7 +690,7 @@ The operator has already reported places he could not pass. The rule for everyth
 
 ### 16.11 Not in this look
 
-No ceiling, ceiling lamps or roof; no rugs, pictures, clocks, whiteboard writing or logos; no real shadows, reflections, bloom or fog; no day-and-night clock (the scheme follows the device's light or dark setting only); no animated doors, steam, screens with moving content or swaying plants; no faces beyond the eyes; no per-person looks beyond the picks above; no terrace or second break room (one larger break corner holds everyone, 16.12).
+No ceiling, ceiling lamps or roof; no rugs, pictures, clocks, whiteboard writing or logos; no real shadows, reflections, bloom or fog; no day-and-night clock (the scheme follows the device's light or dark setting only); no animated doors, steam, screens with moving content or swaying plants; no faces beyond the eyes and one simple mouth; no per-person looks beyond the picks above; no terrace or second break room (one larger break corner holds everyone, 16.12).
 
 ### 16.12 The plan for up to 60 people: the VP room and the break corner
 
@@ -722,12 +724,12 @@ z=24 +--------------[entrance]--------+------+
 
 **The break corner.** 72 places, 12 of them sitting, so all 60 drawn people fit; one place is enough.
 - Counter `x 30.6..35.4`, `z 0.2..0.8`, with the coffee machine. Three tables with four stools each (16.3).
-- **People stand in groups of four, facing each other**, as people do over coffee. Straight rows 1.1 m apart with everybody facing one way would look like a queue, so there are none.
-- Places 0 to 11 are the stools, table by table from the north, in the order north, east, south, west, each facing its table. Places 12 to 71 are 15 groups. The four of a group stand 0.42 north or south and 0.42 east or west of its centre and face the centre (0.84 between neighbours). Centres: `x = 32.95` and `34.95` in the rows `z = 2.4, 7.6, 9.25, 10.9, 15.1, 16.75, 18.4`, and `(32.95, 22.6)` alone (the plant has the other corner). Neighbouring rows of groups have 0.81 between their people, neighbouring groups in a row 1.16.
-- The groups are filled in this order of rows, west before east, so that a smaller team is spread along the room and not packed at one end: `2.4, 9.25, 16.75, 7.6, 18.4, 10.9, 15.1, 22.6`.
+- **People stand in small groups of two, three and four, facing each other**, turned every way and at uneven distances, as people do over coffee. Rows look like a queue, so there are none.
+- Places 0 to 11 are the stools, table by table from the north, in the order north, east, south, west, each facing its table. Places 12 to 71 are 19 groups; their middles, turns and sizes are the table `GROUPS` in `office-look.js`. From the middle of a group to its people: 0.44 for two, 0.5 for three, 0.62 for four.
+- No two people stand nearer than 0.85 to each other. **The first eleven groups (36 people) keep 1.4 from one another**, so that a group is seen as a group, and are spread over the whole room; the other eight fill the gaps when more people come.
 - A person's place is its spot number (section 1.2); from 72 on, the first place no idle person has.
 - The strip `x 30.1..32` is kept free of people and furniture along the whole length: that is the passage.
-- Route: the cross aisles `z = 8` and `z = 18` run on through the doors to the lane `x = 31`. A place with `z` up to 13 uses the north door (anchor `(31, 8)`), the others the south door (anchor `(31, 18)`). For a group: along the lane to 0.82 south of the group's centre, along to the centre's `x`, up to the centre, and out to the place. For a stool: along the lane to the table's `z`, to `(32.2, z)`, and round the table on an eight-point ring of radius 1.4.
+- Route: the cross aisles `z = 8` and `z = 18` run on through the doors to the lane `x = 31`. A place whose way leaves the lane at `z` up to 13 uses the north door (anchor `(31, 8)`), the others the south door (anchor `(31, 18)`). For a group: along the lane to the `z` of the group's turning point (in the same table), to that point, to the middle of the group, and out to the place; the point is chosen so that the way passes 0.34 or more from everybody's middle. For a stool: along the lane to the table's `z`, to `(32.2, z)`, and round the table on an eight-point ring of radius 1.4.
 - The sign stands over the wall between the two doors, at `(30, 13)`. A tap on it walks to `(31, 13)`.
 
 **Desks.** 36 roles are 35 desks in the nine cells and one in the VP room; 60 people are 59 and one, and the cells hold 72. A cell holds eight; the largest department has exactly eight today. If the departments ever need more than nine cells, the smallest departments with at most four people share a cell two by two, one row of desks each and each with its own sign over its row; only if that is not enough does the rule of section 9 leave someone out.
@@ -740,7 +742,7 @@ z=24 +--------------[entrance]--------+------+
 | `office_room_count` | {room} · {n} | {room} · {n} |
 | `office_room_break` (exists, unchanged) | as today | פינת קפה |
 
-**Checked on paper:** the plan above, with every wall, desk, chair, stool, table and plant as a solid and the visitor as a circle of 0.3, was run through a small path search on the 0.4 m squares of section 15. Every free square is reached from the entrance, the VP room (behind the desk too), the hall and both ends of the break corner included, and no agent route in this section touches a solid. The 15 groups were added to the same search: no place and no route to it touches a solid.
+**Checked on paper:** the plan above, with every wall, desk, chair, stool, table and plant as a solid and the visitor as a circle of 0.3, was run through a small path search on the 0.4 m squares of section 15. Every free square is reached from the entrance, the VP room (behind the desk too), the hall and both ends of the break corner included, and no agent route in this section touches a solid. The 19 groups are checked by `tests/test_new_look_rooms_browser.py`: no place and no route to it touches a solid.
 
 **What the tester checks:**
 - the VP room, both sides of its desk and the space behind it are reached from the entrance with the walking stick alone and by tap; so are the hall and both ends of the break corner;
@@ -770,6 +772,11 @@ Step 2:
 - **The screen's "and n more" line** can be pressed over a height of 0.27, more than the line itself, so that it is a finger's target also on a phone held sideways.
 - **The CEO button** does not ask how to move when it brings the visitor from above: there is something to read first. The question comes on the first walk.
 - **Two faults found on the way** were also in today's look and are corrected in both: a refresh sent an employee who was already walking back to the aisle; and the labels could lie half under a button.
+
+Step 3:
+- **Where the code is:** the parts and how they are drawn are in `office-look.js` (`people`); who is drawn whole, who has a ring and who holds a cup is decided in `office.js` (`chooseWhole`, `pose`).
+- **The cap** is 60 with the new look and stays 40 without it, whose figures are heavier.
+- **The hair** is larger than first drawn (0.18): the flat faces of a round shape lie inside its radius, so skin showed through, and the level hairline touched the eyes like a mask. `tests/test_new_look_heads.py` measures the shapes themselves.
 
 ### 16.14 The CEO room's wall
 

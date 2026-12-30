@@ -2,6 +2,8 @@
 the hall with its round tables, and that whatever looks solid can be walked round."""
 import json
 import math
+import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -127,7 +129,7 @@ def test_thirty_people_on_a_break_have_a_place_each_and_the_sign_counts_them():
     assert max(lines.values()) <= 4                                             # groups, not a queue
     sign = next(s for s in snap["signs"] if s["name"] == say("office_room_break"))
     assert sign["text"].endswith(f" {sum(state == 'idle' for state in states.values())}") and sign["rect"]
-    assert len(result["probes"][0]) == 40 and [v for v in result["probes"][0] if v["moved"] <= 0.25] == []       # anybody can be visited, and left again
+    assert len(result["probes"][0]) == 45 and [v for v in result["probes"][0] if v["moved"] <= 0.25] == []       # anybody can be visited, and left again
 
 
 @both_languages
@@ -178,3 +180,29 @@ def test_a_full_office_stays_inside_the_budget_wherever_one_looks(scheme):
     print("\nBUDGET", scheme, json.dumps(seen))
     assert all(triangles <= 30000 and calls <= 220 for triangles, calls in seen.values()), seen
     assert sources.DEMO_TEAM and clean(result) == []
+
+
+GROUPS = """
+const { PLAN } = await import(process.argv[1]);
+const people = [...Array(60).keys()].map((k) => { const { x, z, face, steps } = PLAN.break(k + 12), middle = steps[steps.length - 1]; return { x, z, face, middle }; });
+console.log(JSON.stringify(people));
+"""
+
+
+def test_people_on_a_break_stand_in_small_groups_and_not_in_rows():
+    """The shapes on the floor, asked of the plan itself (section 16.12); needs node, no browser."""
+    plan = (Path(__file__).resolve().parent.parent / "app" / "static" / "office-look.js").as_uri()
+    spots = json.loads(subprocess.run(["node", "--input-type=module", "-e", GROUPS, plan], capture_output=True, text=True, timeout=60, check=True).stdout)
+    groups = {}
+    for n, spot in enumerate(spots):
+        groups.setdefault((spot["middle"]["x"], spot["middle"]["z"]), []).append(n)
+        to_middle = math.atan2(spot["middle"]["x"] - spot["x"], spot["middle"]["z"] - spot["z"])
+        assert abs(math.remainder(spot["face"] - to_middle, 2 * math.pi)) < 0.01, n
+    assert {len(group) for group in groups.values()} == {2, 3, 4}
+    assert all(math.dist((a["x"], a["z"]), (b["x"], b["z"])) >= 0.84 for i, a in enumerate(spots) for b in spots[:i])
+    first = {n: middle for middle, group in groups.items() for n in group if n < 36}
+    assert all(math.dist((spots[a]["x"], spots[a]["z"]), (spots[b]["x"], spots[b]["z"])) >= 1.4 for a in first for b in first if first[a] != first[b])
+    lines = {axis: max(sum(abs(a[axis] - b[axis]) < 0.05 for b in spots) for a in spots) for axis in ("x", "z")}
+    assert lines["x"] <= 9 and lines["z"] <= 5, lines                          # the old grid had 15 in one line along the room
+    facing = {round(spot["face"] % (2 * math.pi) / (math.pi / 4)) % 8 for spot in spots}
+    assert len(facing) == 8                                                     # every way round
