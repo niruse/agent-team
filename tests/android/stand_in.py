@@ -73,6 +73,9 @@ class StandIn:
             time.sleep(ms / steps / 1000)
         self._touch("touchEnd")
 
+    def finger(self, what: str, x: float, y: float) -> None:
+        self._touch({"DOWN": "touchStart", "MOVE": "touchMove", "UP": "touchEnd"}[what], *(() if what == "UP" else (x, y)))
+
     def back(self) -> None:
         if self.hand.js("Boolean(document.querySelector('dialog[open]'))"):
             for kind in ("rawKeyDown", "keyUp"):

@@ -7,6 +7,7 @@ It is not collected with the other tests: it needs a phone, and a phone that is 
 The touches go through Android; only the two thumbs at once begin inside the browser. Nothing here measures speed.
 """
 import os
+import time
 from contextlib import contextmanager
 from subprocess import SubprocessError
 
@@ -145,6 +146,27 @@ def go_in(phone: Phone, look: Look, way: str) -> None:
     look.move_by(phone, way)
 
 
+def hold_until(phone: Phone, name: str, held, metres: float = 0, radians: float = 0, seconds: float = 20) -> None:
+    """Holds what `held` holds until the visitor has come this far and turned this much since then. Not for a fixed time: a
+    slow machine draws few frames, and the office walks at most 0.3 m in each. The log says how long it took, and in how many."""
+    far = "({ metres: Math.abs(v.x - w.from.x) + Math.abs(v.z - w.from.z), radians: Math.abs(v.yaw - w.from.yaw), frames: w.frames, seconds: (performance.now() - w.began) / 1000 })"
+    phone.page.js(f"""(() => {{ const w = window.__held = {{ from: {VISITOR}, frames: 0, began: performance.now() }};
+      const count = () => {{ if (window.__held === w) {{ w.frames += 1; requestAnimationFrame(count); }} }}; requestAnimationFrame(count); }})()""")
+    until = time.monotonic() + seconds
+    with held:
+        while True:
+            now = phone.page.js(f"(() => {{ const w = window.__held, v = {VISITOR}; return {far}; }})()")
+            enough = now["metres"] >= metres and now["radians"] >= radians
+            if enough or time.monotonic() > until:
+                break
+            time.sleep(0.1)
+    phone.page.js("window.__held = null")
+    said = f"{name}: {now['metres']:.2f} m and {now['radians']:.2f} radians in {now['seconds']:.1f} seconds and {now['frames']} frames"
+    print(said)
+    assert enough, f"{said}; meant were {metres} m and {radians} radians"
+    phone.page.wait(STILL)
+
+
 def scroll_to(phone: Phone, selector: str, inside: str = "") -> None:
     """With a finger, until the element is whole in its sheet (or on the page), and what scrolls has come to rest."""
     seen = f"""(async () => {{
@@ -219,16 +241,13 @@ def test_the_joysticks_walk_and_look_one_at_a_time_and_together(phone, look):
         go_in(phone, look, "stick")
         page, walk, turn = phone.page, phone.box("#stick"), phone.box("#look-stick")
         first = page.js(VISITOR)
-        phone.swipe(walk["x"], walk["y"], walk["x"], walk["y"] - 45, 800)               # some 2 m: a walk to the next wall would leave no room for the one below
-        page.wait(STILL)
+        hold_until(phone, "walking", phone.finger(walk["x"], walk["y"], 0, -45), metres=1)
         walked = page.js(VISITOR)
         assert abs(walked["x"] - first["x"]) + abs(walked["z"] - first["z"]) > 0.5 and abs(walked["yaw"] - first["yaw"]) < 0.05
-        phone.swipe(turn["x"], turn["y"], turn["x"] - 45, turn["y"], 1500)
-        page.wait(STILL)
+        hold_until(phone, "looking", phone.finger(turn["x"], turn["y"], -45, 0), radians=0.5)
         looked = page.js(VISITOR)
         assert abs(looked["yaw"] - walked["yaw"]) > 0.3 and abs(looked["x"] - walked["x"]) + abs(looked["z"] - walked["z"]) < 0.05
-        phone.two_fingers((walk["x"], walk["y"], 0, 40), (turn["x"], turn["y"], 40, 0), 1.5)
-        page.wait(STILL)
+        hold_until(phone, "both", phone.two_fingers((walk["x"], walk["y"], 0, 40), (turn["x"], turn["y"], 40, 0)), metres=0.7, radians=0.5)
         both = page.js(VISITOR)
         assert abs(both["yaw"] - looked["yaw"]) > 0.3 and abs(both["x"] - looked["x"]) + abs(both["z"] - looked["z"]) > 0.3
         assert page.js("String(getSelection())") == ""
