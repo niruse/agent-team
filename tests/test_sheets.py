@@ -14,7 +14,7 @@ PAGES = {"/office": ["panel", "menu", "card", "a11y"], "/": ["a11y"], "/nothing"
 
 def sheets(path: str, lang: str, **settings) -> dict[str, str]:
     html = make_client(Settings(**settings)).get(f"{path}?lang={lang}").text
-    return {re.search(r'id="([^"]+)"', one)[1]: one for one in re.findall(r"<dialog.*?</dialog>", html, flags=re.S)}
+    return {re.search(r'id="([^"]+)"', one)[1]: one for one in re.findall(r"<dialog.*?</dialog>", html, flags=re.S) if 'class="sheet' in one.split(">")[0]}       # (#placing is no sheet: a bar over the picture)
 
 
 @pytest.mark.parametrize("lang", sorted(strings.STRINGS))

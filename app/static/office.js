@@ -1004,7 +1004,9 @@ function startPlacing() {
 }
 if (clearRule) {
   $("#place-sticks").addEventListener("click", startPlacing);
-  placing.addEventListener("close", () => { setText($(".sheet__live", placing), ""); clearView(); });
+  placing.addEventListener("close", () => {
+    setText($(".sheet__live", placing), ""); clearView();
+  });
   let held = null;
   placing.addEventListener("pointerdown", (event) => {
     if (held || event.button || !event.isPrimary || event.target.closest(".placing__bar")) { return; }
