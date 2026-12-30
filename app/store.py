@@ -104,7 +104,7 @@ class BoardStore:
             "features": {"agents": s.feature_agents, "tasks": s.feature_tasks,
                          "auto_refresh": s.feature_auto_refresh,
                          "office": s.feature_office and s.feature_agents,
-                         "a11y_menu": s.feature_a11y_menu, "view_buttons": s.feature_view_buttons},
+                         "new_look": s.feature_new_look, "a11y_menu": s.feature_a11y_menu, "view_buttons": s.feature_view_buttons},
             "refresh_seconds": s.cache_seconds if s.feature_auto_refresh else 0,
             "agents": agents,
             "tasks": tasks,

@@ -43,7 +43,7 @@ def states(lang: str) -> list:
     return [{"goto": "/office", "axe": "office from above"}, {"click": "#notices summary", "axe": "notices open"}, {"click": "#notices summary"},
             {"click": "#a11y-open", "axe": "menu in the office"}, {"press": "Escape"}, {"click": "#view-toggle", "wait": 1300, "axe": "eye level"},
             {"click": "#move-open", "axe": "movement"}, {"press": "Escape"}, {"probe": "(() => { window.location.hash = '#a-backend-developer'; })()", "wait": 1000, "axe": "card"}, {"press": "Escape"},
-            {"click": "#ceo-go", "wait": 1000, "axe": "everyone"},
+            {"click": "#ceo-go", "wait": 1000, "axe": "CEO room"}, *office_tests.open_the_list(False), {"wait": 300, "axe": "everyone"},
             {"probe": f"(() => {{ window.location.href = '/?lang={lang}'; }})()", "wait": 1200, "axe": "list"}, {"probe": "document.querySelectorAll('details').forEach((d) => { d.open = true; })", "axe": "list, everything open"},
             {"click": "#a11y-open", "axe": "menu on the list"}]
 

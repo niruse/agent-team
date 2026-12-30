@@ -62,6 +62,8 @@ body[data-sections="0"] .top, body[data-sections="0"] #banners, body[data-sectio
 #refresh-state::before { content: " · "; }
 /* The buttons appear when the script starts; the row already has their height, so nothing shifts. */
 .top__actions { display: flex; flex-wrap: wrap; gap: var(--s2); min-block-size: var(--target); }
+.top__actions .btn { max-inline-size: 100%; overflow-wrap: anywhere; }       /* a word larger than a narrow page breaks (mobile review, P3) */
+.top__actions .btn > span { min-inline-size: 0; }
 .btn--link { display: inline-flex; align-items: center; text-decoration: none; }
 .btn {
   min-block-size: var(--target); min-inline-size: var(--target); padding-inline: var(--s4);

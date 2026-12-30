@@ -47,9 +47,12 @@ class Settings:
     feature_tasks: bool = True
     feature_auto_refresh: bool = True
     feature_office: bool = True          # the 3D office page, /office
+    feature_new_look: bool = False       # the office in its new look (docs/office-spec.md, section 16)
     feature_lang_switch: bool = True     # the language switch; off: only default_lang
     feature_a11y_menu: bool = True       # the accessibility menu, on every page
     feature_view_buttons: bool = True    # zooming, moving and turning by buttons in the office
+    feature_clear_view: bool = True      # the office with one menu instead of rows of buttons on the picture
+    feature_tall_sheets: bool = True     # a sheet on a phone has two heights, and the person stands above the card
     default_lang: str = strings.DEFAULT_LANG
     computer_roles: tuple[str, ...] = ()  # roles that may use somebody's own computer (rule 21)
     notes: tuple[str, ...] = field(default=(), compare=False)  # what was wrong in the environment
@@ -199,9 +202,12 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         feature_tasks=_flag(env, "FEATURE_TASKS", True, notes),
         feature_auto_refresh=_flag(env, "FEATURE_AUTO_REFRESH", True, notes),
         feature_office=_flag(env, "FEATURE_OFFICE", True, notes),
+        feature_new_look=_flag(env, "FEATURE_NEW_LOOK", False, notes),
         feature_lang_switch=_flag(env, "FEATURE_LANG_SWITCH", True, notes),
         feature_a11y_menu=_flag(env, "FEATURE_A11Y_MENU", True, notes),
         feature_view_buttons=_flag(env, "FEATURE_VIEW_BUTTONS", True, notes),
+        feature_clear_view=_flag(env, "FEATURE_CLEAR_VIEW", True, notes),
+        feature_tall_sheets=_flag(env, "FEATURE_TALL_SHEETS", True, notes),
         default_lang=lang or strings.DEFAULT_LANG,
         computer_roles=tuple(role for role in roles if role not in strange),
         notes=tuple(notes),

@@ -26,11 +26,18 @@ services:
         value: "on"
       - key: FEATURE_OFFICE
         value: "on"
+      # The office in its new look; "off" is today's look.
+      - key: FEATURE_NEW_LOOK
+        value: "off"
       - key: FEATURE_LANG_SWITCH
         value: "on"
       - key: FEATURE_A11Y_MENU
         value: "on"
       - key: FEATURE_VIEW_BUTTONS
+        value: "on"
+      - key: FEATURE_TALL_SHEETS
+        value: "on"
+      - key: FEATURE_CLEAR_VIEW
         value: "on"
       # The language before a visitor chooses one: en or he.
       - key: DEFAULT_LANG
@@ -80,11 +87,18 @@ services:
         value: "on"
       - key: FEATURE_OFFICE
         value: "on"
+      # The office in its new look; "off" is today's look.
+      - key: FEATURE_NEW_LOOK
+        value: "off"
       - key: FEATURE_LANG_SWITCH
         value: "on"
       - key: FEATURE_A11Y_MENU
         value: "on"
       - key: FEATURE_VIEW_BUTTONS
+        value: "on"
+      - key: FEATURE_TALL_SHEETS
+        value: "on"
+      - key: FEATURE_CLEAR_VIEW
         value: "on"
       # The language before a visitor chooses one: en or he.
       - key: DEFAULT_LANG

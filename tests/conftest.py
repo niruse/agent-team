@@ -156,8 +156,21 @@ def engine_installed(name: str) -> bool:
 
 def pytest_generate_tests(metafunc):
     if metafunc.module.__name__.endswith("browser"):       # every tests/test_*browser.py (a list by name missed a new file, 2026-12-29)
-        only = os.environ.get("ENGINE")
-        metafunc.parametrize("_engine", [only] if only else list(ENGINES), indirect=True)
+        only, marked = os.environ.get("ENGINE"), metafunc.definition.get_closest_marker("engines")
+        names = [only] if only else list(ENGINES)
+        if marked:       # `@pytest.mark.engines("chromium", why="...")`: the others cannot do it, and the end of every run says so by name
+            _not_checked.update((name, metafunc.function.__name__, marked.kwargs["why"]) for name in ENGINES if name not in marked.args)
+            names = [name for name in names if name in marked.args]
+        metafunc.parametrize("_engine", names, indirect=True)
+
+
+_not_checked: set[tuple[str, str, str]] = set()
+
+
+def pytest_terminal_summary(terminalreporter):
+    """Not a skip, which would read like a test that was forgotten, and not a pass: a line with the reason (rule 16)."""
+    for engine, test, why in sorted(_not_checked):
+        terminalreporter.write_line(f"not checked in {engine}: {test} ({why})")
 
 
 @pytest.fixture(autouse=True)

@@ -53,9 +53,13 @@ def all_in(lang, snap):
 @pytest.mark.parametrize("path", ["/", "/office", "/no-such-page"])
 @pytest.mark.parametrize("lang", LANGS)
 def test_each_page_is_all_in_one_language_also_after_a_refresh(lang, path, viewport):
+    # In the office the switch stands in the menu: the menu is opened, and all it says is read as well.
+    open_menu = [{"reach": option(lang), "snap": "menu"}] if path == "/office" else []
     poll = [] if path == "/no-such-page" else [{"poll": True, "snap": "refreshed"}]
     with Site() as site:
-        result = site.visit([{"goto": f"{path}?lang={lang}", "snap": "first"}, *poll], viewport=viewport)
+        result = site.visit([{"goto": f"{path}?lang={lang}", "snap": "first"}, *open_menu, *poll], viewport=viewport)
+    if open_menu:
+        assert all_in(lang, result["snaps"].pop("first")) is None and strings.t("menu_view", lang) in result["snaps"]["menu"]["words"]
     for snap in result["snaps"].values():
         all_in(lang, snap)
         assert snap["overflow"] <= 0 and len(snap["words"]) >= 2
@@ -119,10 +123,10 @@ def test_the_layout_is_mirrored_with_the_language():
 def test_the_joysticks_keep_their_sides_and_carry_their_words(lang):
     with Site() as site:
         snap = site.visit([{"goto": f"/office?lang={lang}"}, {"touch": "#view-toggle", "wait": 800},
-                           {"touch": '#move-ask [data-move="stick"]', "snap": "sticks"}], touch=True)["snaps"]["sticks"]
+                           {"touch": '#menu input[name="move"][value="stick"]'}, {"touch": "#menu [data-close]", "snap": "sticks"}], touch=True)["snaps"]["sticks"]
     walk, look = snap["pads"]
     assert walk["right"] <= 170 and look["left"] >= 220
-    at = [snap["words"].index(strings.t(key, lang)) for key in ("stick_walk_word", "stick_look_word")]
+    at = [snap["words"].index(strings.t(key, lang)) for key in ("stick_walk", "stick_look")]       # (read aloud; nothing is written on the picture: section 22.4)
     assert at[0] < at[1]
     all_in(lang, snap)
 

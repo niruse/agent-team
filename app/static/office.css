@@ -11,6 +11,36 @@
 @media (prefers-color-scheme: dark) {
   :root { --jacket: #56657F; --scene-floor: #252C28; --scene-wall: #56635B; --scene-desk: #8C9A91; --scene-chair: #B9C2BB; }
 }
+/* The new look (docs/office-spec.md, section 16), only with FEATURE_NEW_LOOK on: a warm model office in
+   daylight, and the same room in the evening. In the light scheme what stands on the floor is darker
+   than the floor, in the dark one lighter. */
+body.look-new {
+  /* the CEO's screen: the same colours by day and in the evening, like every monitor in the office */
+  --w-ground: #1D2427; --w-card: #303B3F; --w-text: #F4F1EA; --w-muted: #B9C2BF; --w-line: #8A9591; --w-work: #1F5F5B; --w-work-edge: #1F5F5B; --w-late: #FF9A8F; --w-stuck: #F0B560; --w-mark-text: #1D2427;
+  --skin-0: #F2D3B8; --skin-1: #E0B08A; --skin-2: #C68E63; --skin-3: #9A6442; --skin-4: #6B4530;
+  --hairc-0: #1E1A17; --hairc-1: #4A2F1E; --hairc-2: #8A5A2B; --hairc-3: #D2B15C; --hairc-4: #9A9A96; --hairc-5: #A8442A;
+  --o-floor: #E9C894; --o-plank: #C9A066; --o-wall: #FBF7EE; --o-wall-top: #6B5744;
+  --o-desk: #F6E7C8; --o-leg: #33383D; --o-wood: #8A5A2C; --o-monitor: #1F2327; --o-screen: #BFE3F5; --o-screen-off: #3A4046;
+  --o-frame: #2E3338; --o-glass: #BFD9DC; --o-window: #D6EAF2; --o-trousers: #2C3440; --o-shoe: #1F2327; --o-key: #E4E2DC; --o-leaf: #3A7340; --o-pot: #A6532F; --o-shade: #FBF7EE; --o-pool: #FFFFFF00;
+  --o-shadow: #3A2A1447;       /* 28% */
+  --o-sky: #FFF6E6; --o-ground: #E9C894; --o-sun: #FFE9C4;       /* the light */
+  --o-sign: #5A4737; --o-sign-text: #FFFDF8; --jacket: #2F3A4A;
+  --dept-0: #2F6CA3; --dept-1: #A8560F; --dept-2: #2F7D50; --dept-3: #7A55B0; --dept-4: #1B747B;
+  --dept-5: #A8456E; --dept-6: #5F6E1F; --dept-7: #4A5568; --dept-8: #3F4FA0;
+}
+@media (prefers-color-scheme: dark) {
+  body.look-new {
+    --o-floor: #4E3722; --o-plank: #3A2816; --o-wall: #CFC4B0; --o-wall-top: #2A221B;
+    --o-desk: #D9BD90; --o-leg: #15181B; --o-wood: #A87A48; --o-monitor: #101214; --o-screen: #CFEAFF; --o-screen-off: #2A2F34;
+    --o-frame: #A9B1AB; --o-glass: #9CC3CC; --o-window: #2B3A55; --o-trousers: #AEB6C2; --o-shoe: #E4E2DC; --o-key: #B9B6AE; --o-leaf: #6FB56F; --o-pot: #D08A62; --o-shade: #FFD9A0; --o-pool: #FFC98A38;       /* 22% */
+    --o-shadow: #00000066;       /* 40% */
+    --o-sky: #FFE2B8; --o-ground: #4E3722; --o-sun: #FFC98A;
+    --o-sign: #F4EEE2; --o-sign-text: #1F2421; --jacket: #8D9AB3;
+    --dept-0: #6FA8DC; --dept-1: #F0A050; --dept-2: #6FC48F; --dept-3: #B49AE0; --dept-4: #55C2C2;
+    --dept-5: #E083A8; --dept-6: #A9BB52; --dept-7: #B3BDCC; --dept-8: #8FA0E8;
+  }
+}
+body.look-new #skeleton { background: var(--o-floor); color: var(--text); }
 body.office main { max-inline-size: none; }
 /* The two contrast sets in the scene (docs/office-spec.md, section 20.5): the floor, the walls and the furniture in black, white
    and grey; the shirts keep their colours. */
@@ -20,6 +50,21 @@ body.office main { max-inline-size: none; }
 }
 :root[data-contrast="dark"] {
   --scene-floor: #000000; --scene-wall: #8C8C8C; --scene-desk: #B5B5B5; --scene-chair: #C8CED8; --jacket: #8D9AB3; --emblem: #000000;
+  --dept-0: #6FA8DC; --dept-1: #F0A050; --dept-2: #6FC48F; --dept-3: #B49AE0; --dept-4: #55C2C2; --dept-5: #E083A8; --dept-6: #A9BB52; --dept-7: #B3BDCC; --dept-8: #8FA0E8;
+}
+/* The same two contrast sets for the new look. Without a second colour the planks are not seen, and the light is white. */
+:root[data-contrast="light"] body.look-new {
+  --w-ground: #FFFFFF; --w-card: #FFFFFF; --w-text: #000000; --w-muted: #000000; --w-line: #000000; --w-work: #FFFFFF; --w-work-edge: #000000; --w-late: #8B0000; --w-stuck: #5C3700; --w-mark-text: #FFFFFF;
+  --o-floor: #FFFFFF; --o-plank: #FFFFFF; --o-wall: #D9D9D9; --o-wall-top: #000000; --o-desk: #5A5A5A; --o-leg: #2C3440; --o-wood: #5A5A5A; --o-monitor: #000000;
+  --o-frame: #000000; --o-glass: #D9D9D9; --o-window: #FFFFFF; --o-trousers: #2C3440; --o-shoe: #000000; --o-key: #FFFFFF; --o-leaf: #5A5A5A; --o-pot: #5A5A5A; --o-shade: #FFFFFF; --o-pool: #FFFFFF00;
+  --o-screen: #FFFFFF; --o-screen-off: #000000; --o-shadow: #00000047; --o-sky: #FFFFFF; --o-ground: #D9D9D9; --o-sun: #FFFFFF; --o-sign: #000000; --o-sign-text: #FFFFFF; --jacket: #2F3A4A; --emblem: #FFFDF8;
+  --dept-0: #2F6CA3; --dept-1: #A8560F; --dept-2: #2F7D50; --dept-3: #7A55B0; --dept-4: #1B747B; --dept-5: #A8456E; --dept-6: #5F6E1F; --dept-7: #4A5568; --dept-8: #3F4FA0;
+}
+:root[data-contrast="dark"] body.look-new {
+  --w-ground: #000000; --w-card: #000000; --w-text: #FFFFFF; --w-muted: #FFFFFF; --w-line: #FFFFFF; --w-work: #000000; --w-work-edge: #FFFFFF; --w-late: #FF9A9A; --w-stuck: #FFC15E; --w-mark-text: #000000;
+  --o-floor: #000000; --o-plank: #000000; --o-wall: #8C8C8C; --o-wall-top: #FFFFFF; --o-desk: #B5B5B5; --o-leg: #C8CED8; --o-wood: #B5B5B5; --o-monitor: #C8CED8;
+  --o-frame: #FFFFFF; --o-glass: #8C8C8C; --o-window: #000000; --o-trousers: #C8CED8; --o-shoe: #FFFFFF; --o-key: #FFFFFF; --o-leaf: #B5B5B5; --o-pot: #B5B5B5; --o-shade: #FFFFFF; --o-pool: #FFFFFF00;
+  --o-screen: #FFFFFF; --o-screen-off: #5A5A5A; --o-shadow: #00000000; --o-sky: #FFFFFF; --o-ground: #8C8C8C; --o-sun: #FFFFFF; --o-sign: #FFFFFF; --o-sign-text: #000000; --jacket: #8D9AB3; --emblem: #000000;
   --dept-0: #6FA8DC; --dept-1: #F0A050; --dept-2: #6FC48F; --dept-3: #B49AE0; --dept-4: #55C2C2; --dept-5: #E083A8; --dept-6: #A9BB52; --dept-7: #B3BDCC; --dept-8: #8FA0E8;
 }
 body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behavior: none; }
@@ -69,7 +114,7 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 .view[data-mode="eye"] :nth-child(5) { grid-area: 2 / 2; }
 .view[data-mode="eye"] :nth-child(6) { grid-area: 2 / 3; }
 .view[data-line] { display: flex; }
-body:has(dialog[open]) .view { visibility: hidden; }
+body:has(dialog[open]:not([data-beside], #placing)) .view { visibility: hidden; }
 .hud .btn { white-space: nowrap; }
 .hud .lang { flex: 0 0 auto; }
 /* Notices: one compact line; the full text opens on demand, so it does not sit on the scene. */
@@ -137,9 +182,6 @@ body:has(dialog[open]) .view { visibility: hidden; }
 .card__lessons { list-style: disc; padding-inline-start: var(--s5); }
 .sheet .facts { grid-template-columns: repeat(3, 1fr); }
 
-@media (min-width: 900px), (max-height: 459px) {
-  .sheet__rest { display: none; }       /* the column is beside the buttons, not over them */
-}
 @media (max-height: 459px) {
   .hud--bottom { justify-content: flex-start; }
   /* beside the looking joystick, toward the middle, when both are there */
@@ -172,4 +214,30 @@ body:has(dialog[open]) .view { visibility: hidden; }
 @media (max-height: 459px) and (min-width: 560px) {
   #notices:not([open]) { flex: 1 1 8rem; max-inline-size: max-content; }
   #notices[open] { flex: 1 1 8rem; }
+}
+
+/* ---- the new look only ---- */
+/* The choice of the CEO's screen, in the list too. */
+.show { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); margin-block-end: var(--s2); }
+.show label { display: inline-flex; align-items: center; gap: var(--s1); min-block-size: var(--target); }
+.show input { inline-size: 1.25rem; block-size: 1.25rem; accent-color: var(--accent); }
+/* In a low window the filter is one line of words, which can be moved sideways where it is still too long, and the head and the
+   rows give way, so that two people are seen whole (M2). */
+@media (max-height: 459px) {
+  .show { flex-wrap: nowrap; justify-content: space-between; gap: 3px; margin: 0; overflow-x: auto; scrollbar-width: none; }
+  .show label { position: relative; flex: none; justify-content: center; padding-inline: 5px; border: 1px solid var(--line); border-radius: var(--r-sm); white-space: nowrap; font-size: var(--fs-sm); }
+  .show input { position: absolute; inset: 0; margin: 0; inline-size: 100%; block-size: 100%; opacity: 0; }
+  .show label:has(input:checked) { background: var(--text); color: var(--surface); border-color: var(--text); font-weight: 600; }
+  .show label:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: -3px; }
+  #panel .row { padding-block: 4px; gap: 2px var(--s2); }
+  #panel .row__meta { font-size: 0.8125rem; min-inline-size: 0; }
+  :root:not([data-text]) #panel .row__meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }       /* (the card has it whole) */
+  #panel .row__link { font-size: 0.9375rem; min-block-size: 0; }       /* (the whole row takes the press, and it is higher than 44 px) */
+}
+@media (forced-colors: active) { .show label:has(input:checked) { border-width: 3px; } }
+/* The joysticks do nothing under an open sheet and only cover the scene; and on a phone held sideways they are smaller. */
+body.look-new:has(dialog[open]:not([data-beside], #placing)) .pads { visibility: hidden; }
+@media (max-height: 459px) {
+  .look-new .pad canvas { inline-size: 104px; block-size: 104px; }
+  .look-new .pads:not([hidden]) + .view { margin-inline-end: 128px; }
 }

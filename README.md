@@ -48,13 +48,13 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
   "mode": "live",
   "stale": false,
   "snapshot_at": "2026-12-29T04:59:55+00:00",
-  "features": {"agents": true, "tasks": true, "auto_refresh": true, "office": true, "a11y_menu": true, "view_buttons": true},
+  "features": {"agents": true, "tasks": true, "auto_refresh": true, "office": true, "new_look": false, "a11y_menu": true, "view_buttons": true},
   "refresh_seconds": 10,
   "agents": [{"id": "developer", "role": "...", "dept": "...", "state": "working", "task": "T-002",
               "doing": "...", "updated": "2026-12-29T06:40:00+02:00", "rank": "worker", "tokens": 200507,
               "actions": 18, "returns": 2, "lessons": ["..."], "invalid": false, "faults": [], "dept_key": "02 build", "computer": ""}],
   "tasks": [{"id": "T-002", "title": "...", "status": "doing", "owner": "developer", "owner_name": "...", "reviewer": "tester", "reviewer_name": "...",
-             "estimate_min": 30, "deadline": "...", "started": "...", "finished": null, "actual_min": null,
+             "estimate_min": 30, "deadline": "...", "expected": null, "started": "...", "finished": null, "actual_min": null,
              "doing": "...", "updated": "...", "overdue": false, "late_min": 0, "invalid": false, "faults": []}],
   "problems": [{"kind": "agent", "id": "tester", "code": "not_json", "field": "description", "message": "..."}]
 }
@@ -70,6 +70,8 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
 - Agent `state`: `idle`, `working`, `blocked`, `meeting`, `off`. Task `status`: `todo`, `doing`, `review`, `done`, `blocked`.
 - `overdue`: the deadline has passed and the status is not `done`. `late_min`: whole minutes past the
   deadline (for a `done` task: how late it finished, 0 if on time).
+- `expected` (optional, `null` when missing): when the owner now expects to finish the task. It does not
+  move the deadline, and lateness is worked out from the deadline alone.
 - `refresh_seconds`: how often the page asks again; 0 when auto refresh is off.
 - `invalid: true`: the record cannot be read at all (no description, not JSON, not a JSON object,
   too long, or a name that is not an id). It is still listed, with nothing but its id, and
@@ -124,10 +126,12 @@ unreadable records; faulty fields; an empty board; a section switched off; auto 
 ("refresh now" button).
 
 **What is stored in the browser**, all of it: in `localStorage` the refresh pause and, in the office,
-the way of moving and the drag direction, and the choices of the accessibility menu that are not at their first
+the way of moving, the drag direction and what the visitor set for the picture (`office-display`: hand, joystick size,
+visibility and place, names, whether the menu stands open, whether the hint how to walk was shown, whether the quick button was pressed once in a low window), and the choices of the accessibility menu that are not at their first
 value (`office-a11y`); the cookie `board-lang`, which holds `en` or `he` and
 nothing else, set only when the visitor uses the language switch (HttpOnly, SameSite=Lax, Secure over
 HTTPS, one year); and the sign-in cookie when `VIEW_TOKEN` is set.
+In `sessionStorage`, only while the language is being changed in the office: where the visitor stands (`office-place`).
 
 Every piece of text comes from `app/strings.py`; the script receives the same table from the page.
 
@@ -195,9 +199,13 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 - **The first view is from above**, framing the whole floor plan, so everybody in the office is in
   view, each with a name tag. In a crowded room (seven or more in the break corner or the meeting
   hall) only the names that fit are shown, more of them as the visitor comes closer, and the room's
-  sign says how many are there; whoever works, is late or is blocked always has a name. One button goes down to walk at eye level and back up. Names of rooms
-  and departments are on upright signs, shown whole or not at all. Notices are one compact line that
-  opens on demand: one notice in its own words, several as a count and the first one's words.
+  sign says how many are there. Whoever is late or blocked has a name, or a mark "!" where there is no room for one. One button goes down to walk at eye level and back up. Names of rooms
+  and departments are on upright signs, shown whole or not at all. Notices stand in the menu, whose
+  button has their number; what cannot wait (no connection, no access, a fault, old data) is said on the picture too.
+- **One menu.** On the picture are only the accessibility button, the menu, one quick button (from above or down into
+  the office) and what moves the visitor. A rule keeps them to 10 to 16% of the picture, by the window's size
+  (`app/static/clear-view.js`). Everything else is in the menu: the places to go, how to move, the hand, the size and
+  the visibility of the joysticks, how many names, "Hide everything", and the language. In a wide window it stands open beside the scene.
 - **The operator's room.** One button jumps to the CEO room, where a screen wall shows everyone and
   a panel lists every employee, the ones in trouble first. A row, a tap on a figure, or Enter on the
   canvas opens that employee's card: what they are doing, rank and department, their tasks, tokens,
@@ -208,8 +216,8 @@ CSP and strings as the list page; the two pages link to each other. The list pag
   above `+` and `−` zoom, and arrows move the plan once it is zoomed in; at eye level arrows turn and look up or down.
   With joysticks the looking stick takes the place of the arrows. `FEATURE_VIEW_BUTTONS` switches the buttons off. Touch: tap to walk (the walk finds its way round
   desks and through doors) and drag to look, or two on-screen joysticks, one that walks and one that
-  looks. The first time at eye level on a touch screen the page asks which; a button on the scene
-  shows the choice and opens the movement sheet, which also holds "invert drag". At eye level the
+  looks. The first time at eye level on a touch screen one line says how to walk; the choice is in the menu, with
+  "invert drag". While the visitor walks the quick button steps back. At eye level the
   view turns toward the drag; from above the plan moves with the finger and two fingers zoom. A tap
   on a room's sign walks into that room. The choices are remembered in the browser's `localStorage`.
   Only what is drawn stops the visitor (walls, desks, chairs, dividers). Nothing on the scene can be
@@ -248,9 +256,12 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `FEATURE_TASKS` | `on` | Feature flag. `off`: the tasks section is not rendered and that part of the source is not read. |
 | `FEATURE_AUTO_REFRESH` | `on` | Feature flag. `off`: the page does not poll; it shows a "refresh now" button. |
 | `FEATURE_OFFICE` | `on` | Feature flag. `off`: `/office` answers 404 and the list page has no link to it. The office also needs `FEATURE_AGENTS`. |
+| `FEATURE_NEW_LOOK` | `off` | Feature flag. `on`: the 3D office in its new look (wood floor, warm light, an evening scheme, a room for the VP, a break corner for 72, and a screen in the CEO room that says what needs attention, who is working on what and who is free, with four filters; `docs/office-spec.md` section 16; the new figures are not built yet). `off`: today's look, and nothing of the new one is loaded. A page that is open reloads by itself when the flag changes. |
 | `FEATURE_LANG_SWITCH` | `on` | Feature flag. `off`: every page is in `DEFAULT_LANG`, there is no switch, `/lang` answers 404, and the cookie and `?lang=` are ignored. |
 | `FEATURE_A11Y_MENU` | `on` | Feature flag. `off`: no accessibility menu on any page, and no choice made in it is applied. What the device itself asks for (less motion, more contrast, its own colours) always is. |
 | `FEATURE_VIEW_BUTTONS` | `on` | Feature flag. `off`: the office has no buttons for zooming, moving the plan and turning; keys, fingers and the mouse still do. |
+| `FEATURE_CLEAR_VIEW` | `on` | Feature flag. `off`: the office has its rows of buttons at the top and the bottom again, instead of one menu, see-through joysticks and the rule that keeps the picture free. |
+| `FEATURE_TALL_SHEETS` | `on` | Feature flag. `off`: on a phone a sheet (the card, the list, the settings, the accessibility menu) has one height and no button for it, and the person in the office is not moved clear of the card. The sign "More below" stays. |
 | `DEFAULT_LANG` | `en` | The language before a visitor chooses one: `en` or `he`. |
 | `COMPUTER_ROLES` | empty | The roles that may use somebody's own computer or phone: a comma-separated list of role ids. Empty: none of them. The manager follows it when starting a role, and the board shows it. A name that is not such a role is an error in the log and is ignored. Which roles these are, and what works without them, is under "Roles that need your computer". |
 | `PACKAGE_WAIT_DAYS` | `7` | For the team's tools, not for the service, which does not read it: how many days a new version of a package must have been out before `tools/lock.py` and `tools/toolbox.py` accept it (rule 9). A whole number from 0 to 90. The team may raise the number; only the operator lowers it. Below 7 both tools print a warning, and a test fails on the lock files. Set it in the shell that runs them. A value that is not one stops them with an error. |
@@ -449,8 +460,8 @@ file says, and `git push --no-verify` goes round it.
 - **A bad release:** in the host's dashboard, pick the last good deploy and press **Rollback**
   (Render: the service > Events > Rollback). No data to migrate: the service keeps nothing on disk.
 - **One part misbehaves:** set its flag to `off` (`FEATURE_AGENTS`, `FEATURE_TASKS`,
-  `FEATURE_AUTO_REFRESH`, `FEATURE_OFFICE`, `FEATURE_LANG_SWITCH`, `FEATURE_A11Y_MENU`,
-  `FEATURE_VIEW_BUTTONS`) and save. The rest keeps working.
+  `FEATURE_AUTO_REFRESH`, `FEATURE_OFFICE`, `FEATURE_NEW_LOOK`, `FEATURE_LANG_SWITCH`, `FEATURE_A11Y_MENU`,
+  `FEATURE_VIEW_BUTTONS`, `FEATURE_TALL_SHEETS`, `FEATURE_CLEAR_VIEW`) and save. The rest keeps working.
 - **The source misbehaves:** set `BOARD_SOURCE=demo`; the page shows sample data and says so.
 - **In git:** `git revert <commit>` undoes one change with a new commit.
 
@@ -546,6 +557,9 @@ app/language.py   which language a request is answered in, and the cookie that r
 app/main.py       the routes
 app/templates/board.html   app/static/board.css   app/static/board.js     the list page
 app/templates/office.html  app/static/office.css  app/static/office.js    the 3D office
+app/static/office-look.js  app/static/office-wall.js  the office's new look and its CEO screen (only with FEATURE_NEW_LOOK)
+app/static/clear-view.js  app/static/clear-view.css  how much may lie on the picture of the office (every number of the rule), and its menu
+app/static/sheets.css  app/static/sheets.js  app/templates/sheet_*.html  what every sheet shows about itself: more below, its two heights
 app/templates/lang.html    app/templates/error.html                       the language switch, the error page
 app/static/vendor/         three.js 0.170.0 (one file) and its licence
 app/templates/a11y.html, a11y_button.html; app/static/a11y-first.js, a11y.js, a11y.css, cursor.png   the accessibility menu

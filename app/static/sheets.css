@@ -1,0 +1,80 @@
+/* The parts of a sheet that tell where the visitor is in it, and its two heights (docs/office-spec.md, section 21).
+   The last of the styles: where it differs from a11y.css and office.css on a sheet, this file holds. */
+.sheet { --half: 58; padding-block: 0; overscroll-behavior: contain; scroll-padding-block: calc(var(--sheet-head, 4rem) + 4px) calc(var(--sheet-rest, 2rem) + 4px); }
+.sheet:has(.sheet__rest) { scroll-padding-block-end: calc(var(--sheet-rest, 2rem) + 4px); }
+.a11y { --half: 70; }
+
+/* ---- the head: it sticks. Its buttons are always in the same corner, the X at the very end; the title flows round them ---- */
+.sheet { --x: var(--target); --sign-x: 24px; --corner: var(--x); }
+:root:is([data-text="150"], [data-text="175"], [data-text="200"]) .sheet { --x: 56px; --sign-x: 32px; }
+.sheet__head {
+  display: block; position: sticky; inset-block-start: 0; z-index: 1; background: var(--surface);
+  margin: 0 calc(-1 * var(--s4)); padding: var(--s3) var(--s4) var(--s2);
+}
+.sheet__head h2 { --drop: max(0px, (var(--x) - var(--fs-lg) * var(--lh-tight)) / 2); display: flow-root; min-block-size: var(--x); padding-block-start: var(--drop); overflow-wrap: break-word; }       /* (a word goes under the buttons whole before it is broken beside them) */
+.sheet__head .badges { display: flex; justify-content: flex-start; margin: var(--s1) 0 0; }
+.sheet__head .badges:not(:has(> :not([hidden]))) { display: none; }
+.sheet__head h2::before { content: ""; float: inline-end; inline-size: calc(var(--corner) + var(--s2)); block-size: calc(var(--x) - var(--drop)); }       /* the corner's place */
+.sheet__head h2[data-under]::before { inline-size: 100%; }       /* its longest word does not fit beside them: the title begins on the line below */
+.sheet__head h2[data-measure] { inline-size: min-content; overflow-wrap: normal; }
+.sheet__head h2[data-measure]::before { display: none; }
+.sheet__buttons { position: absolute; inset-block-start: var(--s3); inset-inline-end: var(--s4); display: flex; gap: var(--s2); }
+.sheet__buttons .btn { display: inline-grid; place-items: center; flex: none; padding: 0; inline-size: var(--x); block-size: var(--x); }
+.sheet__buttons svg { inline-size: var(--sign-x); block-size: var(--sign-x); }
+.sheet__buttons [data-tall] { display: none; font-size: 1.25rem; line-height: 1; }
+.sheet__buttons [data-tall][aria-disabled="true"] { opacity: 0.55; cursor: default; }
+/* A title that takes too much of the sheet scrolls away; the buttons stay in their corner (usability review, L4). They come
+   after the title for whoever goes by Tab or listens, and stand first only to the eye. */
+.sheet[data-loose][open] { display: flex; flex-direction: column; }
+.sheet[data-loose] > *, .sheet[data-loose] .sheet__head > * { flex: none; }
+.sheet[data-loose] > .btn { align-self: flex-start; }
+.sheet[data-loose] .sheet__head { display: contents; }
+.sheet[data-loose] .sheet__head h2 { margin-block-start: var(--s3); }
+.sheet[data-loose] .sheet__buttons { order: -1; position: sticky; inset: var(--s2) auto auto; z-index: 2; align-self: flex-end; block-size: var(--x); background: var(--surface); margin-block: var(--s3) calc(-1 * (var(--x) + var(--s3))); }
+.sheet:not([data-by="key"]) .sheet__head h2:focus { outline: none; }       /* the ring is for whoever came by keyboard */
+/* More above: a line under the head with an arrow in the sheet's own margin: it takes no room and lies on nothing. */
+.sheet[data-more~="above"]:not([data-loose]) .sheet__head::after {
+  content: "↑" / ""; position: absolute; inset-block-start: 100%; inset-inline: 0; pointer-events: none; text-align: start; padding-inline-start: 2px;
+  color: var(--muted); font-size: 14px; font-weight: 700; line-height: 1.2; border-block-start: var(--edge, 1px) solid var(--line);
+}
+
+/* ---- the foot: the last line always ends above it ---- */
+.sheet__rest {
+  position: sticky; inset-block-end: 0; z-index: 1; display: grid; place-items: center; text-align: center;
+  min-block-size: max(32px, env(safe-area-inset-bottom)); margin: var(--s2) calc(-1 * var(--s4)) 0; padding-inline: var(--s4);
+  background: var(--surface); color: var(--muted); font-size: var(--fs-sm); font-weight: 600;
+}
+.sheet__rest:not(:empty) { border-block-start: 0; }
+/* The words keep their place when they are not shown, so that nothing jumps. The list says how many instead. */
+.sheet__rest:empty::after { content: attr(data-words); visibility: hidden; }
+.sheet[data-more~="below"] .sheet__rest:empty::after { visibility: visible; }
+.sheet[data-more~="below"] .sheet__rest::before { content: ""; position: absolute; inset-block-start: 0; inset-inline: 0; border-block-start: var(--edge, 1px) solid var(--line); }
+[data-contrast] .sheet { --edge: 2px; }
+
+@media (max-width: 899px), (max-height: 459px) { html:has(dialog[open]) { overflow: hidden; } }       /* the page behind stays where it is */
+
+@media (max-height: 459px) { .sheet__head { padding-block: var(--s2) var(--s1); } .sheet__buttons { inset-block-start: var(--s2); } }
+
+/* ---- a sheet from the bottom ---- */
+@media (max-width: 899px) and (min-height: 460px) {
+  /* the buttons at the top stay whole above the higher of the two heights, also when they are larger */
+  :root:is([data-text="150"], [data-text="175"], [data-text="200"]) .clear-view .sheet { --strip: 68px; }
+  .sheet { max-block-size: calc(var(--half) * 1dvh); }
+  #panel .sheet__rest { min-block-size: calc(var(--target) + 2 * var(--s4)); }       /* it also keeps the rows away from the button that opened the list */
+  .sheet:has([data-tall]) { transition: max-block-size 0.2s ease-out, min-block-size 0.2s ease-out, translate 0.2s ease-out; }
+  .sheet[data-drag]:has([data-tall]) { transition: none; }
+  /* The head moves the sheet, so a finger on it neither scrolls nor selects; two fingers still zoom the page. A title that scrolls away is content. */
+  .sheet:has([data-tall]):not([data-loose]) .sheet__head { touch-action: pinch-zoom; -webkit-user-select: none; user-select: none; cursor: grab; }
+  .sheet[data-drag] .sheet__head { cursor: grabbing; }
+  .sheet[data-size="tall"], :root:is([data-text="150"], [data-text="175"], [data-text="200"]) .sheet:has([data-tall]):not([data-size="half"], #card) { max-block-size: calc(100dvh - var(--strip, 56px)); }
+  .sheet__buttons [data-tall] { display: inline-grid; }
+  .sheet:has([data-tall]) { --corner: calc(2 * var(--x) + var(--s2)); }
+  /* the mark: only a picture, where the head can be pulled */
+  .sheet:has([data-tall]):not([data-loose]) .sheet__head::before { content: ""; position: absolute; inset-block-start: 4px; inset-inline: 0; margin-inline: auto; inline-size: 36px; border-block-start: 4px solid var(--line); border-radius: 2px; }
+  /* Under an open card the page's own buttons do nothing, and the person needs the room. (With a clear view: clear-view.css.) */
+  body:not(.clear-view):has(#card[open] [data-tall]) .huds { visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { .sheet:has([data-tall]) { transition: none; } }
+@media (forced-colors: active) {
+  .sheet__buttons [data-tall][aria-disabled="true"] { color: GrayText; opacity: 1; }
+}
