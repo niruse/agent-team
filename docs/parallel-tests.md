@@ -77,7 +77,7 @@ About a quarter of an hour, with the jobs side by side. One after another on a s
 about two and a half hours, when there were fewer of them.
 
 The slowest part decides. Each browser part takes about 9 to 13 minutes, set-up not counted, the light tests less than a
-minute, and the last job a few seconds. An example: run 52718351798 (2026-12-30), 1906 tests, 14 minutes from start to end.
+minute, and the last job less than half a minute. An example: run 52718351798 (2026-12-30), 1906 tests, 14 minutes from start to end.
 
 The last job prints the numbers of its own run: how many tests, how long each part took, and the slowest tests. Look there
 for today's numbers, not here.

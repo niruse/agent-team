@@ -210,7 +210,7 @@ def test_visitors_are_counted_by_the_proxys_word_only_beside_the_right_secret():
 def test_static_files_have_an_address_for_every_release():
     client = make_client()
     names = {re.sub("^/static/r-[0-9a-f]{12}/", "", name): name for path in ("/", "/office", "/nothing") for name in re.findall(r'(?:src|href)="(/static/[^"]+)"', client.get(path).text)}
-    assert set(names) == {"board.css", "board.js", "office.css", "office.js", "a11y.css", "a11y.js", "a11y-first.js"} and len({name.split("/")[2] for name in names.values()}) == 1
+    assert set(names) == {"board.css", "board.js", "office.css", "office.js", "a11y.css", "a11y.js", "a11y-first.js", "cursor.png"} and len({name.split("/")[2] for name in names.values()}) == 1
     for short, name in names.items():
         fresh, plain, older = client.get(name), client.get("/static/" + short), client.get("/static/r-0123456789ab/" + short)
         assert fresh.headers["cache-control"] == "public, max-age=31536000, immutable"
@@ -230,3 +230,14 @@ def test_the_address_changes_when_a_file_does(tmp_path):
     assert StaticFilesByRelease(tmp_path).prefix == first
     (tmp_path / "a.js").write_text("two")
     assert StaticFilesByRelease(tmp_path).prefix != first
+
+
+@pytest.mark.parametrize("menu", [True, False], ids=["with the menu", "without it"])
+def test_every_page_with_the_menu_fetches_the_large_cursors_picture_whatever_is_chosen(menu):
+    """Otherwise the request for it would show who chose it (accessibility review, M9); the browsers' side is in test_a11y_browser.py."""
+    client = make_client(live_settings(feature_a11y_menu=menu), FakeDrive())
+    for path in ("/", "/office", "/nothing"):
+        page = client.get(path).text
+        pictures, style = re.findall(r'<img src="([^"]+)" alt="" hidden>', page), re.search(r'href="([^"]+/)a11y\.css"', page)[1]
+        assert pictures == ([style + "cursor.png"] if menu else []), path                  # the address the stylesheet asks for
+        assert [client.get(one).headers["cache-control"] for one in pictures] == ["public, max-age=31536000, immutable"] * len(pictures)
