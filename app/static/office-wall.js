@@ -176,11 +176,12 @@ export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, s
       pen.setFont(ctx, 400, text * S);
       pen.wrap(ctx, some.map((p) => p.name + (p.state === "idle" ? "" : " (" + (p.invalid ? say.t("chip_invalid") : say.stateWord(p)) + ")")).join(", "), (second.w) * S * 0.98, 40).forEach((piece) => written.push({ text: piece }));
     });
-    const shown = written.length > places.length ? places.length - 1 : written.length;
+    let shown = written.length > places.length ? places.length - 1 : written.length;
+    if (shown < written.length && written[shown - 1].bold) { shown -= 1; }       // no department's name alone at the end
     written.slice(0, shown).forEach((one, i) => line(one.text, places[i][0], places[i][1], places[i][2], text, { weight: one.bold ? 700 : 400, tint: one.bold ? "w-text" : "w-muted", least: 0.09 }));
     if (shown < written.length) {
       const [x, y, w] = places[shown], said = written.slice(0, shown).filter((one) => !one.bold).map((one) => one.text).join(" "), left = list.filter((p) => !said.includes(p.name)).length;
-      line(say.countText("office_wall_more", Math.max(1, left)), x, y, w, text, { weight: 700 }); press("list", x - 0.02, y - step / 2, w, step);
+      line(say.countText("office_wall_more", Math.max(1, left)), x, y, w, text, { weight: 700 }); press("list", x - 0.02, y + step / 2 - 0.27 * k, w, 0.27 * k);
     }
     return hits;
   }

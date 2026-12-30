@@ -126,7 +126,7 @@ def test_the_scene_draws_and_everyone_is_where_the_data_says():
     assert pixels["top"] == BG                                                 # the sky is exactly the page's --bg
     assert pixels["middle"] != pixels["top"]                                   # the floor plan, in the middle of the view
     assert start["stats"]["triangles"] > 500 and start["stats"]["figures"] == 4 and start["stats"]["drawing"] is False
-    assert start["stats"]["zones"] == ["ביקורת", "פיתוח", "הנהלה"] and start["stats"]["desks"] == 4
+    assert start["stats"]["zones"] == by_look(["ביקורת", "פיתוח", "הנהלה"], ["ביקורת", "פיתוח"]) and start["stats"]["desks"] == by_look(4, 3)      # the VP has a room in the new look
     # zone cells in order (1,0), (0,0), (2,0); within פיתוח (written "בנייה" on this old board), designer has slot 0 and developer slot 1
     developer, designer, tester, manager = (figure(start, n) for n in ("developer", "designer", "tester", "manager"))
     assert developer["place"] == "seat" and developer["sitting"] and near(developer["x"], 4) and near(developer["z"], 9.45)
@@ -191,7 +191,7 @@ def test_an_agent_that_goes_off_walks_out_and_is_removed():
                              {"waitStill": 60000, "snap": "gone"}])
     assert figure(result["snaps"]["leaving"], "tester")["place"] == "leaving"
     assert [f["id"] for f in result["snaps"]["gone"]["figures"]] == ["developer", "manager", "designer"]
-    assert result["snaps"]["gone"]["stats"]["desks"] == 4                      # the desk stays, empty
+    assert result["snaps"]["gone"]["stats"]["desks"] == by_look(4, 3)          # the desk stays, empty
     assert clean(result) == []
 
 
@@ -1156,12 +1156,13 @@ def test_what_stops_the_visitor_is_exactly_what_is_drawn(count, departments):
 PLACES = {"the floor beside the developer's desks (the operator's spot)": [7, 10.5], "the CEO room": [4, 4.3], "the meeting hall": [15, 3],
           "the break corner": [26, 3], "in front of the first department": [5, 8.5], "in front of the second": [15, 8.5],
           "in front of the third": [25, 8.5], "behind the desks": [15, 13]}
+NEW_PLACES = {"the meeting hall": [21.5, 5.2], "the break corner": [31.2, 3]}       # where the new look has them (section 16.12)
 
 
 @pytest.mark.parametrize("place", list(PLACES))
 def test_every_room_and_department_is_reached_from_the_entrance_with_the_walking_stick_alone(place):
     """On c955fb5 the first of these fails by its own assertion: the stick stops at the edge of the department's block."""
-    x, z = PLACES[place]
+    x, z = by_look(PLACES, {**PLACES, **NEW_PLACES})[place]
     with Office() as office:
         result = office.run([*STICKS, {"stickTo": [x, z], "snap": "there"}, {"probe": f"window.__office.way({x}, {z}).length"}], TOUCH="1")
     there = result["snaps"]["there"]["visitor"]
@@ -1171,7 +1172,7 @@ def test_every_room_and_department_is_reached_from_the_entrance_with_the_walking
 
 @pytest.mark.parametrize("place", list(PLACES))
 def test_tap_to_walk_has_a_way_from_the_entrance_to_every_room_and_department(place):
-    x, z = PLACES[place]
+    x, z = by_look(PLACES, {**PLACES, **NEW_PLACES})[place]
     with Office() as office:
         result = office.run([{"goto": "/office"}, {"click": "#view-toggle", "wait": 1300},
                              {"probe": f"(() => {{ const way = window.__office.way({x}, {z}); const end = way[way.length - 1]; return end ? Math.hypot(end.x - {x}, end.z - {z}) : null; }})()"}])
