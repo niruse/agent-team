@@ -85,7 +85,7 @@ class Adb:
         if now != ("1", BROWSER, flags):
             raise RuntimeError(f"the browser would not read our flags: debugging {now[0]}, debug app {now[1]}, the file {'is ours' if now[2] == flags else 'is not ours'}")
 
-    def calm_down(self, seconds: float = 120) -> None:
+    def calm_down(self, seconds: float = 60) -> None:
         """A phone that has just started is busy with itself for a while, and a browser started then is slow enough to be called dead."""
         started = time.monotonic()
         while (load := self.load()) > 4 and time.monotonic() - started < seconds:

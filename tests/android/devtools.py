@@ -5,11 +5,16 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import socket
 import struct
 import time
 import urllib.request
 from urllib.parse import urlsplit
+
+# Chrome asks every site for its icon by itself, and this one has none yet. Exactly that one answer is no error; when the site has an icon this goes.
+NO_ICON = ("network", "Failed to load resource: the server responded with a status of 404 (Not Found)")
+ICON = re.compile(r"http://127\.0\.0\.1:\d+/favicon\.ico")
 
 TEXT, CONTINUED, CLOSE, PING, PONG = 1, 0, 8, 9, 10
 
@@ -107,7 +112,10 @@ class Page:
             details = params["exceptionDetails"]
             self.errors.append("exception: " + (details.get("exception", {}).get("description") or details.get("text", "")))
         elif method == "Log.entryAdded" and params["entry"].get("level") == "error":
-            self.errors.append("log: " + params["entry"].get("text", ""))
+            entry = params["entry"]
+            address = entry.get("url", "")
+            if not ((entry.get("source"), entry.get("text")) == NO_ICON and ICON.fullmatch(address)):
+                self.errors.append(f"log: {entry.get('text', '')} ({address or 'no address'})")
         elif method == "Runtime.consoleAPICalled" and params.get("type") == "error":
             self.errors.append("console: " + " ".join(str(one.get("value", one.get("description", ""))) for one in params.get("args", [])))
 

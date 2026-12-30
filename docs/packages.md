@@ -158,9 +158,9 @@ The workflow (`.github/workflows/tests.yml`) uses four actions. All are GitHub's
 | `actions/upload-artifact` | 7.0.2 | MIT | Hands each job's results to the last one. |
 | `actions/download-artifact` | 8.0.2 | MIT | Collects them there. |
 
-## The Android emulator (`docs/android.md`), not in use yet
+## The Android emulator (`docs/android.md`), only when asked for
 
-Two files that GitHub's machine would download for a run and delete with it. The operator accepted the terms on 2026-12-30, for this
+Two files that GitHub's machine downloads for a run and that are deleted with it. The operator accepted the terms on 2026-12-30, for this
 use only; the vulnerability researcher's check (rule 9) is in `team/toolbox.md`, under `android-emulator`. Their names and checksums stand in `tests/android/machine.env` only.
 
 | What | Published | Source | Licence |

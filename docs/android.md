@@ -4,7 +4,7 @@ Two levels. The first is built and **off**. The second is only described.
 
 | Level | What | Where | State |
 |---|---|---|---|
-| 1 | A real Chrome on an Android emulator | GitHub's free machines, `.github/workflows/android.yml` | Built, off unless asked for; no run has passed yet |
+| 1 | A real Chrome on an Android emulator | GitHub's free machines, `.github/workflows/android.yml` | Built, off unless asked for; all 17 journeys passed for the first time in run 5 (2026-12-30), which was red only for the icon (below) |
 | 2 | A real Android phone on a USB cable | The operator's computer | Described below; nothing is built or installed |
 
 An emulator is a program that behaves like a phone. It is not a phone: a report says "Android emulator", never "checked on
@@ -77,8 +77,11 @@ that a free account may use at once.
   its end; a sheet scrolled by a finger and closed by a touch outside; the back button closes a sheet first; coming back
   from another app. Both languages where the text matters.
 
-**Time, an estimate:** 10 to 20 minutes. Measured in the first run (2026-12-30), which failed before the first journey: a minute and a half for
-downloading, unpacking and starting Android. The journeys themselves, which draw in 3D without a graphics chip, are not measured yet.
+**Time,** measured in run 5 (2026-12-30): a little over seven minutes. Two of them until Android had started, two of waiting for a calm phone, about half a
+minute for Chrome, less than three for the journeys. The phone was never calm in those two minutes and all went well, so the wait is now one minute at most.
+
+**The icon.** Every site is asked for `/favicon.ico` by Chrome itself, and this one has no icon yet. Exactly that request, answered with 404, is no error; every
+other one that fails is, with its address. When the site has an icon a test says that the exception has to go.
 
 ### The crash of Chrome
 
@@ -86,7 +89,7 @@ In the first four runs (2026-12-30) Chrome 133.0.6943.137 never came up. Run 4 s
 within some seconds, also without Vulkan, with the drawing in its main process, and without either of the flags against statistics and
 reports of crashes; with `--disable-fre` alone and without flags it lived. **The cause is one of the three flags that remain, `--disable-sync`,
 `--no-first-run` or `--no-default-browser-check`,** most likely the first: with it Chrome's own code (`sync_service_factory.cc`) has no sync service and gives a null pointer to
-whoever asks for one, while the code of the first-run flag is not even part of Chrome for Android. All three are gone. None is needed here: there is no account and no network,
+whoever asks for one, while the code of the first-run flag is not even part of Chrome for Android. All three are gone, and in run 5 Chrome lived with all the others. None is needed here: there is no account and no network,
 and `--disable-fre` is Android's own word against first-run pages. It was not Vulkan, and not Android's hidden dialogs, as was thought after run 2.
 
 When Chrome does not come up with all of our flags it is started once more with only the three against first-run pages, statistics and
@@ -123,10 +126,16 @@ For the vulnerability researcher (rules 9 and 22) and the security defender. Exa
 - The scan for private data allows two more hosts, `dl.google.com` and `developer.android.com`: both are public addresses of Google
   that stand in this document and in `terms.py`. No others were added.
 
-### What it does not show
+### What a green run says, and what it does not
 
-- A finger's size and shape, a real screen's brightness, vibration, heat, battery, speed.
-- A real graphics chip: here a program draws the 3D scene.
+It says: in one Chrome (133), on one Android (16), at one size (360 x 800), these journeys work and leave no error in the page's console, with made-up data. Touches come from
+Android's own input, at the place that was meant. It is one run on one machine: it does not say how often it would fail.
+
+It does not show:
+
+- A real phone, or a touch by a hand: a finger's size and shape, a grip, a real screen's brightness, vibration, heat, battery.
+- Speed: nothing here measures it, and a slow program draws the scene.
+- A real graphics chip.
 - What makers change: Samsung's and others' own browsers, gestures, large system text, dark modes.
 - A screen reader (TalkBack).
 - The newest Chrome. The one in the package is fixed; the first lines of the run say which it is.

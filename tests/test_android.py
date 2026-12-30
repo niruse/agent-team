@@ -366,7 +366,7 @@ def test_a_busy_phone_is_left_alone_for_a_while_but_not_for_ever(monkeypatch, ca
     assert held.now == 6 and "3.9, after 6 seconds" in capsys.readouterr().out
     held = Phonelike(monkeypatch, lambda self, seconds: "up", loads=(9.5,))
     held.calm_down()
-    assert 120 <= held.now <= 123
+    assert 60 <= held.now <= 63
 
 
 def test_what_is_said_of_a_run_that_failed_goes_on_when_one_answer_is_missing(hand):
@@ -487,7 +487,35 @@ def test_what_the_page_complains_about_is_kept_and_an_answer_is_still_found(brow
     events = [("Runtime.exceptionThrown", {"exceptionDetails": {"text": "Uncaught", "exception": {"description": "TypeError: x"}}}), ("Log.entryAdded", {"entry": {"level": "error", "text": "blocked"}}),
               ("Log.entryAdded", {"entry": {"level": "info", "text": "fine"}}), ("Runtime.consoleAPICalled", {"type": "error", "args": [{"value": "board:"}, {"value": 5}]}), ("Runtime.consoleAPICalled", {"type": "log", "args": []})]
     browser.answers["Runtime.evaluate"] = lambda number: b"".join(frame(json.dumps({"method": method, "params": params}).encode()) for method, params in events) + value(True)(number)
-    assert page.js("true") is True and page.errors == ["exception: TypeError: x", "log: blocked", "console: board: 5"]
+    assert page.js("true") is True and page.errors == ["exception: TypeError: x", "log: blocked (no address)", "console: board: 5"]
+
+
+MISSING = {"source": "network", "level": "error", "text": "Failed to load resource: the server responded with a status of 404 (Not Found)", "url": "http://127.0.0.1:50725/favicon.ico"}
+
+
+def heard(browser, **changed) -> list[str]:
+    page = devtools.Page(browser.port)
+    browser.answers["Runtime.evaluate"] = lambda number: frame(json.dumps({"method": "Log.entryAdded", "params": {"entry": {**MISSING, **changed}}}).encode()) + value(True)(number)
+    page.js("true")
+    return page.errors
+
+
+def test_the_icon_that_chrome_asks_for_by_itself_is_no_error(browser):
+    """As Chromium says it; in the fifth run it was the only error, once in each journey."""
+    assert heard(browser) == []
+
+
+@pytest.mark.parametrize("changed", [{"url": "http://127.0.0.1:50725/static/office.js"}, {"url": "http://127.0.0.1:50725/static/favicon.ico"}, {"url": "http://127.0.0.1:50725/favicon.ico?x=1"}, {"url": "https://example.com/favicon.ico"},
+                                     {"url": ""}, {"text": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"}, {"text": "Failed to load resource: net::ERR_CONNECTION_REFUSED"}, {"source": "javascript"}])
+def test_every_other_resource_that_fails_is_an_error_with_its_address(browser, changed):
+    said = {**MISSING, **changed}
+    assert heard(browser, **changed) == [f"log: {said['text']} ({said['url'] or 'no address'})"]
+
+
+def test_the_icon_is_left_out_only_while_the_site_names_none():
+    """So nobody but Chrome itself asks for it. When this fails because the site has an icon now: take NO_ICON and ICON out of devtools.py."""
+    ours = [path for path in (ROOT / "app").rglob("*") if path.suffix in (".html", ".js", ".css", ".py", ".json", ".webmanifest")]
+    assert ours and [path.name for path in ours if re.search(r"""favicon|rel=["']?(?:shortcut )?icon""", path.read_text(encoding="utf-8"))] == []
 
 
 @pytest.mark.parametrize("named", ["ws://203.0.113.9:80/page/1", "ws://somebody.example.com/page/1", "ws://127.0.0.1:1/page/1"])

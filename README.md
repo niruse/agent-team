@@ -339,7 +339,7 @@ a release, and what may appear in its public log: [docs/parallel-tests.md](docs/
 ### On Android
 
 A small set of journeys in a real Chrome on an Android emulator, on GitHub's free machines, in a workflow of its own
-(`.github/workflows/android.yml`). **No run has passed yet, and it starts only when it is asked for:** by a branch
+(`.github/workflows/android.yml`). **It starts only when it is asked for:** by a branch
 named `test/android...`, or on every test branch with the repository variable `ANDROID_CHECKS` set to `on`. `off` there stops it. The operator
 accepted Google's terms for it, for this use only; when they change, it stops until the operator is asked again. An emulator is not a phone; what it does not show, and how a real
 phone on a cable could follow: [docs/android.md](docs/android.md).
