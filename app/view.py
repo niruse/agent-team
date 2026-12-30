@@ -7,14 +7,12 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
-from zoneinfo import ZoneInfo
-
 
 from . import strings
-from .clock import system_clock
+from .clock import israel, system_clock
 
 log = logging.getLogger("agent_team.view")
-ZONE = ZoneInfo("Asia/Jerusalem")
+ZONE = israel()
 AGENT_ORDER = ("working", "blocked", "meeting", "idle", "off")
 TASK_ORDER = ("blocked", "doing", "review", "todo")
 QUIET_SECONDS = 30 * 60

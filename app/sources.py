@@ -1,7 +1,7 @@
 """Where the board comes from. The rest of the service knows only this interface.
 
 A source returns raw file-like records; `board.py` validates them, `store.py` caches them and the
-page shows them. To add a source (another storage service, a database, a local folder): write one
+page shows them. To add a source (another storage service, a database): write one
 class with `mode` and `read()`, register it under a name, and set BOARD_SOURCE to that name.
 Nothing else changes.
 
@@ -22,7 +22,7 @@ from .config import Settings
 
 log = logging.getLogger("agent_team.sources")
 
-DEMO, DRIVE = "demo", "drive"
+DEMO, DRIVE, FOLDER = "demo", "drive", "folder"
 
 
 class SourceError(Exception):
@@ -154,10 +154,15 @@ def _drive(settings: Settings, now: Clock) -> BoardSource:
     return DriveSource(settings.service_account, settings.board_folder_id)
 
 
+def _folder(settings: Settings, now: Clock) -> BoardSource:
+    from .folder import FolderSource
+    return FolderSource(settings.board_path)
+
+
 # name -> factory. A new source is one class and one line here (or a call to register()).
 # A factory gets the settings and the service's clock (a source that needs the time must use it).
 Factory = Callable[[Settings, Clock], BoardSource]
-SOURCES: dict[str, Factory] = {DEMO: _demo, DRIVE: _drive}
+SOURCES: dict[str, Factory] = {DEMO: _demo, DRIVE: _drive, FOLDER: _folder}
 
 
 def register(name: str, factory: Factory) -> None:

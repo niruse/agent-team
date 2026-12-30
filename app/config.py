@@ -34,6 +34,7 @@ TRUE, FALSE = ("1", "true", "yes", "on"), ("0", "false", "no", "off")
 class Settings:
     service_account: dict | None = None
     board_folder_id: str = ""
+    board_path: str = field(default="", repr=False)   # the board's folder on this computer, for the source `folder`
     board_source: str = "demo"           # which class in sources.py reads the board
     view_token: str = ""                 # empty: a real board stays closed, unless open_board says otherwise
     open_board: bool = False             # a real board may be read by anyone who has the address
@@ -129,6 +130,14 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     elif source == "drive" and not drive_ready:
         notes.append("BOARD_SOURCE is drive but the key or the folder id is missing; using demo data")
         source = "demo"
+    path = env.get("BOARD_PATH", "").strip()
+    if source == "folder":
+        account, folder = None, ""  # a key that was left in the environment is not kept
+        if not path or not path.isprintable():
+            notes.append("BOARD_SOURCE is folder but BOARD_PATH is missing or is not a path; using demo data")
+            source = "demo"
+    elif path:
+        notes.append("BOARD_PATH is set but BOARD_SOURCE is not folder; BOARD_PATH is not used")
     if source == "demo":
         account, folder = None, ""  # a demo deployment holds no key at all, even if one was set
 
@@ -177,6 +186,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     settings = Settings(
         service_account=account,
         board_folder_id=folder,
+        board_path=path if source == "folder" else "",
         board_source=source,
         view_token=token,
         open_board=_flag(env, "OPEN_BOARD", False, notes),
