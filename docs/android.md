@@ -59,9 +59,13 @@ that a free account may use at once.
   descriptions do not say which programs are in them; the first run found Chrome there. A run stops at once when there is none.
 - **Chrome's start.** This Android is not a developer's build, so Chrome reads our flags only while it is the "debug app" and debugging
   is on (Chromium's own `CommandLineInitUtil.java`). Without them its first-run screen opens, and while that is open it does not open
-  its DevTools. The run sets both, reads them back, and then waits up to four minutes for the DevTools.
+  its DevTools. The run sets both, reads them back, and then waits up to four minutes for the DevTools. When Chrome does not come up it is
+  tried once more with fewer flags, and the log says which set worked.
+- **A slow program is waited for.** Android asks whether to close a program that does not answer for some seconds. With its error
+  dialogs hidden it does not ask but closes it; that most likely ended Chrome in the second run. So they are not hidden, the run
+  waits until the phone is less busy before it starts Chrome, and it answers that question with "Wait", and says so in the log.
 - **When it fails** the log says what the phone was doing: the versions, the screen in front, the open DevTools sockets, the network, whether our flags could
-  be read, and the last lines about Chrome. No picture and no list of anything else.
+  be read, whether Chrome still runs, Android's own record of why its processes ended, and the last lines about Chrome and about crashes. No picture and no list of anything else.
 - **The touches** go through Android itself (`adb shell input`), as from a finger, and the page is asked where each one came down.
   Only two thumbs at once begin inside the browser, because `adb` has one finger. The page is read with the Chrome
   DevTools protocol. Playwright can drive Android too, but its makers call that experimental and its touches begin inside the browser.
@@ -92,6 +96,8 @@ For the vulnerability researcher (rules 9 and 22) and the security defender. Exa
   network, and a request to an outside address has to fail. Otherwise it stops.
 - **The image is from August 2025 and lacks every security fix since.** So it opens our own pages and never another site: the journeys refuse any
   address but this machine's own, and after each one they look where the browser has been. A test keeps it so.
+- The emulator program itself, outside the phone, may ask Google whether there is a newer version of it: with the machine's address, its own version and a
+  number made up for that machine. Google documents no way to switch that off.
 - Everything ends with the machine, after 45 minutes at the latest.
 - The scan for private data allows two more hosts, `dl.google.com` and `developer.android.com`: both are public addresses of Google
   that stand in this document and in `terms.py`. No others were added.

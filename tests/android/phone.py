@@ -25,6 +25,7 @@ class Phone:
         self.sideways, self.edges = False, {}
         self.page: Page
         self.no_network()
+        self.adb.calm_down()
         self.start()
         self.nothing_answers()
 
@@ -58,6 +59,7 @@ class Phone:
 
     def forget(self) -> None:
         """As on a first visit: no cookies, held upright. (What a page stores belongs to its port, and every test has its own.)"""
+        self.adb.wait_for_the_slow()             # a question of Android's would take the next touches
         self.page.send("Network.clearBrowserCookies")
         self.turn(False)
         self.page.errors.clear()

@@ -26,6 +26,12 @@ class StandIn:
     def prepare(self) -> str:
         return "a stand-in, not a phone"
 
+    def calm_down(self) -> None:
+        """Nothing to wait for."""
+
+    def wait_for_the_slow(self) -> bool:
+        return False
+
     def describe(self) -> str:
         return "  a stand-in"
 

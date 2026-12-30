@@ -219,7 +219,7 @@ import json, sys
 args = sys.argv[1:]
 open({str(tmp_path / 'asked')!r}, "a").write(json.dumps(args) + "\\n")
 answers = {{"pm": "package:{SAID['BROWSER']}", "dumpsys": "    versionName=133.0.1 x", "getprop": "16", "wm": "Physical size: 720x1600\\nOverride size: 700x1500", "forward": "40123",
-           "connectivity": "NetworkProviders for:\\nActive default network: none\\n", "adb_enabled": "1", "debug_app": "{SAID['BROWSER']}", "cat": {adb.FLAGS!r}, "start": "Status: ok\\nComplete",
+           "connectivity": "NetworkProviders for:\\nActive default network: none\\n", "adb_enabled": "1", "debug_app": "{SAID['BROWSER']}", "cat": {adb.ALL!r}, "start": "Status: ok\\nComplete",
            "/proc/net/unix": "0: 2 0 1 @jdwp-control\\n0: 2 0 1 @chrome_devtools_remote\\n0: 2 0 1 @webview_devtools_remote_9", "activities": "  topResumedActivity=ActivityRecord{{1f u0 {SAID['BROWSER']}/.FirstRunActivity t8}}", "broken": ""}}
 words = [word for word in args if word in answers]
 if "broken" in words: sys.exit("error: device offline")
@@ -241,8 +241,11 @@ def test_a_hand_is_androids_own_input(hand):
 def test_the_phone_is_prepared_and_the_browser_started_without_statistics_or_an_account(hand):
     assert hand.prepare() == f"Android 16 (16), {SAID['BROWSER']} 133.0.1" and hand.size() == (700, 1500) and hand.start_browser() == 40123
     written = [" ".join(one) for one in hand.asked()]
-    flags = next(one for one in written if "chrome-command-line" in one)
-    assert all(flag in flags for flag in ("--metrics-recording-only", "--disable-breakpad", "--disable-sync", "--disable-fre")) and "chmod 644" in flags
+    assert "chmod 644" in next(one for one in written if "chrome-command-line" in one)
+    for flags in (adb.ALL, adb.FEW):                                # whichever set the browser comes up with
+        assert all(flag in flags.split() for flag in ("--metrics-recording-only", "--disable-breakpad", "--disable-sync", "--disable-fre"))
+    assert set(adb.FEW.split()) < set(adb.ALL.split())
+    assert "shell settings put global hide_error_dialogs 0" in " ".join(written)       # hidden, a slow browser is closed and not waited for
     assert any("svc wifi disable" in one for one in written) and any("svc data disable" in one for one in written) and any("airplane-mode enable" in one for one in written)
     assert any("set-debug-app" in one for one in written)          # without it Chrome on a phone that is not a developer's own does not read them
     assert not any("account" in one for one in written)
@@ -255,17 +258,84 @@ def test_a_phone_on_which_the_browser_would_ignore_our_flags_is_said_at_once(han
     real = hand.shell
     hand.shell = lambda *args: answer if name in args and "put" not in args else real(*args)
     with pytest.raises(RuntimeError, match=f"would not read our flags: .*{why}"):
-        hand.prepare()
+        hand.start_browser()
 
 
-def test_a_browser_that_does_not_open_its_devtools_is_given_up_with_what_is_in_front(hand):
+class Phonelike(adb.Adb):
+    """A phone with a browser that behaves as told, and a clock of its own. `life(flags, seconds)`: "open" (its DevTools), "up", "gone", "asked" or "first"."""
+
+    def __init__(self, monkeypatch, life, loads=(1.0,)) -> None:
+        super().__init__("no adb is asked")
+        self.now, self.started, self.life, self.loads, self.flags, self.taps, self.waited = 0.0, 0.0, life, list(loads), "", [], False
+        monkeypatch.setattr(adb, "time", type("Clock", (), {"monotonic": lambda: self.now, "sleep": self.sleep}))
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+    def run(self, *args, timeout=60) -> str:
+        return "40123" if args[0] == "forward" else ""
+
+    def shell(self, *args) -> str:
+        said, state = " ".join(args), self.life(self, self.now - self.started)
+        if said.startswith("echo "):
+            self.flags = re.search("'(.*)'", said)[1]
+        if "chrome-command-line" in said:
+            return self.flags
+        if "am start" in said:
+            self.started = self.now
+            return "Status: ok\nComplete"
+        if "input tap" in said:
+            self.taps.append(args[-2:])
+            self.waited = True
+        front = {"gone": "com.example.launcher/.Home", "first": f"{adb.BROWSER}/.FirstRunActivity"}.get(state, f"{adb.BROWSER}/.Main")
+        question = '<node text="Close" resource-id="android:id/aerr_close" bounds="[0,0][9,9]"/><node text="Wait" resource-id="android:id/aerr_wait" class="b" bounds="[100,700][300,800]"/>'
+        return {"settings get global adb_enabled": "1", "settings get global debug_app": adb.BROWSER, "uptime": f"up 1 min, load average: {self.loads.pop(0) if len(self.loads) > 1 else self.loads[0]}, 1, 1",
+                "cat /proc/net/unix": "0: 1 @chrome_devtools_remote" if state == "open" else "", "dumpsys activity activities": f"  mResumedActivity: ActivityRecord{{1 u0 {front} t8}}",
+                "dumpsys window displays": f"  mCurrentFocus=Window{{1 u0 Application Not Responding: {adb.BROWSER}}}" if state == "asked" else "", "cat /data/local/tmp/question.xml": question}.get(said, "")
+
+
+def test_a_browser_that_is_slow_but_alive_is_waited_for(monkeypatch, capsys):
+    held = Phonelike(monkeypatch, lambda self, seconds: "open" if seconds > 200 else "up")
+    assert held.start_browser() == 40123 and held.now > 200
+    assert "came up with all of our flags" in capsys.readouterr().out
+
+
+def test_when_android_asks_the_answer_is_to_wait(monkeypatch, capsys):
+    """The second run: with hidden dialogs nobody was asked, and Chrome was closed some seconds after its first page."""
+    held = Phonelike(monkeypatch, lambda self, seconds: "open" if self.waited and seconds > 30 else "asked" if seconds > 10 and not self.waited else "up")
+    assert held.start_browser() == 40123 and held.taps == [("200", "750")]
+    assert f"{adb.BROWSER} does not answer; told it to wait" in capsys.readouterr().out
+
+
+def test_a_browser_that_goes_away_is_tried_once_more_with_few_flags_and_the_log_says_which_set_worked(monkeypatch, capsys):
+    held = Phonelike(monkeypatch, lambda self, seconds: "gone" if self.flags == adb.ALL and seconds > 10 else "open" if self.flags == adb.FEW and seconds > 5 else "up")
+    assert held.start_browser() == 40123 and held.now < 60          # it does not wait four minutes for a browser that has gone
+    said = capsys.readouterr().out
+    assert re.search(r"with all of our flags: it was gone \d+ seconds after its start; in front: com.example.launcher/.Home\n  build:", said) and "came up with few of our flags" in said
+
+
+@pytest.mark.parametrize("state, why", [("gone", "it was gone"), ("up", "it did not open its DevTools in 24\\d seconds"), ("first", "it did not open its DevTools in 6\\d seconds; in front: .*FirstRunActivity")])
+def test_after_the_second_try_it_is_given_up(monkeypatch, state, why):
+    held = Phonelike(monkeypatch, lambda self, seconds: state)
+    with pytest.raises(RuntimeError, match=f"with few of our flags too: {why}"):
+        held.start_browser()
+
+
+def test_a_browser_that_cannot_be_started_is_said(hand):
     real = hand.shell
-    hand.shell = lambda *args: "0: 2 0 1 @webview_devtools_remote_9" if "/proc/net/unix" in args else real(*args)
-    with pytest.raises(RuntimeError, match=r"did not open its DevTools in \d+ seconds; in front: .*/\.FirstRunActivity"):
-        hand.start_browser(0)
-    hand.shell = lambda *args: "Error: Activity class does not exist." if "start" in args else real(*args)
-    with pytest.raises(RuntimeError, match="the browser did not start: Error: Activity class"):
-        hand.start_browser(0)
+    hand.shell = lambda *args: "Error: Activity class does not exist." if "start" in args else adb.FEW if args == ("cat", adb.FLAG_FILE) and any(adb.FEW + "'" in " ".join(one) for one in hand.asked()) else real(*args)
+    with pytest.raises(RuntimeError, match="it did not start: Error: Activity class"):
+        hand.start_browser()
+
+
+def test_a_busy_phone_is_left_alone_for_a_while_but_not_for_ever(monkeypatch, capsys):
+    held = Phonelike(monkeypatch, None, loads=(9.5, 6.0, 3.9))
+    held.life = lambda self, seconds: "up"
+    held.calm_down()
+    assert held.now == 6 and "3.9, after 6 seconds" in capsys.readouterr().out
+    held = Phonelike(monkeypatch, lambda self, seconds: "up", loads=(9.5,))
+    held.calm_down()
+    assert 120 <= held.now <= 123
 
 
 def test_what_is_said_of_a_run_that_failed_goes_on_when_one_answer_is_missing(hand):
@@ -273,7 +343,19 @@ def test_what_is_said_of_a_run_that_failed_goes_on_when_one_answer_is_missing(ha
     for row in ("browser: 133.0.1", f"in front: {SAID['BROWSER']}/.FirstRunActivity", "DevTools sockets: chrome_devtools_remote, webview_devtools_remote_9", "network: none", "debugging: 1"):
         assert f"  {row}\n" in said, said
     hand.program = "/nowhere/adb"
-    assert hand.describe().count("not known (FileNotFoundError)") == 9
+    assert hand.describe().count("not known (FileNotFoundError)") == 15
+
+
+def test_what_is_said_of_a_browser_that_ended_is_short_and_about_it_only(hand):
+    logs = {"-b events": [f"am_anr: [0,{number},{adb.BROWSER},Input dispatching timed out]" for number in range(60)] + ["am_proc_died: [0,9,com.example.another]"],
+            "-b crash": ["x" * 900] * 90, "exit-info": ["  reason=6 (ANR)", "  description=user request after error", "  importance=100"], "ActivityManager:E": [f"ANR in {adb.BROWSER}", "Load: 9.5 / 3 / 1", "12% 9/com.example.another"]}
+    hand.shell = lambda *args: next(("\n".join(lines) for key, lines in logs.items() if key in " ".join(args)), "")
+    said = hand.describe()
+    assert "reason=6 (ANR)" in said and "user request after error" in said and "importance" not in said and "com.example.another" not in said
+    assert said.count("am_anr") == 25 and said.count("x" * 300) == 40 and max(map(len, said.splitlines())) <= 304 and f"ANR in {adb.BROWSER}" in said and "Load: 9.5" in said
+
+
+def test_no_picture_is_ever_taken():
     assert "screencap" not in (HERE / "adb.py").read_text(encoding="utf-8")
 
 
@@ -462,9 +544,9 @@ def test_the_run_stops_when_the_phone_still_reaches_the_network():
 def test_the_proof_comes_before_the_browser_and_the_first_page_and_is_in_the_log(monkeypatch, capsys):
     done = []
     monkeypatch.setattr(phone, "Page", lambda port: type("Made", (), {"errors": [], "send": lambda _, method, **params: done.append(method), "js": lambda _, code: done.append("asked outside") or "failed"})())
-    hand = type("Hand", (), {"prepare": lambda _: "a phone", "network": lambda _: done.append("network") or "none", "start_browser": lambda _: done.append("browser") or 1})()
+    hand = type("Hand", (), {"prepare": lambda _: "a phone", "network": lambda _: done.append("network") or "none", "calm_down": lambda _: done.append("calm"), "start_browser": lambda _: done.append("browser") or 1})()
     phone.Phone(hand)
-    assert done == ["network", "browser", "Page.addScriptToEvaluateOnNewDocument", "asked outside"]
+    assert done == ["network", "calm", "browser", "Page.addScriptToEvaluateOnNewDocument", "asked outside"]
     said = capsys.readouterr().out
     assert "a phone" in said and "Android's word for its network: none" in said and f"{phone.OUTSIDE}: failed" in said
     text = (HERE / "journeys.py").read_text(encoding="utf-8")
