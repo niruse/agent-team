@@ -4,7 +4,7 @@ Two levels. The first is built and **off**. The second is only described.
 
 | Level | What | Where | State |
 |---|---|---|---|
-| 1 | A real Chrome on an Android emulator | GitHub's free machines, `.github/workflows/android.yml` | Built, switched off, never run yet |
+| 1 | A real Chrome on an Android emulator | GitHub's free machines, `.github/workflows/android.yml` | Built, off unless asked for, never run yet |
 | 2 | A real Android phone on a USB cable | The operator's computer | Described below; nothing is built or installed |
 
 An emulator is a program that behaves like a phone. It is not a phone: a report says "Android emulator", never "checked on
@@ -19,18 +19,26 @@ Both are needed. Without either of them nothing is downloaded.
    The yes is written here and in `ACCEPTED` in `tests/android/machine.env`, a test keeps the two equal, and no agent fills it in
    without the operator's own yes in their own chat:
 
-   | The operator's yes | To which text | For what |
+   | The operator's yes | To what | For what |
    |---|---|---|
-   | not given yet | the text of 2026-04-28 | Checking this project's own website in Chrome, on an emulator, on GitHub's machines that are deleted after each run |
+   | 2026-12-30 | Android SDK licence: one agreement in two texts, on Google's page 2026-04-28 and with the packages 2019-01-16; and Google's terms for Chrome | Only checking this project's own website in Chrome, on an emulator, on GitHub's machines that are deleted after each run |
 
-2. **The switch is on:** the repository variable `ANDROID_CHECKS` is `on` (on GitHub: Settings > Secrets and variables > Actions >
-   Variables). Anything else is off. To go back: `off`, or delete it.
+   Any other use, another package or another licence is a new question.
+
+2. **The switch is on**, in one of two ways:
+   - for one branch: its name begins with `test/android`, for example `test/android-1`. No setting is needed. Any other
+     `test/...` branch does not start it;
+   - for every `test/...` branch: the repository variable `ANDROID_CHECKS` is `on` (on GitHub: Settings > Secrets and variables >
+     Actions > Variables). That is a setting of the repository, so it is the operator's.
+
+   `off` in that variable stops both ways. By hand (Actions > Android > Run workflow) the same two hold.
 
 **When the terms change, the operator is asked again.** Every run first reads the date on Google's page and the text that
 comes with the packages (`tests/android/terms.py`). When either is different the run stops, `ACCEPTED` is emptied, and the
 new text goes to the legal advisor and then to the operator. Only the licence `android-sdk-license` is meant: the preview releases have another one.
 
-What the use is held to: no Google account; made-up data only; the emulator and Chrome send no usage statistics; nothing of
+What the use is held to: no Google account; made-up data only; the emulator and Chrome are told to send no usage statistics, and once
+Android has started its network is switched off; nothing of
 the SDK in this repository, in GitHub's cache or among uploaded files; no picture of the screen is kept.
 
 ## Level 1: how it runs
@@ -55,6 +63,26 @@ that a free account may use at once.
 
 **Time, an estimate:** 12 to 20 minutes, most of it downloading (2.2 GB), starting Android, and drawing in 3D without a
 graphics chip. Replace it with the first run's own numbers.
+
+### What runs, and with which rights
+
+For the vulnerability researcher (rules 9 and 22) and the security defender. Exact names and checksums: `tests/android/machine.env`.
+
+| What | From where | Runs as |
+|---|---|---|
+| Three texts, read first: the terms and two indexes | `developer.android.com`, `dl.google.com` | Read by our own `terms.py`; nothing of them runs |
+| The emulator, 333 MB | `dl.google.com`, compared with our SHA-1 before it is unpacked | A program on GitHub's machine, as that machine's ordinary user, who may use `sudo` there |
+| Android with Chrome, 1.8 GB | the same | Inside the emulator, behind the processor's virtualization |
+| `adb`, and the platform files | Already on GitHub's machine; their version is GitHub's choice | The ordinary user |
+| Our code, and the Python packages of `requirements-dev.lock` | This repository; PyPI, by hash | The ordinary user |
+
+- `sudo` is used for one thing: a rule that lets that user use `/dev/kvm`, in GitHub's own words. The script that downloads has none.
+- The job has no secret. Its token may only read this public repository, and is not left in the working folder.
+- Between the start of Android and the first journey Android and Google's apps in it may speak to Google, as on any new phone. Then its
+  network is switched off; our page reaches it through `adb`.
+- Everything ends with the machine, after 45 minutes at the latest.
+- The scan for private data allows two more hosts, `dl.google.com` and `developer.android.com`: both are public addresses of Google
+  that stand in this document and in `terms.py`. No others were added.
 
 ### What it does not show
 

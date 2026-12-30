@@ -1,6 +1,7 @@
 # A small set of journeys in a real Chrome on an Android emulator (docs/android.md). Apart from tests.yml, so that a slow
 # emulator holds up nothing. Two things have to be so before it downloads anything:
-#   - the switch: the repository variable ANDROID_CHECKS is "on" (Settings > Secrets and variables > Actions > Variables);
+#   - the switch: the branch is named test/android..., or the repository variable ANDROID_CHECKS is "on" (then every
+#     test/... branch runs it). "off" in that variable wins over the name of a branch;
 #   - the operator accepted the terms of the Android SDK, and they are still the same (tests/android/terms.py asks).
 # This repository is public, and so is everything a run prints: no secret, and no picture of the screen, may ever be here.
 name: Android
@@ -25,11 +26,11 @@ defaults:
 jobs:
   android:
     name: Chrome on an Android emulator
-    if: ${{ vars.ANDROID_CHECKS == 'on' }}
+    if: ${{ vars.ANDROID_CHECKS != 'off' && (vars.ANDROID_CHECKS == 'on' || startsWith(github.ref, 'refs/heads/test/android')) }}
     runs-on: ubuntu-24.04        # free for a public repository, and it may use the processor's virtualization
     timeout-minutes: 45
     env:
-      ANDROID_CHECKS: ${{ vars.ANDROID_CHECKS }}
+      ANDROID_CHECKS: "on"         # this job starts only when it is
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

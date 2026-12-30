@@ -160,8 +160,8 @@ The workflow (`.github/workflows/tests.yml`) uses four actions. All are GitHub's
 
 ## The Android emulator (`docs/android.md`), not in use yet
 
-Two files that GitHub's machine would download for a run and delete with it. Off until the operator has accepted the terms; the
-vulnerability researcher's check (rule 9) is open too. Their names and checksums stand in `tests/android/machine.env` only.
+Two files that GitHub's machine would download for a run and delete with it. The operator accepted the terms on 2026-12-30, for this
+use only; the vulnerability researcher's check (rule 9) is open, and the first run waits for it. Their names and checksums stand in `tests/android/machine.env` only.
 
 | What | Source | Licence |
 |---|---|---|

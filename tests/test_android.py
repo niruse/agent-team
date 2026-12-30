@@ -89,8 +89,8 @@ def test_the_machine_is_described_in_one_place_and_completely():
 
 def test_the_yes_in_the_document_is_the_one_that_counts():
     text = (ROOT / "docs" / "android.md").read_text(encoding="utf-8")
-    row = re.search(r"(?m)^ *\| (\S.*?) \| the text of (\d{4}-\d\d-\d\d) \| (.+?) \|$", text)
-    assert row and row[1] == (SAID["ACCEPTED"] or "not given yet") and row[2] == SAID["TERMS_DATE"]
+    row = re.search(r"(?m)^ *\| (\S.*?) \| Android SDK licence: .*?page (\d{4}-\d\d-\d\d).*?packages (\d{4}-\d\d-\d\d).*? \| (.+?) \|$", text)
+    assert row and row[1] == (SAID["ACCEPTED"] or "not given yet") and row[2] == SAID["TERMS_DATE"] and row[3] in (HERE / "machine.env").read_text(encoding="utf-8")
 
 
 # ---- the emulator's script ----
@@ -133,7 +133,7 @@ def test_without_the_operators_yes_the_switch_alone_downloads_nothing(tmp_path):
 # ---- the workflow ----
 
 def test_the_workflow_is_off_by_default_and_apart_from_the_main_run():
-    assert "if: ${{ vars.ANDROID_CHECKS == 'on' }}" in CODE and CODE.count("runs-on:") == CODE.count("timeout-minutes:") == 1 and "ubuntu-24.04" in CODE
+    assert "if: ${{ vars.ANDROID_CHECKS != 'off' && (vars.ANDROID_CHECKS == 'on' || startsWith(github.ref, 'refs/heads/test/android')) }}" in CODE and CODE.count("runs-on:") == CODE.count("timeout-minutes:") == 1 and "ubuntu-24.04" in CODE
     assert "ANDROID" not in (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
     from tests.test_parts import PARTS
     assert len(PARTS) + 1 <= 20                                   # both start on the same push: what a free account may run at once
@@ -219,6 +219,7 @@ def test_the_phone_is_prepared_and_the_browser_started_without_statistics_or_an_
     written = [" ".join(one) for one in hand.asked()]
     flags = next(one for one in written if "chrome-command-line" in one)
     assert all(flag in flags for flag in ("--metrics-recording-only", "--disable-breakpad", "--disable-sync", "--disable-fre"))
+    assert any("svc wifi disable" in one for one in written) and any("svc data disable" in one for one in written)
     assert any("set-debug-app" in one for one in written)          # without it Chrome on a phone that is not a developer's own does not read them
     assert not any("account" in one for one in written)
 

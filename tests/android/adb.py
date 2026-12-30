@@ -39,6 +39,7 @@ class Adb:
             raise RuntimeError(f"this Android has no {BROWSER}")
         for command in (("svc", "power", "stayon", "true"), ("wm", "dismiss-keyguard"), ("settings", "put", "global", "hide_error_dialogs", "1"),
                         ("settings", "put", "system", "accelerometer_rotation", "0"), ("settings", "put", "system", "user_rotation", "0"),
+                        ("svc", "wifi", "disable"), ("svc", "data", "disable"),       # nothing on it talks to anybody: the page comes by the cable
                         ("am", "set-debug-app", "--persistent", BROWSER), (f"echo '{FLAGS}' > /data/local/tmp/chrome-command-line",)):
             self.shell(*command)
         version = re.search(r"versionName=(\S+)", self.shell("dumpsys", "package", BROWSER))
