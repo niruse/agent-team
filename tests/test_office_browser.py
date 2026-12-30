@@ -1411,7 +1411,9 @@ def test_with_45_people_only_those_on_a_break_are_counted_instead_of_drawn(_spok
     snap = result["snaps"]["panel"]
     drawn = {f["id"] for f in snap["figures"]}
     assert len(drawn) == 40 and {name for name, state in states.items() if state != "idle"} <= drawn
-    assert snap["panel"]["note"] == say("office_more_break").replace("{n}", "5")
+    note, no_sign = snap["panel"]["note"].split(" · ")
+    assert note == say("office_more_break").replace("{n}", "5")
+    assert no_sign.startswith(say("office_no_sign_one").split("{")[0])                     # so many people take ten blocks, and there are nine
     rows = [states[row["id"]] for row in snap["panel"]["rows"]]
     assert len(rows) == 45 and rows[:2] == ["working", "blocked"] and snap["panel"]["rows"][0]["badges"]      # the late one, the blocked one
     assert rows[2:] == ["working"] * 7 + ["meeting"] * 3 + ["idle"] * 33

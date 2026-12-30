@@ -137,7 +137,11 @@ The first button of every page, the sign-in and message pages included, and Alt+
 200%), contrast (the site's colours, light, dark), text spacing, a readable font, stopping motion, highlighting
 links and buttons, a large cursor, and a reset. The choices hold for all pages, for the 3D scene and what is drawn in
 it too, and stay in this browser only: they are never sent anywhere. What the device asks for itself is respected
-without the menu. The pages meet WCAG 2.2 AA with the menu untouched; it is an addition and repairs nothing
+without the menu.
+
+The pages are built to meet WCAG 2.2 AA with the menu untouched, and were checked for it with automated tests and by
+review. Not yet checked: a real screen reader, a real phone, and high contrast on a real Windows computer. This is
+not a certification and not a statement that any law is met. The menu is an addition and repairs nothing
 (`docs/office-spec.md`, section 20).
 
 ### Languages
@@ -304,7 +308,7 @@ The tests use no network: the source is a fake, and Drive's HTTP calls are a fak
 - **Private data** (`tests/test_no_private_data.py`) scans every file git would publish and every
   line ever added in history. Images must be PNG files made of pixel data only (three chunk types,
   nothing after the end, pixel data of exactly the right size), so there is no place in them for
-  text; the two vendored files are pinned by hash; text files must be valid UTF-8 with no zero bytes.
+  text; the files of other projects that are kept here (three.js and axe-core, with their licences) are pinned by hash; text files must be valid UTF-8 with no zero bytes.
   It looks for email addresses, id-like strings, phone numbers, paths under a home folder
   and host names that are not on its allow-list. Only the two real lock files are skipped as lock
   files (they are checked line by line instead); the deny list is matched against folder names too. Personal names and other private words cannot be
@@ -425,6 +429,13 @@ HTTPS, and set `CLIENT_IP_HEADER` to the header your proxy uses for the visitor'
 empty with no proxy). Keep `--no-access-log` so the one request that carries `?token=` is not logged.
 
 ## Logs
+
+**Visitors' addresses.** To count requests the service keeps the visitor's IP address (of an IPv6 address only the
+first half, the network) in memory, never on disk: for the rate limit over a window of one minute, and for wrong tokens
+over 15 minutes. An entry whose window has ended is removed as later requests arrive. An address is written to the log
+in two cases: when it passes the rate limit (one line in a window), and when it sends a wrong token. The host keeps its
+logs for a time that depends on its plan. The host, and the network in front of it, also handle visitors' addresses
+themselves, under their own terms.
 
 Everything goes to standard output. Prefixes: `config:` (a bad environment value), `sources:` (an
 unknown source name), `store:` (reads and failures of the source), `board:` (a record that could not
@@ -579,8 +590,17 @@ replace either, with another vendor's model too ([the table](team/README.md#mode
   missing fields, long texts, and more people and tasks than the demo.
 - **Rule 20: every site or page people use has an accessibility menu** (text size, contrast, spacing,
   stopping motion, more as needed). It is an addition and never replaces a site that is accessible by
-  itself to WCAG 2.2 AA. **This app does not have the menu yet: it is being built.** What is checked,
+  itself to WCAG 2.2 AA. This app's menu is described under "The accessibility menu". What is checked,
   and how, is in `team/checklists/accessibility-and-privacy.md`.
 - **Rule 21: a role that needs somebody's own computer is off by default** and is switched on by name in
   `COMPUTER_ROLES`. Its role file says "Needs a computer", what it needs and what works without it, and it is
   in the table "Roles that need your computer". `tests/test_computer_roles.py` fails when the two differ.
+
+## Licence
+
+The code and the texts of this project are under the MIT licence (`LICENSE`). Files of other projects that are kept
+here have their own licences:
+
+- three.js, `app/static/vendor/three.module.min.js`: MIT, `app/static/vendor/LICENSE.three.txt`
+- axe-core, `tests/browser/vendor/axe.min.js` (tests only): MPL-2.0, `tests/browser/vendor/LICENSE.axe.txt`; what is
+  built into it: `tests/browser/vendor/LICENSE-3RD-PARTY.axe.txt`

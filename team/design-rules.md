@@ -5,9 +5,10 @@ Every screen passes these rules before it ships.
 - The **designer** reads them before each task.
 - The **tester** checks each one, yes or no, against screenshots at phone and desktop widths.
 
-Source: the series "How to unslop your UI" by gokhan. Rules 1 to 10 follow part 1 as summarised at
-https://news.sulat.com/2026/12/26/unslop-your-ui/ (26 December 2026). Rules 11 to 18 come from a
-summary of parts 2 and 3 and are **not yet verified against the original**.
+Source: the ideas of rules 1 to 10 come from part 1 of the video series "How to unslop your UI" by Gokhan Kurt, as
+described in an article by JP Caparas (https://news.sulat.com/2026/12/26/unslop-your-ui/, 26 December
+2026). The words here are ours. Rules 11 to 18 come from a summary of parts 2 and 3 and are **not yet
+verified against the original**.
 
 ## How a design starts
 
@@ -31,22 +32,22 @@ Limits:
 
 ## From part 1
 
-1. **No coloured stripe** down the side of a card or row. A colour that carries meaning is also
-   stated in words.
-2. **No needless helper text.** No intros, no note that repeats a label, no note that describes a
-   button. Keep only prices, limits, deadlines, formats and consequences.
-3. **A dialog never opens a dialog.** Do the smaller step inline.
-4. **Plain labels.** The name of the thing and the name of the action. No slogans, cheering or emoji.
-5. **A second pass that deletes more.** No welcome banner, stat cards or filter pills that are not
-   needed. No invented number or rating.
-6. **Badges only for exceptions.** The normal state is plain text with its date. Only what needs
-   attention gets a badge.
-7. **Nothing jumps on load.** Every image has a width and a height. Space is reserved for content
-   that arrives late.
-8. **The whole row opens the item.** One real link per row, stretched over the row, with visible
-   focus. No click handler on the row.
-9. **Study three established products** that build the same common screen before designing it.
-10. **One loading skeleton**, shaped like the content, swapped once.
+1. **Cards and rows have no coloured stripe** along their side. Where a colour means something, words
+   say the same thing.
+2. **Text that helps nobody is left out:** introductions, a note that says the label again, a note that
+   says what a button does. What stays: prices, limits, deadlines, formats and consequences.
+3. **From inside a dialog no other dialog opens.** The smaller step is done in place.
+4. **A label is a name:** of the thing, or of the action. No slogans, no cheering, no emoji.
+5. **When a screen is finished, go over it once more and take things out:** welcome banners, cards of
+   statistics and filter pills that nobody needs. A number or a rating is never made up.
+6. **What is normal has no badge**, only plain text with its date. A badge is for what needs attention.
+7. **The page holds still while it loads.** Images state their width and height, and what comes later
+   has its space kept.
+8. **A row can be pressed anywhere.** It holds one real link, stretched over all of it, with visible
+   focus; the row itself has no click handler.
+9. **Before a common screen is designed**, look at how three established products build the same one.
+10. **While something loads there is a single skeleton**, in the shape of what is coming, and it is
+    replaced once.
 
 ## From parts 2 and 3 (not yet verified against the original)
 

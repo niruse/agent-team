@@ -4,6 +4,7 @@ Each check fails if someone loosens the thing it guards: an unpinned package, a 
 the hashes, a demo service pointed at real data, a start command that would log the token.
 """
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
@@ -115,3 +116,11 @@ def test_the_installed_packages_are_exactly_the_locked_ones():
     installed = {d.metadata["Name"].lower().replace("_", "-"): d.version for d in metadata.distributions()}
     installed.pop("pip", None)
     assert {name: version for name, version in installed.items()} == {name: pin[0] for name, pin in dev.items()}
+
+
+def test_both_services_run_the_python_that_the_tests_run_on():
+    """The pinned version was seventeen security and bug fix releases old, and nothing compared it with anything."""
+    versions = {service["env"]["PYTHON_VERSION"][1] for service in services().values()}
+    assert len(versions) == 1 and f"**{versions.pop()}**" in (ROOT / "docs" / "packages.md").read_text(encoding="utf-8")
+    (version,) = {tuple(map(int, service["env"]["PYTHON_VERSION"][1].split("."))) for service in services().values()}
+    assert version[:2] == sys.version_info[:2] and version >= (3, 13, 18)
