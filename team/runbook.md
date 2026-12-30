@@ -41,7 +41,7 @@ report through the board.
    Such work is planned in a meeting: `skills/planning-something-new/SKILL.md` says who is called and in which order.
    The operator's settings say whether it opens by itself and whether building starts at its end ("Settings" in
    `board-format.md`). Its cards come out of the meeting, so step 4 ends there and step 5 begins.
-5. **Brief each agent.** The brief names its card, tells it to read `rules.md`, its role file
+5. **Brief each agent.** The brief names its card, tells it to read `rules.md`, its role file,
    its field's lines in `lessons.md` and the skills its role file names, and says exactly how to report to the board (which two
    files it may write, and when). It also lists what the agent must not touch, and names each tool that
    is on for the task, with its exact version and its limit; any other tool is off. Open each agent on
@@ -109,7 +109,8 @@ report through the board.
    the user touches is either checked now, or put to the operator, who decides explicitly whether
    to release without it (rule 16). The manager never makes that decision for the operator.
 10. **Stop for the operator** before anything in the table "Stop for the operator's approval" in `rules.md`,
-   in both ways of running a project, unless a permission in force covers exactly this; then follow "Each use" there.
+   in both ways of running a project, unless a permission in force covers exactly this; then follow "Each use" in
+   `permissions.md`.
    The approval, or the use, is recorded on the card.
 11. **Report at the end:** what was done, what was not checked, and what is still open. In a project that runs
    "on its own", also what the team decided, why, and how to change it. Say plainly

@@ -51,6 +51,7 @@ Three things hold the rest together:
 | File | What it holds |
 |---|---|
 | `rules.md` | The twenty-two mandatory rules with their checks and checkers; when to stop for the operator; estimates and deadlines. |
+| `permissions.md` | A yes that the operator gives in advance: what it may cover, when it counts, how it is used. It binds like the rules. |
 | `design-rules.md` | The design rules every screen passes before it ships. |
 | `board-format.md` | The board: folders, the JSON of an agent, a task and a meeting, the operator's settings, who may write what and when. |
 | `decisions.md` | What counts as a decision, how the arena decides it, when to consult the expert advisor, and the decisions recorded so far. |
@@ -83,7 +84,7 @@ have a veto, and so does the translator, on language.
 A skill is one page about one kind of work: what to do, why, and how to check it. It holds what the operator corrected
 once, so that every later project is built the same way from the start. It is plain Markdown with a short head (`name`,
 and `description`, which says when to use it), so any AI can read it, and a person too. To use the skills in another
-project, take the folder `skills/` along.
+project, take the folder `skills/` along, and the files of `team/` that they name.
 
 | Skill | For |
 |---|---|

@@ -4,19 +4,18 @@ What the operator rejected or corrected, what else went wrong and could come bac
 
 ## How this file works
 
-- Every time the operator rejects or corrects a result, the manager adds one line **the same day**.
 - Every role reads the lines of its field, and the lines marked "all", before starting.
 - A lesson that repeats twice becomes either a proposal to the operator for a mandatory rule, or a
-  line in the role's file.
+  line in a skill or in the role's file.
 - A lesson that no longer helps is removed. The table holds 30 lines at most.
 - A fault that a review or a test run found goes in as well, when it could come back in another project.
 - Generic wording only. Private details stay on the private board (rule 13).
 
 ## How a correction becomes standing
 
-The operator should never have to say the same thing twice, in this project or in the next. On the day of the correction:
+The operator should never have to say the same thing twice, in this project or in the next. After each correction:
 
-1. **Always:** the manager adds a line to the table below.
+1. **Always, the same day:** the manager adds a line to the table below.
 2. **When it holds for more than this one screen or text:** also a line in the skill of its field
    (`skills/<name>/SKILL.md`), in general words, with its reason and how to check it. If no skill fits, a new one is
    made, and every role it concerns names it under "Reads before starting". Somebody who works in that field writes

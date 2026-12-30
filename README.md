@@ -362,7 +362,8 @@ Steps for the real one:
 5. Open `https://<host>/?token=<VIEW_TOKEN>` once.
 
 `COMPUTER_ROLES` stays empty on both services unless you want a role to use your own computer or phone; then
-name it there (see "Roles that need your computer"). The demo never needs it.
+set it in two places: there, so that the board shows it, and for the agents ("Settings of the team"; see also "Roles that need
+your computer"). The demo never needs it.
 
 The free plan sleeps after a while without visits; the first load after that is slow.
 
@@ -495,7 +496,7 @@ tests/browser/vendor/      axe-core (tests only) and its licences
 docs/checks/               who checked each release
 LICENSE                    MIT
 tests/            pytest tests (tests/browser/run.js, office.js and lang.js drive Chromium and WebKit)
-team/             the team itself: rules, design rules, board format, decisions, runbook, toolbox, role files
+team/             the team itself: rules, permissions, design rules, board format, decisions, runbook, toolbox, role files
 tools/toolbox.py  may an outside tool be switched on (see "The toolbox")
 tools/lock.py     regenerates the hashed lock files
 tools/package_wait.py  how long a new version waits before those two tools accept it
@@ -597,8 +598,9 @@ A project runs in one of two ways, and the operator chooses which: **"asks"**, t
 - The last column waits in both ways, unless you gave a permission with a limit ("Settings of the team"). Tests and reviews always
   run, except one that such a permission names for one release. The same list is in
   [team/rules.md](team/rules.md), which counts if the two ever differ, and says what private data is.
-- Pushing to the public repository and deploying to production are a separate permission: they wait for a yes in both
+- Pushing to the public repository and deploying to production are settled separately: they wait for a yes in both
   ways, unless the project's row on the permit list names them, and then only after every required check has passed.
+- A **permission** covers one thing that always waits; a **row of the permit list** says how a project runs.
 - Some role files name a stop of their own, such as adding a role. Those hold in both ways too.
 - These are rules the agents follow. The board service does not read the permit list and cannot stop an agent.
 
@@ -631,7 +633,10 @@ by itself.
 
 ### Settings of the team
 
-Everything about how the team works is a setting with one name. The same name works as an environment variable and on your board.
+What you can set about how the team works, each with one name. The same name works as an environment variable and on your board.
+
+**No permission counts yet:** until `tools/permissions.py` exists and has passed its reviews, every `ASK_…` is `ask`, whatever stands
+on the board. The permit list does not wait for it.
 
 | Setting | What it does | Values | Default |
 |---|---|---|---|
@@ -640,7 +645,7 @@ Everything about how the team works is a setting with one name. The same name wo
 | `WHEN_AWAY` | You do not answer a question. `go on` never applies to what waits for you | `wait`, `go on` | `wait` |
 | `OPEN_MEETINGS` | Who opens a meeting for big work | `by itself`, `when asked` | `by itself` |
 | `HOURLY_CHECK` | Look every hour for what you wrote | `off`, `on` | `off` |
-| `HIRING` ² | Who hires workers for a project (planned, not built yet) | `ask`, `auto` | `ask` |
+| `HIRING` ² | Who hires: a specialised or new role that joins for one project (planned, not built yet) | `ask`, `auto` | `ask` |
 | `AUTO_HIRES` ² | At most so many hired automatically in one project (planned, not built yet) | `0` to `10` | `2` |
 | `COMPUTER_ROLES` ² | Roles that may use your computer or phone | role ids | empty |
 | `PACKAGE_WAIT_DAYS` ² | How many days a new version of a package waits | `0` to `90` | `7` |
@@ -651,33 +656,36 @@ Everything about how the team works is a setting with one name. The same name wo
 | `ASK_DELETE` ¹ ³ | Deleting, and what cannot be undone | `ask`, a permission | `ask` |
 | `ASK_COMPUTER` ¹ | Installing on your computer, or using it further | `ask`, a permission | `ask` |
 | `ASK_SECRETS` ¹ ³ | Keys, tokens, passwords | `ask`, a permission | `ask` |
-| `ASK_PRIVATE_DATA` ¹ | Sending private data outside | `ask`, a permission | `ask` |
+| `ASK_PRIVATE_DATA` ¹ ³ | Sending private data outside | `ask`, a permission | `ask` |
 | `ASK_ACCESS` ¹ ³ | Giving access, making something public | `ask`, a permission | `ask` |
 | `ASK_CONTACT` ¹ | Writing to people | `ask`, a permission | `ask` |
 | `ASK_LEGAL` ¹ ³ | Contracts, terms, licences, accounts | `ask`, a permission | `ask` |
 | `ASK_CHECKS` ¹ ³ | Changing a rule, or weakening or skipping a check | `ask`, a permission | `ask` |
 | `ASK_NOT_CHECKED` ¹ | Releasing with something not checked | `ask`, a permission | `ask` |
 
-¹ Only by a numbered line that you confirmed. ² The manager may make it stricter; to loosen it, you confirm such a line. These four are all; loosening any other protection
-goes through `ASK_CHECKS`.
-³ **We advise leaving this on `ask`,** `ASK_DELETE` for what cannot be restored and `ASK_ACCESS` for making public. A leaked secret, a
+¹ Only by a numbered line that you confirmed. ² The manager may make it stricter; to loosen it, you confirm such a line. Only these four are loosened this way;
+any other protection goes through `ASK_CHECKS`.
+³ **We advise leaving this on `ask`,** `ASK_DELETE` for what cannot be restored, `ASK_ACCESS` for making public and `ASK_PRIVATE_DATA` for other people's data. A leaked secret, a
 contract, a final deletion and a publication cannot be called back, and a skipped check hides the very fault it was there
 to find. Making somebody else the owner of something can lock you out of it. A permission for these covers one named action, once.
 
-- **No permission counts yet:** until `tools/permissions.py` exists and has passed its reviews, every `ASK_…` is `ask`, whatever stands
-  on the board. The permit list does not wait for it.
+**Legal commitments bind you, not the team.** When an agent accepts terms for you, treat it as if you had pressed the button yourself: you may
+owe money or damages, even if you never read the text. Ending a contract later does not undo what is already owed.
+
+For planning something new these settings count in both ways of running a project, also in one that runs "on its own".
+
 - **To give a yes in advance,** tell the manager what you want. It shows you the exact line, with a limit, a project and a last day (at most 30
   days, for some 7). You put it into `permissions` and type your yes with its number in your chat. There is no yes to everything.
 - **Every use** is written down before it happens and told to you. **"Stop"** in any words, typed or spoken, ends it, or all of them:
   no new use begins once the agents see it.
 - **These are instructions to agents, not locks.** The limits of the AI tool that runs them stay. Claude, for example, may still ask you or
-  refuse, whatever stands here. For money, set a cap at the provider too: that one is real.
+  refuse, whatever stands here. A permission does not lift the law, a contract, or another person's rights. For money, set a cap at the provider too: that one is real.
 - **On the board:** `settings` holds the choices, and the manager writes it after you said so in your chat. `permissions` holds the numbered
   lines, and only you write it ([team/board-format.md](team/board-format.md)).
 - **If the environment and the board say different things,** the order does not matter: the careful one counts. The website's environment is
   another machine, and a variable set only there does not reach the agents.
-- Permissions can name people. They never stand in a public repository, and the website neither reads nor shows them. How each use is
-  checked is in [team/rules.md](team/rules.md), "Permissions".
+- Permissions can name people. They never stand in a public repository, and the website neither reads nor shows them, though its key
+  could, because the whole folder is shared with it. How each use is checked is in [team/permissions.md](team/permissions.md).
 
 ### Roles that need your computer
 

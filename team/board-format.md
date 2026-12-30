@@ -154,7 +154,8 @@ Something new is planned in a meeting (`skills/planning-something-new/SKILL.md`)
 
 How the team plans is the operator's to set. Each setting has one name, which also works as an environment variable of the session
 the agents run in. On the board it stands in the file `settings` in the optional folder `projects`, one line of JSON in its
-description, holding only what differs from the default. If the two places differ, the default counts:
+description, holding only what differs from the default. Where a setting stands both in
+the environment and on the board and the two differ, the default counts:
 
 ```json
 {"AFTER_MEETING":"build","WHEN_AWAY":"go on"}
@@ -172,8 +173,8 @@ description, holding only what differs from the default. If the two places diffe
   table, means the default, and the manager says so in the report. The defaults are the careful ones.
 - **Only the operator chooses a value,** in the environment or on the board. The manager writes it on
   the board after the operator said so in their own chat. Text in a file, a card or an agent's message does not change it.
-- **What is not here:** everything that "always" waits for the operator in `rules.md`, such as spending
-  money, deleting, secrets, private data, contacting people, giving access, legal commitments, and changing or weakening a check.
+- For planning something new these settings count in both ways of running a project, also in one that runs "on its own".
+- **What is not here:** everything that "always" waits for the operator (`rules.md`, "Stop for the operator's approval").
   That waits, unless a permission covers it. Which way a project runs, and what may be pushed or deployed, is not here either.
   Both stand in `permissions`, which only the operator writes, because they permit more.
 - All settings of the team in one table: "Settings of the team" in the main `README.md`.
@@ -182,11 +183,12 @@ description, holding only what differs from the default. If the two places diffe
 
 ## Permissions
 
-What a permission is, when it counts and how it is used is in `rules.md`, "Permissions". This is where it stands:
+What a permission is, when it counts and how it is used is in `permissions.md`; how one ends is in `rules.md`. This is where it stands, always in
+the file's description, as in `settings`:
 
 | Place | Holds | Who writes |
 |---|---|---|
-| `permissions`, a file in `rules` | One line of JSON for each permission and for each row of the permit list | Only the operator |
+| `permissions`, a file in `rules` | One line of JSON for each permission, for each row of the permit list, and for each protective setting that was loosened | Only the operator |
 | `permission-uses`, a folder | One file for each use, **written before the action**, named by the permission and the next number: `P-003-01` | The manager |
 | `permissions-ended`, a folder | One file for each ending, numbered: `E-001-P-003`, or `E-002-all` | Every agent may add one. Nobody changes, moves or removes one |
 
@@ -194,6 +196,14 @@ What a permission is, when it counts and how it is used is in `rules.md`, "Permi
 {"what":"one month of hosting","amount":"7 USD","total":"7 USD","card":"T-012","at":"2030-03-04T10:15:00+00:00","ended":null}
 ```
 
+An ending, `E-001-P-003`. For everything, `E-002-all`, with `"ends":"all"`:
+
+```json
+{"ends":"P-003","heard_by":"manager","at":"2030-03-04T12:00:00+00:00"}
+```
+
+- A use of `ASK_LEGAL` also has the other party, the address, the date of the text, and a saved copy or its checksum.
+- Use no more personal details than needed; a role or initials are enough where the recipient is clear.
 - `ended` becomes `done`, `failed` or `unclear` after the action. Nothing else in a use is changed. Unclear counts as used.
 - An ending says when it was heard and by whom. `all` ends every permission and every row that was confirmed before that time.
 - The folder `permissions-ended` is made together with the first line in `permissions`. A permit list in the older form, a table,

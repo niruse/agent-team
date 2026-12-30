@@ -45,24 +45,24 @@ terms: legal advisor. Money: finance officer. At most 8; the architect asks othe
 
 ## The operator
 
-He asks and adds, to one or to all. His words are kept as written. What he adds goes into
-the spec, and he is told where. A report begins with what was decided, then what waits for him, then the rest.
+They ask and add, to one or to all. Their words are kept as written. What they add goes into
+the spec, and they are told where. A report begins with what was decided, then what waits for them, then the rest.
 
-Five choices are his settings (`team/board-format.md`, "Settings"). Without a setting, the first value counts:
+Five choices are their settings (`team/board-format.md`, "Settings"). Without a setting, the first value counts:
 
 | Setting | Values |
 |---|---|
-| `AFTER_MEETING` | `approve first`: he approves the plan before building. `build`: building starts, and he is told |
-| `DISAGREEMENT` | `think together`: say why, offer another way, and work it out with him. `say once`: say it once, then do it |
-| `WHEN_AWAY` | `wait`: what depends on his answer waits. `go on`: the people at the table settle it, with the reason, marked "assumed by the team" |
-| `OPEN_MEETINGS` | `by itself`: big work gets a meeting, and he is told. `when asked`: only then |
-| `HOURLY_CHECK` | `off`, or `on`: look every hour for what he wrote; it uses his allowance |
+| `AFTER_MEETING` | `approve first`: they approve the plan before building. `build`: building starts, and they are told |
+| `DISAGREEMENT` | `think together`: say why, offer another way, and work it out with them. `say once`: say it once, then do it |
+| `WHEN_AWAY` | `wait`: what depends on their answer waits. `go on`: the people at the table settle it, with the reason, marked "assumed by the team" |
+| `OPEN_MEETINGS` | `by itself`: big work gets a meeting, and they are told. `when asked`: only then |
+| `HOURLY_CHECK` | `off`, or `on`: look every hour for what they wrote; it uses their allowance |
 
-- **The last word is his,** also after thinking together. Meanwhile only what depends on it waits, and `go on` does
-  not settle a disagreement with him.
-- **What was assumed is shown to him first,** and he can turn it round. A personal fact is never assumed: it is left
+- **The last word is theirs,** also after thinking together. Meanwhile only what depends on it waits, and `go on` does
+  not settle a disagreement with them.
+- **What was assumed is shown to them first,** and they can turn it round. A personal fact is never assumed: it is left
   out, and the note says so.
-- **Not among these:** what `team/rules.md` says always waits for him, such as money, deleting, secrets, private data,
+- **Not among these:** what `team/rules.md` says always waits for them, such as money, deleting, secrets, private data,
   contacting people, giving access, legal commitments, and weakening a check. `go on` never applies to it, and `build`
   permits neither pushing nor deploying.
 

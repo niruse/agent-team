@@ -29,8 +29,9 @@ def test_the_example_uses_real_settings_and_real_values():
 
 
 def test_what_always_waits_is_not_among_these_settings_and_both_say_so():
-    for text in (SETTINGS, SKILL):
-        said = " ".join(re.split(r"\*\*(?:What is not here|Not among these):\*\*", text)[1].split("\n- ")[0].split())
+    assert "**What is not here:** everything that \"always\" waits for the operator (`rules.md`, \"Stop for the operator's approval\")." in SETTINGS
+    for text in (SKILL,):
+        said = " ".join(re.split(r"\*\*Not among these:\*\*", text)[1].split("\n- ")[0].split())
         for word in ("money", "deleting", "secrets", "private data", "contacting people", "giving access", "legal commitments", "weakening a check"):
             assert word in said, word
     always = [line for line in RULES.splitlines() if "| Always stop and ask" in line]
