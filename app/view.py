@@ -90,13 +90,17 @@ def day(s: dict, name: str, local: datetime) -> str:
                 month=s["months"].split()[local.month - 1])
 
 
+YEAR_AWAY = 183       # days: a date in another year says which year only when it is further away than this (the same number in board.js and office.js)
+
+
 def clock(s: dict, then: datetime | None, now: datetime) -> str:
-    """HH:mm in Israel time; with the date in front when it is not today, and with its year when it is another one."""
+    """HH:mm in Israel time; with the date in front when it is not today, and with its year when that is another one and
+    more than half a year away: nearer than that nobody asks which, and the hour needs the room."""
     if then is None:
         return ""
     local, today = then.astimezone(ZONE), now.astimezone(ZONE)
     text = local.strftime("%H:%M")
-    return text if local.date() == today.date() else day(s, "date_short" if local.year == today.year else "date_full", local) + " " + text
+    return text if local.date() == today.date() else day(s, "date_short" if local.year == today.year or abs(then - now) <= timedelta(days=YEAR_AWAY) else "date_full", local) + " " + text
 
 
 def absolute(s: dict, then: datetime | None) -> str:

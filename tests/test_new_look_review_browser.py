@@ -1,9 +1,11 @@
 """What the release review of the new look found on cf88dc0, each with the test that would have caught it."""
 
+from datetime import datetime, timedelta, timezone
+
 import pytest
 
-from tests.conftest import task_file
-from tests.test_axe_browser import lang  # noqa: F401  (`lang`: the page's language, a fixture)
+from tests.conftest import agent_file, task_file
+from tests.test_axe_browser import keep, lang  # noqa: F401  (`lang`: the page's language, a fixture)
 from tests.test_browser import FOUND_VERSION, PLAYWRIGHT_VERSION, USABLE, iso
 from tests.test_clear_view_browser import BY_STICK, ENTER, VIEW, WORD, _clear_view, look, over, push, wrong  # noqa: F401  (`_clear_view`, `look`: fixtures)
 from tests.test_office_browser import Office, clean, near, say, whole_team
@@ -117,3 +119,40 @@ def test_todays_wall_after_a_change_of_language_is_seen_from_the_other_end():
     with Office(feature_new_look=False) as office:
         before, after = seen(office.run([{"goto": "/office?lang=he"}, {"click": "#ceo-go", "wait": 1500}, {"press": "Escape", "wait": 900}, {"probe": pose}, {"probe": "(() => { document.querySelector('.lang__option[lang=en]').click(); })()", "wait": 3000}, {"probe": pose}], viewport="390x844", TOUCH="1"))
     assert near(after[0], 8 - before[0], 0.02) and near(after[1], before[1], 0.02) and near(after[2], -before[2], 0.02)
+
+
+@pytest.mark.parametrize("new", [True, False], ids=["new", "today"])
+def test_new_years_eve(lang, new):
+    """On 31 December every new deadline is in another year: it has its day and its hour, and no year. 400 days away it has the year. The same on both pages,
+    and on the CEO's screen the hour is whole on a phone."""
+    eve = datetime(2026, 12, 31, 18, 0, tzinfo=timezone.utc)
+    at = lambda **away: (eve + timedelta(**away)).isoformat()
+    near_by, far = at(days=3), at(days=400)
+    agents = [agent_file(name=name, role=name, state="blocked", task=task, doing="Work", updated=at(minutes=-1)) for name, task in (("anna", "T-001"), ("boris", "T-002"))]
+    tasks = [task_file(name=f"T-00{n} Something to finish", owner=owner, status="blocked", deadline=when, expected=when, started=at(hours=-1), updated=at(minutes=-1)) for n, (owner, when) in enumerate((("anna", near_by), ("boris", far)), 1)]
+    listed = "(root) => [...root.querySelectorAll('.card.task .fact--deadline time')].map((e) => e.textContent)"
+    card = "document.querySelector('#card .card__tasks time').textContent"
+    steps = [{"goto": "/office"}, {"probe": f"(async () => ({listed})(new DOMParser().parseFromString(await (await fetch('/')).text(), 'text/html')))()"}]
+    for name in ("anna", "boris"):
+        steps += [{"probe": f"(() => {{ location.hash = '#a-{name}'; }})()", "wait": 600}, {"probe": card}]
+    steps += [{"press": "Escape", "wait": 400}, {"click": "#ceo-go", "wait": 1500}, {"probe": "window.__office.screen_() && window.__office.screen_().words.map((w) => w[0])"},
+              {"probe": "(() => { location.href = '/'; })()", "wait": 1500}, {"waitPoll": True}, {"wait": 300}, {"probe": f"({listed})(document)"}]
+    with Office(agents=agents, tasks=tasks, feature_new_look=new) as office:
+        office.app.state.store._now = lambda: eve
+        found = seen(office.run(steps, viewport="390x844"))
+    sent, first, second, written = found[0], found[1], found[2], found[-1]
+    short, full = ("3 Jan 20:00", "4 Feb 2028 20:00") if lang == "en" else ("03.01 20:00", "04.02.2028 20:00")
+    assert [first, second] == sent == written == [short, full]
+    if new:
+        lines = [word for word in found[3] if word.startswith(say("label_deadline"))]
+        assert lines and all(word.endswith("20:00") for word in lines), found[3]
+        assert say("wall_finish").replace("{time}", short) in found[3]
+
+
+def test_the_number_of_notices_lies_on_no_letter(lang):
+    boxes = "['#menu-open .hud__word', '.menu__count'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; })"
+    for text in (100, 150, 200):
+        with Office() as office:
+            office.source.mode = "demo"
+            word, count = seen(office.run([{"goto": "/office"}, keep('{"text": %d}' % text), {"goto": "/office"}, {"probe": boxes}], viewport="1280x800"))[-1]
+        assert word["right"] > word["left"] and count["right"] > count["left"] and not over(word, count, 0), text

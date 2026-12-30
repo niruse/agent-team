@@ -300,7 +300,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "problem_bad_date": "Invalid date",
         "problem_bad_number": "Invalid number",
         "problem_text_cut": "The text was too long and was cut",
-        "problem_parallel_off": "The file says that the role is at work, but work side by side is switched off (PARALLEL_WORK)",
+        "problem_parallel_off": "The file says that the role is at work, but parallel work is switched off (PARALLEL_WORK)",
         "problem_computer_off": "The file says that the role is at work, but it needs a computer and is not enabled",
         "problem_source_unavailable": "No connection to the board source",
         # plain error pages
