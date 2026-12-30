@@ -31,6 +31,7 @@ from contextlib import contextmanager
 from datetime import datetime
 
 from .board import MAX_DESCRIPTION, MAX_ITEMS
+from .runs import FILE, MAX_FILES
 from .sources import SourceError
 
 log = logging.getLogger("agent_team.folder")
@@ -195,7 +196,8 @@ class FolderSource:
         self._say(part, others, "file(s) whose name does not end in .json; they are not read")
         self._say(part, MAX_LOOKED if looked > MAX_LOOKED else 0, "names were looked at and there are more; the rest is not shown")
         if part == RUNS:       # the newest count there, and their names begin with the day
-            return sorted(names)[-MAX_ITEMS:]
+            names.sort(key=lambda name: (FILE.fullmatch(name[:-len(ENDING)]) is not None, name))
+            return names[-MAX_FILES - 1:]       # one more than are used, so that it is seen when there are more
         self._say(part, max(0, len(names) - MAX_ITEMS), f"file(s) more than the {MAX_ITEMS} that are shown, the last ones by name")
         return sorted(names)[:MAX_ITEMS]
 

@@ -5,12 +5,13 @@ import json
 import logging
 import os
 import re
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
-from app import board, config, drive, runs, strings
+from app import board, config, drive, logreader, runs, strings
 from app.config import load_settings
 from app.drive import DriveClient
 from app.folder import FolderSource
@@ -22,6 +23,12 @@ from tools import worklog
 
 ROOT = Path(__file__).parent.parent
 RUNS_ID = "runs-folder-id-0001"
+
+
+@pytest.fixture(autouse=True)
+def _patient(monkeypatch):
+    """A busy machine is no reason to go on without the log; the tests about a slow one set their own time."""
+    monkeypatch.setattr(logreader, "WAIT", 30)
 
 
 def at(minutes: float) -> str:
@@ -67,7 +74,7 @@ def codes(answer: dict) -> list[tuple[str, str]]:
 def test_a_start_without_an_end_is_somebody_at_work_on_that_task_since_then(typed):
     agent, answer = shown(line(20), state=typed, task="T-002", doing="Something of yesterday")
     assert (agent["state"], agent["task"], agent["doing"], agent["updated"]) == ("working", "T-007", "Tests for the export button", at(20))
-    assert codes(answer) == ([] if typed == "working" else [("developer", "log_differs")])
+    assert [(p["code"], p["field"]) for p in answer["problems"]] == [("log_differs", "task" if typed == "working" else "state")]
     assert answer["runs"] == [{"who": "developer", "task": "T-007", "did": "Tests for the export button", "start": at(20), "recorded": True}]
 
 
@@ -78,7 +85,7 @@ def test_what_the_agent_writes_during_its_run_is_newer_than_the_brief():
 
 @pytest.mark.parametrize("minutes, open_for, works", [(59, 60, True), (60, 60, False), (61, 60, False), (61, 90, True), (11, 10, False)])
 def test_after_some_time_without_an_end_it_no_longer_counts_as_work(minutes, open_for, works):
-    agent, answer = shown(line(minutes), settings={"open_minutes": open_for})
+    agent, answer = shown(line(minutes), task="T-007", settings={"open_minutes": open_for})
     assert (agent["state"] == "working") == works and answer["runs"][0]["recorded"] == works
     assert codes(answer) == ([] if works else [("developer", "run_lost")])
 
@@ -135,9 +142,17 @@ def test_what_the_log_cannot_know_stays_as_typed(typed, lines, problems):
     assert [code for _, code in codes(answer)] == problems.get(typed, [])
 
 
-@pytest.mark.parametrize("lines", [[], [line(5, who="tester")], [line(5, who=None)], [line(60 * 49)], [line(60 * 60, 60 * 49)], [line(-11)]])
+@pytest.mark.parametrize("typed, logged, differs", [("T-007", "T-007", False), ("T-002", "T-007", True), (None, "T-007", True), ("T-002", "none", True),
+                                                    (None, "none", False), ("T-002", None, False)])
+def test_another_task_in_the_file_is_a_difference_too(typed, logged, differs):
+    """L2. A run whose brief did not name a task says nothing about it."""
+    _, answer = shown(line(5, task=logged), task=typed)
+    assert [(p["code"], p["field"]) for p in answer["problems"]] == ([("log_differs", "task")] if differs else [])
+
+
+@pytest.mark.parametrize("lines", [[], [line(20, -540)], [line(5, who="tester")], [line(5, who=None)], [line(60 * 49)], [line(60 * 60, 60 * 49)], [line(-11)]])
 def test_without_a_line_for_the_agent_the_typed_state_is_shown(lines):
-    """Nothing, somebody else, nobody named, more than two days ago, a start in the future."""
+    """Nothing, somebody else, nobody named, more than two days ago, an end or a start in the future."""
     agent, answer = shown(*lines, doing="Typed")
     assert (agent["state"], agent["doing"]) == ("working", "Typed") and codes(answer) == []
 
@@ -182,7 +197,7 @@ def test_a_file_that_cannot_be_read_gets_no_state_from_the_log():
     {**line(5), "start": "yesterday"}, {**line(5), "start": None}, {**line(5), "start": "2026-12-29T05:00:00"}, {**line(5), "end": "soon"}, line(5, 9), {**line(5), "start": "0001-01-01T00:00:00+14:00"},
 ])
 def test_a_line_that_is_not_as_it_should_be_is_left_out_and_counted_once(bad):
-    source = WithLog(file(bad, bad, line(5, number=9)))
+    source = WithLog(file(bad, bad, line(5, number=9, task="T-002")))
     answer = BoardStore(live_settings(), source=source, now=lambda: NOW).snapshot("en")
     assert codes(answer) == [("2026-12-29-7f3a-01", "bad_run")] and answer["problems"][0]["message"] == strings.t("problem_bad_run", "en")
     assert len(answer["runs"]) == 1 and answer["agents"][0]["state"] == "working"
@@ -190,8 +205,16 @@ def test_a_line_that_is_not_as_it_should_be_is_left_out_and_counted_once(bad):
 
 @pytest.mark.parametrize("text", [None, "", "{half", "[]", "{}", '{"runs":{}}', "[" * 3999, "x" * 5000, json.dumps({"runs": [1] * 61})])
 def test_a_file_that_cannot_be_read_is_a_problem_and_nothing_more(text):
-    found, problems = runs.read([{"name": "a\u202eb" + "x" * 500, "description": text}, "no file", {"name": 5, "description": file(line(5))["description"]}])
-    assert len(found) == 1 and [p["code"] for p in problems] == ["bad_run"] and len(problems[0]["id"]) <= board.MAX_SHORT and "\u202e" not in problems[0]["id"]
+    found, problems = runs.read([{"name": "2026-12-29-7f3a-02", "description": text}, file(line(5))], NOW)
+    assert len(found) == 1 and [(p["id"], p["code"]) for p in problems] == [("2026-12-29-7f3a-02", "bad_run")]
+
+
+def test_two_stories_about_one_run():
+    """L3: the one that has an end counts, whichever comes first, and it is said."""
+    for first, second in (((5, None), (5, 2)), ((5, 2), (5, None))):
+        found, problems = runs.read([file(line(*first), name="2026-12-29-7f3a-02"), file(line(*second))], NOW)
+        assert [run.end is not None for run in found] == [True] and [(p["id"], p["code"]) for p in problems] == [("2026-12-29-7f3a-01", "bad_run")]
+    assert runs.read([file(line(5)), file(line(5))], NOW)[1] == []       # the same twice is no fault
 
 
 def test_html_and_long_texts_in_a_line_stay_harmless_text():
@@ -204,9 +227,27 @@ def test_html_and_long_texts_in_a_line_stay_harmless_text():
         assert "<img src=x" not in client.get(page).text
 
 
-def test_only_so_many_files_are_looked_at():
-    files = [file(line(5, number=number), name=str(number)) for number in range(1, 300)]
-    assert len(runs.read(files)[0]) == runs.MAX_FILES and runs.read(None) == ([], [])
+@pytest.mark.parametrize("name", ["zz", "2026-12-29-7f3a-01 copy", "2026-12-29-7F3A-01", "\u0662026-12-29-7f3a-01", "a\u202eb" + "x" * 500, 5, None])
+def test_other_names_take_nobodys_place(name):
+    """L4: a hundred files of another name stood in front of the real one."""
+    found, problems = runs.read([{**file(line(5)), "name": name}] * 300 + [file(line(5)), "no record"], NOW)
+    assert len(found) == 1 and [(p["id"], p["code"]) for p in problems] == [("", "runs_left_out")]
+
+
+def test_only_so_many_files_are_looked_at_the_newest():
+    files = [file(line(5, number=number), name=f"2026-12-29-7f3a-{number:03d}") for number in range(1, runs.MAX_FILES + 2)]
+    found, problems = runs.read(files, NOW)
+    assert "R-20261229-7f3a-1" not in {run.id for run in found} and len(found) == runs.MAX_FILES and [p["code"] for p in problems] == ["runs_left_out"]
+    assert runs.read(files[1:], NOW)[1] == [] and runs.read(None, NOW) == ([], [])
+
+
+def test_only_so_many_open_runs_are_kept_and_sent():
+    """M2: five thousand of them made every answer 443 KB long."""
+    files = [file(*(line(5 + number / 100, number=100 * number + each) for each in range(10)), name=f"2026-12-29-7f3a-{number:02d}") for number in range(10, 60)]
+    source = WithLog(*files, file(line(50, 40, who="tester")), agents=[agent_file("tester")])
+    answer = BoardStore(live_settings(), source=source, now=lambda: NOW).snapshot("en")
+    assert len(answer["runs"]) == runs.MAX_OPEN and min(run["start"] for run in answer["runs"]) >= at(5.2)       # the newest
+    assert codes(answer) == [("", "too_many_runs"), ("tester", "log_differs")]       # and somebody else's end still counts
 
 
 # ---- the switch, and a log that cannot be read ------------------------------------------------------------
@@ -223,20 +264,69 @@ def test_a_source_without_a_work_log_is_as_before():
     assert answer["runs"] == [] and answer["problems"] == [] and answer["agents"][0]["state"] == "working"
 
 
-def test_a_log_that_cannot_be_read_leaves_the_board_as_the_files_say(caplog):
+def test_with_the_tasks_switched_off_a_run_does_not_say_what_for():
+    """L5"""
+    run, = BoardStore(live_settings(feature_tasks=False), source=WithLog(file(line(5))), now=lambda: NOW).snapshot()["runs"]
+    assert (run["who"], run["task"], run["did"]) == ("developer", None, None)
+
+
+@pytest.mark.parametrize("error", [SourceError("Drive answered 403", 403), KeyError("x"), MemoryError()])
+def test_a_log_that_cannot_be_read_never_takes_the_board_away(caplog, error):
+    """M1: the last log that was read is used, and for a minute nobody asks again."""
     clock, source = Clock(), WithLog(file(line(30, 5)))
     store = BoardStore(live_settings(), source=source, monotonic=clock.monotonic, now=clock.now)
     assert store.snapshot()["agents"][0]["state"] == "idle"
-    source.log_error = SourceError("Drive answered 500", 500)
+    source.log_error = error
     with caplog.at_level(logging.WARNING):
-        for _ in range(3):
-            clock.tick(60)
+        for _ in range(12):       # two minutes, a read of the board every ten seconds
+            clock.tick(10)
             answer = store.snapshot()
-    assert not answer["stale"] and codes(answer) == [("", "log_unavailable")] and answer["agents"][0]["state"] == "working"
-    assert sum("the work log could not be read" in record.getMessage() for record in caplog.records) == 1
-    source.log_error = None
+            assert not answer["stale"] and ("", "log_unavailable") in codes(answer) and answer["agents"][0]["state"] == "idle"
+    assert len(source.calls) == 13 and len(source.asked) == 1 + 2
+    assert sum("work log" in record.getMessage() for record in caplog.records) == 1
+    source.log_error, source.files = None, [file(line(3, task="T-002"))]
     clock.tick(60)
-    assert store.snapshot()["agents"][0]["state"] == "idle"
+    answer = store.snapshot()
+    assert answer["agents"][0]["state"] == "working" and codes(answer) == []
+
+
+def test_a_log_that_was_never_read_leaves_the_board_as_the_files_say():
+    source = WithLog()
+    source.log_error = SourceError("no")
+    answer = BoardStore(live_settings(), source=source, now=lambda: NOW).snapshot()
+    assert not answer["stale"] and answer["agents"][0]["state"] == "working" and codes(answer) == [("", "log_unavailable")]
+
+
+def test_a_slow_log_does_not_hold_the_board(monkeypatch):
+    """M1: it is read beside the board. What comes late is used as soon as it is there."""
+    monkeypatch.setattr(logreader, "WAIT", 0.05)
+    clock, source, go = Clock(), WithLog(file(line(30, 5))), threading.Event()
+    read = source.read_runs
+    source.read_runs = lambda since: (read(since), go.wait(60))[0]
+    store = BoardStore(live_settings(), source=source, monotonic=clock.monotonic, now=clock.now)
+    answer = store.snapshot()       # with the board's own read inside: if it waited for the log, this would last a minute
+    assert answer["agents"][0]["state"] == "working" and codes(answer) == [] and not go.is_set()
+    for _ in range(7):
+        clock.tick(10)
+        answer = store.snapshot()
+    assert len(source.asked) == 1 and len(source.calls) == 8 and codes(answer) == [("", "log_unavailable")]       # it is not asked twice at a time
+    go.set()
+    store._work_log._thread.join(30)
+    answer = store.snapshot()
+    assert answer["agents"][0]["state"] == "idle" and ("", "log_unavailable") not in codes(answer)
+
+
+def test_after_a_slow_read_the_board_does_not_wait_for_the_log_at_all(monkeypatch):
+    reader = logreader.LogReader(lambda since: [], lambda: NOW, lambda: 0.0)
+    waited, real = [], threading.Thread.join
+    monkeypatch.setattr(threading.Thread, "join", lambda self, timeout=None: (waited.append(timeout), real(self, timeout))[1])
+    reader.refresh()
+    assert waited == [30]
+    reader._slow = True
+    reader.refresh()
+    assert waited == [30]
+    real(reader._thread, 30)
+    assert reader._slow is False       # this one was quick, so the next is waited for again
 
 
 def test_a_difference_is_logged_once(caplog):
@@ -273,9 +363,23 @@ def test_drive_is_asked_once_more_for_the_files_of_the_last_days_only():
     before = len(session.calls)
     assert [f["name"] for f in client.read_runs(FOLDER_ID, NOW.astimezone(timezone(timedelta(hours=2))))] == ["2026-12-29-7f3a-01"]
     call, = session.calls[before:]
-    assert "modifiedTime > '2026-12-29T05:00:00'" in call["params"]["q"] and call["params"]["orderBy"] == "name desc"
+    assert call["params"]["pageSize"] == runs.MAX_FILES + 1 and "modifiedTime > '2026-12-29T05:00:00'" in call["params"]["q"] and call["params"]["orderBy"] == "name desc"
     assert call["params"]["fields"] == drive.FIELDS and "alt" not in call["params"]       # never a file's content
     assert all("modifiedTime >" not in other["params"]["q"] for other in session.calls[:before])
+
+
+def test_drive_is_asked_for_one_page_and_never_for_the_next():
+    session = with_runs([file(line(5))], [file(line(5))])
+    assert len(DriveClient(session=session).read_runs(FOLDER_ID, NOW)) == 1 and len(session.calls) == 2
+
+
+def test_the_log_has_a_client_of_its_own(monkeypatch):
+    """It is read at the same time as the board, and a refused folder must not make the board look for its own again."""
+    made = []
+    monkeypatch.setattr(drive, "DriveClient", lambda account: made.append(DriveClient(session=with_runs())) or made[-1])
+    source = drive.DriveSource({}, FOLDER_ID)
+    source.read(), source.read_runs(NOW), source.read(), source.read_runs(NOW)
+    assert len(made) == 2 and [len(client.session.calls) for client in made] == [5, 3]
 
 
 def test_without_the_folder_drive_is_not_asked_until_some_time_has_passed(monkeypatch):
@@ -318,20 +422,24 @@ def test_a_folder_gives_the_files_that_were_changed_since_then_the_newest_first(
         path.write_text(file(line(5))["description"], encoding="utf-8")
         os.utime(path, ((NOW - timedelta(days=days)).timestamp(),) * 2)
     assert [record["name"][:10] for record in source.read_runs(since)] == ["2026-12-23", "2026-12-22"]
+    for number in range(150):       # other names do not take the place of the log's own, and not every file is opened
+        (home / "runs" / f"zz{number}.json").write_text("{}")
+    names = [record["name"] for record in source.read_runs(since)]
+    assert names[0][:10] == "2026-12-23" and names[1][:10] == "2026-12-22" and len(names) == runs.MAX_FILES + 1
     assert [record["name"] for record in source.read()["agents"]] == ["developer"]       # the other folders are read whole, however old
 
 
 def test_a_link_in_the_place_of_the_folder_or_a_file_is_not_read(home, tmp_path):
     (tmp_path / "away").mkdir()
-    (tmp_path / "away" / "x.json").write_text(file(line(5))["description"])
+    (tmp_path / "away" / "2026-12-29-7f3a-01.json").write_text(file(line(5))["description"])
     (home / "runs").symlink_to(tmp_path / "away", target_is_directory=True)
     answer = BoardStore(live_settings(), source=FolderSource(str(home)), now=lambda: NOW).snapshot()
     assert codes(answer) == [("", "log_unavailable")] and answer["runs"] == []
     (home / "runs").unlink()
     (home / "runs").mkdir()
-    (home / "runs" / "x.json").symlink_to(tmp_path / "away" / "x.json")
+    (home / "runs" / "2026-12-29-7f3a-01.json").symlink_to(tmp_path / "away" / "2026-12-29-7f3a-01.json")
     answer = BoardStore(live_settings(), source=FolderSource(str(home)), now=lambda: datetime.now(timezone.utc)).snapshot()
-    assert codes(answer) == [("x", "bad_run")] and answer["runs"] == []
+    assert codes(answer) == [("2026-12-29-7f3a-01", "bad_run")] and answer["runs"] == []
 
 
 def test_from_the_tool_that_writes_the_log_to_the_page(home, tmp_path, capsys):
@@ -354,5 +462,5 @@ def test_from_the_tool_that_writes_the_log_to_the_page(home, tmp_path, capsys):
 
 def test_the_example_of_the_format_is_a_line_that_the_service_reads():
     form = (ROOT / "team" / "board-format.md").read_text(encoding="utf-8").split("## Runs\n")[1]
-    found, problems = runs.read([{"name": "x", "description": re.search(r"```json\n(.*)\n```", form)[1]}])
+    found, problems = runs.read([{"name": "2030-03-04-7f3a-01", "description": re.search(r"```json\n(.*)\n```", form)[1]}], datetime(2030, 3, 4, 11, tzinfo=timezone.utc))
     assert len(found) == 1 and problems == [] and worklog.FILE_MAX < board.MAX_DESCRIPTION

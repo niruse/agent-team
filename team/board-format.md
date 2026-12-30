@@ -287,5 +287,8 @@ Who is at work it takes from the work log, when the folder `runs` is there:
 
 `blocked`, `meeting` and `off` always stay as the file says: the log cannot know them. Where the file and the log differ, the difference is
 reported as a problem. So keep writing the state in the agent's file as well.
+
+The log never holds the board up. When it is slow or cannot be read, the last one that was read is used, that is a problem on the
+board, and the service asks again after a minute. It uses the newest 100 files and the newest 100 runs without an end.
  The fields the service returns are described
 under "`GET /api/board`" in the main `README.md`.

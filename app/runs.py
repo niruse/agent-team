@@ -19,8 +19,10 @@ AHEAD = timedelta(minutes=10)       # a clock that is a little fast; a start fur
 TYPED_FIRST = timedelta(minutes=15)  # so long a `working` typed after the last run's end counts: the next run's start may not be on the board yet
 SKEW = timedelta(minutes=1)         # a typed time further in the future was guessed, and says nothing
 MAX_FILES, MAX_LINES = 100, 60      # files of the last days, and lines in one of them: a full one holds about 13
-RUN_ID = re.compile(r"R-\d{8}-[0-9a-f]{4}-\d{1,6}")
-TASK = re.compile(r"T-\d{1,6}|none")
+MAX_OPEN = 100                      # runs without an end that are kept and sent, the newest
+FILE = re.compile(r"\d{4}-\d\d-\d\d-[0-9a-f]{4}-\d{2,6}", re.ASCII)       # the name of a file of the log
+RUN_ID = re.compile(r"R-\d{8}-[0-9a-f]{4}-\d{1,6}", re.ASCII)
+TASK = re.compile(r"T-\d{1,6}|none", re.ASCII)
 
 
 @dataclass(frozen=True)
@@ -63,15 +65,31 @@ def _run(line: object) -> Run:
                board.shorten(board.clean(did), board.MAX_DOING) or None if did else None, start, end)
 
 
-def read(files: object) -> tuple[list[Run], list[dict]]:
-    """(the runs, the problems): one problem for each file that has a fault, however many."""
+def _counts(run: Run, now: datetime) -> bool:
+    """Does this run say anything about now? Not one of days ago, and not one with a time in the future."""
+    return now - run.last <= RECENT and run.last - now <= AHEAD
+
+
+def _kept(runs: list[Run], now: datetime) -> tuple[list[Run], bool]:
+    """What is needed to say who works, in the order of the starts: the newest open runs and the last ended one of each
+    agent. True when there were too many open ones. Done once for each read, not for every visitor."""
+    runs = sorted((run for run in runs if _counts(run, now)), key=lambda run: (run.start, run.id))
+    going = [run for run in runs if run.end is None]
+    ended = {run.who: run for run in runs if run.end and run.who}
+    return sorted([*going[-MAX_OPEN:], *ended.values()], key=lambda run: (run.start, run.id)), len(going) > MAX_OPEN
+
+
+def read(files: object, now: datetime) -> tuple[list[Run], list[dict]]:
+    """(the runs that count, the problems): one problem for each file that has a fault, however many."""
     found: dict[str, Run] = {}
     problems = []
-    for file in (files if isinstance(files, list) else [])[:MAX_FILES]:
-        if not isinstance(file, dict):
-            continue
-        name = file.get("name")
-        name = board.clean(name)[:board.MAX_SHORT] if isinstance(name, str) else ""
+    records = [file for file in files if isinstance(file, dict)] if isinstance(files, list) else []
+    named = sorted((file for file in records if isinstance(file.get("name"), str) and FILE.fullmatch(file["name"])),
+                   key=lambda file: file["name"], reverse=True)
+    if len(named) < len(records) or len(named) > MAX_FILES:
+        problems.append(board.problem("runs", "", "runs_left_out"))
+    for file in named[:MAX_FILES]:
+        name = file["name"]
         state, faulty = board.read_state(file.get("description")), False
         lines = state.get("runs") if state else None
         if not isinstance(lines, list) or len(lines) > MAX_LINES:
@@ -82,17 +100,23 @@ def read(files: object) -> tuple[list[Run], list[dict]]:
             except ValueError:
                 faulty = True
                 continue
-            found.setdefault(run.id, run)
+            other = found.setdefault(run.id, run)
+            if other != run:       # one id, two stories: the one that has an end is the later one
+                faulty = True
+                found[run.id] = run if run.end and not other.end else other
         if faulty:
             problems.append(board.problem("runs", name, "bad_run", "runs"))
-    return list(found.values()), problems
+    kept, too_many = _kept(list(found.values()), now)
+    if too_many:
+        problems.append(board.problem("runs", "", "too_many_runs"))
+    return kept, problems
 
 
 def _latest(runs: list[Run], now: datetime, open_for: timedelta) -> dict[str, tuple[Run, str]]:
     """For each agent the run that counts now, and what it says: "open", "lost" (no end was recorded) or "ended"."""
     said: dict[str, tuple[Run, str]] = {}
-    for run in sorted(runs, key=lambda run: run.start):
-        if run.who is None or now - run.last > RECENT or run.start - now > AHEAD:
+    for run in runs:       # in the order of their starts
+        if run.who is None or not _counts(run, now):
             continue
         what = "ended" if run.end else "open" if now - run.start < open_for else "lost"
         if what == "open" or said.get(run.who, (run, ""))[1] != "open":       # somebody at work twice is at work until both have ended
@@ -115,11 +139,13 @@ def applied(agents: list[dict], runs: list[Run], now: datetime, open_minutes: in
         if what == "ended" and typed == "working" and written and written > run.end and now - written <= TYPED_FIRST:
             out.append(agent)
             continue
-        code = "run_lost" if what == "lost" else "log_differs" if (typed == "working") != (what == "open") else ""
+        code, field = "run_lost" if what == "lost" else "log_differs" if (typed == "working") != (what == "open") else "", "state"
         if what == "open" and typed in ("blocked", "meeting"):
             code = ""               # at work, and waiting or talking: no contradiction
+        elif what == "open" and not code and run.task and (agent.get("task") or "none") != run.task:
+            code, field = "log_differs", "task"
         if code:
-            problems.append(board.problem("agent", agent["id"], code, "state", lang))
+            problems.append(board.problem("agent", agent["id"], code, field, lang))
         if typed in ("blocked", "meeting", "off"):
             out.append(agent)
         elif what == "open":
@@ -137,9 +163,9 @@ def applied(agents: list[dict], runs: list[Run], now: datetime, open_minutes: in
     return out, problems
 
 
-def open_ones(runs: list[Run], now: datetime, open_minutes: int) -> list[dict]:
-    """What the API says about the runs that go on. `recorded` is false when the end should have come by now."""
-    return [{"who": run.who, "task": run.task, "did": run.did, "start": run.start.isoformat(timespec="seconds"),
+def open_ones(runs: list[Run], now: datetime, open_minutes: int, tasks: bool = True) -> list[dict]:
+    """What the API says about the runs that go on. `recorded` is false when the end should have come by now. Without
+    `tasks` (FEATURE_TASKS is off) it does not say what for."""
+    return [{"who": run.who, "task": run.task if tasks else None, "did": run.did if tasks else None, "start": run.start.isoformat(timespec="seconds"),
              "recorded": now - run.start < timedelta(minutes=open_minutes)}
-            for run in sorted(runs, key=lambda run: (run.start, run.id))
-            if run.end is None and now - run.start <= RECENT and run.start - now <= AHEAD]
+            for run in runs if run.end is None and _counts(run, now)]

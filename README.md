@@ -82,7 +82,7 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
 - Every fault of either kind is one entry in `problems` and one line in the log (once, when it appears).
 - No record, whatever it holds, takes the page or the API down. Control characters, characters that
   change text direction and broken characters are removed from every text before it is sent.
-- `runs`: the runs of the work log that have no end, of the last two days. `recorded: false`: the end should have come by now
+- `runs`: the runs of the work log that have no end, of the last two days, at most 100. With `FEATURE_TASKS` off, `task` and `did` are `null`. `recorded: false`: the end should have come by now
   (`WORK_LOG_OPEN_MINUTES`). An agent's `state`, `task`, `doing` and `updated` follow the log where it knows better
   (`team/board-format.md`, "How the service reads it"), and a difference is an entry in `problems`.
 - With a feature off, its list is empty and its problems are left out. Storage ids never appear.
@@ -552,6 +552,7 @@ app/team.py       the names of roles and departments in every language, for the 
 app/sources.py    the board source interface, the demo source, the registry
 app/drive.py      the Drive source (metadata only)
 app/runs.py       who works now, from the work log
+app/logreader.py  reads the work log beside the board, so that it never slows the board down
 app/folder.py     the source for a folder on this computer (reads only, follows no link)
 app/board.py      records -> board model, defensive parsing, overdue
 app/store.py      cached snapshot, stale fallback

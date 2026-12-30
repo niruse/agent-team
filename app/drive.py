@@ -15,6 +15,7 @@ from google.auth import exceptions as auth_errors
 from google.auth.transport.requests import AuthorizedSession
 from google.oauth2 import service_account
 
+from .runs import MAX_FILES
 from .sources import SourceError
 
 log = logging.getLogger("agent_team.drive")
@@ -70,7 +71,8 @@ class DriveClient:
         return data
 
     def children(self, folder_id: str, folders_only: bool = False, since: datetime | None = None) -> list[dict]:
-        """One files.list for a folder (following nextPageToken). Metadata only."""
+        """One files.list for a folder (following nextPageToken). Metadata only. With `since`, for the work log: one page,
+        the newest names first, with one more than are used, so that it is seen when there are more."""
         check_id(folder_id)
         query = f"'{folder_id}' in parents and trashed = false"
         if folders_only:
@@ -81,7 +83,7 @@ class DriveClient:
         token = None
         for _ in range(MAX_PAGES):
             params = {
-                "q": query, "fields": FIELDS, "pageSize": PAGE_SIZE, "orderBy": "name desc" if since else "name",
+                "q": query, "fields": FIELDS, "pageSize": MAX_FILES + 1 if since else PAGE_SIZE, "orderBy": "name desc" if since else "name",
                 "supportsAllDrives": "true", "includeItemsFromAllDrives": "true",
             }
             if token:
@@ -91,6 +93,8 @@ class DriveClient:
             if isinstance(listed, list):
                 files.extend(f for f in listed if isinstance(f, dict))
             token = data.get("nextPageToken")
+            if since:
+                return files
             if not isinstance(token, str) or not token:
                 return files
         log.warning("drive: a folder has more than %d files; the rest are not shown", MAX_PAGES * PAGE_SIZE)
@@ -145,14 +149,14 @@ class DriveSource:
 
     def __init__(self, account_info: dict | None, folder_id: str, client: DriveClient | None = None) -> None:
         self._account, self._folder, self._client = account_info, folder_id, client
+        self._log_client = client      # one of its own: the work log is read at the same time as the board
 
     def read(self, agents: bool = True, tasks: bool = True) -> dict[str, list[dict]]:
-        return self._made().read_board(self._folder, agents=agents, tasks=tasks)
-
-    def read_runs(self, since: datetime) -> list[dict]:
-        return self._made().read_runs(self._folder, since)
-
-    def _made(self) -> DriveClient:
         if self._client is None:  # made on the first read, so a bad key is a failed read, not a failed start
             self._client = DriveClient(self._account)
-        return self._client
+        return self._client.read_board(self._folder, agents=agents, tasks=tasks)
+
+    def read_runs(self, since: datetime) -> list[dict]:
+        if self._log_client is None:
+            self._log_client = DriveClient(self._account)
+        return self._log_client.read_runs(self._folder, since)
