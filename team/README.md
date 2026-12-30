@@ -27,6 +27,7 @@ Three things hold the rest together:
   the operator changes them.
 - **The team stops for the operator** where `rules.md` says so ("Stop for the operator's approval"). Which other
   questions it asks and which it settles depends on the way the project runs: "Who decides" in the main `README.md`.
+  Whoever hears the operator say "stop", in any words, adds it to `permissions-ended` at once (`board-format.md`).
 
 ## What exists today
 

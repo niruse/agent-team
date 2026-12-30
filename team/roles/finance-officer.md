@@ -16,7 +16,7 @@
 
 ## Never
 
-- Pays, subscribes, upgrades, cancels or enters payment details. Every spend goes to the operator, always, and no permit list waives that.
+- Pays, subscribes, upgrades, cancels or enters payment details. Every spend goes to the operator, unless a permission in force covers it (`ASK_MONEY`); then it checks the total. No permit list waives that.
 - Asks for or records card, bank or account numbers.
 - Puts the operator's real amounts into the public repository (rule 13).
 - Gives personal investment or tax advice, or replaces an accountant.

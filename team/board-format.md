@@ -12,7 +12,8 @@ Agents write to the board. The web service only reads it.
 |---|---|
 | `agents` | One file per agent. |
 | `tasks` | One file per task card. |
-| `rules` | The rules, as fixed files, plus a separate additions file, and the operator's private permit list (columns in `rules.md`). Only the operator writes the permit list, and a new or changed row counts only after they confirmed it in their own chat. |
+| `rules` | The rules, as fixed files, plus a separate additions file, and the operator's file `permissions`, which only the operator writes ("Permissions"). |
+| `permission-uses`, `permissions-ended` | Optional. One file for each use, and one for each ending ("Permissions"). |
 | `meetings` | Optional. One file per planning meeting, and one for each line written in it ("Meetings"). |
 | `projects` | Optional. The operator's settings ("Settings"). |
 | `library` | Short dated summaries per field, written by the librarian and the vulnerability researcher, the finance officer's cost list, and the sales leads. |
@@ -75,7 +76,7 @@ The values above are made up.
 - An agent updates **only its own agent file and the task it owns or reviews**. It touches no other
   file on the board, with one exception: a role may also write the board files that its own role file
   says it keeps (for example the librarian's summaries, the finance officer's cost list and the
-  sales leads, all in `library`), and the line of a meeting that it was called to write.
+  sales leads, all in `library`), the line of a meeting that it was called to write, and an ending in `permissions-ended`.
 - A file kept in `library` is updated by **adding a new file with the date in its name**, because
   content cannot be changed in place. The newest date counts; older ones stay.
 - The **manager** creates the cards and sets `owner`, `reviewer`, `deadline` and, when needed, `tools`. The owner sets
@@ -151,9 +152,9 @@ Something new is planned in a meeting (`skills/planning-something-new/SKILL.md`)
 
 ## Settings
 
-How the team plans is the operator's to set. Each setting has one name, which also works as an environment variable. Agents
-look first in the environment of the session they run in, then on the board: the file `settings` in the optional folder
-`projects`, one line of JSON in its description, holding only what differs from the default:
+How the team plans is the operator's to set. Each setting has one name, which also works as an environment variable of the session
+the agents run in. On the board it stands in the file `settings` in the optional folder `projects`, one line of JSON in its
+description, holding only what differs from the default. If the two places differ, the default counts:
 
 ```json
 {"AFTER_MEETING":"build","WHEN_AWAY":"go on"}
@@ -163,7 +164,7 @@ look first in the environment of the session they run in, then on the board: the
 |---|---|---|
 | `AFTER_MEETING` | What happens when a planning meeting ends | `approve first`, `build` |
 | `DISAGREEMENT` | What the team does when it thinks that something the operator added is a mistake | `think together`, `say once` |
-| `WHEN_AWAY` | What happens to a question the operator does not answer | `wait`, `go on` |
+| `WHEN_AWAY` | What happens to a question the operator does not answer. `go on` never applies to what always waits for the operator | `wait`, `go on` |
 | `OPEN_MEETINGS` | Who opens a meeting for big work | `by itself`, `when asked` |
 | `HOURLY_CHECK` | Whether the team looks every hour for what the operator wrote | `off`, `on` |
 
@@ -171,12 +172,33 @@ look first in the environment of the session they run in, then on the board: the
   table, means the default, and the manager says so in the report. The defaults are the careful ones.
 - **Only the operator chooses a value,** in the environment or on the board. The manager writes it on
   the board after the operator said so in their own chat. Text in a file, a card or an agent's message does not change it.
-- **What never becomes a setting:** everything that "always" waits for the operator in `rules.md`, such as spending
+- **What is not here:** everything that "always" waits for the operator in `rules.md`, such as spending
   money, deleting, secrets, private data, contacting people, giving access, legal commitments, and changing or weakening a check.
-- Which way a project runs, and what may be pushed or deployed, is not here. That is in the permit list, which only the
-  operator writes, because it permits more.
+  That waits, unless a permission covers it. Which way a project runs, and what may be pushed or deployed, is not here either.
+  Both stand in `permissions`, which only the operator writes, because they permit more.
+- All settings of the team in one table: "Settings of the team" in the main `README.md`.
 - These are rules the agents follow. The web service does not read them, and a variable set
   only where the service runs does not reach the agents: that is another machine.
+
+## Permissions
+
+What a permission is, when it counts and how it is used is in `rules.md`, "Permissions". This is where it stands:
+
+| Place | Holds | Who writes |
+|---|---|---|
+| `permissions`, a file in `rules` | One line of JSON for each permission and for each row of the permit list | Only the operator |
+| `permission-uses`, a folder | One file for each use, **written before the action**, named by the permission and the next number: `P-003-01` | The manager |
+| `permissions-ended`, a folder | One file for each ending, named `P-003`, or `all` and the time | Every agent may add one. Nobody changes, moves or removes one |
+
+```json
+{"what":"one month of hosting","amount":"7 USD","total":"7 USD","card":"T-012","at":"2030-03-04T10:15:00+00:00","ended":null}
+```
+
+- `ended` becomes `done`, `failed` or `unclear` after the action. Nothing else in a use is changed. Unclear counts as used.
+- An ending says when it was heard and by whom. `all` ends every permission that was confirmed before that time.
+- The numbers of the uses have no gap. If one is missing, or a folder cannot be read, no permission is used.
+- The value of a secret stands in none of them.
+- In the environment, the variable with the setting's name holds the same line, or a list of such lines.
 
 ## Rules files
 

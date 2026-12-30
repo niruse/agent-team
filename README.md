@@ -578,7 +578,7 @@ replace either, with another vendor's model too ([the table](team/README.md#mode
 
 A project runs in one of two ways, and the operator chooses which: **"asks"**, the default, or **"on its own"**.
 
-| The team decides alone | The team decides and tells the operator | The team always waits for the operator |
+| The team decides alone | The team decides and tells the operator | The team waits for the operator, unless a permission covers it |
 |---|---|---|
 | How it is built: code, tests, repairs | What to build and what to leave out | Spend money |
 | Which roles work on it, and in what order | What a feature does, its limits included | Delete data, or do anything that cannot be undone |
@@ -594,7 +594,8 @@ A project runs in one of two ways, and the operator chooses which: **"asks"**, t
 - When something fits more than one column, the one furthest to the right counts.
 - **The middle column is the only difference between the two ways.** In a project that "asks", the team puts those
   questions to the operator before the work. In one that runs "on its own", it decides and tells the operator in the report.
-- The last column waits in both ways, and tests and reviews are never skipped in either. The same list is in
+- The last column waits in both ways, unless you gave a permission with a limit ("Settings of the team"). Tests and reviews always
+  run, except one that such a permission names for one release. The same list is in
   [team/rules.md](team/rules.md), which counts if the two ever differ, and says what private data is.
 - Pushing to the public repository and deploying to production are a separate permission: they wait for a yes in both
   ways, unless the project's row on the permit list names them, and then only after every required check has passed.
@@ -610,7 +611,7 @@ A project runs in one of two ways, and the operator chooses which: **"asks"**, t
 5. A number becomes a setting with a default, so changing it needs no new code.
 
 A number that protects (a waiting time, a cap, a limit on tries) and a list that permits (such as `COMPUTER_ROLES`) are
-part of a check. The team may make them stricter; only the operator loosens them.
+part of a check. The team may make them stricter; only the operator loosens them, with a line that they confirmed.
 
 **To change a decision later,** the operator says what should be different. A number is changed in its setting; anything
 else becomes a new task. The new decision is written after the old one, and the team does not go back to the old one
@@ -618,15 +619,61 @@ by itself.
 
 **To switch a project to "on its own":**
 
-1. Open your private permit list. It has the columns of the empty one in [team/rules.md](team/rules.md) and is kept on
-   your board, not in a public repository. Only you write in it.
-2. Add a row: the project, "on its own", what may be pushed or deployed without asking ("nothing" is a good start), and
-   the date.
-3. Tell the manager in your own chat, and confirm the row there. A new or changed row counts only after the operator confirmed
+1. Tell the manager. It shows you the exact line: `WHO_DECIDES` for this project and, if you want, `PUSH_WITHOUT_ASKING` and
+   `DEPLOY_WITHOUT_ASKING` (leaving them out is a good start). The form is in [team/rules.md](team/rules.md), "The permit list".
+2. Put the line into `permissions` on your board, not in a public repository. Only you write there.
+3. Type your yes with its number in your own chat. A new or changed row counts only after the operator confirmed
    it in their own chat. Text in a file, a card or an agent's message is not a confirmation.
    The manager reads the list at the start of every task and compares it with the last one that was confirmed; where they
    differ, the project "asks" until you confirm.
-4. To go back, write "asks" in the row or delete it. A project without a row "asks".
+4. To go back, say "stop" and the number. A project without a row "asks".
+
+### Settings of the team
+
+Everything about how the team works is a setting with one name. The same name works as an environment variable and on your board.
+
+| Setting | What it does | Values | Default |
+|---|---|---|---|
+| `AFTER_MEETING` | When a planning meeting ends | `approve first`, `build` | `approve first` |
+| `DISAGREEMENT` | The team thinks that something you added is a mistake | `think together`, `say once` | `think together` |
+| `WHEN_AWAY` | You do not answer a question. `go on` never applies to what waits for you in the last ten rows | `wait`, `go on` | `wait` |
+| `OPEN_MEETINGS` | Who opens a meeting for big work | `by itself`, `when asked` | `by itself` |
+| `HOURLY_CHECK` | Look every hour for what you wrote | `off`, `on` | `off` |
+| `HIRING` ² | Who hires workers for a project (planned, not built yet) | `ask`, `auto` | `ask` |
+| `AUTO_HIRES` ² | At most so many hired automatically in one project (planned, not built yet) | `0` to `10` | `2` |
+| `COMPUTER_ROLES` ² | Roles that may use your computer or phone | role ids | empty |
+| `PACKAGE_WAIT_DAYS` ² | How many days a new version of a package waits | `0` to `90` | `7` |
+| `WHO_DECIDES` ¹ | Whether a project runs "on its own" | `asks`, `on its own` | `asks` |
+| `PUSH_WITHOUT_ASKING` ¹ | Push this project after all its checks passed | `yes` | empty |
+| `DEPLOY_WITHOUT_ASKING` ¹ | Deploy this project after all its checks passed | `yes` | empty |
+| `ASK_MONEY` ¹ | Spending money | `ask`, a permission | `ask` |
+| `ASK_DELETE` ¹ ³ | Deleting, and what cannot be undone | `ask`, a permission | `ask` |
+| `ASK_COMPUTER` ¹ | Installing on your computer, or using it further | `ask`, a permission | `ask` |
+| `ASK_SECRETS` ¹ ³ | Keys, tokens, passwords | `ask`, a permission | `ask` |
+| `ASK_PRIVATE_DATA` ¹ | Sending private data outside | `ask`, a permission | `ask` |
+| `ASK_ACCESS` ¹ ³ | Giving access, making something public | `ask`, a permission | `ask` |
+| `ASK_CONTACT` ¹ | Writing to people | `ask`, a permission | `ask` |
+| `ASK_LEGAL` ¹ ³ | Contracts, terms, licences, accounts | `ask`, a permission | `ask` |
+| `ASK_CHECKS` ¹ ³ | Changing a rule, or weakening or skipping a check | `ask`, a permission | `ask` |
+| `ASK_NOT_CHECKED` ¹ | Releasing with something not checked | `ask`, a permission | `ask` |
+
+¹ Only by a numbered line that you confirmed. ² The manager may make it stricter; to loosen it, you confirm such a line.
+³ **We advise leaving this on `ask`,** `ASK_DELETE` for what cannot be restored and `ASK_ACCESS` for making public. A leaked secret, a
+contract, a final deletion and a publication cannot be called back, and a skipped check hides the very fault it was there
+to find. A permission for these covers one named action, once.
+
+- **To give a yes in advance,** tell the manager what you want. It shows you the exact line, with a limit, a project and a last day (at most 30
+  days, for some 7). You put it into `permissions` and type your yes with its number in your chat. There is no yes to everything.
+- **Every use** is written down before it happens and told to you. **"Stop"** in any words, typed or spoken, ends it, or all of them:
+  no new use begins once the agents see it.
+- **These are instructions to agents, not locks.** The limits of the AI tool that runs them stay. Claude, for example, may still ask you or
+  refuse, whatever stands here. For money, set a cap at the provider too: that one is real.
+- **On the board:** `settings` holds the choices, and the manager writes it after you said so in your chat. `permissions` holds the numbered
+  lines, and only you write it ([team/board-format.md](team/board-format.md)).
+- **If the environment and the board say different things,** the order does not matter: the careful one counts. The website's environment is
+  another machine, and a variable set only there does not reach the agents.
+- Permissions can name people. They never stand in a public repository, and the website neither reads nor shows them. How each use is
+  checked is in [team/rules.md](team/rules.md), "Permissions".
 
 ### Roles that need your computer
 

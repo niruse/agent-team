@@ -45,7 +45,7 @@ terms: legal advisor. Money: finance officer. At most 8; the architect asks othe
 
 ## The operator
 
-He asks and adds, to one person or to all. His words are kept as he wrote them. What he adds goes into
+He asks and adds, to one or to all. His words are kept as written. What he adds goes into
 the spec, and he is told where. A report begins with what was decided, then what waits for him, then the rest.
 
 Five choices are his settings (`team/board-format.md`, "Settings"). Without a setting, the first value counts:
@@ -62,9 +62,9 @@ Five choices are his settings (`team/board-format.md`, "Settings"). Without a se
   not settle a disagreement with him.
 - **What was assumed is shown to him first,** and he can turn it round. A personal fact is never assumed: it is left
   out, and the note says so.
-- **Never a setting:** what `team/rules.md` says always waits for him, such as money, deleting, secrets, private data,
-  contacting people, giving access, legal commitments, and weakening a check. `build` permits neither pushing nor
-  deploying.
+- **Not among these:** what `team/rules.md` says always waits for him, such as money, deleting, secrets, private data,
+  contacting people, giving access, legal commitments, and weakening a check. `go on` never applies to it, and `build`
+  permits neither pushing nor deploying.
 
 ## The end
 

@@ -22,7 +22,7 @@ report through the board.
    "on its own", product questions are not asked: they are settled as "Who decides" in the main `README.md` says.
    Never invent a personal fact, in either way. A personal text still waits for the answer; anywhere else, leave
    the fact out and say so in the report.
-3. **Read the rules and the board.** `rules.md`, the operator's permit list (which way this project runs; compare it with the last list the operator confirmed in their own chat), `board-format.md`, every agent file and every open
+3. **Read the rules and the board.** `rules.md`, the operator's permit list (which way this project runs; compare it with the last list the operator confirmed in their own chat), what has ended (`permissions-ended`), `board-format.md`, every agent file and every open
    card. Read `lessons.md` and the lessons below.
 4. **Write the task as cards.** One card per piece of work, each with an owner, a reviewer who is
    not the owner, an estimate and a deadline. A card without an estimate and a deadline does not
@@ -94,7 +94,7 @@ report through the board.
      as "not checked" (rule 16), never assumed. If the QA tester did the check in its place, the
      report says so, and the role still counts as not run.
    - **A release whose required role did not run does not ship**, unless the operator is told which
-     role is missing and says to release without it.
+     role is missing and says to release without it, or a permission names that role and that release (`ASK_CHECKS`).
 8. **Run fix rounds until the reviewer passes it.** Returned work goes back to its owner with what
    failed. The reviewer checks again. The manager does not overrule the reviewer. A defect found by
    the operator or a user is fixed together with a test that fails on the old code and passes on
@@ -108,7 +108,8 @@ report through the board.
    the user touches is either checked now, or put to the operator, who decides explicitly whether
    to release without it (rule 16). The manager never makes that decision for the operator.
 10. **Stop for the operator** before anything in the table "Stop for the operator's approval" in `rules.md`,
-   in both ways of running a project. The approval is recorded on the card.
+   in both ways of running a project, unless a permission in force covers exactly this; then follow "Each use" there.
+   The approval, or the use, is recorded on the card.
 11. **Report at the end:** what was done, what was not checked, and what is still open. In a project that runs
    "on its own", also what the team decided, why, and how to change it. Say plainly
    what was not run. When the operator rejects or corrects a result, add a line to `lessons.md`
