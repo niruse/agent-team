@@ -233,8 +233,8 @@ print(answers[words[-1]] if words else "")
 
 
 def test_a_hand_is_androids_own_input(hand):
-    hand.tap(10.4, 20.6), hand.swipe(1, 2, 3, 4, 500), hand.back(), hand.home(), hand.turn(True), hand.reach(8000)
-    inputs = [["tap", "10", "21"], ["swipe", "1", "2", "3", "4", "500"], ["keyevent", "KEYCODE_BACK"], ["keyevent", "KEYCODE_HOME"]]
+    hand.tap(10.4, 20.6), hand.swipe(1, 2, 3, 4, 500), hand.finger("DOWN", 5.4, 6), hand.back(), hand.home(), hand.turn(True), hand.reach(8000)
+    inputs = [["tap", "10", "21"], ["swipe", "1", "2", "3", "4", "500"], ["motionevent", "DOWN", "5", "6"], ["keyevent", "KEYCODE_BACK"], ["keyevent", "KEYCODE_HOME"]]
     assert hand.asked() == [["-s", "emulator-5554", "shell", *words] for words in
                             ([*(["input", *one] for one in inputs), ["settings", "put", "system", "user_rotation", "1"]])] + [["-s", "emulator-5554", "reverse", "tcp:8000", "tcp:8000"]]
 

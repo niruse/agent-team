@@ -236,6 +236,10 @@ class Adb:
         """One finger goes down, moves in a straight line for this long, and is lifted."""
         self.shell("input", "swipe", *(str(round(n)) for n in (x, y, to_x, to_y, ms)))
 
+    def finger(self, what: str, x: float, y: float) -> None:
+        """The same one finger in single steps, for a hold whose length is not known before: DOWN, MOVE, and in the end always UP."""
+        self.shell("input", "motionevent", what, str(round(x)), str(round(y)))
+
     def back(self) -> None:
         self.shell("input", "keyevent", "KEYCODE_BACK")
 

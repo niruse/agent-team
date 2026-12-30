@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import time
+from contextlib import contextmanager
 
 from tests.android import alone
 from tests.android.alone import NotAlone
@@ -126,16 +127,31 @@ class Phone:
         box = self.box(selector)
         self.tap(box["x"], box["y"])
 
-    def two_fingers(self, one: tuple, other: tuple, seconds: float) -> None:
-        """Two thumbs at once, each (x, y, by x, by y). `adb` has one finger only, so these two begin inside the browser."""
+    @contextmanager
+    def finger(self, x: float, y: float, by_x: float, by_y: float):
+        """One finger comes down, moves by this much, and stays for as long as the caller needs."""
+        there = self.on_screen(x + by_x, y + by_y)
+        self.adb.finger("DOWN", *self.on_screen(x, y))
+        try:
+            self.adb.finger("MOVE", *there)
+            yield
+        finally:
+            self.adb.finger("UP", *there)
+        self._came_down(x, y)
+
+    @contextmanager
+    def two_fingers(self, one: tuple, other: tuple):
+        """Two thumbs at once, each (x, y, by x, by y), held as `finger`. `adb` has one finger only, so these two begin inside the browser."""
         def touch(kind: str, part: float) -> None:
             points = [] if kind == "touchEnd" else [{"x": x + part * dx, "y": y + part * dy, "id": number} for number, (x, y, dx, dy) in enumerate((one, other))]
             self.page.send("Input.dispatchTouchEvent", type=kind, touchPoints=points)
         touch("touchStart", 0)
-        for step in range(1, 6):
-            touch("touchMove", step / 5)
-        time.sleep(seconds)
-        touch("touchEnd", 1)
+        try:
+            for step in range(1, 6):
+                touch("touchMove", step / 5)
+            yield
+        finally:
+            touch("touchEnd", 1)
 
     def turn(self, sideways: bool) -> None:
         self.adb.turn(sideways)
