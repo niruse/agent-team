@@ -202,7 +202,9 @@ An ending, `E-001-P-003`. For everything, `E-002-all`, with `"ends":"all"`:
 {"ends":"P-003","heard_by":"manager","at":"2030-03-04T12:00:00+00:00"}
 ```
 
-- A use of `ASK_LEGAL` also has the other party, the address, the date of the text, and a saved copy or its checksum.
+- A use of `ASK_LEGAL` also has `party` (the other party), `address`, `text_date` (the date of the text, `2030-02-01`), and `copy` (where the saved
+  copy is) or `checksum`, or both. No other use has these names.
+- `amount` and `total` are for money (`7 USD`) and for contact (`1 message`); otherwise both are `null`.
 - Use no more personal details than needed; a role or initials are enough where the recipient is clear.
 - `ended` becomes `done`, `failed` or `unclear` after the action. Nothing else in a use is changed. Unclear counts as used.
 - An ending says when it was heard and by whom. `all` ends every permission, every row and every loosened protective setting
