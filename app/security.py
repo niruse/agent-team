@@ -8,6 +8,7 @@ import hmac
 import ipaddress
 import threading
 import time
+from collections import OrderedDict
 from collections.abc import Mapping
 
 # Everything the page needs comes from this server: one stylesheet, one script, the JSON it polls.
@@ -85,7 +86,9 @@ class WindowLimiter:
 
     A client's window opens with its first hit and closes `seconds` later; the next hit after that
     opens a new one. Windows all have the same length, so the table (kept in opening order) always
-    has its expired windows at the front and they are dropped from there, a few per call.
+    has its expired windows at the front. Every call drops all of them from there. An OrderedDict does
+    that in the same time for each; in a dict the search for the first one passes everything that was
+    dropped before it, and a full table held the server for 0.1 to 0.2 s.
 
     The table never holds more than `max_clients` windows. When it is full, a client that is not
     in it is counted under one shared key instead of pushing somebody out, so a client that is
@@ -94,7 +97,7 @@ class WindowLimiter:
 
     def __init__(self, limit: int, seconds: float, max_clients: int = MAX_CLIENTS) -> None:
         self.limit, self.seconds, self.max_clients = limit, float(seconds), max(2, max_clients)
-        self._open: dict[str, _Window] = {}
+        self._open: OrderedDict[str, _Window] = OrderedDict()
         self._lock = threading.Lock()
 
     def _drop_expired(self, now: float) -> None:
