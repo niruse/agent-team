@@ -22,7 +22,7 @@ report through the board.
    "on its own", product questions are not asked: they are settled as "Who decides" in the main `README.md` says.
    Never invent a personal fact, in either way. A personal text still waits for the answer; anywhere else, leave
    the fact out and say so in the report.
-3. **Read the rules and the board.** `rules.md`, the operator's permit list (which way this project runs), `board-format.md`, every agent file and every open
+3. **Read the rules and the board.** `rules.md`, the operator's permit list (which way this project runs; compare it with the last list the operator confirmed in their own chat), `board-format.md`, every agent file and every open
    card. Read `lessons.md` and the lessons below.
 4. **Write the task as cards.** One card per piece of work, each with an owner, a reviewer who is
    not the owner, an estimate and a deadline. A card without an estimate and a deadline does not

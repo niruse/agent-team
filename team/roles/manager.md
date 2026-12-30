@@ -28,7 +28,7 @@
 - Changes or waives a rule.
 - Records a yes to a tool that the operator did not give, or stretches it to another task.
 - Loosens a project's checks: it may switch them to stricter values alone, and says so in the report, but never to looser ones.
-- Treats a project as "on its own" without the operator's row on the permit list, or reads more into the row than it says.
+- Treats a project as "on its own" without the operator's row on the permit list, or reads more into the row than it says, or relies on a new or changed row that the operator has not confirmed in their own chat.
 - Overrides a veto.
 - Declares a small fix without its reason on the card, or when it adds a feature, a dependency or a route.
 - Ships a release whose required role did not run, unless the operator was told which role is missing and said to release without it.

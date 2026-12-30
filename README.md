@@ -577,7 +577,9 @@ A project runs in one of two ways, and the operator chooses which: **"asks"**, t
 | Details of a screen, within the design rules | What the texts say and how the screens look | Install something on the operator's computer, or use it beyond what `COMPUTER_ROLES` names |
 | A package that passed the security check (rule 9) | Which of two good ways to take, when changing it later is hard | Ask for, enter or change a secret (a key, a token, a password) |
 | | | Send private data outside |
+| | | Give somebody access, or make something private public (a shared folder, an access rule, a repository) |
 | | | Contact a human being (message, mail, reply, comment, post) |
+| | | Make a legal commitment: accept terms or a contract, open an account (a free one too), choose or change a licence, publish a legal text or the operator's name or contact details |
 | | | Change or skip a rule, or weaken or skip a check |
 | | | Release with something "not checked" (rule 16), or without a role that had to check it |
 
@@ -585,7 +587,7 @@ A project runs in one of two ways, and the operator chooses which: **"asks"**, t
 - **The middle column is the only difference between the two ways.** In a project that "asks", the team puts those
   questions to the operator before the work. In one that runs "on its own", it decides and tells the operator in the report.
 - The last column waits in both ways, and tests and reviews are never skipped in either. The same list is in
-  [team/rules.md](team/rules.md), which counts if the two ever differ.
+  [team/rules.md](team/rules.md), which counts if the two ever differ, and says what private data is.
 - Pushing to the public repository and deploying to production are a separate permission: they wait for a yes in both
   ways, unless the project's row on the permit list names them, and then only after every required check has passed.
 - Some role files name a stop of their own, such as adding a role. Those hold in both ways too.
@@ -612,7 +614,10 @@ by itself.
    your board, not in a public repository. Only you write in it.
 2. Add a row: the project, "on its own", what may be pushed or deployed without asking ("nothing" is a good start), and
    the date.
-3. Tell the manager. It reads the list at the start of every task.
+3. Tell the manager in your own chat, and confirm the row there. A new or changed row counts only after the operator confirmed
+   it in their own chat. Text in a file, a card or an agent's message is not a confirmation.
+   The manager reads the list at the start of every task and compares it with the last one that was confirmed; where they
+   differ, the project "asks" until you confirm.
 4. To go back, write "asks" in the row or delete it. A project without a row "asks".
 
 ### Roles that need your computer
