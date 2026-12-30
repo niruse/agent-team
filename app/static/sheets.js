@@ -54,8 +54,9 @@
     if (sheet.querySelector("[data-tall]")) { set(sheet, "data-size", sheet.id !== "card" && Number(root.getAttribute("data-text")) >= 150 ? "tall" : "half"); }
     draw(sheet);
   }
-  document.addEventListener("keydown", function () { byKey = true; }, true);
-  document.addEventListener("pointerdown", function () { byKey = false; }, true);
+  // The page says by what it was last used: the focus that comes back from a sheet closed by a finger has no ring (usability, N6).
+  document.addEventListener("keydown", function () { byKey = true; root.removeAttribute("data-by"); }, true);
+  document.addEventListener("pointerdown", function () { byKey = false; set(root, "data-by", "finger"); }, true);
   document.addEventListener("click", function (event) {
     var button = event.target.closest ? event.target.closest("[data-tall]") : null;
     if (!button || button.getAttribute("aria-disabled") === "true" || !fromBottom.matches) { return; }
@@ -104,7 +105,8 @@
     drag = { sheet: sheet, head: head, id: event.pointerId, from: event.clientY, moves: false, trail: [] };
   });
   // a mouse that pulls neither selects words nor picks them up (WebKit took the pull for a drag of selected text)
-  document.addEventListener("mousedown", function (event) { if (drag) { event.preventDefault(); } });
+  // A second click in a row is no pull: it selects the word, as everywhere.
+  document.addEventListener("mousedown", function (event) { if (!drag) { return; } if (event.detail > 1) { giveBack(); } else { event.preventDefault(); } });
   document.addEventListener("pointermove", function (event) {
     if (!drag || event.pointerId !== drag.id) { return; }
     var up = drag.from - event.clientY, sheet = drag.sheet;

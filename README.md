@@ -125,12 +125,13 @@ unreadable records; faulty fields; an empty board; a section switched off; auto 
 ("refresh now" button).
 
 **What is stored in the browser**, all of it: in `localStorage` the refresh pause and, in the office,
-the way of moving, the drag direction and what the visitor set for the picture (`office-display`: hand, joystick size,
+the way of moving, the drag direction, which people the list shows (`office-show`) and what the visitor set for the picture (`office-display`: hand, joystick size,
 visibility and place, names, whether the menu stands open, whether the hint how to walk was shown, whether the quick button was pressed once in a low window), and the choices of the accessibility menu that are not at their first
 value (`office-a11y`); the cookie `board-lang`, which holds `en` or `he` and
 nothing else, set only when the visitor uses the language switch (HttpOnly, SameSite=Lax, Secure over
 HTTPS, one year); and the sign-in cookie when `VIEW_TOKEN` is set.
-In `sessionStorage`, only while the language is being changed in the office: where the visitor stands (`office-place`).
+In `sessionStorage`, only while the language is being changed in the office: where the visitor stands (`office-place`) and
+which people the CEO's screen shows (`office-show`).
 
 Every piece of text comes from `app/strings.py`; the script receives the same table from the page.
 

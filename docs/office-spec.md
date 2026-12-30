@@ -1287,7 +1287,7 @@ Only for a sheet that comes from the bottom (narrower than 900 px and at least 4
 
 One drag moves one step: a long pull down from tall ends at half and does not close.
 
-- **Told from scrolling by where it starts, never by guessing.** The head has `touch-action: pinch-zoom` and moves the sheet; its text cannot be selected there. The content only scrolls, also when it is at its top and pulled down. Two fingers zoom the page on either, for whoever needs it larger.
+- **Told from scrolling by where it starts, never by guessing.** The head has `touch-action: pinch-zoom` and moves the sheet; its words can be selected as in the rest of a sheet (a held finger, a double click), only not while it moves. The content only scrolls, also when it is at its top and pulled down. Two fingers zoom the page on either, for whoever needs it larger.
 - **A title that scrolls with the content** (the 40% rule) is content: it does not move the sheet, and the mark is not shown. The buttons do the same there.
 - A drag starts after 8 px. Less is a press and does nothing on the head. When a second finger comes, or the system takes the touch away, the sheet returns to the height it had.
 - A flick is faster than 0.5 px per ms over the last 100 ms before letting go. A flick the other way takes the drag back.
@@ -1430,6 +1430,8 @@ Not taken: buttons that appear only where a thumb happens to land. They can be f
 | **Joysticks**, or the view buttons of 20.7 when tapping is chosen | lower corners | moving |
 | **Alert**, only for: no connection, no permission, page fault, old data | beside Menu | cannot wait. Demo mode, unreadable files and faulty fields are not alerts: they are counted on Menu and stand first inside it |
 
+**In the demo one word more,** "Demo", small and not a button: the people are made up, and whoever opens the public demo should not have to open the menu to learn it. In a window that is wider than high it stands in the middle of the top row, otherwise at the bottom: between the joysticks, or without them in the corner across from the buttons. Names keep clear of it. It goes with "Hide everything" and under an open sheet; the full sentence stays among the notices.
+
 **The accessibility button stays on the picture.** Somebody who cannot read small signs, or see a thin joystick, needs it before anything else, and would have to use the menu in order to repair the menu. It costs under 1% of the picture, is known by its sign, and stays the first stop of the Tab key (rule 20: reached early). It is also the last item in the menu, because the button behind an open sheet cannot be pressed.
 
 **The list page** is always two presses away in the menu, and one key: the second Tab stop is a link to it that is seen when it has the focus, before the scene.
@@ -1466,7 +1468,7 @@ One sheet, `#menu`, built like the others and with the heights and signs of sect
 - **Touched:** the pad fills and the knob shows, at once; back 0.3 s after letting go.
 - "Half" and "full" fill the pad at rest too, to 50% and 100%.
 - **To start with they stand at the bottom,** one in each corner, 8 px from the edges or as far as the phone's safe area asks, upright and sideways (the operator, on his iPhone, 2026-12-30: "in most games they are at the bottom").
-- **The visitor can move them:** "Move the joysticks" in the menu, group Movement. The menu closes, the picture and both joysticks stay, and a bar at the top has "Higher", "Lower", "Put them back" and "Done". A joystick is dragged to its place. Without dragging: a tap on a free place brings the nearer joystick there; "Higher" and "Lower" move both by a tenth of their way; with the keyboard each joystick takes the arrow keys, 16 px a press, and a screen reader hears the value that changed: the height, or how far from the left. Escape is "Done". Outside this mode nothing moves them.
+- **The visitor can move them:** "Move the joysticks" in the menu, group Movement. The menu closes, the picture and both joysticks stay, and a bar at the top has "Higher", "Lower", "Put them back" and "Done". A joystick is dragged to its place. Without dragging: a tap on a free place brings a joystick there, in the left half of the picture that of the left side and in the right half the other; "Higher" and "Lower" move both by a tenth of their way; with the keyboard each joystick takes the arrow keys, 16 px a press, and a screen reader hears the value that changed: the height, or how far from the left. Escape is "Done". Outside this mode nothing moves them.
 - **It never leaves the window or lies on another control:** it slides round the buttons and the other joystick, to the nearest free place, 6 px from them. If the window or the buttons change, the same rule finds its place again.
 - **Kept** with the display choices (`place` in `office-display`), apart for an upright and a sideways window, as shares of the way it can go, so that a corner stays a corner in every window. "Put them back" forgets the place for the way the phone is held now, "Reset the display" both. The other hand changes the two places.
 - **The rule of 22.6** counts a moved joystick's size as always, but does not ask whether it stands in the middle: the visitor put it there. Tags go round it. The plan from above and the view of the CEO's wall are framed as if it stood at the bottom.
@@ -1611,6 +1613,7 @@ Second step: the same at every size, with `clearView()` and the whole check. Thi
 | id | English | Hebrew |
 |---|---|---|
 | `menu` | Menu | תפריט |
+| `demo_sign` | Demo | הדגמה |
 | `menu_n` / `menu_one` | Menu, {n} notices / Menu, 1 notice | תפריט, {n} הודעות / תפריט, הודעה אחת |
 | `menu_alert` | {alert}. Menu | {alert}. תפריט |
 | `menu_hide` (the X on a wide screen) | Close the menu | סגירת התפריט |
@@ -1644,7 +1647,7 @@ Used as they are: `move_setting`, `move_tap`, `move_stick`, `drag_invert`, `offi
 
 - **Where the code is.** `app/static/clear-view.js` has every number and the rule, and knows nothing of the page: `office.js` measures the controls at each step and hands their boxes over (`clearView`, `controlBoxes`), and `clear-view.css` does the rest from `data-level`. The names are placed by `placeNames` in `office.js`. With the flag off, `fitButtons`, `fitSticks` and the old placing of names run as before; they go when the flag goes.
 - **From above with joysticks,** the view buttons stand in the place of the looking joystick. They do everything it does there, and zoom, which otherwise would need two fingers.
-- **Two columns, not one line:** in a low window the view buttons stand in two columns from step 2 on. In one line they would reach into the middle of the picture.
+- **Two columns, not one line:** in a low window the view buttons stand in two columns from step 2 on, the four directions still as a cross: up, left and right, down. In one line they would reach into the middle of the picture.
 - **At step 6** (a zoom of 400%) zooming, moving the plan and turning stand in the menu's group "Navigation", in words, as "Zoom and turn" (`#menu-turn`): dragging must not be the only way (WCAG 2.5.7). The menu stays open, so that several presses in a row are possible.
 - **From above in a low window** the plan takes nearly all of the height, since there are no rows of buttons to keep clear of. It stands straight (16.8), beside the buttons and joysticks in the lower corners and not under them. Upright it stands between the row at the top and what is in the lower corners, so nobody is under a joystick.
 - **Whom the visitor comes to is in front.** In a full coffee corner there may be no free line from 2 m away. Then the visitor stands a step closer, from 1 m, and only if that is not free either, where there is most room on the line.
@@ -1654,7 +1657,7 @@ Used as they are: `move_setting`, `move_tap`, `move_stick`, `drag_invert`, `offi
 - **A new height alone** counts after it has stood still for 0.3 s; a new width counts at once.
 - **The person ahead always has a name.** Where no place is free within 96 px it is the nearest free one further away, at the last over a face behind.
 - **A sign gives way to whoever is late or stuck,** from above too: it lay on them, right under their name, and a tap on them went to the room.
-- **A change of language** loads the page again. Whoever walks about at eye level stays where they are (`office-place` in the tab's `sessionStorage`, for that one loading).
+- **A change of language** loads the page again. Whoever walks about at eye level stays where they are (`office-place` in the tab's `sessionStorage`, for that one loading). Whoever reads the CEO's screen is placed before it as on arrival, because in the other language it is written from the other end.
 - **A mark "!"** is moved like a name. In a window so small that no place is free there is none.
 - **How a first-time visitor finds out how to walk.** Tapping is the way to start with. When somebody comes to eye level for the first time on a touch screen, one line stands under the menu's button: "Tap the floor to walk. Joysticks are in the menu." (`walk_hint`; in Hebrew "כדי ללכת נוגעים ברצפה. הג'ויסטיקים בתפריט."). It takes no press, so a tap on it goes to the floor; names keep clear of it. Under an open sheet it is not shown. It goes with the first walk or the first opening of the menu, does not come back, and is not on a timer. Whoever has chosen a way of moving before never sees it.
 - **The menu beside the picture** has no button of its own on the picture: the menu's button opens and closes it, and the X in its head closes it, in the same corner as every other X. So `menu_show` is not used. It does not take the focus when the page opens. Its choice is kept with the others, and the reset leaves it as it is. Escape closes it from inside it or from its button. While everything is hidden it is closed.

@@ -31,6 +31,7 @@
 .sheet[data-loose] .sheet__head { display: contents; }
 .sheet[data-loose] .sheet__head h2 { margin-block-start: var(--s3); }
 .sheet[data-loose] .sheet__buttons { order: -1; position: sticky; inset: var(--s2) auto auto; z-index: 2; align-self: flex-end; block-size: var(--x); background: var(--surface); margin-block: var(--s3) calc(-1 * (var(--x) + var(--s3))); }
+:root[data-by="finger"]:not([data-links]) :is(#scene, .btn):focus-visible { outline: none; }       /* the next key brings it back */
 .sheet:not([data-by="key"]) .sheet__head h2:focus { outline: none; }       /* the ring is for whoever came by keyboard */
 /* More above: a line under the head with an arrow in the sheet's own margin: it takes no room and lies on nothing. */
 .sheet[data-more~="above"]:not([data-loose]) .sheet__head::after {
@@ -63,8 +64,9 @@
   #panel .sheet__rest { min-block-size: calc(var(--target) + 2 * var(--s4)); }       /* it also keeps the rows away from the button that opened the list */
   .sheet:has([data-tall]) { transition: max-block-size 0.2s ease-out, min-block-size 0.2s ease-out, translate 0.2s ease-out; }
   .sheet[data-drag]:has([data-tall]) { transition: none; }
-  /* The head moves the sheet, so a finger on it neither scrolls nor selects; two fingers still zoom the page. A title that scrolls away is content. */
-  .sheet:has([data-tall]):not([data-loose]) .sheet__head { touch-action: pinch-zoom; -webkit-user-select: none; user-select: none; cursor: grab; }
+  /* The head moves the sheet, so a finger on it does not scroll; two fingers still zoom the page. Its words can be selected like all of a sheet, only not while it moves. A title that scrolls away is content. */
+  .sheet:has([data-tall]):not([data-loose]) .sheet__head { touch-action: pinch-zoom; cursor: grab; }
+  .sheet[data-drag] { -webkit-user-select: none; user-select: none; }
   .sheet[data-drag] .sheet__head { cursor: grabbing; }
   .sheet[data-size="tall"], :root:is([data-text="150"], [data-text="175"], [data-text="200"]) .sheet:has([data-tall]):not([data-size="half"], #card) { max-block-size: calc(100dvh - var(--strip, 56px)); }
   .sheet__buttons [data-tall] { display: inline-grid; }
