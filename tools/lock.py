@@ -12,7 +12,7 @@ that is not listed here or whose hash differs.
 A version that has not been out for PACKAGE_WAIT_DAYS is held back and an older one is taken (rule 9). Its age is
 the age of its newest file on the index, because the lock accepts every file of the release. The time is the index's
 own, not this computer's. --urgent takes one version sooner, for a security fix that OSV (osv.dev) lists for the locked
-version and not for the new one; it is printed, and written in docs/packages.md, where later runs find it and ask again.
+version and not for the new one, when no version that is old enough is free of it; it is printed, and written in docs/packages.md, where later runs find it and ask again.
 
 What is locked already stays: a file that was added to it later is left out until it is old enough, and nothing goes
 below a locked version unless one of the short files names the lower one.
@@ -84,10 +84,14 @@ def release(name: str, version: str, here: datetime) -> Release:
         if file.get("yanked"):
             continue
         try:
-            found[file["digests"]["sha256"]] = when = datetime.fromisoformat(file["upload_time_iso_8601"])
+            digest, when = file["digests"]["sha256"], datetime.fromisoformat(file["upload_time_iso_8601"])
             if when.tzinfo is None:
                 raise ValueError("no time zone")
-        except (KeyError, TypeError, ValueError) as error:
+            if not re.fullmatch(r"[0-9a-f]{64}", digest):         # it is written into the lock file, where another line would be an order to pip
+                raise ValueError("not a sha256")
+            found[digest] = when.astimezone(timezone.utc)
+            found[digest] + timedelta(days=package_wait.MOST)     # a year that cannot be counted with
+        except (KeyError, TypeError, ValueError, OverflowError) as error:
             raise SystemExit(f"{name} {version}: the index gives no readable date or hash for {file.get('filename', 'a file')}. Nothing was written.") from error
     if not found:
         raise SystemExit(f"no files with hashes for {name}=={version}")
@@ -185,7 +189,9 @@ def advisories(name: str, version: str) -> list[set[str]]:
         try:
             with urllib.request.urlopen(question, timeout=30) as response:
                 answer = json.load(response)
-            found += [{one["id"], *(one.get("aliases") or [])} for one in answer.get("vulns") or [] if not one.get("withdrawn")]
+            if not isinstance(answer, dict) or answer.keys() - {"vulns", "next_page_token"} or not isinstance(answer.get("vulns", []), list):
+                raise ValueError(f"it said {str(answer)[:200]}")          # an error in the place of an answer is not "nothing is listed"
+            found += [{one["id"], *(one.get("aliases") or [])} for one in answer.get("vulns", []) if not one.get("withdrawn")]
             page = answer.get("next_page_token")
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
             raise SystemExit(f"OSV gave no answer about {name} {version} ({error}). Nothing was written.") from error
@@ -193,16 +199,41 @@ def advisories(name: str, version: str) -> list[set[str]]:
             return found
 
 
-def confirm(name: str, version: str, why: package_wait.Urgent, locks: dict[str, Locked]) -> None:
-    """The advisory is real: it is listed for the version that we had, and the new one is free of it."""
+def worse(name: str, version: str, before: str, advisory: str, old: list[set[str]]) -> str:
+    """Why this version is no way out of the advisory that `before` has, or ''."""
+    same = {number for one in old if advisory in one for number in one}
+    for one in advisories(name, version):
+        if same & one:
+            return f"{advisory} is listed by OSV for {name} {version} too, so this version does not fix it."
+        if not any(one & known for known in old) or any(number.startswith("MAL-") for number in one):
+            return f"OSV lists {', '.join(sorted(one))} for {name} {version}, which is no reason to hurry from {before} to it."
+    return ""
+
+
+def confirm(name: str, version: str, why: package_wait.Urgent, locks: dict[str, Locked]) -> list[set[str]]:
+    """The advisory is real: it is listed for the version that we had, and the new one is free of it and brings no other.
+    Returns what is listed for the version that we had."""
     advisory, before = why
     if not is_locked(name, version, locks) and locks[package_wait.plain(name)].version != before:
         raise SystemExit(f"{name} {version}: its row in docs/packages.md says it is used instead of {before}, and {locks[package_wait.plain(name)].version} is locked. Nothing was written.")
-    same = {number for one in advisories(name, before) if advisory in one for number in one}
-    if not same:
+    old = advisories(name, before)
+    if not any(advisory in one for one in old):
         raise SystemExit(f"{advisory} is not listed by OSV for {name} {before}. Nothing was written.")
-    if any(same & one for one in advisories(name, version)):
-        raise SystemExit(f"{advisory} is listed by OSV for {name} {version} too, so this version does not fix it. Nothing was written.")
+    if fault := worse(name, version, before, advisory, old):
+        raise SystemExit(f"{fault} Nothing was written.")
+    return old
+
+
+def without(name: str, version: str, early: dict, releases: dict[Pair, Release], locks: dict[str, Locked], wait: int, here: datetime) -> set[str]:
+    """The versions of this package that would be taken if this exception were not there."""
+    others = {key: why for key, why in early.items() if key != (package_wait.plain(name), version)}
+    found = set()
+    for source, _ in PAIRS:
+        try:
+            found |= {at for one, at in old_enough(ROOT / source, releases, {}, others, locks, wait, here) if package_wait.plain(one) == package_wait.plain(name)}
+        except SystemExit as error:
+            print(f"without the exception for {name} {version}: {str(error).removesuffix(' Nothing was written.')}")
+    return found
 
 
 def named(name: str, version: str) -> bool:
@@ -264,7 +295,13 @@ def lock(args: list[str], here: datetime) -> None:
         if (key, pair[1]) in early:
             if key not in locks:
                 raise SystemExit(f"{shown([pair])}: the package is not locked yet, so there is nothing that its row in docs/packages.md would fix. Nothing was written.")
-            confirm(*pair, early[key, pair[1]], locks)
+            why = early[key, pair[1]]
+            listed = confirm(*pair, why, locks)
+            if not now_locked:
+                for other in sorted(without(*pair, early, releases, locks, wait, here)):
+                    if not is_locked(pair[0], other, locks) and not worse(pair[0], other, why.instead_of, why.advisory, listed):
+                        raise SystemExit(f"{shown([pair])} is not needed for {why.advisory}: {other} has been out long enough and is free of it. "
+                                         "Run without --urgent, and without its row in docs/packages.md. Nothing was written.")
             print(f"URGENT: {shown([pair])} is used before its waiting time is over, for {early[key, pair[1]].advisory}.")
         else:                       # locked with a lower number, or by hand: the header says how long it had really been out
             waited = min(waited, max(age, 0))

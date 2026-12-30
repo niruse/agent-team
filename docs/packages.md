@@ -46,14 +46,20 @@ test fails when that is less than 7.
 - A version that is named in one of the two short files and is too new stops it: no older one is taken in silence.
 - **Held back now:** `annotated-types` stays at 0.8.0 (2026-07-23). 0.9.0 was published on 2026-12-28 and waits until
   2027-01-04. `anyio` stays at 4.16.0; 4.17.0 waits until 2027-01-05.
-- An urgent security fix may be used sooner, one version of one package at a time:
-  `python tools/lock.py --urgent some-package==1.2.3 GHSA-xxxx-xxxx-xxxx`. It is an exception inside
-  rule 9: the vulnerability researcher confirms it, and it is named in the report to the operator. The tool asks OSV
-  (osv.dev), at every run until the waiting time is over: the number has to be listed for the version
-  that was locked before, which the row keeps under "Instead of", and not for the new one; without an answer it stops. A
-  row without that version cannot be read, and stops it too. It is printed each time and written in the table below. For a tool of `team/toolbox.md` the
-  row is written by hand, with the tool's id; that command works offline, so there only the researcher confirms the number. There is no switch that turns the waiting off for
-  everything, other than the number itself.
+
+**An urgent security fix** may be used sooner, one version of one package at a time:
+`python tools/lock.py --urgent some-package==1.2.3 GHSA-xxxx-xxxx-xxxx`.
+
+- It is an exception inside rule 9: the vulnerability researcher confirms it, and it is named in the report to the operator.
+- The tool asks OSV (osv.dev), at every run until the waiting time is over. The number has to be listed for the version
+  that was locked before, which the row keeps under "Instead of", and not for the new one. When OSV lists anything else
+  for the new one that the old one does not have, or lists it as malicious, the tool stops. Without a clear answer it stops too.
+- When a version that has been out long enough is free of the advisory as well, there is no exception: that one is taken.
+- It is printed each time and written in the table below. A row that cannot be read stops the tool: it has both versions,
+  the advisory number and a real date. A row in a comment or a block of code does not count.
+- For a tool of `team/toolbox.md` the row is written by hand, with the tool's id. That command works offline, so there only
+  the researcher confirms the number.
+- There is no switch that turns the waiting off for everything, other than the number itself.
 
 ## Used before the waiting time was over
 

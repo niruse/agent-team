@@ -423,6 +423,112 @@ def test_the_trace_does_not_go_away_by_running_again_with_the_default(index, mon
     assert "kept: In.direct 2.2 is locked, though it has been out for 1 days only." in capsys.readouterr().out
 
 
+# ---- the penetration test and the security review of 02e49cf ----
+
+def spoil(index, change) -> None:
+    """The index gives something odd about the package In.direct."""
+    files = index.files
+    index.files = lambda name, version: [change(one) if name == "In.direct" else one for one in files(name, version)]
+
+
+@pytest.mark.parametrize("digest", ["a" * 64 + "\n--extra-index-url https://example.invalid/simple", "a" * 64 + "\n", "A" * 64, "a" * 63, "", "٣" * 64, 5, None, ["a"]])
+def test_only_a_hash_is_written_as_a_hash(index, digest):
+    """A line break in it wrote a line of its own into the lock file, which pip obeys."""
+    spoil(index, lambda file: {**file, "digests": {"sha256": digest}})
+    refused(index, [], "In.direct .*the index gives no readable date or hash")
+
+
+@pytest.mark.parametrize("when", ["9999-12-31T23:59:59Z", "9999-12-31T23:59:59-14:00", "0001-01-01T00:00:00+14:00"])
+def test_a_year_that_cannot_be_counted_with_is_said_plainly(index, when):
+    spoil(index, lambda file: {**file, "upload_time_iso_8601": when})
+    refused(index, [], "In.direct .*the index gives no readable date or hash")
+
+
+def test_an_exception_that_is_not_needed_is_refused(index):
+    """2.2 came today and 2.1 a month ago; both are free of the advisory, so there is no reason to hurry."""
+    index.ages["In.direct", "2.1"] = [30]
+    refused(index, URGENT, f"In.direct 2.2 is not needed for {FIX}: 2.1 has been out long enough and is free of it")
+    index.book(f"| in-direct | 2.2 | 2.0 | {FIX} | 2030-03-10 |")                       # a row written by hand is no way round
+    refused(index, [], "2.1 has been out long enough and is free of it")
+    index.book()
+    index.known["in-direct", "2.1"] = index.known["in-direct", "2.0"]                    # 2.1 has the fault too
+    index.lock("2.0")
+    lock.main(URGENT, NOW)
+    assert locked(index.folder) == "2.2"
+
+
+def test_an_older_version_with_a_fault_of_its_own_is_no_reason_to_refuse(index):
+    index.ages["In.direct", "2.1"] = [30]
+    index.known["in-direct", "2.1"] = [{"id": "MAL-2030-9"}]
+    index.lock("2.0")
+    lock.main(URGENT, NOW)
+    assert locked(index.folder) == "2.2"
+
+
+@pytest.mark.parametrize("answer", [{"code": 3, "message": "Invalid version"}, {"vulns": [], "error": "x"}, {"vulns": None}, {"vulns": {}}, [], None, "none", 0])
+@pytest.mark.parametrize("about", ["2.0", "2.2"])
+def test_an_answer_that_is_none_is_not_taken_for_a_clean_one(index, answer, about):
+    """OSV's error, sent with status 200, read as "nothing is listed for the new version"."""
+    usual = index.open
+    index_open = lambda request, timeout: io.BytesIO(json.dumps(answer).encode()) if not isinstance(request, str) and json.loads(request.data)["version"] == about else usual(request, timeout)
+    lock.urllib.request.urlopen = index_open           # the fixture's monkeypatch puts the real one back
+    refused(index, URGENT, f"OSV gave no answer about In.direct {about}")
+
+
+@pytest.mark.parametrize("listed", [{"id": "MAL-2030-9"}, {"id": "GHSA-zzzz-zzzz-zzzz"}, {"id": "GHSA-zzzz-zzzz-zzzz", "aliases": ["CVE-2030-22222"]}])
+def test_a_new_version_with_another_fault_is_refused(index, listed):
+    """T3: only the advisory's own number was looked for, so a version that is listed as malicious was let in."""
+    index.known["in-direct", "2.2"] = [listed]
+    refused(index, URGENT, f"OSV lists .*{listed['id']}.* for In.direct 2.2")
+
+
+def test_a_fault_that_both_versions_have_is_no_reason_to_refuse_and_malware_always_is(index):
+    both = {"id": "GHSA-yyyy-yyyy-yyyy", "aliases": ["CVE-2030-33333"]}
+    index.known["in-direct", "2.0"].append(both)
+    index.known["in-direct", "2.2"] = [{"id": "PYSEC-2030-8", "aliases": ["CVE-2030-33333"]}]
+    index.lock("2.0")
+    lock.main(URGENT, NOW)
+    assert locked(index.folder) == "2.2"
+    index.book()
+    index.known["in-direct", "2.0"].append({"id": "MAL-2030-9"})
+    index.known["in-direct", "2.2"] = [{"id": "MAL-2030-9"}]
+    refused(index, URGENT, "OSV lists MAL-2030-9 for In.direct 2.2")
+
+
+def test_a_malicious_version_can_be_left_at_once(index):
+    index.known["in-direct", "2.0"] = [{"id": "MAL-2030-9"}]
+    index.lock("2.0")
+    lock.main(["--urgent", "in-direct==2.2", "MAL-2030-9"], NOW)
+    assert locked(index.folder) == "2.2"
+
+
+@pytest.mark.parametrize("version", ["1.2.3", "v1.2.3", "a" * 40, "1!2.0", "25"])
+def test_a_row_takes_the_same_versions_as_the_toolbox(version):
+    """The code review of 02e49cf (L2): team/toolbox.md allows v1.2.3 and a commit, and the row for it could not be read."""
+    row = f"| some-tool | {version} | {version} | {FIX} | 2030-03-10 |\n"
+    assert wait.urgent(BOOK.replace("\n\n## After", "\n" + row + "\n## After")) == {("some-tool", version): wait.Urgent(FIX, version)}
+
+
+@pytest.mark.parametrize("row", ["| in-direct | 2.2 | 2.0 | {} | 9999-99-99 |", "| in-direct | 2.2 | 2.0 | {} | 2030-02-30 |", "| in-direct | 2.2 | 2.0 | {} | ٢٠٣٠-٠٣-١٠ |", "| in-direct | 2.2 | 2.0 | CVE-٢٠٣٠-١١١١١ | 2030-03-10 |",
+                                 "| in-direct | ٢.٢ | 2.0 | {} | 2030-03-10 |", "| in-direct | 2.* | 2.0 | {} | 2030-03-10 |", "| in-direct | v2.x | 2.0 | {} | 2030-03-10 |"])
+def test_a_row_has_a_real_date_and_latin_digits(index, row):
+    index.book(row.format(FIX))
+    refused(index, [], "cannot be read|an advisory number is needed")
+
+
+@pytest.mark.parametrize("hidden", ["<!--\n{}\n-->", "```\n{}\n```", "~~~\n{}\n~~~", "words <!-- {} -->"])
+def test_a_row_that_no_reader_sees_permits_nothing(index, hidden):
+    index.book("", hidden.format(f"| in-direct | 2.2 | 2.0 | {FIX} | 2030-03-10 |"))
+    index.lock("2.0")
+    lock.main([], NOW)
+    assert locked(index.folder) == "2.0"
+
+
+def test_a_row_is_never_written_where_nobody_sees_it(index):
+    (index.folder / "docs" / "packages.md").write_text("<!--\n" + BOOK + "-->\n" + BOOK, encoding="utf-8")
+    refused(index, URGENT, "would not be seen")
+
+
 def test_the_real_lock_files_waited_long_enough():
     for _, target in lock.PAIRS:
         text = (ROOT / target).read_text(encoding="utf-8")
