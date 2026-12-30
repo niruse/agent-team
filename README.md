@@ -322,8 +322,8 @@ The tests use no network: the source is a fake, and Drive's HTTP calls are a fak
   and host names that are not on its allow-list. Only the two real lock files are skipped as lock
   files (they are checked line by line instead); the deny list is matched against folder names too. Personal names and other private words cannot be
   listed in a public repository, so that part reads them from `PRIVATE_DENY_LIST` (comma separated)
-  and is skipped without it; set `REQUIRE_DENY_LIST=1` (in CI, with the list as a secret) to make a
-  missing list a failure.
+  and is skipped without it; set `REQUIRE_DENY_LIST=1` to make a missing list a failure.
+  The list is used only where the project is worked on, before every push: never on GitHub's machines, whose logs are public.
 - **Copied code** (`tests/test_original_code.py`) compares `app/`, in the working tree and in every
   commit, with another project when `OTHER_PROJECT_DIR` points at it, and is skipped otherwise.
 
@@ -583,6 +583,8 @@ To ask whether a tool may be switched on (it installs nothing): `python3 tools/t
 | Knowledge | [Librarian](team/roles/librarian.md) |
 | Business | [Business analyst](team/roles/business-analyst.md), [Finance officer](team/roles/finance-officer.md), [Sales](team/roles/sales.md), [Marketing](team/roles/marketing.md), [Advertising specialist](team/roles/advertising-specialist.md), [Video and 3D maker](team/roles/video-maker.md) (dormant until the operator asks) |
 
+### How the team works
+
 **How a task is sized.** A small one (a short text, a one-line change) gets one agent and one draft. A
 medium one (a feature or a fix) gets a builder and a tester. A large one (a new project, a change of
 structure) gets the full route, with an architect, a designer and security. Whatever the size,
@@ -599,12 +601,12 @@ checking role runs in its own field. The steps are in
   release; every defect a person finds becomes a permanent test; every release is also checked on a
   made-up board shaped like a real one, not only on the demo.
 - **Security and privacy:** no secrets in code; all outside input is validated; a package enters only
-  after a security check, with its version pinned; nothing private enters this repository.
+  after a security check and a waiting time, with its version pinned; nothing private enters this repository.
 - **Screens:** tested in two browser engines, one of them WebKit; every feature has a written user
   journey that a test walks by touch on a phone-sized screen; every site has an accessibility menu, in
   addition to being accessible by itself.
 - **Upkeep:** documentation changes with the code; everything runs in the cloud, and what needs somebody's
-  own computer is off until it is switched on by name; every addition is translated to all the system's
+  own computer is off until it is switched on by name, and so is every optional outside tool; every addition is translated to all the system's
   languages.
 - **People:** no role contacts a human being before the operator has approved the text and the recipient.
 
@@ -677,7 +679,7 @@ by itself.
   what, and for the private deny list it needs for names); a person still reads every change.
 - The other team rules apply too: every feature has an on/off flag; no code without passing tests; no
   swallowed errors; every change can be rolled back in one action; no secrets in code; all outside
-  input is validated; a new package needs a security check and a pinned version (`docs/packages.md`);
+  input is validated; a new package needs a security check, a waiting time and a pinned version (`docs/packages.md`);
   every user-facing string lives in `app/strings.py`; the author of a change does not approve it.
 - Four rules were added after the operator tried the office on a real phone (2026-12-29): browser
   tests run in two engines, one of them WebKit; every user journey is written down and walked end

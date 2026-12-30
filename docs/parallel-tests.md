@@ -8,7 +8,7 @@ deploys nothing.
 
 1. Before anything is pushed: `tests/test_no_private_data.py` with `PRIVATE_DENY_LIST` set, on the exact commit. A
    branch is public the moment it is pushed.
-2. Push the commit to a branch named `test/<something>`. The run starts by itself. (By hand: Actions > Tests > Run
+2. A push needs the operator's yes or a row on the permit list, to a test branch too (`team/rules.md`). Push the commit to a branch named `test/<something>`. The run starts by itself. (By hand: Actions > Tests > Run
    workflow; that button exists once the file is on `main`.)
 3. The run is good when its last job, **every test ran once**, is green.
 
