@@ -35,6 +35,8 @@ function summarise() {
     const alert = ["offline", "auth", "script", "stale"].map((name) => open.find((banner) => banner.getAttribute("data-banner") === name)).find(Boolean);
     const now = { count: open.length, alert: alert ? short(alert).replace(/\.$/, "") : "" }, same = now.count === noticed.count && now.alert === noticed.alert;
     show(box, open.length); noticed = now;
+    open.forEach((banner) => setAttr(banner, "data-alert", banner === alert ? noticed.alert : null));       // it stays readable while the others wait behind their number
+    setText($("#notices-open"), open.length === 1 ? t("notices_one") : count.replace("{n}", String(open.length)));
     if (!same) { noticesChanged(); }
     return;
   }
@@ -902,6 +904,8 @@ function controlBoxes(seen) {
   });
 }
 // The picture's own window: the page's, less the menu that stands beside it.
+// (as long as the scene is not shown its canvas has no size; the menu may already stand beside it)
+const stageWide = () => $("#stage").clientWidth || window.innerWidth, stageHigh = () => $("#stage").clientHeight || window.innerHeight;
 const stageBox = () => $("#stage").getBoundingClientRect();
 const onStage = (box) => { const stage = stageBox(); return box && { ...box, left: box.left - stage.left, right: box.right - stage.left }; };
 // The rule of section 22: how much may lie on the picture, for this window, this text size and this way of moving.
@@ -925,7 +929,16 @@ function clearView() {
   };
   const stage = stageBox();
   setAttr(body, "data-hand", display.hand);
-  viewNow = clearRule.choose(stage.width, stage.height, at, alertAt);
+  // The quick button has its word on an upright phone, and in a low window until it was pressed once: its sign alone was taken for
+  // "sign in" (M4). Never at the price of a smaller joystick there, nor of the button itself.
+  const wordless = () => { quickButton.removeAttribute("data-word"); return clearRule.choose(stage.width, stage.height, at, alertAt); };
+  const upright = stage.height > stage.width && stage.width < clearRule.WIDE, wordy = upright || (stage.height < clearRule.LOW && !display.quick);
+  viewNow = wordless();
+  if (wordy && viewNow.step > 0 && viewNow.step < 5) {
+    const plain = viewNow;
+    quickButton.setAttribute("data-word", ""); viewNow = clearRule.choose(stage.width, stage.height, at, alertAt);
+    if (upright ? viewNow.step >= 5 : viewNow.step > plain.step || (plain.alert === "box" && viewNow.alert !== "box")) { viewNow = wordless(); }
+  }
   if (hidden) { show(pads, false); show(viewBox, false); }       // tapping, dragging and the keys go on
   show(alertButton, viewNow.alert === "box");
   const waiting = stick.on && Boolean(world) && viewNow.step === clearRule.LAST;       // chosen, and there is no room for them: said where they are chosen, and once aloud
@@ -939,7 +952,7 @@ function clearView() {
   if (had && had !== body && [quickButton, alertButton, ...(viewBox ? viewBox.children : [])].includes(had) && !had.getClientRects().length) { moveButton.focus({ preventScroll: true }); }
   if (pads.hidden && !before) { letGo(); }
   if (!pads.hidden) { walkStick.draw(); lookStick.draw(); }
-  if (world && before !== pads.hidden) { world.replan(); }
+  if (world) { world.replan(); }
   if (world) { world.wake(); }
 }
 // ---- what the visitor sets, and the menu beside the picture ----
@@ -962,7 +975,9 @@ function fitMenu() {
   window.dispatchEvent(new Event("resize")); clearView();       // the scene has another size now
 }
 function standOpen(on) { display.beside = on; keepDisplay(); fitMenu(); (on ? $("#menu-h") : moveButton).focus({ preventScroll: true }); }
+function openNotices(on) { setAttr($("#notices"), "data-open", on ? "" : null); setAttr($("#notices-open"), "aria-expanded", String(on)); }
 function openMenu(from) {
+  openNotices(from === alertButton);       // (whoever pressed the alert came to read it)
   if (hidden) { hideAll(false); if (from === moveButton) { return; } }
   hintDone();
   if (!wideEnough()) { openSheet(settings, from); return; }
@@ -1030,10 +1045,13 @@ if (clearRule) {
     display[event.target.name] = event.target.value; keepDisplay(); clearView();
   });
   $("#display-reset").addEventListener("click", () => {
-    display = clearRule.clean({ beside: display.beside, walked: display.walked });
+    display = clearRule.clean({ beside: display.beside, walked: display.walked, quick: display.quick });
     try { [DISPLAY_KEY, MOVE_KEY].forEach((key) => window.localStorage.removeItem(key)); } catch (error) { /* nothing was kept */ }
     keepDisplay(); setDisplay(); setMove("tap", false); fitMenu(); tell(t("display_was_reset"));
   });
+  $("#notices-open").addEventListener("click", () => openNotices(!$("#notices").hasAttribute("data-open")));
+  // Beside a wide picture the menu is no dialog, so nobody else closes it by Escape. Only from inside it, or from its button.
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !hidden && settings.open && beside(settings) && (settings.contains(document.activeElement) || document.activeElement === moveButton)) { standOpen(false); } });
   $("#hide-all").addEventListener("click", () => hideAll(true));
   $("[data-fold]", settings).addEventListener("click", () => standOpen(false));
   // Any key brings everything back; the key that would press the button does only that.
@@ -1113,7 +1131,7 @@ const once = (act) => (event) => { if ((lastPress && event.timeStamp - lastPress
 moveButton.addEventListener("click", () => { if (clearRule) { openMenu(moveButton); } else { openSheet(settings, moveButton); } });
 const changeView = once(() => { if (world) { closeSheets(); if (world.above()) { world.enter(); } else { world.toOverview(false); } } });
 viewButton.addEventListener("click", changeView);
-if (quickButton) { quickButton.addEventListener("click", changeView); alertButton.addEventListener("click", () => openMenu(alertButton)); }
+if (quickButton) { quickButton.addEventListener("click", changeView); quickButton.addEventListener("click", () => { if (!display.quick && window.innerHeight < clearRule.LOW) { display.quick = true; keepDisplay(); clearView(); } }); alertButton.addEventListener("click", () => openMenu(alertButton)); }
 if ($("#menu-a11y")) { $("#menu-a11y").addEventListener("click", () => $("#a11y-open").click()); }       // (as its own button does: the menu gives way to it)
 ceoButton.addEventListener("click", once(() => {
   if (world && world.inCeoRoom()) { closeSheets(); world.leaveCeoRoom(); return; }
@@ -1234,7 +1252,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   }
   // A room's or a department's name on an upright sign that always faces the visitor, so it reads
   // from eye height and from above alike.
-  function sign(name, x, z, room, goal) {
+  // `area`: the floor of its room or department (x0, x1, z0, z1); `over`: where it stands over a room seen from above, not at its door.
+  function sign(name, x, z, room, goal, area, over) {
     const people = room ? plan.rooms[room] : 0, text = people ? fill(fill(t("office_room_count"), "room", name), "n", people) : name;
     const { texture, ctx } = canvasTexture(512, 128);
     ctx.beginPath(); ctx.roundRect(5, 5, 502, 118, look3d ? look3d.signs.corner : 14);       // a border wide enough to stay whole when the sign is 18 px high
@@ -1244,7 +1263,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     ctx.direction = directionOf(text);
     ctx.fillText(spaced(text), 256, 68, 472);
     const mesh = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
-    mesh.center.set(0.5, 0); mesh.scale.set(2.6, 0.65, 1); mesh.position.set(x, 1.3, z); mesh.home = mesh.position.clone(); mesh.renderOrder = 5; mesh.text = text; mesh.named = name; mesh.room = room || ""; mesh.goal = goal;       // 1.3: just over the walls (1.2 m), not in the air above them
+    mesh.center.set(0.5, 0); mesh.scale.set(2.6, 0.65, 1); mesh.position.set(x, 1.3, z); mesh.home = mesh.position.clone(); mesh.over = clearRule && over ? new THREE.Vector3(over.x, 1.3, over.z) : null; mesh.area = area || null; mesh.renderOrder = 5; mesh.text = text; mesh.named = name; mesh.room = room || ""; mesh.goal = goal;       // 1.3: just over the walls (1.2 m), not in the air above them
     scene.add(mesh); labels.push(mesh);
   }
   function disposeMesh(mesh) {
@@ -1332,14 +1351,15 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     });
     hangSigns();
   }
+  const areaOf = (zone) => [zone.cell[0] * 10, zone.cell[0] * 10 + 10, 8 + zone.cell[1] * 5, 13 + zone.cell[1] * 5];
   function hangSigns() {
     labels.forEach(disposeMesh); labels = [];
     if (look3d) {
-      plan.zones.forEach((zone) => sign(zone.name, zone.cell[0] * 10 + 5, 8 + zone.cell[1] * 5 + (zone.half === undefined ? 2.5 : 1.9 + 1.2 * zone.half)));
-      built.signs.forEach((one) => sign(t(one.text), one.x, one.z, one.room, one.goal));
+      plan.zones.forEach((zone) => sign(zone.name, zone.cell[0] * 10 + 5, 8 + zone.cell[1] * 5 + (zone.half === undefined ? 2.5 : 1.9 + 1.2 * zone.half), "", null, areaOf(zone)));
+      built.signs.forEach((one) => sign(t(one.text), one.x, one.z, one.room, one.goal, one.area, one.over));
       return;
     }
-    plan.zones.forEach((zone) => sign(zone.name, zone.cell[0] * 10 + 5, 8 + zone.cell[1] * 5 + 2.5));
+    plan.zones.forEach((zone) => sign(zone.name, zone.cell[0] * 10 + 5, 8 + zone.cell[1] * 5 + 2.5, "", null, areaOf(zone)));
     sign(t("office_ceo_go"), DOORS.ceo, 6);
     Object.keys(SPOTS).forEach((room) => sign(t("office_room_" + room), DOORS[room], 6, room));
   }
@@ -1376,7 +1396,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     if (!wall || !wall.hits || visitor.z < SCREEN_Z) { return null; }
     const spot = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -SCREEN_Z), new THREE.Vector3());
     if (!spot || spot.x < 1 || spot.x > 7 || spot.y < 0.45 || spot.y > 2.45) { return null; }
-    const u = RTL ? 7 - spot.x : spot.x - 1, v = 2.45 - spot.y, metre = (canvas.clientHeight || window.innerHeight) / (spot.distanceTo(camera.position) * 2 * Math.tan(camera.fov * Math.PI / 360));
+    const u = RTL ? 7 - spot.x : spot.x - 1, v = 2.45 - spot.y, metre = (canvas.clientHeight || stageHigh()) / (spot.distanceTo(camera.position) * 2 * Math.tan(camera.fov * Math.PI / 360));
     const inside = (hit, spare) => u >= hit.u - spare && u <= hit.u + hit.w + spare && v >= hit.v - spare && v <= hit.v + hit.h + spare;
     const hit = wall.hits.slice().reverse().find((one) => inside(one, 0)) || wall.hits.find((one) => one.kind === "filter" && inside(one, 8 / metre));
     return { hit: hit || null, at: spot.distanceTo(camera.position) };
@@ -1528,8 +1548,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     figure.armL.geometry = figure.armR.geometry = armGeometry(look);
   }
   function dropWords(figure) {
-    [figure.bubble, figure.tag, figure.mark].forEach((sprite) => { if (sprite) { scene.remove(sprite.sprite); sprite.texture.dispose(); sprite.sprite.material.dispose(); } });
-    figure.bubble = figure.tag = figure.mark = figure.rect = null; figure.text = figure.tagText = ""; figure.bubbleShown = figure.tagShown = figure.markShown = false;
+    [figure.bubble, figure.tag, figure.mark, figure.lead].forEach((sprite) => { if (sprite) { scene.remove(sprite.sprite); sprite.texture.dispose(); sprite.sprite.material.dispose(); } });
+    figure.bubble = figure.tag = figure.mark = figure.lead = figure.rect = null; figure.text = figure.tagText = ""; figure.bubbleShown = figure.tagShown = figure.markShown = false;
   }
   function removeFigure(figure) {
     scene.remove(figure.group); dropWords(figure);
@@ -1652,8 +1672,9 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     return { name: p.name, second, strip, late };
   }
   const BUBBLE = 236;       // the bubble's picture is this high: room for a third line of what somebody is doing
-  function drawBubble(figure, p, highlighted) {
-    const text = bubbleText(p), key = JSON.stringify([text, highlighted, colors.bg.css]);
+  // `room`: how wide its text may be, of the 464 there are; a sentence that is longer ends in "…" (the card has it whole).
+  function drawBubble(figure, p, highlighted, room = 464) {
+    const text = bubbleText(p), key = JSON.stringify([text, highlighted, colors.bg.css, room]);
     if (!figure.bubble) {
       const made = canvasTexture(512 * sharp(), BUBBLE * sharp()); made.ctx.scale(sharp(), sharp());
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: made.texture, transparent: true, depthWrite: false }));
@@ -1666,10 +1687,10 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     // The bubble is as large as its text (the operator's phone, 2026-12-29: a wide, half-empty box):
     // measured first, drawn against the edge where a line starts, and only that part is shown.
     setFont(ctx, 400, 28);
-    const lines = wrap(ctx, text.second, 464, scale() >= 1.5 ? 3 : 2);
+    const lines = wrap(ctx, text.second, room, scale() >= 1.5 ? 3 : 2);
     let widest = Math.max(0, ...lines.map((piece) => measure(ctx, piece)));
     let name = 36; setFont(ctx, 600, name);
-    if (measure(ctx, text.name) > 464) { name = Math.max(24, Math.floor(name * 464 / measure(ctx, text.name))); setFont(ctx, 600, name); }
+    if (measure(ctx, text.name) > room) { name = Math.max(24, Math.floor(name * room / measure(ctx, text.name))); setFont(ctx, 600, name); }
     widest = Math.max(widest, Math.min(464, measure(ctx, text.name)));
     if (text.strip) { setFont(ctx, 700, 28); widest = Math.max(widest, measure(ctx, text.strip)); }
     const w = Math.round(Math.min(512, Math.max(170, widest + 48)));
@@ -1734,7 +1755,15 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   // the rest. A label is moved in from a screen edge it would cross, and up over one it would cover.
   const FULL_NEAR = 9, FULL_MOST = 6, TAG_PX = 24, SIGN_MOST = 30;
   // In metres: 2 x 0.75 for the widest text, less for less; close up it is drawn smaller so it fits a narrow screen.
-  function bubbleSize(figure, depth, widthOfView) {
+  // The bubble of the person ahead, or of the open card, is written at 13 px or larger: as much of the sentence as then has room.
+  const READ = 13;
+  function readable(depth, widthOfView) {
+    if (scale() >= 1.5) { return { unit: 0, room: 464 }; }       // (large text: a name tag takes its place where it would be squeezed)
+    const metre = (canvas.clientWidth || stageWide()) / (depth * widthOfView), unit = Math.max(2 * scale() / 512, READ * scale() / 28 / metre);       // metres for one of the picture's 512 steps
+    return { unit, room: Math.max(220, Math.min(464, Math.floor((0.8 * depth * widthOfView / unit - 48) / 16) * 16)) };
+  }
+  function bubbleSize(figure, depth, widthOfView, first) {
+    if (first && clearRule && scale() < 1.5) { const { unit } = readable(depth, widthOfView); return [unit * figure.bubble.w, unit * figure.bubble.h]; }
     const natural = 2 * scale() * figure.bubble.w / 512, fits = Math.min(1, Math.max(0.3, depth * widthOfView * 0.8 / (2 * natural)));
     return [natural * fits, 0.75 * scale() * figure.bubble.h / 192 * fits];
   }
@@ -1758,6 +1787,21 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     ctx.fillStyle = (late ? colors.surface : colors.block).css; setFont(ctx, 700, 46); ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText("!", 32, 35);
     figure.mark.texture.needsUpdate = true;
+  }
+  // A thin line from the tag of somebody late or stuck to the person, when the tag had to go further than its own height.
+  function drawLead(one, tag, { W, H, viewHeight, right, up }) {
+    const { figure, at, depth, base, face } = one, x = Math.max(tag.x - tag.w, Math.min(tag.x + tag.w, face.x)), y = Math.max(tag.y - tag.h, Math.min(tag.y + tag.h, face.y));
+    const dx = (face.x - x) * W / 2, dy = (face.y - y) * H / 2, long = Math.hypot(dx, dy);
+    if (Math.hypot((at.x - x) * W / 2, (at.y - y) * H / 2) <= tag.h * H) { return; }
+    if (!figure.lead) {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, depthWrite: false, sizeAttenuation: false }));
+      sprite.renderOrder = 2; scene.add(sprite); figure.lead = { sprite, texture: { dispose() {} } };
+    }
+    const sprite = figure.lead.sprite, mx = (x + face.x) / 2, my = (y + face.y) / 2;
+    sprite.material.color.copy(colors[one.late >= 0 ? "late" : "block"].three); sprite.material.rotation = Math.atan2(dy, dx);
+    sprite.scale.set(long / W * viewWidth, 2.5 / H * viewHeight, 1);
+    sprite.position.copy(base).addScaledVector(right, (mx - at.x) * depth * viewWidth / 2).addScaledVector(up, (my - at.y) * depth * viewHeight / 2);
+    sprite.visible = true;
   }
   // The order: the person ahead, the late ones with the latest first, the stuck ones, and the rest with the nearest first. A name
   // stands over its own person, or in the nearest free place not far from there, never on a control, on another name or on a face.
@@ -1802,18 +1846,24 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       sprite.visible = true; one.figure.rect = { x, y, halfWidth: w, halfHeight: h };
     };
     const side = (x, w) => Math.max(-0.98 + w, Math.min(0.98 - w, x));
+    // Whoever is late or stuck is covered by nobody's tag: from above the whole figure, at eye level the face, however far (M1).
+    const inNeed = seen.filter((one) => one.late >= 0 || one.stuck).map((one) => {
+      if (!above()) { return { id: one.figure.id, ...one.face }; }
+      const down = 0.33 * one.figure.sit, high = new THREE.Vector3(one.figure.x, 1.75 - down, one.figure.z).project(camera), low = new THREE.Vector3(one.figure.x, 0.2, one.figure.z).project(camera);
+      return { id: one.figure.id, x: (high.x + low.x) / 2, y: (high.y + low.y) / 2, halfWidth: 0.38 / (one.depth * viewWidth) * 2, halfHeight: Math.abs(high.y - low.y) / 2 };
+    });
     let bubbles = 0;
     row.forEach((one) => {
       const { figure, p, at, depth } = one, first = one === ahead, must = first || one.late >= 0 || one.stuck, far = clearRule.MOVE[must ? "must" : "name"] * F;
       if (!must && (one.distance < 1.2 || crowded(one) || !most.others)) { return; }
       figure.ahead = first;
-      const faces = seen.filter((other) => other === one || other.depth < one.depth + 0.1).map((other) => other.face);
+      const others = inNeed.filter((other) => other.id !== figure.id), faces = seen.filter((other) => other === one || other.depth < one.depth + 0.1).map((other) => other.face).concat(others);
       const room = (w, h) => first || (most.names > 0 && most.space >= w * h);
       const count = (w, h) => { most.names -= 1; most.space -= w * h; };
       // a full bubble for whoever is near; in a low window only for the person ahead
       if (one.distance >= 1.2 && one.distance <= FULL_NEAR && bubbles < (most.kind === "low" ? 1 : (F >= 1.5 ? 3 : FULL_MOST)) && (first || most.kind !== "low")) {
-        drawBubble(figure, p, figure.id === focusId);
-        const [wide, tall] = bubbleSize(figure, depth, viewWidth), w = wide / (depth * viewWidth), h = tall / (depth * viewHeight), x = side(at.x, w);
+        drawBubble(figure, p, figure.id === focusId, first ? readable(depth, viewWidth).room : 464);
+        const [wide, tall] = bubbleSize(figure, depth, viewWidth, first), w = wide / (depth * viewWidth), h = tall / (depth * viewHeight), x = side(at.x, w);
         if (room(w, h) && bubbleReadable(figure, w * W) && at.y + 2 * h <= topLimit && !hits(placed, x, at.y + h, w, h) && !hits(faces, x, at.y + h, w, h)) {
           bubbles += 1; count(w, h); figure.bubble.sprite.scale.set(wide, tall, 1); put(one, figure.bubble.sprite, x, at.y + h, w, h); figure.bubbleShown = true;
           return;
@@ -1824,17 +1874,19 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const spot = room(w, h) ? free(x, y, w, h, far, faces) || (first ? free(x, y, w, h, Math.max(W, H), faces) || free(x, y, w, h, Math.max(W, H), []) : null) : null;
       if (spot) {
         count(w, h); figure.tag.sprite.scale.set(TAG_PX * F * 384 / 72 / W * viewWidth, h * viewHeight, 1); put(one, figure.tag.sprite, spot.x, spot.y, w, h); figure.tagShown = true;
+        if (one.late >= 0 || one.stuck) { drawLead(one, { ...spot, w, h }, { W, H, viewHeight, right, up }); }
         return;
       }
       if (one.late < 0 && !one.stuck) { return; }
       drawMark(figure, p);
-      const mw = 24 * F / W, mh = 24 * F / H, my = Math.max(bottomLimit + mh, Math.min(topLimit - mh, at.y + mh)), mark = free(side(at.x, mw), my, mw, mh, far, []);
+      const mw = 24 * F / W, mh = 24 * F / H, my = Math.max(bottomLimit + mh, Math.min(topLimit - mh, at.y + mh)), mark = free(side(at.x, mw), my, mw, mh, far, others);
       if (mark) { figure.mark.sprite.scale.set(24 * F / W * viewWidth, 24 * F / H * viewHeight, 1); put(one, figure.mark.sprite, mark.x, mark.y, mw, mh); figure.markShown = true; }
     });
   }
+  const homeOf = (label) => (above() && label.over ? label.over : label.home);
   function placeBubbles() {
     camera.updateMatrixWorld();
-    const W = canvas.clientWidth || window.innerWidth, H = canvas.clientHeight || window.innerHeight;
+    const W = canvas.clientWidth || stageWide(), H = canvas.clientHeight || stageHigh();
     const viewHeight = 2 * Math.tan(camera.fov * Math.PI / 360), F = scale(), mostFull = F >= 1.5 ? 3 : FULL_MOST;
     // labels and signs stay clear of the page's own rows of buttons, top and bottom
     const box = canvas.getBoundingClientRect(), bare = carded !== null && cardAt() === "below";       // (the rows are not there while a card from the bottom is open: section 21.6)
@@ -1846,7 +1898,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     focusId = keyboardFocus ? facing() : null;
     // signs keep a readable size: on the screen never smaller than 18 px high and never larger than 30
     labels.forEach((label) => {
-      const depth = -label.home.clone().applyMatrix4(camera.matrixWorldInverse).z;
+      const depth = -homeOf(label).clone().applyMatrix4(camera.matrixWorldInverse).z;
       const pixelsPerMetre = H / (Math.max(0.5, depth) * viewHeight), size = Math.max(18 * F, Math.min(SIGN_MOST * F, 0.65 * pixelsPerMetre)) / (0.65 * pixelsPerMetre);
       label.scale.set(2.6 * size, 0.65 * size, 1);
     });
@@ -1945,6 +1997,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       if (figure.bubble) { figure.bubble.sprite.visible = false; }
       if (figure.tag) { figure.tag.sprite.visible = false; }
       if (figure.mark) { figure.mark.sprite.visible = false; }
+      if (figure.lead) { figure.lead.sprite.visible = false; }
       figure.rect = null; figure.bubbleShown = false; figure.tagShown = false; figure.markShown = false; figure.ahead = false;
     });
     const limits = clearRule ? namesFor(clearRule.kind(W, H)) : null;
@@ -1962,14 +2015,24 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const bottom = low.project(camera), top = new THREE.Vector3(figure.x, 1.75 - 0.33 * figure.sit, figure.z).project(camera);
       return Math.abs(bottom.x) > 1.1 ? null : { x: bottom.x, y: (bottom.y + top.y) / 2, halfWidth: 0.3 / (depth * viewWidth) * 2, halfHeight: Math.abs(top.y - bottom.y) / 2 };
     }).filter(Boolean);
+    const bodies = clearRule && above() ? all.filter(({ figure }) => person(figure.id)).map(({ figure }) => {
+      const high = new THREE.Vector3(figure.x, 1.75 - 0.33 * figure.sit, figure.z).project(camera), low = new THREE.Vector3(figure.x, 0.4, figure.z).project(camera), side = new THREE.Vector3(figure.x, 1, figure.z).applyMatrix4(camera.matrixWorldInverse).z;
+      return { x: (high.x + low.x) / 2, y: (high.y + low.y) / 2, halfWidth: 0.28 / (-side * viewWidth) * 2, halfHeight: Math.abs(high.y - low.y) / 2 };
+    }) : [];
+    // From above a sign stands over its own room or department, or it waits.
+    const astray = (label, x, y) => {
+      if (!clearRule || !above() || !label.area) { return false; }
+      const [x0, x1, z0, z1] = label.area, floor = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(([fx, fz]) => new THREE.Vector3(fx, 0, fz).project(camera));
+      return x < Math.min(...floor.map((v) => v.x)) || x > Math.max(...floor.map((v) => v.x)) || y < Math.min(...floor.map((v) => v.y)) || y > Math.max(...floor.map((v) => v.y));
+    };
     const crowdSign = (label) => (plan.rooms[label.room] || 0) >= CROWD;
-    const putSigns = (chosen, most) => labels.filter(chosen).map((label) => ({ label, depth: -label.home.clone().applyMatrix4(camera.matrixWorldInverse).z }))
+    const putSigns = (chosen, most) => labels.filter(chosen).map((label) => ({ label, depth: -homeOf(label).clone().applyMatrix4(camera.matrixWorldInverse).z }))
       .sort((one, two) => one.depth - two.depth).forEach(({ label, depth }) => {
-        label.visible = false; label.position.copy(label.home); label.rect = null;
+        label.visible = false; label.position.copy(homeOf(label)); label.rect = null;
         label.material.depthTest = !above();       // from above a sign shows over the walls; at eye level a wall hides it
         if (depth < 0.5) { return; }
         if (limits && limits.signs <= 0) { return; }
-        const at = label.home.clone().project(camera);
+        const at = homeOf(label).clone().project(camera);
         const halfWidth = label.scale.x / (depth * viewWidth), halfHeight = label.scale.y / (depth * viewHeight);
         if (Math.abs(at.x) > 1 || at.y > 1 || at.y < -1 || halfWidth > 0.9) { return; }
         const x = Math.max(-0.98 + halfWidth, Math.min(0.98 - halfWidth, at.x)), first = at.y + halfHeight;
@@ -1988,7 +2051,12 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         let y = above() ? (seek(-1) ?? seek(1)) : (seek(1) ?? seek(-1));
         if (clearRule) {       // it stands at its place or a step beside it, or it waits: no towers, nothing beside the plan; and at eye level never lower, where a wall would cut it
           y = (above() ? [seek(-1), seek(1)] : [seek(1)]).filter((one) => one !== null && Math.abs(one - first) * H / 2 <= clearRule.MOVE.sign * F).sort((a, b) => Math.abs(a - first) - Math.abs(b - first))[0] ?? null;
+          if (above()) {       // on nobody, if there is such a place that near
+            const onSomebody = (cy) => bodies.some((r) => Math.abs(r.x - x) < r.halfWidth + halfWidth && Math.abs(r.y - cy) < r.halfHeight + halfHeight), most = clearRule.MOVE.sign * F * 2 / H;
+            if (y === null || onSomebody(y)) { for (let off = 4 * 2 / H; off <= most; off += 4 * 2 / H) { const better = [first - off, first + off].find((cy) => cy + halfHeight <= topLimit && cy - halfHeight >= bottomLimit && !hit(cy) && !onSomebody(cy)); if (better !== undefined) { y = better; break; } } }
+          }
         }
+        if (y !== null && astray(label, x, y)) { return; }
         if (limits && y !== null && limits.space < halfWidth * halfHeight) { return; }
         if (y === null || (F > 1 && Math.abs(y - start) * H / 2 > 60 * F)) { return; }       // large text: a sign far from its place would name the wrong one
         label.position.addScaledVector(right, (x - at.x) * depth * viewWidth / 2).addScaledVector(up, (y - first) * depth * viewHeight / 2);
@@ -2051,7 +2119,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   let slide = { x: 0, y: 0 }, sliding = null, carded = null, cardedFor = "";       // how far the picture is pushed to the side and up, in pixels; whose card is open
   const cardAt = () => (!tallSheets ? "" : (window.innerHeight < 460 ? "beside" : (window.innerWidth < 900 ? "below" : "")));
   function pushPicture() {
-    const view = camera.view, W = canvas.clientWidth || window.innerWidth, H = canvas.clientHeight || window.innerHeight;
+    const view = camera.view, W = canvas.clientWidth || stageWide(), H = canvas.clientHeight || stageHigh();
     if (!slide.x && !slide.y) { if (view && view.enabled) { camera.clearViewOffset(); } return; }
     if (!view || !view.enabled || view.offsetX !== slide.x || view.offsetY !== slide.y || view.fullWidth !== W || view.fullHeight !== H) { camera.setViewOffset(W, H, slide.x, slide.y, W, H); }
   }
@@ -2073,8 +2141,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const tallOfView = 2 * Math.tan(probe.fov * Math.PI / 360), metre = H / (crown.depth * tallOfView);
     let half = 0.3 * metre, high = 0, words = 0.2 * metre;       // `words`: half of what stands at the top, the head or the label over it
     const near = away >= 1.2 && away <= FULL_NEAR;
-    if (near) { drawBubble(figure, p, figure.id === focusId); }
-    const [wide, tall] = near ? bubbleSize(figure, crown.depth, tallOfView * probe.aspect) : [0, 0];
+    if (near) { drawBubble(figure, p, figure.id === focusId, clearRule ? readable(crown.depth, tallOfView * probe.aspect).room : 464); }
+    const [wide, tall] = near ? bubbleSize(figure, crown.depth, tallOfView * probe.aspect, true) : [0, 0];
     if (near && (!clearRule || bubbleReadable(figure, wide * metre))) {
       half = Math.max(half, wide * metre / 2); words = Math.max(words, wide * metre / 2); high = tall * metre;
     } else if (away > FULL_NEAR || clearRule) {       // (with a clear view the person of the card has a name however near)
@@ -2128,9 +2196,17 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const near = [...figures.values()].map((figure) => ({ figure, away: Math.hypot(figure.x - visitor.x, figure.z - visitor.z, visitor.y - EYE) }))
       .filter(({ away }) => away <= most).sort((a, b) => a.away - b.away);
     const signs = labels.filter((label) => label.visible && on(label.rect));
+    if (above()) {       // seen from up there people are small: a press within reach of somebody late or stuck is theirs, unless somebody else is nearer to it (M1)
+      const reached = near.map(({ figure }) => { const middle = toScreen(figure.x, figure.sit >= 0.5 ? 0.75 : 0.9, figure.z), p = person(figure.id); return { id: figure.id, away: Math.hypot(middle.x - clientX, middle.y - clientY), need: Boolean(p) && (p.late >= 0 || p.state === "blocked") }; }).sort((a, b) => a.away - b.away)[0];
+      if (reached && reached.need && reached.away <= 14) { return { id: reached.id, ray }; }
+    }
     const tag = near.find(({ figure }) => (figure.tagShown || figure.markShown) && on(figure.rect));
     if (tag) { return { id: tag.figure.id, ray }; }
-    if (above() && signs.length) { return { sign: signs[0], ray }; }
+    if (above()) {       // a figure is itself wherever it is touched, seated or standing, also where a sign's edge lies on it (it led to the desk instead)
+      const body = near.map(({ figure }) => ({ id: figure.id, at: bodyHit(figure, ray) })).filter((one) => one.at < Infinity).sort((a, b) => a.at - b.at)[0];
+      if (body) { return { id: body.id, ray }; }
+      if (signs.length) { return { sign: signs[0], ray }; }
+    }
     const reach = (mesh) => mesh.position.distanceTo(camera.position), met = [], screen = newWall && !above() ? onScreen(ray) : null;
     near.forEach(({ figure }) => {
       const body = bodyHit(figure, ray), isGuest = Boolean(guest) && guest.id === figure.id;
@@ -2147,7 +2223,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const middle = toScreen(figure.x, figure.sit >= 0.5 ? 0.75 : 0.9, figure.z);
       const inBox = ray.intersectsBox(new THREE.Box3(new THREE.Vector3(figure.x - 0.4, 0, figure.z - 0.4), new THREE.Vector3(figure.x + 0.4, 1.9, figure.z + 0.4)));
       const away = Math.hypot(middle.x - clientX, middle.y - clientY);
-      if (!middle.behind && away < least && (inBox || (!above() && away <= 22))) { closest = figure.id; least = away; }
+      if (!middle.behind && away < least && (inBox || away <= (above() ? 12 : 22))) { closest = figure.id; least = away; }
     });
     return { id: closest, ray };
   }
@@ -2331,7 +2407,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     return { x: v.x - Math.sin(v.yaw) * reach, z: v.z - Math.cos(v.yaw) * reach, reach };
   }
   function panned(v, dx, dy) {     // where the visitor is when the plan has moved by (dx, dy) pixels on the screen
-    const H = canvas.clientHeight || window.innerHeight;
+    const H = canvas.clientHeight || stageHigh();
     const metres = (v.y / lookDown(v)) * 2 * Math.tan(camera.fov * Math.PI / 360) / H;
     const sin = Math.sin(v.yaw), cos = Math.cos(v.yaw), centre = groundCentre(v);
     const mx = -cos * dx * metres - sin * dy * metres / lookDown(v), mz = sin * dx * metres - cos * dy * metres / lookDown(v);
@@ -2349,14 +2425,14 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   const zoomAbove = (factor) => { Object.assign(visitor, zoomed(visitor, factor)); glide = null; invalidate(); };
   // The whole plan's place for this size of the view, worked out once for each size.
   let wholeFor = "", wholeAt = null;
-  function wholePose() { const size = [camera.aspect, canvas.clientHeight || window.innerHeight, stick.on].join("/"); if (!wholeAt || wholeFor !== size) { wholeFor = size; wholeAt = overviewPose(); } return wholeAt; }
+  function wholePose() { const size = [camera.aspect, canvas.clientHeight || stageHigh(), aroundPlan()].join("/"); if (!wholeAt || wholeFor !== size) { wholeFor = size; wholeAt = overviewPose(); } return wholeAt; }
 
   // ---- one press, one step (section 20.7): the buttons in the corner, and the same by keys ----
   const RAD = Math.PI / 180, PITCH = [-35 * RAD, 20 * RAD];
   let arriving = false;       // on the way to the CEO's screen: the controls are already those of eye level, so the view is framed clear of them
   const viewMode = () => { if (arriving) { return "eye"; } if (!above()) { return "eye"; } const v = glide ? glide.to : visitor; return v.y <= EYE + 0.5 ? "eye" : (v.y / lookDown(v) < zoomLimits(v).whole * 0.985 ? "zoomed" : "whole"); };
   function stepTo(v, way) {       // where one press leads from `v`
-    const W = canvas.clientWidth || window.innerWidth, H = canvas.clientHeight || window.innerHeight, turn = { left: 1, right: -1 }[way] || 0, tilt = { up: 1, down: -1 }[way] || 0;
+    const W = canvas.clientWidth || stageWide(), H = canvas.clientHeight || stageHigh(), turn = { left: 1, right: -1 }[way] || 0, tilt = { up: 1, down: -1 }[way] || 0;
     if (v.y > EYE + 0.5) {
       if (way === "in") { return zoomed(v, 1 / 1.4); }
       if (way === "out") { const to = zoomed(v, 1.4); return to.y / lookDown(to) >= zoomLimits(v).whole * 0.985 ? { ...v, ...wholePose() } : to; }
@@ -2466,7 +2542,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   // ---- frames: drawn only when something changes ----
   function invalidate() { if (!frame && !document.hidden && !lost) { frame = window.requestAnimationFrame(draw); } }
   function resize() {
-    const width = canvas.clientWidth || window.innerWidth, height = canvas.clientHeight || window.innerHeight;
+    const width = canvas.clientWidth || stageWide(), height = canvas.clientHeight || stageHigh();
     renderer.setPixelRatio(pixelRatio); renderer.setSize(width, height, false);
     camera.aspect = width / height; camera.fov = eyeLens(); camera.updateProjectionMatrix();
     viewWidth = 2 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect;       // how wide the view is, per metre of distance
@@ -2582,37 +2658,53 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   // The opening view (review O1): from above and at an angle, placed so that everybody who is in the
   // office is inside the view with room for their labels, on an upright phone as on a wide screen.
   // It looks along the floor's long side on an upright screen and along its short side otherwise.
+  // What stands in the lower corners when the whole plan is seen: the joystick's size, whether the buttons are there, and the hand.
+  const aroundPlan = () => (clearRule ? JSON.stringify([stick.on && viewNow && viewNow.step < clearRule.LAST ? clearRule.stickAt(viewNow.step, clearRule.SIZES[display.size]) : 0, Boolean(viewBox) && !(viewNow && viewNow.step === clearRule.LAST), display.hand]) : String(stick.on));
+  let plannedFor = "";
   function overviewPose() {
     const x0 = 0, x1 = ROOM_WIDTH, z0 = 0, z1 = 24;       // the whole plan, so the visitor sees the office and not only where people are (review U6)
     const corners = [];
     [x0, x1].forEach((x) => [z0, z1].forEach((z) => [0, 2.6].forEach((y) => corners.push(new THREE.Vector3(x, y, z)))));
-    const centre = new THREE.Vector3((x0 + x1) / 2, 0.8, (z0 + z1) / 2);
-    const upright = camera.aspect < 1, lens = look3d ? look3d.above(upright) : null, pitch = lens ? lens.pitch : (upright ? -64 : -52) * Math.PI / 180;       // steeper on an upright screen, to fill its height
-    // A phone held sideways with one menu: no rows of buttons to keep clear of, and height is what there is least of. So the plan
-    // may take nearly all of it, and in the new look it stands straight: turned, it is a third smaller (section 22.6).
-    const low = Boolean(clearRule) && !upright && (canvas.clientHeight || window.innerHeight) < clearRule.LOW;
-    // Upright, the plan stands between the buttons at the top and what stands in the lower corners: nobody is under a joystick (L3).
-    const H = canvas.clientHeight || window.innerHeight, foot = stick.on ? clearRule && Math.max(...controlBoxes().filter((box) => box.name === "walk").map((box) => H - box.top), 60) : 60;
-    const band = Boolean(clearRule) && upright, roof = low ? 0.84 : (band ? 1 - 2 * 96 / H : (upright ? 0.8 : 0.74)), ground = low ? -0.94 : (band ? 2 * (foot + 4) / H - 1 : (upright ? -0.78 : -0.8));
-    const yaws = low ? [0] : lens ? lens.yaws : (upright ? [Math.PI / 2, 0] : [0, Math.PI / 2]);       // PI/2: from the east side, looking west
+    const centre = new THREE.Vector3((x0 + x1) / 2, 0.8, (z0 + z1) / 2), W = canvas.clientWidth || stageWide(), H = canvas.clientHeight || stageHigh();
+    const upright = camera.aspect < 1, lens = look3d ? look3d.above(upright) : null, usual = lens ? lens.pitch : (upright ? -64 : -52) * Math.PI / 180;       // steeper on an upright screen, to fill its height
     const probe = camera.clone(); probe.clearViewOffset();
     if (lens) { probe.fov = lens.fov; probe.updateProjectionMatrix(); }
+    // With one menu there are no rows of buttons to keep clear of, and the plan stands straight: turned, it left wide margins and
+    // was a third smaller (16.8). A window that is not low may be looked into more steeply, where that makes the plan larger.
+    const free = Boolean(clearRule), low = free && !upright && H < clearRule.LOW, wide = free && !upright && !low, band = free && upright;
+    const [stickSize, buttons, hand] = free ? JSON.parse(aroundPlan()) : [0, false, "right"], foot = Math.max(60, stickSize ? stickSize + 16 : 0);
+    const roof = low ? 0.84 : (free ? 1 - 2 * (upright ? 96 : 84) / H : (upright ? 0.8 : 0.74)), ground = low ? -0.94 : (band ? 2 * (foot + 4) / H - 1 : (wide ? 2 * 24 / H - 1 : (upright ? -0.78 : -0.8)));
+    const yaws = low || wide ? [0] : lens ? lens.yaws : (upright ? [Math.PI / 2, 0] : [0, Math.PI / 2]);       // PI/2: from the east side, looking west
+    const pitches = wide ? [-45, -52, -60].map((one) => one * Math.PI / 180) : [usual];
+    // Nothing of the plan under what stands in the lower corners: a joystick on the side of the hand that walks, the buttons on the other.
+    const walk = stickSize ? { high: stickSize + 14, broad: stickSize + 14 } : null, view = buttons ? { high: 58, broad: 106 } : null, [atLeft, atRight] = hand === "left" ? [view, walk] : [walk, view];
+    const px = (v) => ({ x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H });
+    const cornersFree = () => [[x0, atLeft], [x1, atRight]].every(([x, thing]) => {
+      if (!thing) { return true; }
+      const at = px(new THREE.Vector3(x, 0, z1).project(probe));
+      return at.y < H - thing.high || (x === x0 ? at.x >= thing.broad : at.x <= W - thing.broad);
+    });
+    const area = () => { const [a, b, c, d] = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => px(new THREE.Vector3(x, 0, z).project(probe))); return Math.abs((a.x * b.y - b.x * a.y) + (b.x * c.y - c.x * b.y) + (c.x * d.y - d.x * c.y) + (d.x * a.y - a.x * d.y)) / 2; };
     let best = null;
-    // (`nearer`: how far in front of the plan's middle the camera looks, which lifts the plan on the screen)
-    (band ? [0, 1, 2, 3, 4, 5, 6] : [0]).forEach((nearer) => yaws.forEach((yaw) => {
-      const middle = centre.clone().add(new THREE.Vector3(Math.sin(yaw) * nearer, 0, Math.cos(yaw) * nearer));
+    // (`nearer`: how far in front of the plan's middle the camera looks, which lifts the plan on the screen; `aside`: how far beside it)
+    pitches.forEach((pitch) => (band ? [0, 1, 2, 3, 4, 5, 6] : (wide ? [-2, 0, 2] : [0])).forEach((nearer) => (low ? [0, -1, 1, -2, 2, -3, 3] : [0]).forEach((aside) => yaws.forEach((yaw) => {
+      const middle = centre.clone().add(new THREE.Vector3(Math.sin(yaw) * nearer + aside, 0, Math.cos(yaw) * nearer));
       const forward = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+      const stand = (distance) => {
+        probe.position.copy(middle).addScaledVector(forward, -distance); probe.rotation.set(pitch, yaw, 0); probe.updateMatrixWorld();
+        probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
+      };
       let near = 3, far = 120;
       for (let i = 0; i < 24; i++) {
         const distance = (near + far) / 2;
-        probe.position.copy(middle).addScaledVector(forward, -distance); probe.rotation.set(pitch, yaw, 0); probe.updateMatrixWorld();
-        probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
-        const fits = corners.every((corner) => { const v = corner.clone().project(probe); return Math.abs(v.x) < 0.97 && v.y < roof && v.y > ground && v.z < 1; });
+        stand(distance);
+        const fits = corners.every((corner) => { const v = corner.clone().project(probe); return Math.abs(v.x) < 0.97 && v.y < roof && v.y > ground && v.z < 1; }) && (!(low || wide) || cornersFree());
         if (fits) { far = distance; } else { near = distance; }
       }
-      const position = middle.clone().addScaledVector(forward, -far);
-      if (!best || far < best.distance - 0.5) { best = { distance: far, x: position.x, y: position.y, z: position.z, yaw, pitch }; }
-    }));
+      stand(far);
+      const size = low || wide ? area() : 0;
+      if (!best || (low || wide ? size > best.size * 1.02 : far < best.distance - 0.5)) { best = { distance: far, size, x: probe.position.x, y: probe.position.y, z: probe.position.z, yaw, pitch }; }
+    }))));
     return { x: best.x, y: Math.max(best.y, EYE + 1), z: best.z, yaw: best.yaw, pitch: best.pitch };
   }
   function toOverview(instant) {
@@ -2808,7 +2900,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       // Review U4: no tile is cut by a screen edge. Stand in front of the first two tiles of each
       // row and as far back as keeps exactly those two, whole, inside the width of the screen.
       const { cols } = wallGrid(), tile = 6 / cols, near = { x: 7 - (cols > 5 ? tile : tile / 2), y: EYE, z: 3.6, yaw: 0, pitch: -9 * Math.PI / 180 };
-      const H = canvas.clientHeight || window.innerHeight, clear = hudTop.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 8;
+      const H = canvas.clientHeight || stageHigh(), clear = hudTop.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + 8;
       // ... and look up just enough for the first row of tiles to sit below the top row of buttons (review Y1)
       for (let degrees = -9; degrees <= 20; degrees++) {
         near.pitch = degrees * Math.PI / 180;
@@ -2825,7 +2917,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       facing(near); return;
     }
     const pose = { x: 4.4, y: EYE, z: 5.5, yaw: 0, pitch: 3 * Math.PI / 180 };
-    const column = (window.innerHeight < 460 ? 320 : 380) + 16, width = canvas.clientWidth || window.innerWidth;
+    const column = (window.innerHeight < 460 ? 320 : 380) + 16, width = canvas.clientWidth || stageWide();
     for (let yaw = 0; yaw < 0.7; yaw += 0.01) {       // turning left moves the wall to the right, clear of the column
       probe.position.set(pose.x, EYE, pose.z); probe.rotation.set(pose.pitch, yaw, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
       const west = new THREE.Vector3(1, 1.5, 0.16).project(probe);
@@ -2837,7 +2929,12 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   const api = {
     besideCard(id) { clearCard(id, glide ? glide.time || 0.6 : SLIDE); },       // on the way to somebody the slide is a part of that movement
     cardClosed() { carded = null; slideTo({ x: 0, y: 0 }, SLIDE); },
-    replan() { if (startedAbove && unmoved() && frameOf.name === "above") { toOverview(true); } },       // the joysticks came or went: the whole plan stands clear of them
+    replan() {       // the buttons or joysticks came, went or changed sides: the whole plan stands clear of them
+      const now = aroundPlan();
+      if (now === plannedFor) { return; }
+      plannedFor = now;
+      if (startedAbove && unmoved() && frameOf.name === "above") { toOverview(true); }
+    },
     sync, settle, restyle, refit, press, viewMode, inCeoRoom, wake: invalidate, stop() { walkTo = null; },
     goToCeoRoom() {
       if (!inCeoRoom()) { remembered = unmoved() && frameOf.name === "above" ? { whole: true } : { ...visitor }; }
@@ -2870,7 +2967,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     signs: () => labels.map((label) => {
       camera.updateMatrixWorld();
       const v = label.position.clone().project(camera), depth = -label.position.clone().applyMatrix4(camera.matrixWorldInverse).z;
-      const px = label.scale.y * (canvas.clientHeight || window.innerHeight) / (Math.max(0.5, depth) * 2 * Math.tan(camera.fov * Math.PI / 360));
+      const px = label.scale.y * (canvas.clientHeight || stageHigh()) / (Math.max(0.5, depth) * 2 * Math.tan(camera.fov * Math.PI / 360));
       return { x: v.x, y: v.y, px, text: label.text, name: label.named, room: label.room, rect: label.visible ? label.rect : null, shown: label.visible && depth > 0 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
     }),
     planCorners: () => { updateCamera(); camera.updateMatrixWorld(); return [[0, 0], [ROOM_WIDTH, 0], [0, 24], [ROOM_WIDTH, 24]].map(([x, z]) => { const v = new THREE.Vector3(x, 0, z).project(camera); return { x: v.x, y: v.y }; }); },
@@ -2918,8 +3015,9 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     stopped: (x, z, room) => blocked(x, z, room),
     screen_: () => (wall && wall.hits ? { drawn: wall.drawn, showing, words: wall.words, hits: wall.hits.map((hit) => { const at = (u, v) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z), a = at(hit.u, hit.v), b = at(hit.u + hit.w, hit.v + hit.h); return { kind: hit.kind, id: hit.id || hit.filter || "", left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), top: a.y, bottom: b.y }; }),
       corners: [[0, 0], [3.2, 0], [0, 2], [3.2, 2], [6, 0], [6, 2]].map(([u, v]) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z)) } : null),
-    texts: () => ({ scale: scale(), tags: [...figures.values()].filter((f) => f.tagShown).map((f) => ({ id: f.id, px: f.tag.sprite.scale.y / viewWidth * camera.aspect * (canvas.clientHeight || window.innerHeight), lines: f.tag.tall > 72 ? 2 : 1 })), font: TEXT_FONT(), colors: Object.fromEntries(Object.entries(colors).map(([name, tone]) => [name, tone.css])) }),
+    texts: () => ({ scale: scale(), tags: [...figures.values()].filter((f) => f.tagShown).map((f) => ({ id: f.id, px: f.tag.sprite.scale.y / viewWidth * camera.aspect * (canvas.clientHeight || stageHigh()), lines: f.tag.tall > 72 ? 2 : 1 })), font: TEXT_FONT(), colors: Object.fromEntries(Object.entries(colors).map(([name, tone]) => [name, tone.css])) }),
     viewMode: () => viewMode(),
+    under: (x, y) => { updateCamera(); camera.updateMatrixWorld(); const found = under(x, y); return found.id || (found.sign ? "a sign" : ""); },       // whose a press there would be
     made: () => ({ ...made }),
     stray: () => [...figures.values()].filter((f) => !f.rect && [f.bubble, f.tag, f.mark].some((one) => one && one.sprite.visible)
       || (f.tagShown && Math.hypot(f.tag.sprite.position.x - f.x, f.tag.sprite.position.z - f.z) > 12)).map((f) => f.id),       // names that are drawn and have no place, or stand far from their person
@@ -2934,7 +3032,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         return { left: a.x - wide, right: a.x + wide, top: a.y, bottom: b.y, depth };
       };
       return { ...viewNow, kind: clearRule.kind(W, H), hidden, display: { ...display }, area: { left: area.left, width: W, height: H }, above: above(), controls: controlBoxes(true),
-        names: seen.filter((f) => f.rect).map((f) => ({ id: f.id, mark: Boolean(f.markShown), full: Boolean(f.bubbleShown), ...pixels(f.rect) })), signs: labels.filter((label) => label.visible && label.rect).map((label) => ({ id: label.named, place: toScreen(label.home.x, label.home.y, label.home.z), ...pixels(label.rect) })),
+        names: seen.filter((f) => f.rect).map((f) => ({ id: f.id, mark: Boolean(f.markShown), full: Boolean(f.bubbleShown), lead: Boolean(f.lead && f.lead.sprite.visible), letters: f.bubbleShown ? 28 * f.rect.halfWidth * W / f.bubble.w : null, ...pixels(f.rect) })), signs: labels.filter((label) => label.visible && label.rect).map((label) => ({ id: label.named, place: toScreen(homeOf(label).x, homeOf(label).y, homeOf(label).z), area: label.area && [[0, 2], [1, 2], [0, 3], [1, 3]].map(([a, b]) => { const v = toScreen(label.area[a], 0, label.area[b]); return [v.x, v.y]; }), ...pixels(label.rect) })),
         people: seen.map((f) => ({ id: f.id, ahead: Boolean(f.ahead), late: person(f.id).late >= 0, stuck: person(f.id).state === "blocked", face: body_(f, 1.38, 1.69, 0.13), chest: body_(f, 0.85, 1.35, 0.2) })) };
     },
     slide: () => ({ ...slide, sliding: Boolean(sliding), person: carded, fov: camera.fov }),
@@ -2948,7 +3046,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     // The colour on the screen at places in the room, without the labels over them: the commonest of the 9 x 9 pixels there.
     points: (places) => { updateCamera(); camera.updateMatrixWorld(); return places.map(([x, y, z]) => toScreen(x, y, z)); },
     tonesAt(places) {
-      const sprites = labels.concat(...[...figures.values()].map((f) => [f.bubble && f.bubble.sprite, f.tag && f.tag.sprite, f.mark && f.mark.sprite].filter(Boolean)));
+      const sprites = labels.concat(...[...figures.values()].map((f) => [f.bubble && f.bubble.sprite, f.tag && f.tag.sprite, f.mark && f.mark.sprite, f.lead && f.lead.sprite].filter(Boolean)));
       updateCamera(); camera.updateMatrixWorld(); sprites.forEach((sprite) => { sprite.visible = false; });
       renderer.render(scene, camera);
       const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, side = (reach) => 2 * reach + 1;

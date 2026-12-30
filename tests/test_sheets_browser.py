@@ -312,3 +312,153 @@ def test_a_title_is_not_pushed_to_two_lines_by_the_x_and_the_x_is_seen_in_forced
         sideways = probes(office.run([{"goto": "/office"}, *OPEN["card"], {"probe": X}], viewport="844x390", TOUCH="1"))[-1]
         forced = probes(office.run([{"goto": "/office"}, *OPEN["card"], {"probe": X}], viewport="390x664", TOUCH="1", FORCED="1"))[-1]
     assert sideways["lines"] == 1 and forced["free"] and forced["sign"][1] != forced["sign"][2]
+
+
+# ---- a title beside the buttons, or under them ----
+
+TITLE = """(() => { const h = document.querySelector('dialog[open]:not([data-beside]) h2'), one = document.createRange(), broken = [], walk = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) { for (const m of n.data.matchAll(/[^\\s-]+/g)) { one.setStart(n, m.index); one.setEnd(n, m.index + m[0].length); if (new Set([...one.getClientRects()].map((r) => Math.round(r.top))).size > 1 && [...one.getClientRects()].reduce((all, r) => all + r.width, 0) <= h.clientWidth) { broken.push(m[0]); } } }
+  one.selectNodeContents(h); const x = document.querySelector('dialog[open]:not([data-beside]) .sheet__buttons').getBoundingClientRect(), lines = [...one.getClientRects()].filter((r) => r.width);
+  return { broken, over: lines.some((r) => r.left < x.right && r.right > x.left && r.top < x.bottom - 1 && r.bottom > x.top + 1), beside: lines.some((r) => r.top < x.bottom - 1) }; })()"""
+
+
+@pytest.mark.parametrize("name", OPEN)
+@pytest.mark.parametrize("viewport, text", [("320x568", 200), ("360x740", 200), ("390x664", 100)])
+def test_no_word_of_a_title_that_fits_a_line_is_broken_and_none_lies_under_the_buttons(lang, name, viewport, text):
+    with office_with() as office:
+        title = probes(office.run([{"goto": "/office"}, keep('{"text": %d}' % text), {"goto": "/office"}, *OPEN[name], {"probe": TITLE}], viewport=viewport, TOUCH="1", LETTERS="DejaVu Sans"))[-1]
+    assert title["broken"] == [] and not title["over"]
+    if text == 100:                                        # only a word that has no room goes below: an ordinary title stays on the line of its buttons
+        assert title["beside"]
+
+
+# ---- the sheet follows the finger on its head (21.5) ----
+
+NOW = """(() => { const s = document.querySelector('dialog[open]:not([data-beside])'); if (!s) { return { shut: true }; } const r = s.getBoundingClientRect();
+  return { shut: false, size: s.dataset.size, top: r.top, height: r.height, scroll: s.scrollTop, style: s.style.maxBlockSize + s.style.minBlockSize + s.style.translate, drag: 'drag' in s.dataset, zoom: visualViewport.scale }; })()"""
+FINGER = pytest.mark.engines("chromium", why="only Chromium lets a test put down a real finger; the mouse does the same steps there")
+HALF, TALL = 0.58 * 664, 664 - 56
+
+
+def pull(by, name="card", slow=True, **more):
+    """The head by `by` px, down is more than 0. Slowly and with a rest, so that it is no flick; or quickly and let go at once."""
+    return {"pull": {"on": f"#{name} h2", "by": by, "ms": 240 if slow else 0, "rest": 250 if slow else 0, "probe": NOW, **more}}
+
+
+def pulled(*steps, name="card", env=None, choice="{}", **settings):
+    with office_with(**settings) as office:
+        return probes(office.run([{"goto": "/office"}, keep(choice), {"goto": "/office"}, *OPEN[name], {"probe": NOW}, *[one for step in steps for one in (step, {"probe": NOW})]], viewport="390x664", TOUCH="1", **(env or {})))[-1 - 2 * len(steps):]
+
+
+def the_sheet_follows_the_hand_and_one_pull_is_one_step(name, mouse):
+    start, up, tall, down, half, less, back, away, shut = pulled(pull(-140, name, mouse=mouse), pull(400, name, mouse=mouse), pull(60, name, mouse=mouse), pull(200, name, mouse=mouse), name=name)
+    assert start["size"] == "half" and abs(start["height"] - HALF) <= 2
+    assert abs(start["top"] - up["top"] - 132) <= 2 and up["drag"]                                       # 140 without the 8 px that tell a pull from a press
+    assert tall["size"] == "tall" and abs(tall["height"] - TALL) <= 2
+    assert not down["shut"] and near(down["height"], start["height"], 2) and near(down["top"], start["top"], 2)      # however far: it stops at half
+    assert half["size"] == "half" and near(half["top"], start["top"], 1)
+    assert abs(less["top"] - start["top"] - 52) <= 2 and near(back["top"], start["top"], 1) and back["size"] == "half"        # less than 30% of the height
+    assert abs(away["top"] - start["top"] - 192) <= 2 and shut["shut"]
+    assert all(one["style"] == "" and not one["drag"] for one in (tall, half, back))                      # nothing of the pull is left on it
+
+
+@pytest.mark.parametrize("name", ["card", "panel"])
+def test_the_sheet_follows_the_hand_and_one_pull_is_one_step_by_mouse(lang, name):
+    the_sheet_follows_the_hand_and_one_pull_is_one_step(name, mouse=True)
+
+
+@FINGER
+@pytest.mark.parametrize("name", ["card", "panel"])
+def test_the_sheet_follows_the_hand_and_one_pull_is_one_step_by_finger(lang, name):
+    the_sheet_follows_the_hand_and_one_pull_is_one_step(name, mouse=False)
+
+
+def a_small_pull_up_goes_back_and_a_flick_is_enough(mouse):
+    start, _, back, _, tall, _, half, _, shut = pulled(pull(-60, mouse=mouse), pull(-76, slow=False, mouse=mouse), pull(76, slow=False, mouse=mouse), pull(100, slow=False, mouse=mouse))
+    assert back["size"] == "half" and near(back["top"], start["top"], 1)               # a third of the way is 74 px, and 30% of the height 115: each flick below stays under both
+    assert tall["size"] == "tall" and half["size"] == "half" and shut["shut"]
+
+
+def test_a_small_pull_up_goes_back_and_a_flick_is_enough_by_mouse():
+    a_small_pull_up_goes_back_and_a_flick_is_enough(mouse=True)
+
+
+@FINGER
+def test_a_small_pull_up_goes_back_and_a_flick_is_enough_by_finger():
+    a_small_pull_up_goes_back_and_a_flick_is_enough(mouse=False)
+
+
+def with_nothing_more_to_show_it_gives_a_little_and_comes_back(mouse):
+    start, _, tall, more, after = pulled(pull(-200, mouse=mouse), pull(-50, mouse=mouse))
+    assert start["size"] == "half" and abs(tall["top"] - more["top"] - 24) <= 1 and near(after["top"], tall["top"], 1) and after["size"] == "tall"
+
+
+def test_with_nothing_more_to_show_it_gives_a_little_and_comes_back_by_mouse():
+    with_nothing_more_to_show_it_gives_a_little_and_comes_back(mouse=True)
+
+
+@FINGER
+def test_with_nothing_more_to_show_it_gives_a_little_and_comes_back_by_finger():
+    with_nothing_more_to_show_it_gives_a_little_and_comes_back(mouse=False)
+
+
+def less_than_eight_pixels_and_a_pull_from_a_button_move_nothing(mouse):
+    start, still, after, button, end = pulled(pull(6, mouse=mouse), {"pull": {"on": "#card [data-tall]", "by": 150, "ms": 240, "rest": 250, "probe": NOW, "mouse": mouse}})
+    assert all(near(one["top"], start["top"], 0.5) and one["size"] == "half" and not one["drag"] for one in (still, after, button, end))
+
+
+def test_less_than_eight_pixels_and_a_pull_from_a_button_move_nothing_by_mouse():
+    less_than_eight_pixels_and_a_pull_from_a_button_move_nothing(mouse=True)
+
+
+@FINGER
+def test_less_than_eight_pixels_and_a_pull_from_a_button_move_nothing_by_finger():
+    less_than_eight_pixels_and_a_pull_from_a_button_move_nothing(mouse=False)
+
+
+@pytest.mark.parametrize("env, choice", [({"REDUCED": "1"}, "{}"), ({}, '{"still": true}')], ids=["system", "menu"])
+def test_with_motion_stopped_it_still_follows_and_settles_at_once(env, choice):
+    with office_with() as office:
+        start, up, let_go, tall, _, half, down, gone, shut = probes(office.run([{"goto": "/office"}, keep(choice), {"goto": "/office"}, *OPEN["card"], {"probe": NOW}, pull(-140, mouse=True, after=NOW), {"probe": NOW}, pull(200, mouse=True), {"probe": NOW},
+                                                                                pull(200, mouse=True, after=NOW), {"probe": NOW}], viewport="390x664", TOUCH="1", **env))[-9:]
+    assert abs(start["top"] - up["top"] - 132) <= 2
+    assert let_go["size"] == "tall" and near(let_go["top"], tall["top"], 0.5) and let_go["style"] == ""
+    assert half["size"] == "half" and not down["shut"] and gone["shut"] and shut["shut"]
+
+
+@FINGER
+@pytest.mark.parametrize("more", [{"cancel": True}, {"second": True}], ids=["taken away", "second finger"])
+@pytest.mark.parametrize("by", [-140, 200])
+def test_a_touch_taken_away_and_a_second_finger_give_the_height_back(by, more):
+    start, _, after = pulled(pull(by, **more))
+    assert not after["shut"] and after["size"] == "half" and near(after["top"], start["top"], 1) and after["style"] == ""
+
+
+@FINGER
+@pytest.mark.parametrize("name", ["card", "panel"])
+def test_a_finger_on_the_content_only_scrolls_and_never_closes(name):
+    content = lambda by: {"pull": {"on": f"#{name} .sheet__rest", "y": -150 if by < 0 else -200, "by": by, "ms": 240, "rest": 100, "probe": NOW}}
+    start, _, top, _, scrolled, _, back = pulled(content(250), content(-120), content(60), name=name)
+    assert all(not one["shut"] and one["size"] == "half" and near(one["top"], start["top"], 0.5) for one in (top, scrolled, back))
+    assert top["scroll"] == 0 and scrolled["scroll"] > 60 and back["scroll"] < scrolled["scroll"]
+
+
+def test_a_pull_begun_in_the_quiet_time_moves_nothing():
+    quiet = {"probe": "(() => { document.querySelector('#card').classList.add('sheet--quiet'); return null; })()"}
+    with office_with() as office:
+        start, _, after = probes(office.run([{"goto": "/office"}, *OPEN["card"], {"probe": NOW}, quiet, pull(200, mouse=True), {"probe": NOW}], viewport="390x664", TOUCH="1"))[-3:]
+    assert not after["shut"] and near(after["top"], start["top"], 0.5)
+
+
+@pytest.mark.parametrize("viewport", ["844x390", "1280x800"])
+def test_a_column_is_not_pulled(viewport):
+    with office_with() as office:
+        start, held, after = probes(office.run([{"goto": "/office"}, *OPEN["card"], {"probe": NOW}, pull(150, mouse=True), {"probe": NOW}], viewport=viewport))[-3:]
+    assert start == held == after
+
+
+def test_the_menu_of_the_list_page_is_pulled_down_to_close_and_gives_the_focus_back():
+    with office_with() as office:
+        there = office.run([{"goto": "/office"}, {"probe": "(() => { location.href = '/'; })()", "wait": 1200}, {"touchEl": "#a11y-open", "wait": 300}, pull(250, "a11y", mouse=True), {"probe": NOW}, {"probe": "document.activeElement.id"}], viewport="390x664", TOUCH="1")
+    held, after, focus = probes(there)[-3:]
+    assert not held["shut"] and after["shut"] and focus == "a11y-open"

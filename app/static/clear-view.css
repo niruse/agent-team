@@ -14,6 +14,12 @@
 .hud__word { display: none; }
 .huds[data-level="0"] .hud__word { display: inline; }
 .clear-view .huds[data-level="0"] .btn:has(.hud__word) { padding-inline: var(--s3); }
+/* The quick button with its word, where the others have only their signs; with large text in two lines. */
+.clear-view #quick[data-word] { flex: 0 1 auto; min-inline-size: 0; gap: 6px; padding-inline: var(--s2); white-space: normal; text-align: start; }
+#quick[data-word] .hud__word { display: inline; font-size: min(1rem, 18px); line-height: 1.15; }       /* (the full words, at the full size, are in the menu) */
+/* (large text: the word needs the room, and says it all) */
+:root:is([data-text="150"], [data-text="175"], [data-text="200"]) #quick[data-word] svg { display: none; }
+:root:is([data-text="150"], [data-text="175"], [data-text="200"]) #quick[data-word] .hud__word { max-inline-size: 100px; }
 .menu__count { position: absolute; inset-block-start: -4px; inset-inline-end: -4px; min-inline-size: 1.5em; padding-inline: 0.3em; border-radius: 0.75em; background: var(--warn); color: var(--surface); font-size: min(0.8125rem, 20px); line-height: 1.5; font-weight: 700; text-align: center; }
 #menu-open[data-alert], #alert { background: var(--warn-bg); color: var(--warn); border-color: currentColor; font-weight: 700; }
 /* The way to the list page is the second stop of the Tab key, and is seen when it has the focus. */
@@ -44,7 +50,7 @@
 .clear-view[data-walking] #quick { opacity: 0; }
 /* Everything hidden: one outline, which brings it all back. */
 .clear-view[data-hidden] :is(#a11y-open, #quick, .dock, .menu__count, .hint) { visibility: hidden; }
-.clear-view[data-hidden] #menu-open { background: none; color: var(--stick-light); border-color: var(--stick-light); outline: 1px solid var(--stick-dark); filter: drop-shadow(0 0 1px var(--stick-dark)); }
+.clear-view[data-hidden] #menu-open { background: color-mix(in srgb, var(--surface) 70%, transparent); color: var(--text); border: 2px solid var(--text); }       /* (as an outline alone it was not found) */
 /* Said once, to whoever walks by tapping for the first time. It takes no press: a tap goes through it to the floor. */
 .hint { position: absolute; inset-block-start: 100%; inset-inline: var(--s2) auto; max-inline-size: min(22rem, 100% - 2 * var(--s2)); margin: 0; padding: var(--s1) var(--s2); pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm); font-weight: 600; font-size: min(1rem, 22px); line-height: 1.3; }
 
@@ -78,7 +84,17 @@
 .clear-view #notices { background: none; border: 0; max-inline-size: none; color: var(--text); margin: 0; }
 .clear-view #notices .banner { color: var(--warn); background: var(--warn-bg); border: 1px solid currentColor; border-radius: var(--r-sm); padding: var(--s2); }
 .clear-view #notices .banner--empty { color: var(--text); background: none; }
-.clear-view #notices #banners { padding: 0; }
+.clear-view #notices #banners { padding: 0; max-block-size: none; overflow: visible; }
+/* One short line; behind it all of them in full words. What cannot wait is read without opening them. */
+.clear-view #notices { display: flex; flex-direction: column; gap: var(--s1); margin-block-start: var(--s1); }
+.clear-view #notices[hidden] { display: none; }
+.clear-view #notices #banners { order: -1; gap: var(--s1); }
+#notices-open { inline-size: 100%; color: var(--warn); background: var(--warn-bg); border-color: currentColor; font-weight: 600; }
+#notices-open::after { content: " ▾" / ""; }
+#notices[data-open] #notices-open::after { content: " ▴" / ""; }
+.clear-view #notices:not([data-open]) .banner:not([data-alert]), .clear-view #notices:not([data-open]) .banner[data-alert] > * { display: none; }
+.clear-view #notices:not([data-open]) .banner[data-alert]::before { content: attr(data-alert); font-weight: 700; }
+.clear-view #notices:not([data-open]) .banner[data-alert] { padding-block: var(--s1); }
 @media (forced-colors: active) {
   .menu__count { border: 1px solid; }
   .pick:has(input:checked) { border-width: 3px; }

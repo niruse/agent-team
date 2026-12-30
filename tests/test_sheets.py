@@ -56,6 +56,13 @@ def test_the_styles_of_the_sheets_come_last_and_know_no_left_and_no_right():
     assert css.count("{") == css.count("}")
 
 
+def test_the_sign_for_more_above_stands_in_the_sheets_margin_and_on_no_word():
+    """In the middle of the line it covered a part of a badge or of a button."""
+    css = (STATIC / "sheets.css").read_text(encoding="utf-8")
+    sign = css[css.index('.sheet__head::after {'):]; sign = sign[:sign.index("}")]
+    assert "text-align: start" in sign and "font-size: 14px" in sign and "padding-inline-start: 2px" in sign and "background" not in sign          # 14 px of the margin's 16, at every text size
+
+
 def test_the_two_places_that_say_how_high_the_lower_height_is_agree_with_the_script():
     css, script = (STATIC / "sheets.css").read_text(encoding="utf-8"), (STATIC / "sheets.js").read_text(encoding="utf-8")
     where = "(max-width: 899px) and (min-height: 460px)"

@@ -36,7 +36,7 @@ def test_everything_but_five_things_stands_in_the_menu(lang, new):
     for one in ('id="view-toggle"', 'id="ceo-go"', 'id="everyone"', 'id="nav-list"', 'name="move" value="stick"', 'name="move" value="tap" checked', 'id="drag-invert"', 'class="lang"', 'id="menu-a11y"', 'id="banners"'):
         assert menu.count(one) == html.count(one) == 1, one
     heads = re.findall(r"<h3[^>]*>([^<]+)</h3>", menu)
-    assert heads == [s(key) for key in ("menu_notices", "menu_view", "move_setting", "names", "menu_look", "lang_label")]
+    assert heads == [s(key) for key in ("menu_view", "move_setting", "names", "menu_look", "lang_label")]
     for gone in ("move-ask", "move-open", 'id="settings"', "<details", 'class="pad"><span'):
         assert gone not in html, gone
     ids = [e["attrs"]["id"] for e in Page(html).elements if e["attrs"].get("id")]
@@ -84,10 +84,10 @@ def test_the_numbers_of_the_rule_are_in_one_place():
 
 @needs_node
 def test_only_known_values_are_taken_from_what_was_kept():
-    first = {"hand": "right", "size": "medium", "strength": "outline", "names": "auto", "beside": True, "walked": False}
-    kept = [None, 7, "text", [], {}, {"hand": "both", "size": 144, "strength": None, "names": "<b>", "beside": "no", "walked": 1, "other": 1}, {"hand": "left", "size": "large", "strength": "full", "names": "few", "beside": False, "walked": True}]
+    first = {"hand": "right", "size": "medium", "strength": "outline", "names": "auto", "beside": True, "walked": False, "quick": False}
+    kept = [None, 7, "text", [], {}, {"hand": "both", "size": 144, "strength": None, "names": "<b>", "beside": "no", "walked": 1, "quick": "yes", "other": 1}, {"hand": "left", "size": "large", "strength": "full", "names": "few", "beside": False, "walked": True, "quick": True}]
     *odd, good = node(f"console.log(JSON.stringify({json.dumps(kept)}.map(globalThis.officeClear.clean)));")
-    assert odd == [first] * 6 and good == {"hand": "left", "size": "large", "strength": "full", "names": "few", "beside": False, "walked": True}
+    assert odd == [first] * 6 and good == {"hand": "left", "size": "large", "strength": "full", "names": "few", "beside": False, "walked": True, "quick": True}
 
 
 @needs_node

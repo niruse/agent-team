@@ -654,7 +654,7 @@ If a phone still misses 33 ms after the pixel-ratio steps of section 9: first dr
 
 ### 16.8 The opening view, and eye level
 
-- **From above.** Pitch 45 degrees down on a wide screen and 58 on an upright one (it was 52 and 64). The field of view narrows to 30 degrees with the camera moved back to keep the same framing, which flattens the perspective toward the concept's isometric feel. On a wide screen the camera is also turned 20 degrees clockwise off the plan's axis, so two wall faces show; on an upright phone it stays on the axis, because the plan must fill the width. The framing rule (the whole plan in view, now 36 x 24), the map-like drag and the zoom of section 15 are unchanged. Signs and tags are placed as today, with the crowded-room rule of 16.6. The added 6 m lie along an upright phone's long side, in what is empty screen today, so the plan is not drawn smaller there; on a wide screen it is about 6% smaller.
+- **From above.** Pitch 58 degrees down on an upright screen (it was 64). On a wide one between 45 and 60, whichever makes the plan largest, and 45 in a low window. The field of view narrows to 30 degrees with the camera moved back to keep the same framing, which flattens the perspective toward the concept's isometric feel. **The plan stands straight at every size** (decided after the usability review, 2026-12-30: turned 20 degrees off its axis it looked crooked and left wide empty margins), takes the room that the buttons leave, and lies under none of them. With the rows of buttons (the clear view switched off) a wide screen keeps the turned view. The framing rule (the whole plan in view, now 36 x 24), the map-like drag and the zoom of section 15 are unchanged. Signs and tags are placed as today, with the crowded-room rule of 16.6. The added 6 m lie along an upright phone's long side, in what is empty screen today, so the plan is not drawn smaller there.
 - **At eye level, the angle.** On an upright window the view looks 15 degrees down (8 on a wide one): it shows far more above the walls than it needs, and a third of the picture was empty.
 - **The outer walls** are 3 m high at eye level, with windows from 1.45 to 2.6; from above they stay waist-high, so that the plan is seen, and in between they grow with the way down. Two meshes, 190 triangles; only what is seen from inside is drawn.
 - **Visiting somebody at a desk** ends beside them and not in front, where the back of a monitor hid them: where one can stand, 1.2 to 2.4 m away, up to 100 degrees from where they look, with nobody and no monitor on the line. The nearest to 60 degrees and 1.6 m is taken. The picture has the face, the hands and room above for the words, and the person turns the head to the visitor (70 degrees at most) until the visitor goes. Everywhere else, and where there is no such spot, a visit is as before.
@@ -1222,7 +1222,7 @@ First everything with the menu untouched. Then:
 
 ## 21. Sheets on a phone (T-050)
 
-**State: built in two steps.** Step 1 is built: the signs, the foot, the button and the slide of the picture. Step 2, the finger drag of 21.5, is **planned, not built**. **Nothing of it has been seen in a browser yet**; the tests are written and wait. It holds for both looks. Where it differs from sections 5, 15 and 20.2 on a sheet's height, head or foot, this section holds. What was built differently is in 21.12. The numbers were worked out from the code and from one photograph of a phone.
+**State: built in two steps.** Step 1 is built: the signs, the foot, the button and the slide of the picture. Step 2, the drag on the head of 21.5, is built. Both are tested in Chromium and WebKit; a real finger only in Chromium, and **no real phone has shown the drag yet** (21.11). It holds for both looks. Where it differs from sections 5, 15 and 20.2 on a sheet's height, head or foot, this section holds. What was built differently is in 21.12. The numbers were worked out from the code and from one photograph of a phone.
 
 It covers the four sheets: the employee card `#card`, the list `#panel`, the movement settings `#settings`, the accessibility menu `#a11y` (also on the list page and the message pages).
 
@@ -1287,13 +1287,14 @@ Only for a sheet that comes from the bottom (narrower than 900 px and at least 4
 | Up from half, with more to show | the sheet grows with the finger; let go past a third of the way, or with a flick, and it goes tall, otherwise back |
 | Up, with nothing more to show | it follows the finger for at most 24 px and comes back: the answer to "is there more?" is no |
 | Down from tall | the same rule, to half |
-| Down from half | the sheet goes down with the finger; past 30% of its height, or with a flick, it closes, otherwise back |
+| Down from half, or from tall when there is no lower height to go to | the sheet goes down with the finger; past 30% of its height, or with a flick, it closes, otherwise back |
 
 One drag moves one step: a long pull down from tall ends at half and does not close.
 
-- **Told from scrolling by where it starts, never by guessing.** The head has `touch-action: none` and moves the sheet. The content has `touch-action: pan-y` and only scrolls, also when it is at its top and pulled down.
-- A drag starts after 8 px. Less is a press and does nothing on the head. A second finger is ignored. When the system takes the touch away the sheet returns to the height it had.
-- A flick is faster than 0.5 px per ms at the moment of letting go.
+- **Told from scrolling by where it starts, never by guessing.** The head has `touch-action: pinch-zoom` and moves the sheet; its text cannot be selected there. The content only scrolls, also when it is at its top and pulled down. Two fingers zoom the page on either, for whoever needs it larger.
+- **A title that scrolls with the content** (the 40% rule) is content: it does not move the sheet, and the mark is not shown. The buttons do the same there.
+- A drag starts after 8 px. Less is a press and does nothing on the head. When a second finger comes, or the system takes the touch away, the sheet returns to the height it had.
+- A flick is faster than 0.5 px per ms over the last 100 ms before letting go. A flick the other way takes the drag back.
 - The quiet time after opening (section 15) holds for the drag as well: a finger that was down before it ended moves nothing. A drag that ends outside the sheet is not a tap outside.
 - The mouse drags the head the same way. In the script the height is set through the style object, which the content policy allows; there is no inline style in the HTML.
 - **Motion:** 0.2 s to settle. With motion stopped, by the menu or by the system, the sheet still follows the finger, and settles at once.
@@ -1323,7 +1324,7 @@ One drag moves one step: a long pull down from tall ends at half and does not cl
 
 - **Sideways** (lower than 460 px): the column, full height, as today. No mark, no taller button, no drag. It has the sticking head, the foot and the signs of 21.3. The head sticks only if it takes at most 40% of the height.
 - **Desktop** (900 px and wider): place, width and height as they are. The signs appear there too when the content is longer than the column. No mark, no button, no drag, no slide.
-- **320 px:** the title may take several lines and flows round the two buttons, which stay in the corner.
+- **320 px:** the title may take several lines and flows round the two buttons, which stay in the corner. When its longest word does not fit beside them, the whole title begins on the line below; a word is broken only when a whole line is too short for it.
 - **200% text:** nothing has a fixed height except the mark; the foot grows with its words.
 - **Right to left:** the title at the right, the two buttons at the left; the arrows point up and down and are not mirrored. Only logical properties.
 
@@ -1390,9 +1391,11 @@ In both engines (one of them WebKit), by touch, in both languages, in both looks
 - **Where the code is.** `app/static/sheets.js` and `sheets.css` hold everything a sheet shows about itself, on every page. The script watches the sheets (the `open` attribute, `scroll`, a `ResizeObserver`) and is called by nobody. The slide is in `office.js` (`wayClear`, `slideTo`, `pushPicture`). The head's two buttons and the foot are `sheet_buttons.html` and `sheet_rest.html`, the same in all four sheets.
 - **The files stay as they are.** Tried in Chromium on a slow line (300 ms, 1.6 Mbit/s, five loadings each): the styles joined into fewer files, `sheets.css` out of the head, and the scripts at low priority. The first picture came after 0.97 to 1.14 s against 0.99 s, so nothing was won: with fewer styles the large scripts take their place on the line.
 - **Closing is an X** (the operator's wish after using it on his iPhone, 2026-12-30), in every sheet of every page, in place of a button with the word. It is always in the same corner, at the end of the head's first line, 44 x 44 px, and 56 from 150% text on. The word is its name for a screen reader and its tooltip. The title has the rest of the line and flows round the buttons, so they never go to a second line. When a title is so long that it scrolls away, the buttons stay in the corner. The menu that stands beside a wide picture covers nothing and keeps its arrow. Escape and a tap outside close as before.
+- **In a low window** the list's filter is one line of words that can be moved sideways, and head and rows are lower, so that two people are seen whole.
+- **The "↑"** under the head stands in the sheet's own margin, on no word.
 - **The words of the foot keep their place** when they are not shown, so that the foot is as high with them as without, also with large text.
 - **The list** says "More below" instead of a count when no whole row is hidden but its note or its buttons are. In a column its foot is 32 px like the others, and has the count there too.
-- **The arrow under the head** stands on a small ground of its own, so that it is read over the text. A head whose title scrolls away has no such sign.
+- **A head whose title scrolls away** has no arrow under it.
 - **The page behind** is held on phones only (narrower than 900 px, or lower than 460 px). On a desktop holding it would take the scroll bar away, and the page would jump sideways.
 - **The button waits** (`aria-disabled`) whenever all of the content fits in the lower height, also when the sheet is tall.
 - **The label keeps clear of the buttons at the top** where it is wide enough to meet them; the picture then goes up a little less.
@@ -1443,7 +1446,7 @@ One sheet, `#menu`, built like the others and with the heights and signs of sect
 
 | Group | Items | After a press |
 |---|---|---|
-| Notices, only when there are any | each notice in full words | stays |
+| Notices, only when there are any | one line, "2 notices", which opens them in full words. What cannot wait is read above it at once | stays |
 | **Go to** | View from above / Enter the office · CEO room / Back to the office (the primary one) · All employees · List view | the menu closes and it happens |
 | **Movement** | Joysticks / Tap to walk · Main hand: right / left · Joystick size: small, medium, large · Joystick visibility: outline, half, full · Invert the drag direction | stays, and shows at once |
 | **Names** | Automatic · All · Few · Late and stuck only | stays |
@@ -1451,13 +1454,13 @@ One sheet, `#menu`, built like the others and with the heights and signs of sect
 | **Language** | the languages, each by its own name | the page loads |
 | last | Reset the display · Accessibility | stays · opens its sheet instead |
 
-- So the quick button is one press, and everything else two.
+- So the quick button is one press, and everything else two. **The first row of "Go to" is seen without scrolling,** also sideways with notices and an alert.
 - Sound comes later as a group between Names and Clear view (the spec of the sound; its button in the top row goes there). Until it exists there is no empty place for it.
 - **On a window of 1200 px or more, at least 600 high,** the menu may stand open beside the picture: not modal, 300 px, and the scene is drawn in what is left, so it covers nothing. It is open the first time; the arrow in its head closes and opens it, and the choice is kept.
 - "Main hand: left" puts walking on the right and looking on the left. Nothing else moves.
 - With tapping chosen, the hand decides the corner of the view buttons, and joystick size and visibility are not shown.
 
-**Hide everything.** Joysticks, names, signs, quick button and accessibility button go; the Menu button stays, as an outline with its name "Show everything". One press on it, or any key, brings all back. Tapping and dragging go on working. An alert always shows. It is not kept: a reload shows everything again.
+**Hide everything.** Joysticks, names, signs, quick button and accessibility button go; the Menu button stays, half see-through with a strong edge (as an outline alone it was not found), with its name "Show everything". One press on it, or any key, brings all back. Tapping and dragging go on working. An alert always shows. It is not kept: a reload shows everything again.
 
 **Kept in this browser,** one entry `office-display` (hand, size, strength, names, menu open), inside try/catch; unknown values are ignored. "Reset the display" returns these and the way of moving to their first values. It does not touch the accessibility choices, the language or the paused refresh, so it says "The display was reset", not "All options".
 
@@ -1499,7 +1502,7 @@ NAME_SHARE     = 0.10       // of the picture, names and signs together, at eye 
 | Step | What changes |
 |---|---|
 | 0 | Accessibility, Menu, alert and quick button with their words. Only from 600 px of width and 460 of height |
-| 1 | Signs without words |
+| 1 | Signs without words. The quick button keeps its word on an upright phone, and in a low window until it was pressed once there (`quick` in `office-display`), if that makes no joystick smaller: its sign alone was taken for "sign in" |
 | 2, 3, 4 | Joysticks 104, 96, 88 px. (Tapping: the view buttons in one line) |
 | 5 | The quick button goes into the menu |
 | 6 | Joysticks and view buttons wait; tapping, dragging and keys still work |
@@ -1536,6 +1539,11 @@ What it comes to, with the medium joystick (calculated):
 - In a low window only the person ahead has a full bubble; the others have a name.
 - **Signs of departments and rooms** (after the first look, 2026-12-30): a sign stands at its place or at most 32 px (times the text size) beside it, from above up or down, at eye level only up. **Where that is not free, it waits.** So signs do not pile up into a tower, do not lie beside the plan, and are not cut by a wall, which is lower than their place.
 - **A bubble** is only used where its name is written at least as large as a name tag's; otherwise the person ahead has a tag.
+- **Nobody's tag covers somebody late or stuck:** from above the whole figure, at eye level the face. From above a press within 14 px of such a person is theirs, unless somebody else is nearer to it.
+- When the tag of somebody late or stuck stands further from them than its own height, a thin line leads to them.
+- From above a press on a figure, seated or standing, is that person's, also at a sign's edge and up to 12 px beside them. A sign looks for a place on nobody first.
+- From above a sign stands over its own room or department, or it waits. The rooms' signs hang at their doors at eye level only.
+- The bubble of the person ahead is written at 13 px or larger; a longer sentence ends in "…", and the card has it whole.
 - A name moves at most 24 px to find a free place; the person ahead and late or stuck people up to 96 px. Otherwise it is not shown. No name covers a face.
 - **The setting "Names":** *Automatic* is the above. *Few* is half of the numbers. *All* drops the numbers and the share but not the overlaps. *Late and stuck only* also shows the person ahead. Who has no name can be tapped and is in "All employees".
 
@@ -1631,7 +1639,7 @@ Used as they are: `move_setting`, `move_tap`, `move_stick`, `drag_invert`, `offi
 - **From above with joysticks,** the view buttons stand in the place of the looking joystick. They do everything it does there, and zoom, which otherwise would need two fingers.
 - **Two columns, not one line:** in a low window the view buttons stand in two columns from step 2 on. In one line they would reach into the middle of the picture.
 - **At step 6** (a zoom of 400%) zooming, moving the plan and turning stand in the menu's group "Go to", in words, as "Zoom and turn" (`#menu-turn`): dragging must not be the only way (WCAG 2.5.7). The menu stays open, so that several presses in a row are possible.
-- **From above in a low window** the plan takes nearly all of the height, since there are no rows of buttons to keep clear of. In the new look it stands straight there, not turned 20 degrees (16.8): turned, it was a third smaller. A window that is higher keeps the turn. Upright it stands between the row at the top and what is in the lower corners, so nobody is under a joystick.
+- **From above in a low window** the plan takes nearly all of the height, since there are no rows of buttons to keep clear of. It stands straight (16.8), beside the buttons and joysticks in the lower corners and not under them. Upright it stands between the row at the top and what is in the lower corners, so nobody is under a joystick.
 - **Whom the visitor comes to is in front.** In a full coffee corner there may be no free line from 2 m away. Then the visitor stands a step closer, from 1 m, and only if that is not free either, where there is most room on the line.
 - **The accessibility button and the menu's button are not asked where they lie.** They never go, and in a window of 320 x 200 they reach into the middle whatever is done.
 - **At steps 1 to 6 the alert is a sign, "!",** like the other buttons, with its words as its name; a press on it opens the menu, where they stand in full. The number on the menu counts every notice, the alert too, since all of them stand inside.
@@ -1642,7 +1650,7 @@ Used as they are: `move_setting`, `move_tap`, `move_stick`, `drag_invert`, `offi
 - **A change of language** loads the page again. Whoever walks about at eye level stays where they are (`office-place` in the tab's `sessionStorage`, for that one loading).
 - **A mark "!"** is moved like a name. In a window so small that no place is free there is none.
 - **How a first-time visitor finds out how to walk.** Tapping is the way to start with. When somebody comes to eye level for the first time on a touch screen, one line stands under the menu's button: "Tap the floor to walk. Joysticks are in the menu." (`walk_hint`; in Hebrew "כדי ללכת נוגעים ברצפה. הג'ויסטיקים בתפריט."). It takes no press, so a tap on it goes to the floor; names keep clear of it. Under an open sheet it is not shown. It goes with the first walk or the first opening of the menu, does not come back, and is not on a timer. Whoever has chosen a way of moving before never sees it.
-- **The menu beside the picture** has no button of its own on the picture: the menu's button opens and closes it, and the arrow in its head closes it. So `menu_show` is not used. It does not take the focus when the page opens. Its choice is kept with the others, and the reset leaves it as it is. While everything is hidden it is closed.
+- **The menu beside the picture** has no button of its own on the picture: the menu's button opens and closes it, and the arrow in its head closes it. So `menu_show` is not used. It does not take the focus when the page opens. Its choice is kept with the others, and the reset leaves it as it is. Escape closes it from inside it or from its button. While everything is hidden it is closed.
 - **Stepping back:** walking by the arrow keys does not count, since a keyboard asks for a steady picture anyway. After a touch at the top the quick button stays until the visitor has stopped once.
 - **"Hide everything":** Enter or Space on the outlined button only brings everything back; other keys also do what they always do. A press on an alert brings everything back and opens the menu.
 - **"Few"** halves the number of names, and of signs at eye level. Where all names may show, it is half of the people. "All" lifts the numbers and the share, but a name still moves no further than 22.7 says.

@@ -33,8 +33,8 @@ export const PLAN = {
     [7.9, 8.1, 0, 6], [12.9, 13.1, 0, 6], [29.9, 30.1, 0, 7.2], [29.9, 30.1, 8.8, 17.2], [29.9, 30.1, 18.8, 24]],
   glass: [[8.1, 9.7], [11.3, 12.9], [13.1, 20.7], [22.3, 29.9]],
   // a room's sign, where it hangs, and where a tap on it leads
-  signs: [{ text: "office_ceo_go", x: 4, z: 6, goal: { x: 4, z: 3.8 } }, { text: "office_room_vp", x: 10.5, z: 6, goal: { x: 10.5, z: 4.8 } },
-    { text: "office_room_meeting", x: 21.5, z: 6, room: "meeting", goal: { x: 21.5, z: 5.4 } }, { text: "office_room_break", x: 30, z: 13, room: "break", goal: { x: 31, z: 13 } }],
+  signs: [{ text: "office_ceo_go", x: 4, z: 6, goal: { x: 4, z: 3.8 }, area: [0, 8, 0, 6], over: { x: 3.4, z: 3.2 } }, { text: "office_room_vp", x: 10.5, z: 6, goal: { x: 10.5, z: 4.8 }, area: [8, 13, 0, 6], over: { x: 11.6, z: 3.2 } },
+    { text: "office_room_meeting", x: 21.5, z: 6, room: "meeting", goal: { x: 21.5, z: 5.4 }, area: [13, 30, 0, 6], over: { x: 18.75, z: 3 } }, { text: "office_room_break", x: 30, z: 13, room: "break", goal: { x: 31, z: 13 }, area: [30, 36, 0, 24], over: { x: 31.6, z: 11.8 } }],
   desk: VP,
   // The VP, the agent whose id is `manager`, has a room and not a desk in the department.
   vp(sitting) {
