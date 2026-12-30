@@ -133,20 +133,29 @@ def test_choosing_an_option_causes_no_request(page):
     assert result["probes"][1:] == [True] and choosing == [], choosing
 
 
+def opened_with(kept: dict, page: str, last: dict) -> list:
+    """What a page asks for in a new browser, so with an empty cache, when these choices are kept in it already."""
+    with Counted(**board()) as office:
+        result = office.run([{"goto": "/healthz"}, {"probe": KEEP % json.dumps(kept)}, MARK, {"goto": page, **last}, {"probe": "Object.keys(localStorage).sort()"}], viewport="1280x800")
+    assert result["probes"][-1] == sorted(kept)
+    return office.parts[1]
+
+
 @PAGES
 def test_a_page_asks_for_the_same_whatever_was_chosen_before(page):
-    """With an empty cache: every run is a new browser. The way of moving, the drag and the paused refresh are kept in the browser too."""
+    """The way of moving and the drag are kept in the browser too. The refresh is paused, so that every request can be compared."""
+    paused = {"board-refresh-paused": "1"}
     kept = {"nothing": {}, "cursor": {"office-a11y": '{"cursor": true}'}, "light": {"office-a11y": STRONGEST % "light"}, "dark": {"office-a11y": STRONGEST % "dark"},
-            "joysticks": {"office-move": "stick", "office-drag": "invert"}, "tap": {"office-move": "tap"}, "paused": {"board-refresh-paused": "1"}}
-    asked, polls = {}, {}
-    for name, entries in kept.items():
-        with Counted(**board()) as office:
-            result = office.run([{"goto": "/healthz"}, {"probe": KEEP % json.dumps(entries)}, MARK, {"goto": page, "wait": 700}, {"probe": "Object.keys(localStorage).sort()"}], viewport="1280x800")
-        assert result["probes"][-1] == sorted(entries), name
-        polls[name] = board_questions(office.parts[1])
-        asked[name] = sorted(one for one in office.parts[1] if one not in polls[name])
+            "joysticks": {"office-move": "stick", "office-drag": "invert"}, "tap": {"office-move": "tap"}}
+    asked = {name: sorted(opened_with({**paused, **choices}, page, {"wait": 700})) for name, choices in kept.items()}
     assert cursors(asked["nothing"]) == 1 and [name for name in kept if asked[name] != asked["nothing"]] == [], asked
-    assert len(set().union(*polls.values())) <= 1 and polls["paused"] == [], polls       # the question for the board carries no choice either
+
+
+@pytest.mark.parametrize("page", ["/", "/office"], ids=["list", "office"])
+def test_the_regular_question_for_the_board_carries_no_choice(page):
+    everything = {"office-a11y": STRONGEST % "dark", "office-move": "stick", "office-drag": "invert"}
+    plain, chosen = (opened_with(kept, page, {"waitPoll": True}) for kept in ({}, everything))
+    assert len(set(board_questions(plain))) == 1 and set(plain) == set(chosen), (plain, chosen)
 
 
 def test_with_the_menu_switched_off_the_cursors_picture_is_never_fetched():
