@@ -498,6 +498,7 @@ LICENSE                    MIT
 tests/            pytest tests (tests/browser/run.js, office.js and lang.js drive Chromium and WebKit)
 team/             the team itself: rules, permissions, design rules, board format, decisions, runbook, toolbox, threat checklist, role files
 tools/toolbox.py  may an outside tool be switched on (see "The toolbox")
+tools/permissions.py   may a permission be used now (`team/permissions.md`); it answers "ask" until its reviews have passed
 tools/lock.py     regenerates the hashed lock files
 tools/package_wait.py  how long a new version waits before those two tools accept it
 tools/parts.py    splits the tests over several machines and checks that none was left out
