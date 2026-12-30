@@ -575,6 +575,7 @@ team/             the team itself: rules, permissions, design rules, board forma
 samples/board/    a ready board with an invented team, for BOARD_PATH
 tools/board_file.py  writes one file of a board in a folder, whole and in one step
 tools/toolbox.py  may an outside tool be switched on (see "The toolbox")
+tools/permissions.py   may a permission be used now (`team/permissions.md`); it answers "ask" until its reviews have passed
 tools/lock.py     regenerates the hashed lock files
 tools/package_wait.py  how long a new version waits before those two tools accept it
 tools/parts.py    splits the tests over several machines and checks that none was left out

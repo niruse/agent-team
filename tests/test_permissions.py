@@ -10,6 +10,7 @@ import pytest
 from tests.test_no_private_data import published_files
 from tests.test_planning import SETTINGS, values
 from tests.test_who_decides import rows
+from tools import permissions
 
 ROOT = Path(__file__).parent.parent
 README = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -131,8 +132,8 @@ def test_every_report_names_what_is_in_force():
 
 
 def test_no_permission_counts_before_the_tool_that_checks_it():
-    """When tools/permissions.py is there and reviewed, this test and the three sentences change together."""
-    assert not (ROOT / "tools" / "permissions.py").exists()
+    """The tool is there, but not reviewed: when it is, IN_FORCE, this test and the three sentences change together."""
+    assert permissions.IN_FORCE is False
     assert all("**Until `tools/permissions.py` exists and has passed its reviews, no permission counts.**" in text for text in (FLAT, SHORT_RULES))
     assert "**No permission counts yet:** until `tools/permissions.py` exists and has passed its reviews" in " ".join(TEAM.split())
 
