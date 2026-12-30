@@ -108,7 +108,7 @@
 
 {% if clear_view %}<dialog id="menu" class="sheet" aria-labelledby="menu-h">
 <div class="sheet__head"><h2 id="menu-h" tabindex="-1">{{ s.menu }}</h2><button class="btn menu__fold" type="button" data-fold aria-label="{{ s.menu_hide }}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>{% include "sheet_buttons.html" %}</div>
-<div id="notices" role="group" aria-labelledby="menu-g-notices" hidden><h3 id="menu-g-notices">{{ s.menu_notices }}</h3>
+<div id="notices" role="group" aria-label="{{ s.menu_notices }}" hidden><button class="btn" id="notices-open" type="button" aria-expanded="false" aria-controls="banners"></button>
 {{ banners() }}</div>
 <div role="group" aria-labelledby="menu-g-view"><h3 id="menu-g-view">{{ s.menu_view }}</h3><div class="menu__grid"><button class="btn" id="view-toggle" type="button">{{ s.office_view_walk }}</button><button class="btn btn--primary" id="ceo-go" type="button">{{ s.office_ceo_go }}</button><button class="btn" id="everyone" type="button">{{ s.office_everyone }}</button><a class="btn btn--link" id="nav-list" href="/{{ carried }}">{{ s.nav_list }}</a></div>
 {% if features.view_buttons %}<div class="menu__part menu__grid" id="menu-turn" role="group" aria-label="{{ s.view_buttons }}" hidden>{% for way in ("in", "out", "left", "right", "up", "down") %}<button class="btn" type="button" data-turn="{{ way }}"></button>{% endfor %}</div>

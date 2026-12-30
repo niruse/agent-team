@@ -29,11 +29,10 @@
 .sheet[data-loose] .sheet__head h2 { margin-block-start: var(--s3); }
 .sheet[data-loose] .sheet__buttons { order: -1; position: sticky; inset: var(--s2) auto auto; z-index: 2; align-self: flex-end; block-size: var(--x); background: var(--surface); margin-block: var(--s3) calc(-1 * (var(--x) + var(--s3))); }
 .sheet:not([data-by="key"]) .sheet__head h2:focus { outline: none; }       /* the ring is for whoever came by keyboard */
-/* More above: a line under the head with an arrow in its middle, over the content, so that it takes no room. */
+/* More above: a line under the head with an arrow in the sheet's own margin: it takes no room and lies on nothing. */
 .sheet[data-more~="above"]:not([data-loose]) .sheet__head::after {
-  content: "↑" / ""; position: absolute; inset-block-start: 100%; inset-inline: 0; pointer-events: none; text-align: center;
-  color: var(--muted); font-size: var(--fs-sm); font-weight: 600; line-height: 1.1; border-block-start: var(--edge, 1px) solid var(--line);
-  background: linear-gradient(var(--surface), var(--surface)) center / 2em 100% no-repeat;
+  content: "↑" / ""; position: absolute; inset-block-start: 100%; inset-inline: 0; pointer-events: none; text-align: start; padding-inline-start: 2px;
+  color: var(--muted); font-size: 14px; font-weight: 700; line-height: 1.2; border-block-start: var(--edge, 1px) solid var(--line);
 }
 
 /* ---- the foot: the last line always ends above it ---- */
@@ -50,6 +49,8 @@
 [data-contrast] .sheet { --edge: 2px; }
 
 @media (max-width: 899px), (max-height: 459px) { html:has(dialog[open]) { overflow: hidden; } }       /* the page behind stays where it is */
+
+@media (max-height: 459px) { .sheet__head { padding-block: var(--s2) var(--s1); } .sheet__buttons { inset-block-start: var(--s2); } }
 
 /* ---- a sheet from the bottom ---- */
 @media (max-width: 899px) and (min-height: 460px) {
@@ -69,5 +70,4 @@
 @media (prefers-reduced-motion: reduce) { .sheet:has([data-tall]) { transition: none; } }
 @media (forced-colors: active) {
   .sheet__buttons [data-tall][aria-disabled="true"] { color: GrayText; opacity: 1; }
-  .sheet[data-more~="above"]:not([data-loose]) .sheet__head::after { background-image: linear-gradient(Canvas, Canvas); }
 }

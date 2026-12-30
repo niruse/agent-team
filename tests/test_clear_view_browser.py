@@ -239,8 +239,8 @@ def test_the_order_of_tab(lang):
 def test_the_menu_has_the_number_of_the_notices_and_their_words(lang):
     with Office() as office:
         office.source.mode = "demo"
-        result = office.run([{"goto": "/office"}, {"probe": "[document.querySelector('#menu-open').getAttribute('aria-label'), document.querySelector('.menu__count').textContent, document.querySelector('#alert').checkVisibility()]"}, {"touchEl": "#menu-open"}, {"probe": "[...document.querySelectorAll('#banners .banner')].filter((b) => b.checkVisibility()).map((b) => b.dataset.banner)"}], TOUCH="1")
-    assert result["probes"] == [[say("menu_one"), "1", False], ["demo"]]
+        result = office.run([{"goto": "/office"}, {"probe": "[document.querySelector('#menu-open').getAttribute('aria-label'), document.querySelector('.menu__count').textContent, document.querySelector('#alert').checkVisibility()]"}, {"touchEl": "#menu-open"}, {"probe": "document.querySelector('#notices-open').textContent"}, {"touchEl": "#notices-open"}, {"probe": "[...document.querySelectorAll('#banners .banner')].filter((b) => b.checkVisibility()).map((b) => b.dataset.banner)"}], TOUCH="1")
+    assert result["probes"] == [[say("menu_one"), "1", False], say("notices_one"), ["demo"]]
 
 
 @pytest.mark.parametrize("viewport, where", [("390x844", "box"), ("568x320", "menu"), ("320x200", "menu")])
@@ -562,6 +562,129 @@ def test_p5_joysticks_without_room_are_said_where_they_are_chosen(lang):
     with Office() as office:
         low = office.run([{"goto": "/office"}, {"touchEl": "#menu-open"}, {"probe": told}, {"touchEl": '#menu input[name="move"][value="stick"]'}, {"probe": told}, {"wait": 300}, {"probe": "document.querySelector('#menu .sheet__live').textContent"}, {"size": [390, 664]}, {"wait": 400}, {"probe": told}], viewport="320x200", TOUCH="1")["probes"]
     assert low[0][0] is False and low[1] == [True, say("stick_no_room")] and say("stick_no_room").rstrip(".") in low[2] and low[3][0] is False
+
+
+# ---- the usability review of the new look (2026-12-30) ----
+
+NEEDY = """(() => { const o = window.__office, v = o.view(); return { ...v, hits: v.people.filter((p) => p.late || p.stuck).map((p) => { const at = o.screen(p.id), on = document.elementFromPoint(at.x, at.y); return [p.id, on && on.id === 'scene' ? o.under(at.x, at.y) : 'a control']; }) }; })()"""
+
+
+@pytest.mark.parametrize("viewport", ["390x664", "390x844", "320x568", "750x295", "844x390", "1280x800"])
+@pytest.mark.parametrize("many", [False, True], ids=["the demo", "a crowd"])
+def test_m1_whoever_is_late_or_stuck_is_seen_and_tapped_from_above(look, viewport, many):
+    """A neighbour's tag lay on two of six of them, and a tap on the figure opened the neighbour's card."""
+    with Office(**(crowd(36, 8) if many else full_demo())) as office:
+        seen = office.run([{"goto": "/office", "waitStill": True}, {"wait": 1100}, {"probe": NEEDY}], viewport=viewport, TOUCH="1")["probes"][-1]
+    assert len(seen["hits"]) >= (10 if many else 2) and [one for one in seen["hits"] if one[0] != one[1]] == []
+    covered_ = [(n["id"], p["id"]) for p in seen["people"] if p["late"] or p["stuck"] for n in seen["names"] if n["id"] != p["id"] and (over(n, p["face"]) or over(n, p["chest"]))]
+    assert covered_ == []
+
+
+@pytest.mark.parametrize("viewport", ["390x664", "750x295", "1280x800"])
+def test_a_tag_far_from_somebody_late_or_stuck_has_a_line_to_them(viewport):
+    with Office(**crowd(36, 10)) as office:
+        seen = office.run([{"goto": "/office", "waitStill": True}, {"wait": 1100}, {"probe": VIEW}], viewport=viewport, TOUCH="1")["probes"][-1]
+    people_ = {p["id"]: p for p in seen["people"] if p["late"] or p["stuck"]}
+    tags = [n for n in seen["names"] if n["id"] in people_ and not n["mark"] and not n["full"]]
+    far = lambda n: max(0, people_[n["id"]]["face"]["top"] - n["bottom"], n["top"] - people_[n["id"]]["face"]["bottom"])
+    assert tags and [n["id"] for n in tags if far(n) > 1.6 * (n["bottom"] - n["top"]) and not n["lead"]] == []
+    assert [n["id"] for n in tags if far(n) < 0.3 * (n["bottom"] - n["top"]) and n["left"] < people_[n["id"]]["face"]["right"] and n["right"] > people_[n["id"]]["face"]["left"] and n["lead"]] == []
+    assert not any(n["lead"] for n in seen["names"] if n["id"] not in people_)
+
+
+def test_m2_in_a_low_window_the_list_shows_two_people_whole_at_once(lang, look):
+    """Head, two rows of filters and the foot left room for one."""
+    boxes = "(() => { const box = (e) => { const r = e.getBoundingClientRect(); return [r.top, r.bottom]; }; return { rows: [...document.querySelectorAll('#panel .row')].slice(0, 2).map(box), foot: box(document.querySelector('#panel .sheet__rest'))[0], show: [...document.querySelectorAll('.show label')].map(box) }; })()"
+    with Office(**whole_team()) as office:
+        seen = office.run([{"goto": "/office"}, {"touchEl": "#everyone"}, {"probe": boxes}], viewport="750x295", TOUCH="1")["probes"][-1]
+    assert len(seen["rows"]) == 2 and seen["rows"][1][1] <= seen["foot"] + 2, seen
+    assert not look or (len(seen["show"]) == 4 and len({round(top) for top, _ in seen["show"]}) == 1 and all(bottom - top >= 43.5 for top, bottom in seen["show"]))
+
+
+def test_m3_the_menu_opens_on_its_actions_and_the_notices_are_one_line(lang):
+    """Sideways with two notices all its actions were under the edge."""
+    seen = """(() => { const box = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; }, menu = document.querySelector('#menu'), shown = [...menu.querySelectorAll('.banner')].filter((b) => b.checkVisibility());
+      return { line: document.querySelector('#notices-open').textContent, open: document.querySelector('#notices-open').getAttribute('aria-expanded'), first: ['#view-toggle', '#ceo-go'].map((s) => box(document.querySelector(s))), foot: box(menu.querySelector('.sheet__rest')).top, shown: shown.map((b) => [b.dataset.banner, b.dataset.alert || '', getComputedStyle(b, '::before').content, b.innerText.trim()]) }; })()"""
+    team = whole_team()
+    team["agents"] = team["agents"] + [office_tests.UNREADABLE, office_tests.FAULTY]
+    with Office(**team) as office:
+        two, opened, alert, pressed = [one for one in office.run([{"goto": "/office"}, {"touchEl": "#menu-open"}, {"probe": seen}, {"touchEl": "#notices-open"}, {"probe": seen}, {"press": "Escape", "wait": 300}, {"control": "500"}, {"waitPoll": True}, {"wait": 400},
+                                                                  {"touchEl": "#menu-open"}, {"probe": seen}, {"press": "Escape", "wait": 300}, {"touchEl": "#alert"}, {"probe": seen}], viewport="750x295", TOUCH="1")["probes"] if one]
+    count = say("notices_count")
+    assert two["line"] == count.replace("{n}", "2") and two["open"] == "false" and two["shown"] == []
+    assert opened["open"] == "true" and {one[0] for one in opened["shown"]} == {"problems", "faults"} and all(len(one[3]) > 10 for one in opened["shown"])
+    words = say("banner_offline").split(":")[0]
+    assert alert["line"] == count.replace("{n}", "3") and [one[:2] for one in alert["shown"]] == [["offline", words]] and words in alert["shown"][0][2]
+    for one in (two, alert):                                                       # and the first row of actions is whole above the foot
+        assert all(box["bottom"] <= one["foot"] + 1 for box in one["first"]), one
+    assert pressed["open"] == "true" and len(pressed["shown"]) == 3                 # whoever pressed the alert came to read it
+
+
+WORD = """(() => { const b = document.querySelector('#quick'), w = b.querySelector('.hud__word'), r = w.getBoundingClientRect(), box = b.getBoundingClientRect(); return { word: w.checkVisibility() ? w.textContent : '', inside: r.width === 0 || (r.left >= box.left && r.right <= box.right && r.top >= box.top - 1 && r.bottom <= box.bottom + 1), high: box.height, right: Math.max(box.right - innerWidth, -box.left) }; })()"""
+
+
+@pytest.mark.parametrize("viewport, choice", [("390x664", "{}"), ("430x834", "{}"), ("320x568", "{}"), ("320x568", '{"text": 200}'), ("390x664", '{"text": 200, "spacing": true}')])
+@pytest.mark.parametrize("sticks", [False, True], ids=["tap", "joysticks"])
+def test_m4_on_an_upright_phone_the_quick_button_has_its_word(lang, viewport, choice, sticks):
+    """Its sign alone was taken for "sign in"."""
+    with Office(**whole_team()) as office:
+        above, view, inside = [one for one in office.run([{"goto": "/office"}, keep(choice), {"goto": "/office"}, *(BY_STICK if sticks else []), {"probe": WORD}, {"probe": VIEW}, {"touchEl": "#quick", "wait": 1300}, {"probe": WORD}], viewport=viewport, TOUCH="1")["probes"] if one]
+    for one, key in ((above, "office_view_walk"), (inside, "office_view_over")):
+        assert one["word"] == say(key) and one["inside"] and one["right"] <= 0 and one["high"] <= 64, one
+    assert wrong(view) == []
+
+
+def test_m4_sideways_the_word_is_there_until_the_button_was_pressed_once(lang):
+    with Office(**whole_team()) as office:
+        first, view, pressed, later, reset = [one for one in office.run([{"goto": "/office"}, {"probe": WORD}, {"probe": VIEW}, {"touchEl": "#quick", "wait": 1300}, {"probe": WORD}, {"goto": "/office"}, {"probe": WORD}, {"touchEl": "#menu-open"}, {"touchEl": "#display-reset"}, {"touchEl": "#menu [data-close]"}, {"probe": WORD}],
+                                                                        viewport="750x295", TOUCH="1")["probes"] if one]
+    assert first["word"] == say("office_view_walk") and first["inside"] and wrong(view) == [] and pressed["word"] == later["word"] == reset["word"] == ""
+
+
+def test_escape_closes_the_menu_beside_the_picture_too():
+    state = "[document.querySelector('#menu').open, document.activeElement.id]"
+    with Office() as office:
+        seen = office.run([{"goto": "/office"}, {"press": "Escape"}, {"probe": state}, {"focus": "#menu-open"}, {"press": "Enter", "wait": 400}, {"probe": state}, {"press": "Enter", "wait": 400}, {"probe": state}, {"press": ["Tab", "Tab"]}, {"press": "Escape", "wait": 300}, {"probe": state}], viewport="1280x800")["probes"]
+    assert seen[0][0] is True and seen[1] == [False, "menu-open"] and seen[2] == [True, "menu-h"] and seen[3] == [False, "menu-open"]       # (from the scene Escape does nothing to it)
+
+
+@pytest.mark.parametrize("viewport", ["390x664", "320x568", "750x295", "1280x800"])
+def test_from_above_a_sign_stands_over_its_own_room_or_waits(lang, look, viewport):
+    """The coffee corner's stood beside other departments' desks."""
+    with Office(**whole_team()) as office:
+        signs = office.run([{"goto": "/office", "waitStill": True}, {"wait": 1100}, {"probe": VIEW}], viewport=viewport, TOUCH="1")["probes"][-1]["signs"]
+    assert len(signs) >= 5
+    for one in signs:
+        if one["area"]:
+            xs, ys, x, y = [p[0] for p in one["area"]], [p[1] for p in one["area"]], (one["left"] + one["right"]) / 2, (one["top"] + one["bottom"]) / 2
+            assert min(xs) - 1 <= x <= max(xs) + 1 and min(ys) - 1 <= y <= max(ys) + 1, one
+    assert not look or all(one["area"] for one in signs)
+
+
+@pytest.mark.parametrize("viewport, menu", [("1280x800", "open"), ("1280x800", "closed"), ("1024x768", "closed"), ("750x295", "closed"), ("568x320", "closed")])
+def test_the_whole_plan_stands_straight_uses_the_room_and_lies_under_no_button(look, viewport, menu):
+    """It stood crooked with wide margins, and sideways the greyed "−" lay on its corner."""
+    kept = {"probe": f"(() => {{ localStorage.setItem('office-display', JSON.stringify({{ beside: {str(menu == 'open').lower()} }})); }})()"}
+    with Office(**whole_team()) as office:
+        view, corners, mode = office.run([{"goto": "/office"}, kept, {"goto": "/office", "waitStill": True}, {"wait": 1100}, {"probe": VIEW}, {"probe": "window.__office.planCorners()"}, {"probe": "window.__office.viewMode()"}], viewport=viewport, TOUCH="1")["probes"][-3:]
+    w, h, left = view["area"]["width"], view["area"]["height"], view["area"]["left"]
+    back, front = corners[:2], corners[2:]
+    assert mode == "whole" and abs(back[0]["y"] - back[1]["y"]) < 0.01 and abs(front[0]["y"] - front[1]["y"]) < 0.01
+    ends = sorted(left + (one["x"] + 1) / 2 * w for one in front)
+    assert ends[0] >= left - 1 and ends[1] <= left + w + 1 and (ends[1] - ends[0]) / w >= (0.85 if h >= 460 else 0.55)
+    foot = (1 - front[0]["y"]) / 2 * h
+    assert [c["name"] for c in view["own"] if c["name"] not in ("a11y-open", "menu-open", "quick") and c["top"] < foot - 1 and c["left"] < ends[1] - 1 and c["right"] > ends[0] + 1] == []
+
+
+def test_the_words_of_whoever_is_visited_can_be_read_and_a_long_sentence_is_cut(lang, look):
+    long = {"en": "Writing the tests of the order form, checking that every field is kept on the way back, and asking the designer about the long names in the list", "he": "כותבת את הבדיקות של טופס ההזמנה, בודקת שכל השדות נשמרים גם כשחוזרים אחורה, ושואלת את העיצוב על השמות הארוכים שברשימה"}[lang]
+    data = {"agents": [agent_file(name="writer", role="A person", dept="Yard", state="working", task=None, doing=long, updated=iso(-60))], "tasks": []}
+    with Office(**data) as office:
+        seen = [one for one in office.run([{"goto": "/office"}, {"probe": "(() => { location.hash = '#a-writer'; })()", "wait": 1500}, {"probe": VIEW}, {"press": "Escape", "wait": 500}, {"probe": VIEW}], viewport="390x664", TOUCH="1")["probes"] if one]
+    for one in seen:
+        name = next(n for n in one["names"] if n["id"] == "writer")
+        assert name["full"] and name["letters"] >= 12.5 and name["left"] >= 0 and name["right"] <= 390, name
+    assert seen[1]["people"] and wrong(seen[1]) == []
 
 
 # ---- pages for the checker ----

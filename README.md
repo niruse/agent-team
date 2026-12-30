@@ -126,7 +126,7 @@ unreadable records; faulty fields; an empty board; a section switched off; auto 
 
 **What is stored in the browser**, all of it: in `localStorage` the refresh pause and, in the office,
 the way of moving, the drag direction and what the visitor set for the picture (`office-display`: hand, joystick size and
-visibility, names, whether the menu stands open, whether the hint how to walk was shown), and the choices of the accessibility menu that are not at their first
+visibility, names, whether the menu stands open, whether the hint how to walk was shown, whether the quick button was pressed once in a low window), and the choices of the accessibility menu that are not at their first
 value (`office-a11y`); the cookie `board-lang`, which holds `en` or `he` and
 nothing else, set only when the visitor uses the language switch (HttpOnly, SameSite=Lax, Secure over
 HTTPS, one year); and the sign-in cookie when `VIEW_TOKEN` is set.

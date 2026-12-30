@@ -46,7 +46,7 @@
   function clean(kept) {
     var out = {}, from = kept && typeof kept === "object" ? kept : {};
     Object.keys(SETS).forEach(function (name) { out[name] = SETS[name].indexOf(from[name]) >= 0 ? from[name] : SETS[name][0]; });
-    out.beside = from.beside !== false; out.walked = from.walked === true;
+    out.beside = from.beside !== false; out.walked = from.walked === true; out.quick = from.quick === true;       // whether the quick button was pressed once in a low window
     return out;
   }
   // How many names and signs, and how much of the picture for both together, for the setting "Names". `people`: how many there are.
