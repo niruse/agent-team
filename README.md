@@ -588,7 +588,9 @@ tools/worklog.py  the work log: who worked on what, and for how long (docs/work-
 tools/hooks/claude-code.json   its two hooks, to be put in place by hand
 tools/package_wait.py  how long a new version waits before those two tools accept it
 tools/parts.py    splits the tests over several machines and checks that none was left out
+tools/chosen_tests.py   which test files a commit asks the second small run for
 .github/workflows/tests.yml   all the tests on GitHub's machines
+.github/workflows/tests-light.yml, tests-part.yml   two small runs for work in progress; they never count in a release
 tools/release_check.py, tools/hooks/       was a release checked by every role that has to (see "Release")
 docs/             design spec and its change list, the office spec, review, packages, screenshots
 requirements.txt, requirements-dev.txt     the direct packages, pinned
