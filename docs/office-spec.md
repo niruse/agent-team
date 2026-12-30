@@ -187,7 +187,7 @@ The `h1` (`office_title`) is visually hidden. The "updated" text and the pause b
 
 ```html
 <dialog id="panel" aria-labelledby="panel-h">
-  <div class="sheet__head"><h2 id="panel-h" tabindex="-1">כל העובדים</h2><button class="btn" data-close>סגירה</button></div>
+  <div class="sheet__head"><h2 id="panel-h" tabindex="-1">כל העובדים</h2><button class="btn" data-close aria-label="סגירה">✕</button></div>
   <ul class="rows">
     <li class="row" data-id="developer">
       <a class="row__link" href="#a-developer"><bdi>מפתח</bdi></a>
@@ -996,7 +996,7 @@ One button, `#a11y-open`, on every page. Its icon is a plain drawing of a person
 `<dialog id="a11y" class="sheet">`, the sheet the office already has, now on all pages: from the bottom on a phone (at most 70% of the height), a column at the inline end from 900 px and on a screen lower than 460 px. The page behind is not dimmed, so every change is seen at once. All rules of a sheet hold: focus on the title when it opens and back to the opener when it closes, Escape, a tap outside, no press during the quiet time, never two sheets at once.
 
 ```
-Accessibility                          [Close]
+Accessibility                              [✕]
 Text size        [ − ]   115%   [ + ]
 Contrast         (✓ Site colours) (Light) (Dark)
 Text             [Wider spacing] [Readable font]
@@ -1235,7 +1235,7 @@ The sheet itself stays the one thing that scrolls; no wrapper is added. Its head
 ```
 +------------------------------------------+
 |                  ----                    |  mark, 36 x 4, --line, centred
-| Documentation writer       [ ⌃ ] [Close] |  head: sticks to the top
+| Documentation writer         [ ⌃ ] [ ✕ ] |  head: sticks to the top
 |---------------------- ↑ -----------------|  only when there is more above
 | ...content...                            |
 |------------------------------------------|
@@ -1243,7 +1243,7 @@ The sheet itself stays the one thing that scrolls; no wrapper is added. Its head
 +------------------------------------------+
 ```
 
-- **Head** (`.sheet__head`, `position: sticky; inset-block-start: 0`, background `--surface`): the title, the badges, the new button `[data-tall]` and "Close". The mark above it is only a picture (`::before`), not a control of its own.
+- **Head** (`.sheet__head`, `position: sticky; inset-block-start: 0`, background `--surface`): the title, the badges, the new button `[data-tall]` and the X that closes it. The mark above it is only a picture (`::before`), not a control of its own.
 - **Foot** (`.sheet__rest`, which the list has already; now in all four): 32 px high at least, in the other three; in the list it keeps its size and its count (`panel_below`), because it also keeps rows away from the CEO button. It replaces the sheet's bottom padding, so the last line always ends above it. `aria-hidden`; it is not a button.
 - The ring round the title when a sheet opens is shown only when it was opened by keyboard. The focus still goes to the title.
 
@@ -1271,10 +1271,10 @@ Only for a sheet that comes from the bottom (narrower than 900 px and at least 4
 | Half (how every sheet opens) | as high as its content, at most 58dvh; the accessibility menu 70dvh, as today |
 | Tall | as high as its content, at most `100dvh - 56px`, so a strip of the scene stays and a tap there closes it |
 
-- **Text at 150% or more:** the sheet opens tall, **except the card**, which opens at half at every text size (decided after the first look, 2026-12-30): opened tall it left a strip of 56 px, and the person the card is about was out of sight. The tall height is one press away. The strip above a tall sheet is 68 px with large text, so that the larger buttons at the top stay whole. When the head takes more than 40% of the sheet's height its title scrolls with the content; its buttons keep sticking, so that "Close" is always in reach (usability review, L4).
+- **Text at 150% or more:** the sheet opens tall, **except the card**, which opens at half at every text size (decided after the first look, 2026-12-30): opened tall it left a strip of 56 px, and the person the card is about was out of sight. The tall height is one press away. The strip above a tall sheet is 68 px with large text, so that the larger buttons at the top stay whole. When the head takes more than 40% of the sheet's height its title scrolls with the content; its buttons keep sticking, so that the X is always in reach (usability review, L4).
 - The height is not remembered: each opening starts at half. New data does not change which of the two it is, and does not move the scroll.
 
-**By button:** `[data-tall]`, 44 x 44, before "Close", an arrow up or down, named `sheet_taller` or `sheet_smaller`. Its name says what it will do; it has no pressed state. It is an ordinary button, so Tab, Enter and Space work. When the whole content is already in view it is `aria-disabled` and dimmed, and keeps its place. Escape and "Close" close from either height.
+**By button:** `[data-tall]`, 44 x 44, before the X, an arrow up or down, named `sheet_taller` or `sheet_smaller`. Its name says what it will do; it has no pressed state. It is an ordinary button, so Tab, Enter and Space work. When the whole content is already in view it is `aria-disabled` and dimmed, and keeps its place. Escape and "Close" close from either height.
 
 **By finger** on the head, anywhere but its two buttons:
 
@@ -1319,7 +1319,7 @@ One drag moves one step: a long pull down from tall ends at half and does not cl
 
 - **Sideways** (lower than 460 px): the column, full height, as today. No mark, no taller button, no drag. It has the sticking head, the foot and the signs of 21.3. The head sticks only if it takes at most 40% of the height.
 - **Desktop** (900 px and wider): place, width and height as they are. The signs appear there too when the content is longer than the column. No mark, no button, no drag, no slide.
-- **320 px:** the title may take several lines; the two buttons stay together at the end and go to a line of their own when the title needs the width.
+- **320 px:** the title may take several lines and flows round the two buttons, which stay in the corner.
 - **200% text:** nothing has a fixed height except the mark; the foot grows with its words.
 - **Right to left:** the title at the right, the two buttons at the left; the arrows point up and down and are not mirrored. Only logical properties.
 
@@ -1349,7 +1349,7 @@ If it has to come in two steps: first 21.2 to 21.4 with the button and the slide
 
 1. **Reading a long card.** Tap a person with many tasks and lessons: the face and the label are above the card, and "More below ↓" is at its foot. Scroll to the end: the words go, and the last line is whole above the browser's bar. Scroll back: "↑" goes.
 2. **Making it taller and closing it by hand.** Drag the head up: tall. Drag down: half. Drag down again: closed, and the view is as it was before.
-3. **The same without dragging.** The button, the button again, "Close"; and once more with the keyboard only.
+3. **The same without dragging.** The button, the button again, the X; and once more with the keyboard only.
 4. **A short card.** No sign; pulled up it comes back; the button is dimmed.
 5. **From the list to a person.** CEO room, list, "more below", a row: one movement, and the person stands above the card.
 6. **Large text.** 200% at 320 px: the accessibility menu opens tall, and every option and "Reset all" can be reached.
@@ -1385,6 +1385,7 @@ In both engines (one of them WebKit), by touch, in both languages, in both looks
 - **With a clear view (section 22)** the sheet `#settings` is the menu, `#menu`, and under any open sheet the quick button, the joysticks and the view buttons are hidden, sideways too; the accessibility button and the menu's stay in sight.
 - **Where the code is.** `app/static/sheets.js` and `sheets.css` hold everything a sheet shows about itself, on every page. The script watches the sheets (the `open` attribute, `scroll`, a `ResizeObserver`) and is called by nobody. The slide is in `office.js` (`wayClear`, `slideTo`, `pushPicture`). The head's two buttons and the foot are `sheet_buttons.html` and `sheet_rest.html`, the same in all four sheets.
 - **The files stay as they are.** Tried in Chromium on a slow line (300 ms, 1.6 Mbit/s, five loadings each): the styles joined into fewer files, `sheets.css` out of the head, and the scripts at low priority. The first picture came after 0.97 to 1.14 s against 0.99 s, so nothing was won: with fewer styles the large scripts take their place on the line.
+- **Closing is an X** (the operator's wish after using it on his iPhone, 2026-12-30), in every sheet of every page, in place of a button with the word. It is always in the same corner, at the end of the head's first line, 44 x 44 px, and 56 from 150% text on. The word is its name for a screen reader and its tooltip. The title has the rest of the line and flows round the buttons, so they never go to a second line. When a title is so long that it scrolls away, the buttons stay in the corner. The menu that stands beside a wide picture covers nothing and keeps its arrow. Escape and a tap outside close as before.
 - **The words of the foot keep their place** when they are not shown, so that the foot is as high with them as without, also with large text.
 - **The list** says "More below" instead of a count when no whole row is hidden but its note or its buttons are. In a column its foot is 32 px like the others, and has the count there too.
 - **The arrow under the head** stands on a small ground of its own, so that it is read over the text. A head whose title scrolls away has no such sign.
@@ -1434,7 +1435,7 @@ Tab order: accessibility, list link, Menu, alert, quick button, scene, view butt
 
 ### 22.3 The menu
 
-One sheet, `#menu`, built like the others and with the heights and signs of section 21: from the bottom on an upright phone, a column at the end of the line sideways (320 px) and on a wide screen (380 px). It replaces the sheet "Movement" (`#settings`). "Close", Escape and a tap outside close it, as does the Menu button.
+One sheet, `#menu`, built like the others and with the heights and signs of section 21: from the bottom on an upright phone, a column at the end of the line sideways (320 px) and on a wide screen (380 px). It replaces the sheet "Movement" (`#settings`). The X, Escape and a tap outside close it, as does the Menu button.
 
 | Group | Items | After a press |
 |---|---|---|

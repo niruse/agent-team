@@ -265,3 +265,50 @@ def test_switched_off_a_card_is_as_before_with_the_signs(look, clear):
         sheet, scene = beside(office.run([{"goto": "/office"}, *OPEN["card"], *both()], viewport="390x664", TOUCH="1"))[0]
     assert sheet["tall"] is None and sheet["mark"] == 0 and sheet["more"] == ["below"] and sheet["says"] == say("sheet_more")
     assert scene["slide"] == [0, 0] and scene["rows"] == ("hidden" if clear else "visible") and abs(sheet["box"]["height"] - 0.58 * 664) <= 2
+
+
+# ---- the X (the operator on his iPhone, 2026-12-30) ----
+
+X = """(() => { const sheet = document.querySelector('dialog[open]:not([data-beside])'); if (!sheet) { return null; } const x = sheet.querySelector('[data-close]'), r = x.getBoundingClientRect(), box = sheet.getBoundingClientRect(), h = sheet.querySelector('h2');
+  const text = document.createRange(); text.selectNodeContents(h); const lines = [...text.getClientRects()].filter((one) => one.width > 0), at = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2), tone = getComputedStyle(x), sign = getComputedStyle(x.querySelector('path'));
+  return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2, size: [r.width, r.height], end: getComputedStyle(sheet).direction === 'rtl' ? r.left - box.left : box.right - r.right - (sheet.offsetWidth - sheet.clientWidth), top: r.top - box.top, free: x.contains(at), name: x.getAttribute('aria-label'), tip: x.title, words: x.textContent.trim(),
+    sign: [x.querySelector('svg').getBoundingClientRect().width, sign.stroke, tone.backgroundColor], over: lines.filter((one) => one.left < r.right - 1 && one.right > r.left + 1 && one.top < r.bottom - 1 && one.bottom > r.top + 1).length, lines: new Set(lines.map((one) => Math.round(one.top / 8))).size, scrolled: sheet.scrollTop, sideways: sheet.scrollWidth - sheet.clientWidth }; })()"""
+SHUT = "document.querySelector('dialog[open]:not([data-beside])') === null"
+SEES = [("390x664", "{}"), ("844x390", "{}"), ("1280x800", "{}"), ("320x568", '{"text": 200, "spacing": true, "contrast": "dark"}'), ("750x295", '{"text": 200}')]
+
+
+def x_is_right(one, large):
+    assert one["free"] and one["over"] == 0 and one["sideways"] <= 0, one                           # it can be pressed, and lies on no word of the title
+    assert min(one["size"]) >= (56 if large else 44) - 0.5 and one["end"] <= 17 and -1 <= one["top"] <= 14, one       # large enough, and always in the corner
+    assert one["name"] == one["tip"] == say("card_close") and one["words"] == ""
+    assert one["sign"][0] >= (32 if large else 24) - 0.5 and one["sign"][1] != one["sign"][2], one
+
+
+@pytest.mark.parametrize("name, viewport, choice", [(name, *see) for name in OPEN for see in SEES if (name, see[0]) != ("menu", "1280x800")])
+def test_the_x_closes_every_sheet_from_the_same_corner_before_and_after_scrolling(lang, name, viewport, choice):
+    """The word "Close" stood wherever the title left room for it, and he missed an X. Pressed by touch, at the top and at the end."""
+    with office_with() as office:
+        def seen(*steps):
+            return probes(office.run([{"goto": "/office"}, keep(choice), {"goto": "/office"}, *OPEN[name], *steps, {"probe": X}], viewport=viewport, TOUCH="1"))[-1]
+        end = {"probe": TO % "s.scrollHeight", "wait": 300}
+        first, last = seen(), seen(end)
+        shut = [office.run([{"goto": "/office"}, keep(choice), {"goto": "/office"}, *OPEN[name], *steps, {"touch": [one["x"], one["y"]]}, {"probe": SHUT}], viewport=viewport, TOUCH="1")["probes"][-1] for steps, one in (([], first), ([end], last))]
+    large = '"text": 200' in choice
+    x_is_right(first, large); x_is_right(last, large)
+    assert shut == [True, True] and abs(first["x"] - last["x"]) < 1 and abs(first["y"] - last["y"]) <= 5
+
+
+def test_the_x_of_the_accessibility_menu_on_the_list_page(lang):
+    with office_with() as office:
+        listed = [{"goto": "/office"}, {"probe": "(() => { location.href = '/'; })()", "wait": 1200}, {"touchEl": "#a11y-open"}]
+        one = probes(office.run([*listed, {"probe": X}], viewport="390x664", TOUCH="1"))[-1]
+        assert office.run([*listed, {"touch": [one["x"], one["y"]]}, {"probe": SHUT}], viewport="390x664", TOUCH="1")["probes"][-1] is True
+    x_is_right(one, False)
+
+
+def test_a_title_is_not_pushed_to_two_lines_by_the_x_and_the_x_is_seen_in_forced_colours():
+    long = people(developer={"role": "Backend developer"})
+    with Office(agents=long) as office:
+        sideways = probes(office.run([{"goto": "/office"}, *OPEN["card"], {"probe": X}], viewport="844x390", TOUCH="1"))[-1]
+        forced = probes(office.run([{"goto": "/office"}, *OPEN["card"], {"probe": X}], viewport="390x664", TOUCH="1", FORCED="1"))[-1]
+    assert sideways["lines"] == 1 and forced["free"] and forced["sign"][1] != forced["sign"][2]

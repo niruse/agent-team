@@ -4,18 +4,30 @@
 .sheet:has(.sheet__rest) { scroll-padding-block-end: calc(var(--sheet-rest, 2rem) + 4px); }
 .a11y { --half: 70; }
 
-/* ---- the head: it sticks, with its buttons ---- */
+/* ---- the head: it sticks. Its buttons are always in the same corner, the X at the very end; the title flows round them ---- */
+.sheet { --x: var(--target); --sign-x: 24px; --corner: var(--x); }
+:root:is([data-text="150"], [data-text="175"], [data-text="200"]) .sheet { --x: 56px; --sign-x: 32px; }
 .sheet__head {
-  position: sticky; inset-block-start: 0; z-index: 1; background: var(--surface);
+  display: block; position: sticky; inset-block-start: 0; z-index: 1; background: var(--surface);
   margin: 0 calc(-1 * var(--s4)); padding: var(--s3) var(--s4) var(--s2);
 }
-/* A head that takes too much of the sheet scrolls away, all but its buttons: "Close" stays in reach (usability review, L4). */
+.sheet__head h2 { --drop: max(0px, (var(--x) - var(--fs-lg) * var(--lh-tight)) / 2); display: flow-root; min-block-size: var(--x); padding-block-start: var(--drop); overflow-wrap: break-word; }       /* (a word goes under the buttons whole before it is broken beside them) */
+.sheet__head .badges { display: flex; justify-content: flex-start; margin: var(--s1) 0 0; }
+.sheet__head .badges:not(:has(> :not([hidden]))) { display: none; }
+.sheet__head h2::before { content: ""; float: inline-end; inline-size: calc(var(--corner) + var(--s2)); block-size: calc(var(--x) - var(--drop)); }       /* the corner's place */
+.sheet__buttons { position: absolute; inset-block-start: var(--s3); inset-inline-end: var(--s4); display: flex; gap: var(--s2); }
+.sheet__buttons .btn { display: inline-grid; place-items: center; flex: none; padding: 0; inline-size: var(--x); block-size: var(--x); }
+.sheet__buttons svg { inline-size: var(--sign-x); block-size: var(--sign-x); }
+.sheet__buttons [data-tall] { display: none; font-size: 1.25rem; line-height: 1; }
+.sheet__buttons [data-tall][aria-disabled="true"] { opacity: 0.55; cursor: default; }
+/* A title that takes too much of the sheet scrolls away; the buttons stay in their corner (usability review, L4). They come
+   after the title for whoever goes by Tab or listens, and stand first only to the eye. */
+.sheet[data-loose][open] { display: flex; flex-direction: column; }
+.sheet[data-loose] > *, .sheet[data-loose] .sheet__head > * { flex: none; }
+.sheet[data-loose] > .btn { align-self: flex-start; }
 .sheet[data-loose] .sheet__head { display: contents; }
 .sheet[data-loose] .sheet__head h2 { margin-block-start: var(--s3); }
-.sheet[data-loose] .sheet__buttons { display: flex; position: sticky; inset-block: 0 var(--sheet-rest, 2rem); z-index: 2; inline-size: fit-content; margin-block-start: 6px; margin-inline: auto calc(-1 * var(--s2)); padding: var(--s2); background: var(--surface); border-end-start-radius: var(--r-sm); }
-.sheet__buttons { display: inline-flex; flex: none; gap: var(--s2); margin-inline-start: auto; }
-.sheet__buttons [data-tall] { display: none; padding: 0; min-inline-size: var(--target); font-size: 1.25rem; line-height: 1; }
-.sheet__buttons [data-tall][aria-disabled="true"] { opacity: 0.55; cursor: default; }
+.sheet[data-loose] .sheet__buttons { order: -1; position: sticky; inset: var(--s2) auto auto; z-index: 2; align-self: flex-end; block-size: var(--x); background: var(--surface); margin-block: var(--s3) calc(-1 * (var(--x) + var(--s3))); }
 .sheet:not([data-by="key"]) .sheet__head h2:focus { outline: none; }       /* the ring is for whoever came by keyboard */
 /* More above: a line under the head with an arrow in its middle, over the content, so that it takes no room. */
 .sheet[data-more~="above"]:not([data-loose]) .sheet__head::after {
@@ -47,7 +59,8 @@
   #panel .sheet__rest { min-block-size: calc(var(--target) + 2 * var(--s4)); }       /* it also keeps the rows away from the button that opened the list */
   .sheet:has([data-tall]) { transition: max-block-size 0.2s ease-out; }
   .sheet[data-size="tall"], :root:is([data-text="150"], [data-text="175"], [data-text="200"]) .sheet:has([data-tall]):not([data-size="half"], #card) { max-block-size: calc(100dvh - var(--strip, 56px)); }
-  .sheet__buttons [data-tall] { display: inline-grid; place-items: center; }
+  .sheet__buttons [data-tall] { display: inline-grid; }
+  .sheet:has([data-tall]) { --corner: calc(2 * var(--x) + var(--s2)); }
   /* the mark: only a picture */
   .sheet:has([data-tall]) .sheet__head::before { content: ""; position: absolute; inset-block-start: 4px; inset-inline: 0; margin-inline: auto; inline-size: 36px; border-block-start: 4px solid var(--line); border-radius: 2px; }
   /* Under an open card the page's own buttons do nothing, and the person needs the room. (With a clear view: clear-view.css.) */

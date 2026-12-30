@@ -25,7 +25,9 @@ def test_every_sheet_has_the_same_head_and_foot(path, lang):
     for name, sheet in found.items():
         head = re.search(r'<div class="sheet__head">.*?</div>', sheet, flags=re.S)[0]
         buttons = [one for one in re.findall(r"<button[^>]*>", head) if " data-fold " not in one]        # (the menu's arrow, for a wide window)
-        assert len(buttons) == 2 and " data-tall " in buttons[0] and " data-close>" in buttons[1], name       # in the order of Tab
+        assert len(buttons) == 2 and " data-tall " in buttons[0] and " data-close " in buttons[1], name       # in the order of Tab
+        word = strings.t("card_close", lang)
+        assert f'aria-label="{word}"' in buttons[1] and f'title="{word}"' in buttons[1] and '<svg viewBox="0 0 24 24" aria-hidden="true"' in head and f">{word}<" not in sheet, name       # an X to see, the word to hear
         for part in (f'aria-label="{strings.t("sheet_taller", lang)}"', f'data-taller="{strings.t("sheet_taller", lang)}"', f'data-smaller="{strings.t("sheet_smaller", lang)}"'):
             assert part in buttons[0], name
         foot = f'<div class="sheet__rest" aria-hidden="true" data-words="{strings.t("sheet_more", lang)}"></div>'
@@ -60,4 +62,4 @@ def test_the_two_places_that_say_how_high_the_lower_height_is_agree_with_the_scr
     assert f"@media {where} {{" in css and f'matchMedia("{where}")' in script
     assert "--half: 58;" in css and ".a11y { --half: 70; }" in css and 'getPropertyValue("--half")' in script
     assert 'sheet.id !== "card" && Number(root.getAttribute("data-text")) >= 150 ? "tall"' in script and ':not([data-size="half"], #card)' in css        # the card opens low at every size
-    assert re.findall(r'data-text="(\d+)"', css) == ["150", "175", "200"] * 2
+    assert re.findall(r'data-text="(\d+)"', css) == ["150", "175", "200"] * 3          # the strip above a tall sheet, its height, and the size of the X

@@ -15,14 +15,14 @@
     if (sheet.scrollTop > 2) { more.push("above"); }
     set(sheet, "data-more", more.join(" "));
     // A head that would leave too little of the sheet to read does not stick.
-    // Its buttons do, on their own (sheets.css). It is measured whole, and only when something that decides about it changed
+    // Its buttons do, on their own, in the same corner (sheets.css). It is measured whole, and only when something that decides about it changed
     // (not when the sheet's own height did: the answer changes that, and it would be asked for ever).
     var now = [sheet.clientWidth, window.innerHeight, sheet.getAttribute("data-size"), root.getAttribute("data-text"), root.hasAttribute("data-spacing"), head.textContent].join("|");
     if (measured.get(sheet) !== now) {
       measured.set(sheet, now); sheet.removeAttribute("data-loose");
       if (head.offsetHeight > 0.4 * sheet.clientHeight) { set(sheet, "data-loose", ""); }
     }
-    size(sheet, "--sheet-head", (sheet.hasAttribute("data-loose") ? sheet.querySelector(".sheet__buttons") : head).offsetHeight); size(sheet, "--sheet-rest", rest.offsetHeight);
+    size(sheet, "--sheet-head", (sheet.hasAttribute("data-loose") ? sheet.querySelector(".sheet__buttons") : head).offsetHeight + (sheet.hasAttribute("data-loose") ? 8 : 0)); size(sheet, "--sheet-rest", rest.offsetHeight);
     if (!button) { return; }
     // The button says what it will do. When all of the content fits in the lower height there is nothing for it to do.
     var tall = sheet.getAttribute("data-size") === "tall";

@@ -51,7 +51,7 @@
 /* ---- the menu beside the picture, in a wide window: the scene is drawn in what is left, so it covers nothing ---- */
 .menu__fold { display: none; }
 .sheet[data-beside] { z-index: 3; inline-size: 300px; }
-.sheet[data-beside] .menu__fold { display: inline-grid; place-items: center; padding: 0; min-inline-size: var(--target); }
+.sheet[data-beside] .menu__fold { position: absolute; inset-block-start: var(--s3); inset-inline-end: var(--s4); display: inline-grid; place-items: center; padding: 0; inline-size: var(--x); block-size: var(--x); }
 .sheet[data-beside] [data-close] { display: none; }
 [dir="rtl"] .menu__fold svg { transform: scaleX(-1); }
 .clear-view:has(dialog[data-beside][open]) :is(#stage, .huds, .dock) { inset-inline-end: 300px; }
