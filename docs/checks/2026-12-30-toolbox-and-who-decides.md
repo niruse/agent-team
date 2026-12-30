@@ -1,11 +1,24 @@
 # Release: the toolbox, the waiting time for new versions, and who decides
 
 - Kind: version
+- Tests: run 52770205053 on 4f7dec1
 
 | Role | Commit | Verdict | Date |
 |---|---|---|---|
+| qa-tester | 2f8303d | pass with lows | 2026-12-30 |
+| code-reviewers | 2f8303d | pass with lows | 2026-12-30 |
+| usability-tester | 2f8303d | pass with lows | 2026-12-30 |
+| mobile-tester | 2f8303d | pass with lows | 2026-12-30 |
+| performance-tester | 2f8303d | pass with lows | 2026-12-30 |
+| accessibility-and-privacy | 4f7dec1 | pass with lows | 2026-12-30 |
+| translator | 2f8303d | pass with lows | 2026-12-30 |
+| security-defender | 2f8303d | pass with lows | 2026-12-30 |
+| penetration-tester | 2f8303d | pass with lows | 2026-12-30 |
+| vulnerability-researcher | 2f8303d | pass with lows | 2026-12-30 |
+| documentation-writer | 4f7dec1 | pass with lows | 2026-12-30 |
+| legal-advisor | 4f7dec1 | pass with lows | 2026-12-30 |
 
-The table is empty until the roles have checked the candidate. All twelve give a verdict; none is skipped.
+All twelve gave a verdict. After 2f8303d only text changed (README and this file), read again by the three roles on 4f7dec1.
 
 **What is new, since 3efafbf**
 
@@ -40,19 +53,25 @@ The table is empty until the roles have checked the candidate. All twelve give a
 
 **Tests so far, by the developer.** The new and changed browser tests ran in Chromium and in WebKit and passed: the requests
 of the accessibility menu, and the letters. With a request added to the script that shows who chose the large cursor, the
-tests that compare requests fail. The complete run on GitHub is still to come; its line "Tests" belongs under "Kind".
+tests that compare requests fail.
+
+**The complete runs on GitHub:** 52760843998 on 2f8303d and 52770205053 on 4f7dec1, both green at the first attempt, 18 of 18 jobs.
+On 2f8303d: 2186 tests, 915 light and 1268 browser tests passed; the 3 that need something private were run apart.
 
 **Not checked**
 
 - a real screen reader
-- a real phone
+- a real iPhone
+- Android: neither a real phone nor an emulator
 - high contrast on a real Windows computer
 - a private board, from inside
 
 The operator decided on 2026-12-30 at 15:21, as a standing decision: a version of this project may be released without a check
 on a real iPhone, with a real screen reader, in real Windows high contrast, and of a private board from inside; the operator
 checks on a phone after the release. It covers only these four, until the operator says otherwise. Anything else that was
-not checked still waits for the operator (rule 16).
+not checked still waits for the operator (rule 16). On Android the operator decided at 16:10: versions may be released
+without it until the team's own check on an Android emulator is ready. If the operator does not accept the terms of the
+emulator, the operator is asked again about Android.
 
 **The operator's decisions that this release rests on**
 
@@ -60,6 +79,10 @@ not checked still waits for the operator (rule 16).
   07:54 and 09:17 for the demo until 2027-01-10. They cover this release too, up to that date.
 - Three additions to what the team always asks about or relies on, on 2026-12-30: legal commitments (15:21); giving access or making
   something private public (15:25); and a row of the permit list counts only after it is confirmed in the operator's own chat (15:25).
+
+- Rules changed in this version, each with the operator's yes on 2026-12-30: rule 22, an outside tool is off by default (07:54); a new
+  version waits, 7 days by default, only the operator lowers it (09:27); the two ways of running a project and what always
+  waits (09:42); and the exception for an urgent security fix inside rule 9 (17:18).
 
 **Still open from the last release**
 
@@ -78,3 +101,8 @@ corrected since:
 - The gate asked nobody when only the toolbox, the packages document or the rules changed. The vulnerability researcher is
   asked now, in a small fix too.
 - Words: the licences of served packages, what private data is, the rejected tools, the refusals past the proxy.
+
+**Blocked and corrected (2f8303d).** The accessibility and privacy reviewer blocked it: the README said that a visitor's address
+is logged once per client per minute, but each count writes its own line, and this version adds a third count. The README
+says so now, and that the bare page for somebody who comes past the proxy or by a strange host name has no menu. Only text
+changed.

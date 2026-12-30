@@ -132,7 +132,8 @@ Every piece of text comes from `app/strings.py`; the script receives the same ta
 
 ### The accessibility menu
 
-The first button of every page, the sign-in and message pages included, and Alt+A anywhere: text size (100 to
+The first button of every page, the sign-in and message pages included (but for the bare page that refuses somebody who
+comes past the proxy or by a strange host name: its files are refused too), and Alt+A anywhere: text size (100 to
 200%), contrast (the site's colours, light, dark), text spacing, a readable font, stopping motion, highlighting
 links and buttons, a large cursor (offered only where there is a mouse or a trackpad), and a reset. The choices hold for all pages, for the 3D scene and what is drawn in
 it too. They are kept in this browser only and are not sent. Every page that has the menu asks for the picture of the
@@ -240,7 +241,7 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `OPEN_BOARD` | `off` | `on`: a real board without a `VIEW_TOKEN` may be read by anyone who has the address. |
 | `PROXY_SECRET` | none | For a service that stands behind a proxy of your own (see "Behind a proxy of your own"): every request except `/healthz` must carry it, or is refused with 403 (429 when there are too many of them). At least 32 random characters, and not the same as `VIEW_TOKEN` (the start of the log warns of that, and says `proxy_secret=on` or `off`). |
 | `CLIENT_IP_HEADER` | none (peer address) | The request header that carries the visitor's address when the service is behind a proxy. Without it, behind a proxy, all visitors share one address and therefore one rate limit and one wrong-token count; the server logs a warning at start when `VIEW_TOKEN` is set and this is not. Of `X-Forwarded-For` the last address counts. Any other header must hold one address: with more, the visitor is unknown, and all unknown visitors share one count. |
-| `RATE_LIMIT_PER_MINUTE` | `60` | Page and API requests one client may make in a minute (10 to 6000), refused ones included. Static files: 300. Over the limit: 429 with `Retry-After`, and one log line per client per minute. At most 20,000 clients are remembered at a time; beyond that, new clients share one counter. **Known limit:** someone who sends requests from 20,000 or more addresses within a minute fills the table, and every new visitor then shares that one counter and can be refused for up to a minute. Clients already in the table are not affected. |
+| `RATE_LIMIT_PER_MINUTE` | `60` | Page and API requests one client may make in a minute (10 to 6000), refused ones included. Static files: 300. Over the limit: 429 with `Retry-After`, and one log line per client per minute in each count. There are up to three counts: pages and the API, static files, and, with `PROXY_SECRET`, what did not come through the proxy. At most 20,000 clients are remembered at a time; beyond that, new clients share one counter. **Known limit:** someone who sends requests from 20,000 or more addresses within a minute fills the table, and every new visitor then shares that one counter and can be refused for up to a minute. Clients already in the table are not affected. |
 | `FEATURE_AGENTS` | `on` | Feature flag. `off`: the team section is not rendered and that part of the source is not read. |
 | `FEATURE_TASKS` | `on` | Feature flag. `off`: the tasks section is not rendered and that part of the source is not read. |
 | `FEATURE_AUTO_REFRESH` | `on` | Feature flag. `off`: the page does not poll; it shows a "refresh now" button. |
@@ -458,7 +459,7 @@ empty with no proxy). Keep `--no-access-log` so the one request that carries `?t
 **Visitors' addresses.** To count requests the service keeps the visitor's IP address (of an IPv6 address only the
 first half, the network) in memory, never on disk: for the rate limit over a window of one minute, and for wrong tokens
 over 15 minutes. An entry whose window has ended is removed as later requests arrive. An address is written to the log
-in two cases: when it passes the rate limit (one line in a window), and when it sends a wrong token. The host keeps its
+in two cases: when it passes the rate limit (one line per client per minute in each of the counts, see `RATE_LIMIT_PER_MINUTE`), and when it sends a wrong token. The host keeps its
 logs for a time that depends on its plan. The host, and the network in front of it, also handle visitors' addresses
 themselves, under their own terms.
 
@@ -466,8 +467,8 @@ Everything goes to standard output. Prefixes: `config:` (a bad environment value
 `proxy:` (a request that did not come through your proxy), `sources:` (an
 unknown source name), `store:` (reads and failures of the source), `board:` (a record that could not
 be read cleanly, logged once when it appears), `view:` (a card that could not be rendered), `drive:`
-(Drive oddities), `auth:` (a wrong token), `rate:` (a client over the limit, once per client per
-minute), `host:` (an unexpected host; like `proxy:` one line in a quarter of an hour), `error <id>:` (an unexpected error with its traceback; the
+(Drive oddities), `auth:` (a wrong token), `rate:` (a client over the limit, once per client per minute in
+each count), `host:` (an unexpected host; like `proxy:` one line in a quarter of an hour), `error <id>:` (an unexpected error with its traceback; the
 visitor sees only the id). The page script writes its own faults to the browser console.
 
 ## Layout
@@ -670,8 +671,8 @@ Details and check results: [team/toolbox.md](team/toolbox.md).
 | Outside services | Services that need an account or send data out | `perplexity`, `firecrawl`, `posthog`, `composio`, `claude-octopus` |
 | Rejected | Not to be used; the reason is kept so that nobody checks them again by mistake | `agent-reach`, `omniroute`, `headroom`, `claude-mem`, `craft-anything`, `sellbird`, `linkedin-skills` |
 
-To ask whether a tool may be switched on (it installs nothing): `python3 tools/toolbox.py -- <id>` (with
-`--task T-007` before the `--` when the entry has the operator's yes), or
+To ask whether a tool may be switched on (it installs nothing): `python3 tools/toolbox.py -- <id>`
+(with `--task T-007` before the `--` when the entry has the operator's yes), or
 `python3 tools/toolbox.py --list games` for the tools of a field.
 
 ## Rules for contributors
