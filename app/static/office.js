@@ -2071,20 +2071,20 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const crown = spot(1.85 - 0.3 * figure.sit), feet = spot(0), away = Math.hypot(figure.x - at.x, figure.z - at.z, at.y - EYE);
     if (crown.depth < 0.3) { return none; }
     const tallOfView = 2 * Math.tan(probe.fov * Math.PI / 360), metre = H / (crown.depth * tallOfView);
-    let half = 0.3 * metre, high = 0;
+    let half = 0.3 * metre, high = 0, words = 0.2 * metre;       // `words`: half of what stands at the top, the head or the label over it
     const near = away >= 1.2 && away <= FULL_NEAR;
     if (near) { drawBubble(figure, p, figure.id === focusId); }
     const [wide, tall] = near ? bubbleSize(figure, crown.depth, tallOfView * probe.aspect) : [0, 0];
     if (near && (!clearRule || bubbleReadable(figure, wide * metre))) {
-      half = Math.max(half, wide * metre / 2); high = tall * metre;
+      half = Math.max(half, wide * metre / 2); words = Math.max(words, wide * metre / 2); high = tall * metre;
     } else if (away > FULL_NEAR || clearRule) {       // (with a clear view the person of the card has a name however near)
       drawTag(figure, p);
-      half = Math.max(half, TAG_PX * scale() * figure.tag.width / 72 / 2); high = TAG_PX * scale() * figure.tag.tall / 72;
+      half = Math.max(half, TAG_PX * scale() * figure.tag.width / 72 / 2); words = Math.max(words, TAG_PX * scale() * figure.tag.width / 72 / 2); high = TAG_PX * scale() * figure.tag.tall / 72;
     }
     const reach = (wanted, most) => Math.max(0, Math.min(wanted, most));
     if (where === "below") {
       // the label stays under the buttons at the top where it is wide enough to meet them (large text on a small phone)
-      const roof = Math.max(CLEAR, ...(clearRule ? controlBoxes(true).map(onStage).filter((box) => box.top < H / 3 && box.right + 4 > crown.x - half && box.left - 4 < crown.x + half).map((box) => box.bottom - area.top + 6) : []));
+      const roof = Math.max(CLEAR, ...(clearRule ? controlBoxes(true).map(onStage).filter((box) => box.top < H / 3 && box.right + 4 > crown.x - words && box.left - 4 < crown.x + words).map((box) => box.bottom - area.top + 6) : []));
       return { x: 0, y: reach((feet.depth < 0.1 ? Infinity : feet.y) - (sheet.top - area.top - CLEAR), crown.y - high - roof) };
     }
     if (sheet.left - area.left > 1) { return { x: reach(crown.x + half - (sheet.left - area.left - CLEAR), crown.x - half - CLEAR), y: 0 }; }
