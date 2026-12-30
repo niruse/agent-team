@@ -21,6 +21,8 @@ COLUMNS = ("Id", "For", "Roles", "Link", "Kind", "Needs", "Result", "Version", "
 KINDS = ("rules", "package", "service")
 NEEDS = ("computer", "money", "sends data")
 MAX_AGE_DAYS = 90
+RULES_ONLY = "rules only"
+WORKING = "Way of working"        # its rules can contradict each other, so a task gets one at most
 ID = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 ENTRY = re.compile(rf"({ID})(?: approved (\d{{4}}-\d\d-\d\d))?")
 RESULT = re.compile(r"(waiting|checked|rejected)(?:: (\S.*))?")
@@ -38,6 +40,11 @@ def day(text: str) -> date | None:
         return None
 
 
+def exact(version: str) -> bool:
+    """One version or one commit: 1.2.x and 1.2-latest move, so they are none."""
+    return bool(VERSION.fullmatch(version)) and not {"x", "latest"} & set(re.split(r"[-+.]", version.lower()))
+
+
 def row_faults(tool: dict, today: date) -> list[str]:
     result, note = tool["state"], tool["note"]
     if not result:
@@ -51,11 +58,15 @@ def row_faults(tool: dict, today: date) -> list[str]:
         faults.append("Needs is not a known value")
     if (checked or tool["Link"]) and not re.fullmatch(r"https://\S+", tool["Link"]):
         faults.append("Link is not an https address")
-    if tool["Version"] == "none" and tool["Kind"] == "package" or tool["Version"] != "none" and (checked or tool["Version"]) and not VERSION.fullmatch(tool["Version"]):
+    if tool["Version"] == "none" and tool["Kind"] == "package" or tool["Version"] != "none" and (checked or tool["Version"]) and not exact(tool["Version"]):
         faults.append("Version is not one exact version")
     if (checked or result == "rejected" or tool["Checked"]) and not (tool["checked"] and tool["checked"] <= today):
         faults.append("Checked is not a date up to today")
     faults += [f"{name} is empty" for name in ("For", "Roles") + (("Licence",) if checked else ()) if not tool[name]]
+    if checked and not note:
+        faults.append("a checked tool has no limit")
+    elif checked and tool["Kind"] == "rules" and not note.startswith(RULES_ONLY):
+        faults.append(f'the limit of rules does not begin with "{RULES_ONLY}"')
     if result == "rejected" and not note:
         faults.append("a rejected tool has no reason")
     return faults
@@ -95,6 +106,8 @@ def load(text: str, today: date) -> dict[str, dict]:
 
 def entries(card: list[str] | None, project: str = "") -> list[str]:
     """What is on for a task: the card's list (a card without the field has none) and the project's file."""
+    if card is not None and not isinstance(card, list):
+        raise Refused('The card\'s "tools" is not a list of entries.')
     lines = (line.split("#")[0].strip() for line in project.splitlines())
     return [*(card or []), *(line for line in lines if line)]
 
@@ -103,12 +116,13 @@ def allow(asked: list[str], tools: dict[str, dict], today: date) -> list[dict]:
     """The tools behind the entries, or Refused with every reason."""
     faults, approved = [], {}
     for entry in asked:
-        match = ENTRY.fullmatch(entry)
+        match = isinstance(entry, str) and ENTRY.fullmatch(entry)
         given = match and match[2] and day(match[2])
         if not match or (match[2] and not (given and given <= today)):
-            faults.append(f'"{entry}" is not an entry. Write the id, or the id and "approved" with the date of the operator\'s yes.')
+            shown = f'"{entry}"' if isinstance(entry, str) else repr(entry)
+            faults.append(f'{shown} is not an entry. Write the id, or the id and "approved" with the date of the operator\'s yes.')
         else:
-            approved[match[1]] = approved.get(match[1]) or given
+            approved[match[1]] = max(filter(None, (approved.get(match[1]), given)), default=None)      # the newest yes
     for name, yes in approved.items():
         tool = tools.get(name)
         if tool is None:
@@ -120,6 +134,8 @@ def allow(asked: list[str], tools: dict[str, dict], today: date) -> list[dict]:
             faults.append(f"{name} was rejected on {tool['Checked']}: {tool['note']}.")
         elif (today - tool["checked"]).days > MAX_AGE_DAYS:
             faults.append(f"{name} was checked on {tool['Checked']}, more than {MAX_AGE_DAYS} days ago. It needs a new check.")
+        elif yes and yes < tool["checked"]:
+            faults.append(f"{name}: the operator's yes ({yes}) is older than the check ({tool['Checked']}). Ask again.")
         elif tool["needs"] and not yes:
             faults.append(f"{name} needs the operator's yes ({', '.join(tool['needs'])}). None is recorded.")
     if faults:
@@ -136,6 +152,8 @@ def main(args: list[str], today: date, table: Path = TABLE) -> int:
     try:
         tools = load(table.read_text(encoding="utf-8"), today)
         if options.list is not None:
+            if options.entry or options.project:
+                raise Refused("--list only shows a field. Ask about tools without it.")
             found = [tool for tool in tools.values() if options.list.lower() in tool["field"].lower()]
             if not found:
                 raise Refused(f"No field has \"{options.list}\" in its name. The fields: {', '.join(dict.fromkeys(t['field'] for t in tools.values()))}.")
@@ -148,7 +166,11 @@ def main(args: list[str], today: date, table: Path = TABLE) -> int:
         print(*(error.args if isinstance(error, Refused) else [error]), "Nothing is switched on.", sep="\n", file=sys.stderr)
         return 1
     for tool in allowed:
-        print(f"{tool['Id']}: allowed. Kind: {tool['Kind']}. Version: {tool['Version']}. Limit: {tool['note'] or 'none'}. Roles: {', '.join(tool['roles'])}. {tool['Link']}")
+        may = "may be read. Install nothing, run nothing from it." if tool["Kind"] == "rules" else f"allowed. Kind: {tool['Kind']}."
+        print(f"{tool['Id']}: {may} Version: {tool['Version']}. Limit: {tool['note']}. Roles: {', '.join(tool['roles'])}. {tool['Link']}")
+    ways = [tool["Id"] for tool in allowed if tool["field"] == WORKING and tool["Kind"] == "rules"]
+    if len(ways) > 1:
+        print(f"Warning: more than one way of working is on: {', '.join(ways)}. They can contradict each other; choose one.", file=sys.stderr)
     if not allowed:
         print("No tool was asked for: everything is off.")
     return 0

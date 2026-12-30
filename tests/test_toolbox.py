@@ -18,7 +18,7 @@ TOOLS = toolbox.load(CATALOGUE, LATER)
 TODAY = date(2030, 3, 10)
 HEAD = "## Made up\n\n| " + " | ".join(toolbox.COLUMNS) + " |\n|" + "---|" * 10 + "\n"
 GOOD = "| path-finder | Finds routes | game-designer, frontend-developer | https://github.com/example/path-finder | package | - | checked: core only | 1.2.3 | MIT | 2030-03-04 |\n"
-READER = "| page-reader | Reads pages | librarian | https://github.com/example/page-reader | service | money, sends data | checked | none | MIT | 2030-03-04 |\n"
+READER = "| page-reader | Reads pages | librarian | https://github.com/example/page-reader | service | money, sends data | checked: public pages only | none | MIT | 2030-03-04 |\n"
 WAITS = "| slow-tool | Waits | librarian | | | money | waiting: no version | | | |\n"
 BAD = "| x-proxy | A proxy | - | | | | rejected: holds sign-in details | | | 2030-03-04 |\n"
 TABLE = HEAD + GOOD + READER + WAITS + BAD
@@ -40,7 +40,6 @@ def test_the_real_table_is_well_formed_and_names_real_roles():
         assert set(tool["roles"]) <= roles, name
         assert (tool["roles"] == []) == (tool["state"] == "rejected") == (tool["field"] == "Rejected"), name
         assert tool["note"] or tool["state"] == "checked", f"{name}: nothing says why it cannot be switched on"
-        assert tool["Kind"] != "rules" or tool["note"].startswith("rules only"), name
         assert tool["Kind"] != "package" or tool["state"] != "checked" or packages(tool), f"{name}: the exact name of its package is missing"
 
 
@@ -95,6 +94,7 @@ def test_an_allowed_tool_is_shown_with_its_version_and_limit(tmp_path, capsys):
     ("page-reader approved", '"page-reader approved" is not an entry.'),
     ("page-reader approved 2030-02-30", '"page-reader approved 2030-02-30" is not an entry.'),
     ("page-reader approved 2030-03-11", '"page-reader approved 2030-03-11" is not an entry.'),          # a yes from tomorrow
+    ("page-reader approved 2030-03-03", "page-reader: the operator's yes (2030-03-03) is older than the check (2030-03-04). Ask again."),
     ("page-reader approved 2030-03-05 and more", "is not an entry."),
     ("", '"" is not an entry.'),
 ])
@@ -125,6 +125,11 @@ def test_a_check_holds_for_ninety_days(tmp_path, capsys):
     ("| 1.2.3 |", "| |", "Version is not one exact version"),
     ("| 1.2.3 |", "| ^1.2.3 |", "Version is not one exact version"),
     ("| 1.2.3 |", "| latest |", "Version is not one exact version"),
+    ("| 1.2.3 |", "| 1.2.x |", "Version is not one exact version"),
+    ("| 1.2.3 |", "| 1.2.X |", "Version is not one exact version"),
+    ("| 1.2.3 |", "| 1.2-latest |", "Version is not one exact version"),
+    ("checked: core only", "checked", "a checked tool has no limit"),
+    ("| package | - | checked: core only", "| rules | - | checked: core only", "the limit of rules does not begin with"),
     ("| 1.2.3 |", "| none |", "Version is not one exact version"),               # only rules and services have none
     ("| MIT |", "| |", "Licence is empty"),
     ("2030-03-04", "", "Checked is not a date up to today"),
@@ -157,6 +162,44 @@ def test_the_card_and_the_project_are_joined(tmp_path, capsys):
     assert run(tmp_path, capsys, "page-reader approved 2030-03-05", "page-reader")[0] == 0        # a yes counts in either place
     code, _, err = run(tmp_path, capsys, "--project", str(tmp_path / "missing.txt"), "path-finder")
     assert code == 1 and "missing.txt" in err
+
+
+def test_the_newest_yes_counts(tmp_path, capsys):
+    old, new = "page-reader approved 2030-03-03", "page-reader approved 2030-03-05"
+    assert run(tmp_path, capsys, old, new)[0] == run(tmp_path, capsys, new, old)[0] == 0
+    assert run(tmp_path, capsys, "page-reader approved 2030-03-04")[0] == 0        # a yes from the day of the check counts
+
+
+@pytest.mark.parametrize("card, message", [([7], "7 is not an entry"), ([None], "None is not an entry"), ([["path-finder"]], "is not an entry"),
+                                           ("path-finder", "not a list"), ({"path-finder": 1}, "not a list")])
+def test_a_card_that_is_not_a_list_of_texts_is_refused(card, message):
+    with pytest.raises(toolbox.Refused, match=message):
+        toolbox.allow(toolbox.entries(card), toolbox.load(TABLE, TODAY), TODAY)
+
+
+def test_rules_may_be_read_and_nothing_more(tmp_path, capsys):
+    path = ROOT / "team" / "toolbox.md"
+    today = TOOLS["superpowers"]["checked"]
+    assert toolbox.main(["superpowers"], today, path) == 0
+    said = capsys.readouterr()
+    assert said.out.startswith("superpowers: may be read. Install nothing, run nothing from it.") and "allowed" not in said.out and said.err == ""
+
+
+def test_two_ways_of_working_at_once_are_warned_about(capsys):
+    path = ROOT / "team" / "toolbox.md"
+    today = TOOLS["superpowers"]["checked"]
+    assert toolbox.main(["superpowers", "ponytail"], today, path) == 0
+    assert "Warning: more than one way of working is on: superpowers, ponytail." in capsys.readouterr().err
+    assert toolbox.main(["superpowers", "markitdown", "jolt-physics"], today, path) == 0          # a program is not a way of working
+    assert capsys.readouterr().err == ""
+
+
+def test_a_list_and_ids_do_not_go_together(tmp_path, capsys):
+    project = tmp_path / "toolbox.txt"
+    project.write_text("path-finder\n", encoding="utf-8")
+    for more in (["path-finder"], ["--project", str(project)]):
+        code, out, err = run(tmp_path, capsys, *more, "--list", "made")
+        assert code == 1 and out == "" and "--list" in err
 
 
 def test_a_field_can_be_listed(tmp_path, capsys):
