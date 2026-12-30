@@ -4,7 +4,7 @@ Two levels. The first is built and **off**. The second is only described.
 
 | Level | What | Where | State |
 |---|---|---|---|
-| 1 | A real Chrome on an Android emulator | GitHub's free machines, `.github/workflows/android.yml` | Built, off unless asked for; all 17 journeys passed for the first time in run 5 (2026-12-30), which was red only for the icon (below) |
+| 1 | A real Chrome on an Android emulator | GitHub's free machines, `.github/workflows/android.yml` | Built, off unless asked for; all 17 journeys passed in run 52813415834 on 47c862b (2026-12-30), the first one that is green |
 | 2 | A real Android phone on a USB cable | The operator's computer | Described below; nothing is built or installed |
 
 An emulator is a program that behaves like a phone. It is not a phone: a report says "Android emulator", never "checked on

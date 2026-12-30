@@ -48,7 +48,8 @@ INPUT = ("app/main.py", "app/security.py", "app/config.py", "app/language.py", "
 CODE = ("app/*", "tests/*", "tools/*", ".github/*", "render.yaml", "requirements*", "pytest.ini")
 DOCS = ("*.md", "docs/*")
 PACKAGES = ("tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md",
-            "tests/android/machine.env", "tests/android/terms.py", "tests/android/emulator.sh")      # what decides which packages and outside tools are let in
+            "tests/android/machine.env", "tests/android/terms.py", "tests/android/emulator.sh", "tests/android/alone.py", "tests/android/adb.py",
+            "tests/browser/playwright.sha512", "tests/browser/vendor/*")      # what decides which packages and outside tools are let in
 GATE = ("team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "tools/permissions.py", "tools/worklog.py", "tools/release_check.py", "tools/hooks/*",
         "tools/parts.py", "tests/conftest.py", "pytest.ini")       # what the team may do alone, and what stops a release; the last three decide which tests there are: one left out there is missing from the full run, and it is green
 BINDING = ("team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "team/toolbox.md", "docs/packages.md")       # documents that permit or forbid: a change in one is never "documentation only"
@@ -71,7 +72,7 @@ VERSION = {
     "penetration-tester": INPUT, "documentation-writer": DOCS,
     **{role: files for role, files in FIX.values()},
     "security-defender": (*INPUT, *GATE),        # two lines of the table are this role's: it answers for both
-    "vulnerability-researcher": (*INPUT, *PACKAGES, "tests/browser/vendor/*", "tests/browser/playwright.sha512"),
+    "vulnerability-researcher": (*INPUT, *PACKAGES),
 }
 LEGAL = ("legal-advisor", (*TEXTS, *DATA, *DEPENDENCIES, "LICENSE*", "docs/packages.md", "tests/android/machine.env", "tests/android/terms.py"))
 ANSWERS_FOR = {**VERSION, LEGAL[0]: LEGAL[1]}

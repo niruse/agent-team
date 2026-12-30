@@ -142,7 +142,8 @@ def test_other_projects_files_in_the_tests_are_the_vulnerability_researchers(rep
 
 
 PACKAGES = ["tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md",
-            "tests/android/machine.env", "tests/android/terms.py", "tests/android/emulator.sh"]
+            "tests/android/machine.env", "tests/android/terms.py", "tests/android/emulator.sh", "tests/android/alone.py", "tests/android/adb.py",
+            "tests/browser/playwright.sha512", "tests/browser/vendor/axe.min.js"]
 
 
 @pytest.mark.parametrize("name", PACKAGES)
@@ -299,7 +300,8 @@ def test_no_entry_of_the_lists_gets_lost():
                               "tools/worklog.py", "tools/release_check.py", "tools/hooks/*", "tools/parts.py", "tests/conftest.py", "pytest.ini"}
     assert set(gate.BINDING) == {"team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "team/toolbox.md", "docs/packages.md"}
     assert set(gate.PACKAGES) == {"tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md",
-                                  "tests/android/machine.env", "tests/android/terms.py", "tests/android/emulator.sh"}
+                                  "tests/android/machine.env", "tests/android/terms.py", "tests/android/emulator.sh", "tests/android/alone.py", "tests/android/adb.py",
+                                  "tests/browser/playwright.sha512", "tests/browser/vendor/*"}
     assert set(gate.DATA) == {"app/board.py", "app/store.py", "app/drive.py", "app/folder.py"} and {"app/folder.py", ".github/*", "render.yaml"} < set(gate.INPUT)
 
 

@@ -77,9 +77,9 @@ def plain_lines(document: str, name: str) -> list[str]:
             raise Invalid(f"{name} line {number}: HTML and comments can hide a row, so this document has none.")
         else:
             if text.startswith("|") and not (lines and lines[-1].lstrip().startswith("|")):
-                # a title or a footnote that runs on over a table ends at an empty line, and rows without their line of dashes are no table
+                # a title or a footnote that runs on over a table ends at an empty line (spaces and tabs only), and rows without their line of dashes are no table
                 below = written[number] if number < len(written) else ""
-                if number > 1 and written[number - 2].strip() or DASHES.fullmatch(line) or not DASHES.fullmatch(below) or below.count("|") != line.count("|"):
+                if number > 1 and written[number - 2].strip(" \t") or DASHES.fullmatch(line) or not DASHES.fullmatch(below) or below.count("|") != line.count("|"):
                     raise Invalid(f"{name} line {number}: a table begins after an empty line, with its heading and the line of dashes.")
             lines.append(line)
     if fence:

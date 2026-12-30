@@ -445,7 +445,9 @@ def test_the_trace_does_not_go_away_by_running_again_with_the_default(index, mon
 HIDDEN = ["<!--\n{}-->\n", "words <!-- a\n{} b -->\n", "<!-->\n{}\n", "<!-- never closed\n{}", "<?x\n{}?>\n", "<!X\n{}>\n", "<![CDATA[\n{}]]>\n", "<div hidden>\n{}</div>\n", "   <details>\n{}</details>\n",
           "words\n\n    ```\n\n```\n{}```\n", "``` a`b\n{}```\n", "- a\n\n  ```\n{}  ```\n", "```\n    ```\n{}```\n", "```\nwords\n   ```\n{}", "```\n{}",
           # from the vulnerability researcher's, of 94792c9
-          "words <details>\n\n{}\n</details>\n", "words <div hidden>\n\n{}\n</div>\n", "`<details>`\n\n{}"]
+          "words <details>\n\n{}\n</details>\n", "words <div hidden>\n\n{}\n</div>\n", "`<details>`\n\n{}",
+          # and of ebac4cd (M1b): only spaces and tabs make a line empty for Markdown, so this footnote goes on over a whole table
+          *(f"[^x]: words\n{odd}\n" + "\n".join(wait.HEADING) + "\n{}" for odd in ("\u00a0", "\f"))]
 RUNS_ON = ['[a]: /u "\n{}"\n', "[^x]: words\n{}"]          # the title of a link, or a footnote, that nobody uses: it goes on until an empty line
 
 def spoil(index, change) -> None:
