@@ -697,6 +697,7 @@ function openSheet(sheet, from) {
   $("h2", sheet).focus();
   countBelow();
   if (built && world) { world.refit(); }
+  if (clearRule && world) { world.wake(); }       // names step out from under the sheet at once
 }
 function openCard(id, from) {
   if (!person(id)) { return; }
@@ -716,6 +717,7 @@ SHEETS.forEach((sheet) => {
     openedFrom = null;
     if (back && back.focus) { back.focus({ preventScroll: true }); }
     if (built && world) { world.refit(); }
+    if (clearRule && world) { world.wake(); }
   });
   // A tap outside closes the sheet, but only a tap that began on it while it was open: the click that
   // a touch sends after the tap that opened the sheet began before it, and must not close it again.
@@ -2205,13 +2207,15 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   function landing(x, z, from) {
     // Not on top of anybody, and for a visit with nobody standing between, so that the person visited is the one
     // seen and tapped. In a full break corner such a spot is small: it is looked for every 10 cm, 0.35 m clear of
-    // everybody on the line of sight. Both are given up only when there is no such spot.
+    // everybody on the line of sight. Where there is none, a step closer to the person is better than somebody in front;
+    // and where that is not free either, the spot with the most room on the line.
     const others = Object.entries(plan.places).filter(([, place]) => place !== from).map(([, place]) => place);
     const free = (m) => others.every((o) => Math.hypot(m.x - o.x, m.z - o.z) >= (from ? 0.5 : 0.6));
-    const clear = (m) => !from || others.every((o) => {
+    const room = (m) => (from ? others.reduce((least, o) => {       // m between the line of sight and whoever stands nearest to it, at most 0.35
       const dx = from.x - m.x, dz = from.z - m.z, along = ((o.x - m.x) * dx + (o.z - m.z) * dz) / (dx * dx + dz * dz);
-      return along <= 0 || along >= 1 || Math.hypot(m.x + along * dx - o.x, m.z + along * dz - o.z) >= 0.35;
-    });
+      return along <= 0 || along >= 1 ? least : Math.min(least, Math.hypot(m.x + along * dx - o.x, m.z + along * dz - o.z));
+    }, 0.35) : 0.35);
+    const clear = (m) => room(m) >= 0.35;
     const want = { x: Math.min(EAST, Math.max(0.3, x)), z: Math.min(23.7, Math.max(0.3, z)) };
     if (!reach) { reach = spread(cellOf(START.x, START.z), () => false).from; }
     const near = (m) => Boolean(from) && Math.hypot(m.x - from.x, m.z - from.z) < 1.4;
@@ -2220,9 +2224,11 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     if (from) {       // 2 m away or more when such a spot exists, so the whole person is in view
       for (let i = -40; i <= 40; i++) {
         for (let k = -40; k <= 40; k++) {
-          const m = { x: from.x + i / 10, z: from.z + k / 10 }, away = Math.hypot(m.x - want.x, m.z - want.z) + (Math.hypot(i, k) < 20 ? 10 : 0);
-          if (away >= least || m.x < 0.3 || m.x > EAST || m.z < 0.3 || m.z > 23.7 || near(m) || reach[cellOf(m.x, m.z)] < 0) { continue; }
-          if (free(m) && !blocked(m.x, m.z, 0.04) && clear(m)) { least = away; best = m; }
+          const m = { x: from.x + i / 10, z: from.z + k / 10 }, apart = Math.hypot(i, k);
+          let away = Math.hypot(m.x - want.x, m.z - want.z) + (apart < 14 ? 20 : (apart < 20 ? 10 : 0));
+          if (away >= least || apart < 10 || m.x < 0.3 || m.x > EAST || m.z < 0.3 || m.z > 23.7 || reach[cellOf(m.x, m.z)] < 0 || !free(m)) { continue; }
+          away += (0.35 - room(m)) * 1000;
+          if (away < least && !blocked(m.x, m.z, 0.04)) { least = away; best = m; }
         }
       }
       if (best) { return best; }
@@ -2288,8 +2294,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   }
   const zoomAbove = (factor) => { Object.assign(visitor, zoomed(visitor, factor)); glide = null; invalidate(); };
   // The whole plan's place for this size of the view, worked out once for each size.
-  let wholeFor = 0, wholeAt = null;
-  function wholePose() { if (!wholeAt || wholeFor !== camera.aspect) { wholeFor = camera.aspect; wholeAt = overviewPose(); } return wholeAt; }
+  let wholeFor = "", wholeAt = null;
+  function wholePose() { const size = camera.aspect + "/" + (canvas.clientHeight || window.innerHeight); if (!wholeAt || wholeFor !== size) { wholeFor = size; wholeAt = overviewPose(); } return wholeAt; }
 
   // ---- one press, one step (section 20.7): the buttons in the corner, and the same by keys ----
   const RAD = Math.PI / 180, PITCH = [-35 * RAD, 20 * RAD];
@@ -2504,7 +2510,11 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     [x0, x1].forEach((x) => [z0, z1].forEach((z) => [0, 2.6].forEach((y) => corners.push(new THREE.Vector3(x, y, z)))));
     const centre = new THREE.Vector3((x0 + x1) / 2, 0.8, (z0 + z1) / 2);
     const upright = camera.aspect < 1, lens = look3d ? look3d.above(upright) : null, pitch = lens ? lens.pitch : (upright ? -64 : -52) * Math.PI / 180;       // steeper on an upright screen, to fill its height
-    const yaws = lens ? lens.yaws : (upright ? [Math.PI / 2, 0] : [0, Math.PI / 2]);       // PI/2: from the east side, looking west
+    // A phone held sideways with one menu: no rows of buttons to keep clear of, and height is what there is least of. So the plan
+    // may take nearly all of it, and in the new look it stands straight: turned, it is a third smaller (section 22.6).
+    const low = Boolean(clearRule) && !upright && (canvas.clientHeight || window.innerHeight) < clearRule.LOW;
+    const roof = low ? 0.84 : (upright ? 0.8 : 0.74), ground = low ? -0.94 : (upright ? -0.78 : -0.8);
+    const yaws = low ? [0] : lens ? lens.yaws : (upright ? [Math.PI / 2, 0] : [0, Math.PI / 2]);       // PI/2: from the east side, looking west
     const probe = camera.clone(); probe.clearViewOffset();
     if (lens) { probe.fov = lens.fov; probe.updateProjectionMatrix(); }
     let best = null;
@@ -2515,7 +2525,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         const distance = (near + far) / 2;
         probe.position.copy(centre).addScaledVector(forward, -distance); probe.rotation.set(pitch, yaw, 0); probe.updateMatrixWorld();
         probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
-        const fits = corners.every((corner) => { const v = corner.clone().project(probe); return Math.abs(v.x) < 0.97 && v.y < (upright ? 0.8 : 0.74) && v.y > (upright ? -0.78 : -0.8) && v.z < 1; });
+        const fits = corners.every((corner) => { const v = corner.clone().project(probe); return Math.abs(v.x) < 0.97 && v.y < roof && v.y > ground && v.z < 1; });
         if (fits) { far = distance; } else { near = distance; }
       }
       const position = centre.clone().addScaledVector(forward, -far);

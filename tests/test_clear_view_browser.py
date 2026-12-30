@@ -1,8 +1,11 @@
 """A clear view of the office (docs/office-spec.md, section 22), on the real page: what the controls cover, that nothing lies on
 anything else, and that everything can be reached. In both engines."""
 import json
+from datetime import datetime, timezone
+
 import pytest
 
+from app import sources
 from tests import test_office_browser as office_tests
 from tests.conftest import agent_file, task_file
 from tests.test_axe_browser import board, faults, keep, lang  # noqa: F401  (`lang`: the page's language, a fixture)
@@ -385,10 +388,32 @@ def test_journey_9_changing_how_to_move_and_using_both_joysticks(lang, look):
 
 # ---- the phone review of the release before (2026-12-30) ----
 
+def full_demo():
+    """The demo board with everybody on it: the break corner is as full as it gets."""
+    files = sources.demo_files(datetime.now(timezone.utc), office_tests.SPOKEN["lang"])
+    return {"agents": files["agents"], "tasks": files["tasks"]}
+
+
+# For each person: how near to the line of sight somebody else stands who is nearer to the visitor.
+IN_FRONT = """(async () => { const pause = (ms) => new Promise((done) => setTimeout(done, ms)), out = [], card = document.querySelector('#card');
+  for (const { id } of window.__office.figures()) { location.hash = '#a-' + id; for (let i = 0; i < 100 && !(card.open && card.dataset.id === id); i++) { await pause(20); } await pause(60);
+    const v = window.__office.visitor(), all = window.__office.figures(), who = all.find((f) => f.id === id), dx = who.x - v.x, dz = who.z - v.z, long = dx * dx + dz * dz;
+    const nearest = Math.min(9, ...all.filter((f) => f.id !== id).map((f) => { const along = ((f.x - v.x) * dx + (f.z - v.z) * dz) / long; return along > 0 && along < 1 ? Math.hypot(v.x + along * dx - f.x, v.z + along * dz - f.z) : 9; }));
+    out.push([id, nearest, Math.sqrt(long), Math.abs(Math.sin(v.yaw - Math.atan2(v.x - who.x, v.z - who.z)))]); card.close(); await pause(60); }
+  return { all: out }; })()"""
+
+
+def test_p1_nobody_stands_in_front_of_whoever_is_visited():
+    with Office(**full_demo()) as office:
+        everybody = office.run([{"goto": "/office"}, {"wait": 500}, {"probe": IN_FRONT}], viewport="396x690", TOUCH="1", REDUCED="1")["probes"][-1]["all"]
+    assert len(everybody) >= 30 and all(aside < 0.01 for *_, aside in everybody)       # (the visitor did go to each of them, and looks at them)
+    assert [one for one in everybody if one[1] < 0.3 or one[2] < 0.95] == []            # a body is 0.28 m to each side
+
+
 @pytest.mark.parametrize("viewport", ["396x690", "750x295"])
 def test_p1_after_the_card_is_closed_the_middle_of_the_picture_is_still_that_person(lang, look, viewport):
     """Somebody else stood right in front, and a tap on the middle opened their card."""
-    with Office(**whole_team()) as office:
+    with Office(**full_demo()) as office:
         middle = [int(n) // 2 for n in viewport.split("x")]
         s = office.run([{"goto": "/office#a-network-specialist"}, {"wait": 1200, "snap": "card"}, {"press": "Escape", "wait": 600}, {"touch": middle, "wait": 700, "snap": "again"}], viewport=viewport, TOUCH="1")["snaps"]
     assert s["card"]["card"]["id"] == "network-specialist" and s["again"]["card"] and s["again"]["card"]["id"] == "network-specialist"
@@ -411,6 +436,21 @@ def test_p4_the_title_of_a_sheet_covers_none_of_its_buttons(lang, sheet, choice)
         title, buttons, sideways = [one for one in office.run([{"goto": "/office"}, keep(choice), {"goto": "/office"}, press, {"probe": parts}], viewport="320x568", TOUCH="1")["probes"] if one][-1]
     assert title and buttons and sideways <= 0 and [(a, b) for a in title for b in buttons if over(a, b)] == []
     assert all(0 <= one["left"] and one["right"] <= 320 for one in title + buttons)
+
+
+def test_sideways_from_above_the_plan_fills_the_picture(look):
+    """In the new look it took under a third of the width, turned, with room for rows of buttons that are not there."""
+    with Office(**whole_team()) as office:
+        corners = office.run([{"goto": "/office"}, {"wait": 500}, {"probe": "window.__office.planCorners()"}], viewport="852x295", TOUCH="1")["probes"][-1]
+    xs, ys = [one["x"] for one in corners], [one["y"] for one in corners]
+    assert (max(xs) - min(xs)) / 2 >= (0.6 if look else 0.45) and (max(ys) - min(ys)) / 2 >= 0.7 and max(map(abs, xs + ys)) <= 1
+
+
+def test_no_name_is_cut_by_the_menu_once_it_is_open(look):
+    """Seen on a picture: the names stayed where they were until something else moved."""
+    with Office(**whole_team()) as office:
+        shown = office.run([{"goto": "/office"}, *BY_STICK, ENTER, {"probe": "document.querySelector('#menu-open').click()", "wait": 500}, {"probe": VIEW}], viewport="852x295", TOUCH="1")["probes"][-1]
+    assert shown["sheet"] and shown["names"] and [one["id"] for one in shown["names"] + shown["signs"] if over(one, shown["sheet"])] == []
 
 
 def test_p5_joysticks_without_room_are_said_where_they_are_chosen(lang):
