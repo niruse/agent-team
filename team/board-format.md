@@ -1,6 +1,7 @@
 # The board
 
-The board is a folder in the operator's storage. Today that is Google Drive. The code in this
+The board is a folder in the operator's storage. Today that is Google Drive, or a folder on a computer ("In a local
+folder"). The code in this
 repository reads the board through one interface (`BoardSource`, see "Add a board source" in the
 main `README.md`), so the storage can be replaced.
 
@@ -23,6 +24,24 @@ Agents write to the board. The web service only reads it.
 Live state is **one line of JSON in each file's description field**. The connector the agents use
 can create a file and change its description, but cannot change a file's content. So the content is
 the fixed part (what the role or the task is) and the description is the part that changes.
+
+### In a local folder
+
+With `BOARD_SOURCE=folder` the same folders stand on a computer's disk, and the files hold the same JSON. Three things differ:
+
+- **The state is the content of the file,** as UTF-8 text, and there is no fixed part. A file on a disk has no description that works
+  the same on Windows, Mac and Linux, and its content can be replaced in one step.
+- **The file name is the id and `.json`:** `agents/developer.json`, `tasks/T-007.json`, `meetings/M-001.json`,
+  `meetings/M-001-07.json`. The title of a task or a meeting is one more field, `"title":"Export button"`, because a file
+  name cannot hold every title. A task file named as on Drive, `T-007 Export button.json`, is read too.
+- **Write a whole file and then replace the old one,** never into the old one: `python tools/board_file.py BOARD agents developer
+  --from state.json --now`. The tool writes `agents`, `tasks` and `meetings`. It refuses `rules`, `projects` and the
+  two permission folders.
+
+Who writes what stays as below, but nothing on the disk holds it: every program that runs under the same user can change every file.
+A line that stands in `permissions` therefore proves nothing by itself (`rules.md`, "It counts only when all of these are true").
+
+A ready example with invented data is `samples/board/`.
 
 ## Agent file
 
@@ -221,7 +240,7 @@ approves them like any change to the rules.
 
 ## How the service reads it
 
-The web service lists the `agents` and `tasks` folders, reads each file's name and description, and
+The web service lists the `agents` and `tasks` folders, reads each file's name and description (in a local folder: name and content), and
 shows them. A description that is missing, not JSON, or has a faulty field is still listed and is
 reported as a problem; it never takes the page down. The fields the service returns are described
 under "`GET /api/board`" in the main `README.md`.
