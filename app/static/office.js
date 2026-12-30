@@ -208,7 +208,7 @@ const EXIT = { x: 15, z: 23.8 };
 let newWall = null;      // the CEO's screen of the new look (office-wall.js)
 let built = null;       // the plan of the new look (office-look.js, PLAN) once it is loaded; without it, the plan written here
 const NORTH = Math.PI, SOUTH = 0;          // a figure's yaw: 0 faces south (+z), PI faces north
-const MAX_FIGURES = 40;
+const MAX_FIGURES = 40, MAX_NEW = 60, MOST_WHOLE = 24;       // the new look's lighter figures (section 16.5) allow 60, of whom 24 at most are drawn whole
 const CROWD = 7;       // from this many people on, a room's sign speaks for those whose name tags do not fit
 // Where people stand in the two shared rooms: a person's place is its spot number, so it does not move
 // when others come and go. The break corner keeps a free way 1.7 m wide from its door to the counter.
@@ -285,7 +285,7 @@ function layout(people) {
   const room = (kind, x, z, face) => ({ kind, x, z, face, sit: false, via: { x: DOORS[kind], z: 5.5 }, anchor: { x: DOORS[kind], z: 8 } });
   // People are in trouble order, so when the cap bites the ones left out are those on a break.
   const present = people.filter((p) => !p.invalid && p.state !== "off");
-  const drawn = present.filter((p) => (["idle", "meeting"].includes(p.state) || !p.state || deskOf[p.id] || p === vp) && (shown += 1) <= MAX_FIGURES);
+  const drawn = present.filter((p) => (["idle", "meeting"].includes(p.state) || !p.state || deskOf[p.id] || p === vp) && (shown += 1) <= (built ? MAX_NEW : MAX_FIGURES));
   // each to the spot of its own number; whoever has no such spot takes the first that nobody has
   const spotOf = {};
   if (built) {
@@ -1232,7 +1232,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     () => [new THREE.CircleGeometry(0.025, 8).translate(-0.035, 0, 0), new THREE.CircleGeometry(0.025, 8).translate(0.035, 0, 0)],   // two dots
     () => [new THREE.RingGeometry(0.028, 0.05, 12)],                                     // ring
   ];
-  const ARM_X = 0.23, LEG_X = 0.085;
+  const ARM_X = built ? 0.245 : 0.23, LEG_X = built ? 0.09 : 0.085, ARM_Y = built ? 1.3 : 1.33;
   function buildGeometries() {
     if (geometries) { [...geometries.bodies.values(), ...geometries.wholes.values(), ...geometries.arms.values(), geometries.leg, geometries.sitting].forEach((g) => g.dispose()); }
     const skin = colors.muted.three;
@@ -1294,13 +1294,13 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const upper = new THREE.Group(), look = plan.look[p.id] || { dept: 0, manager: false };
     const bodyMesh = part(bodyGeometry(p.spot % 4, look));
     const armL = part(armGeometry(look)), armR = part(armGeometry(look)), legL = part(geometries.leg), legR = part(geometries.leg), sitting = part(geometries.sitting);
-    armL.position.set(ARM_X, 1.33, 0); armR.position.set(-ARM_X, 1.33, 0);
+    armL.position.set(ARM_X, ARM_Y, 0); armR.position.set(-ARM_X, ARM_Y, 0);
     legL.position.set(LEG_X, 0.8, 0); legR.position.set(-LEG_X, 0.8, 0);
     const whole = part(bodyGeometry(p.spot % 4, look, true));
     upper.add(bodyMesh, armL, armR); group.add(upper, legL, legR, sitting, whole);
     scene.add(group);
     const figure = {
-      id: p.id, group, upper, whole, bodyMesh, armL, armR, legL, legR, sitting, place, target: place, look: JSON.stringify([p.spot % 4, look]),
+      id: p.id, spot: p.spot, group, upper, whole, bodyMesh, armL, armR, legL, legR, sitting, place, target: place, look: JSON.stringify([p.spot % 4, look]),
       x: at ? at.x : place.x, z: at ? at.z : place.z, yaw: place.face, sit: !at && place.sit ? 1 : 0,
       phase: "still", path: [], corner: null, clock: 0, walked: 0, leaving: false, bubble: null, tag: null, rect: null, text: "", tagText: "",
     };
@@ -1329,6 +1329,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     figure.upper.position.y = -0.33 * s;
     const forward = -s * Math.PI / 3;
     figure.armL.rotation.x = forward + swing * 25 * Math.PI / 180; figure.armR.rotation.x = forward - swing * 25 * Math.PI / 180;
+    figure.cup = Boolean(built) && figure.phase === "still" && figure.place.kind === "break";
+    if (figure.cup) { figure.armR.rotation.x = -70 * Math.PI / 180; }
     figure.legL.rotation.x = -swing * 30 * Math.PI / 180; figure.legR.rotation.x = swing * 30 * Math.PI / 180;
     const still = !look3d && figure.phase === "still" && s === 0;
     figure.whole.visible = still; figure.upper.visible = !still;
@@ -2087,6 +2089,24 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     figures.forEach((figure) => { if (stepFigure(figure, dt)) { moving = true; } });
     return moving;
   }
+  // Who is drawn whole and who simply (section 16.5): whoever moves, the person visited and the one whose card is open, then
+  // the nearest in view within 8 m (9 for whoever already is, so that nobody flickers at the border), 24 at most.
+  const WHOLE_NEAR = 8, WHOLE_LEAVE = 9, spotAt = new THREE.Vector3();
+  function chooseWhole() {
+    const open = card.open ? card.getAttribute("data-id") : "", all = [...figures.values()].map((figure) => ({ figure, away: Math.hypot(figure.x - visitor.x, visitor.y - EYE, figure.z - visitor.z) })).sort((a, b) => a.away - b.away);
+    const chosen = new Set(all.filter(({ figure }) => figure.id === open || (guest && guest.id === figure.id)).map(({ figure }) => figure));
+    all.filter(({ figure }) => figure.phase !== "still").forEach(({ figure }) => { if (chosen.size < MOST_WHOLE) { chosen.add(figure); } else if (!chosen.has(figure)) { snap(figure); } });
+    all.forEach(({ figure, away }) => {
+      if (chosen.size >= MOST_WHOLE || away > (figure.whole3d ? WHOLE_LEAVE : WHOLE_NEAR)) { return; }
+      const seen = spotAt.set(figure.x, 1, figure.z).project(camera);
+      if (seen.z < 1 && Math.abs(seen.x) < 1.2 && Math.abs(seen.y) < 1.6) { chosen.add(figure); }
+    });
+    figures.forEach((figure) => {
+      const p = person(figure.id);
+      figure.whole3d = chosen.has(figure);
+      figure.mark = p && (figure.tagShown || figure.bubbleShown) ? (p.late >= 0 ? "late" : (p.state === "blocked" ? "block" : "")) : "";       // the ring is never there without the words
+    });
+  }
   function draw(time) {
     frame = 0;
     try {
@@ -2095,7 +2115,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const started = performance.now();
       const moving = step(dt);
       updateCamera(); placeBubbles();
-      if (crowdOfParts) { crowdOfParts.write(figures); }
+      if (crowdOfParts) { chooseWhole(); crowdOfParts.write(figures); }
       if (wall && !newWall) { wall.mesh.visible = !above() && Math.hypot(visitor.x - 4, visitor.z) < 7; }       // from further away its tiles are unreadable specks
       setText(ceoButton, inCeoRoom() ? t("office_ceo_back") : t("office_ceo_go"));
       setText(viewButton, above() ? t("office_view_walk") : t("office_view_over"));
@@ -2213,7 +2233,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   function settle() { figures.forEach((figure) => { if (figure.phase !== "still" || figure.leaving) { snap(figure); } }); invalidate(); }
   function buildPeople() {
     if (crowdOfParts) { crowdOfParts.meshes.forEach(disposeMesh); }
-    crowdOfParts = look3d ? look3d.people(MAX_FIGURES * 2) : null;       // twice the cap: those walking out are still there while others walk in
+    crowdOfParts = look3d ? look3d.people(MAX_NEW * 2, MOST_WHOLE * 2) : null;       // twice the cap: those walking out are still there while others walk in
     if (crowdOfParts) { crowdOfParts.meshes.forEach((mesh) => scene.add(mesh)); }
   }
   function recolor() { readColors(); buildStatics(); furnitureKey = ""; wallKey = ""; buildGeometries(); buildPeople(); [...figures.values()].forEach(removeFigure); firstSync = true; sync(); }
@@ -2366,7 +2386,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   // For page tests only (spec section 8): where everyone is, without looking at pixels. It changes nothing.
   window.__office = {
     figures: () => [...figures.values()].map((f) => ({ id: f.id, look: JSON.parse(f.look)[1], place: f.leaving ? "leaving" : f.target.kind, at: f.place.kind, x: f.x, z: f.z, phase: f.phase,
-      sitting: f.sit >= 0.5, box: f.bubble && f.bubbleShown ? { w: f.bubble.w, h: f.bubble.h } : null, at2: (() => { const v = toScreen(f.x, 1.85 - 0.3 * f.sit, f.z); return { x: v.x, y: v.y }; })(), bubble: Boolean(f.bubbleShown), tag: Boolean(f.tagShown), rect: f.rect, inView: bodyInView(f),
+      sitting: f.sit >= 0.5, whole: Boolean(f.whole3d), mark: f.mark || "", cup: Boolean(f.cup), box: f.bubble && f.bubbleShown ? { w: f.bubble.w, h: f.bubble.h } : null, at2: (() => { const v = toScreen(f.x, 1.85 - 0.3 * f.sit, f.z); return { x: v.x, y: v.y }; })(), bubble: Boolean(f.bubbleShown), tag: Boolean(f.tagShown), rect: f.rect, inView: bodyInView(f),
       text: person(f.id) ? bubbleText(person(f.id)) : null })),
     signs: () => labels.map((label) => {
       camera.updateMatrixWorld();
@@ -2453,7 +2473,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     },
     frameTime(frames) {       // average time of that many full frames, drawn back to back
       const started = performance.now();
-      for (let i = 0; i < frames; i++) { step(0.016); updateCamera(); placeBubbles(); if (crowdOfParts) { crowdOfParts.write(figures); } renderer.render(scene, camera); }
+      for (let i = 0; i < frames; i++) { step(0.016); updateCamera(); placeBubbles(); if (crowdOfParts) { chooseWhole(); crowdOfParts.write(figures); } renderer.render(scene, camera); }
       renderer.getContext().finish();
       return (performance.now() - started) / frames;
     },
