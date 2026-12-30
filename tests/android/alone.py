@@ -18,7 +18,7 @@ from tests.android.adb import Adb
 
 HERE = "10.0.2.2"                 # this machine's 127.0.0.1, as the emulator's own network calls it
 PORT = 18765
-OUTSIDE = "203.0.113.1"           # kept for examples, nobody's; asking for the way to it sends nothing
+OUTSIDE = {"ip": "203.0.113.1", "ip -6": "2001:db8::1"}       # kept for examples, nobody's; asking for the way to them sends nothing
 NO_WAY = r"Network is unreachable|No route to host"
 SUCCEEDED = "succeeded"
 BROKEN = (OSError, RuntimeError, subprocess.SubprocessError)
@@ -92,7 +92,7 @@ def prove(adb: Adb) -> None:
             said = connect(adb)
             works = listener.answers()             # also lets everybody in who came before it
             came = listener.came - 1
-        way = " ".join(adb.shell(f"ip route get {OUTSIDE} 2>&1 || true").split())
+        ways = {address: " ".join(adb.shell(f"{ip} route get {address} 2>&1 || true").split()) for ip, address in OUTSIDE.items()}
     except BROKEN as error:
         raise NotAlone(f"no clear answer to whether the phone has a network: {type(error).__name__}: {error}") from error
     if word != "none":
@@ -103,9 +103,10 @@ def prove(adb: Adb) -> None:
         raise NotAlone(f"the phone reached {HERE}")
     if not re.search(rf"(?:{NO_WAY}|[Tt]imeout|timed out).* ended [1-9]\d*$", said) or re.search(r"ended 12[67]$", said):
         raise NotAlone(f"no clear answer to whether the phone reaches {HERE}: {said[:200]}")
-    if not re.search(NO_WAY, way) or " dev " in way:
-        raise NotAlone(f"no clear answer that there is no way to an outside address: {way[:200]}")
-    print(f"No network, asked without the browser: Android says {word}; {HERE}: {said[:120]}; {OUTSIDE}: {way[:120]}")
+    for address, way in ways.items():
+        if not re.search(NO_WAY, way) or " dev " in way:
+            raise NotAlone(f"no clear answer that there is no way to {address}: {way[:200]}")
+    print(f"No network, asked without the browser: Android says {word}; {HERE}: {said[:120]}; " + "; ".join(f"{address}: {way[:120]}" for address, way in ways.items()))
 
 
 def cut_off(adb: Adb, seconds: float = 30) -> None:

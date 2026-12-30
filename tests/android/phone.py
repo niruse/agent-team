@@ -26,7 +26,8 @@ class Phone:
         self.no_network()
         if os.environ.get("ANDROID_CONTROL") == alone.SUCCEEDED:          # emulator.sh asked, before it switched the network off
             alone.prove(adb)
-            adb.proof = lambda: alone.prove(adb)
+        else:
+            print("No proof without the browser: the phone was not seen to reach this machine while its network was on")
         self.adb.calm_down()
         self.start()
         self.nothing_answers()

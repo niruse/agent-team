@@ -6,29 +6,19 @@ import re
 import subprocess
 import time
 from pathlib import Path
-from typing import Callable
 
 from tests.android.terms import machine
 
 BROWSER, ACTIVITY = machine()["BROWSER"], machine()["BROWSER_ACTIVITY"]
 FLAG_FILE = "/data/local/tmp/chrome-command-line"
-# No first-run pages, no usage statistics, no reports of crashes, no account; and nothing over the page that offers to translate.
-# The list of graphics chips on which Chrome refuses to draw in 3D has the emulator's, which is no chip at all, on it.
-ALL = ("_ --disable-fre --no-first-run --no-default-browser-check --metrics-recording-only --disable-breakpad --disable-sync "
-       "--disable-features=Translate --ignore-gpu-blocklist --disable-background-networking --disable-component-update")
-# In the third run Chrome's main process crashed some seconds after its start, with all of our flags and with few of them
-# (docs/android.md). So it is started in one way after the other, each a change of one thing, until one lives and can be used.
-# What it is, the flags (none: no file), whether Chrome is the "debug app", and whether the journeys may use it: those that
-# leave out what keeps Chrome's statistics off only look for the cause, on an empty page, and only while it is proved before each
-# of them that the phone has no network. Without that proof they are left out.
-LADDER = (("all of our flags", ALL, True, True),
-          ("drawing without Vulkan", ALL.replace("=Translate", "=Translate,Vulkan"), True, True),
-          ("drawing inside the main process", ALL + " --in-process-gpu", True, True),
-          ("without --metrics-recording-only", ALL.replace(" --metrics-recording-only", ""), True, False),
-          ("without --disable-breakpad", ALL.replace(" --disable-breakpad", ""), True, False),
-          ("only --disable-fre", "_ --disable-fre", True, False),
-          ("no flags at all", "", True, False),
-          ("no flags at all, and not the debug app", "", False, False))
+# No first-run pages (Android's own word for it), no usage statistics, no reports of crashes. Not --disable-sync, --no-first-run or
+# --no-default-browser-check: with these three Chrome 133 crashes at its start (docs/android.md, "The crash of Chrome").
+FEW = "_ --disable-fre --metrics-recording-only --disable-breakpad"
+# Nothing over the page that offers to translate. The list of graphics chips on which Chrome refuses to draw in 3D has the
+# emulator's, which is no chip at all, on it.
+ALL = FEW + " --disable-features=Translate --ignore-gpu-blocklist --disable-background-networking --disable-component-update"
+# The second only when the browser does not come up with the first: it says on which side a new crash has to be looked for.
+STARTS = (("all of our flags", ALL), ("only the flags against first-run pages, statistics and reports of crashes", FEW))
 CRASH = r"(?i)\bsignal \d+ \(|FATAL EXCEPTION"
 
 
@@ -37,8 +27,7 @@ class Adb:
         home = os.environ.get("ANDROID_HOME")
         self.program = program or os.environ.get("ADB") or (str(Path(home) / "platform-tools" / "adb") if home else "adb")
         self.serial = serial or os.environ.get("ANDROID_SERIAL", "")
-        self.ladder = LADDER
-        self.proof: Callable[[], None] | None = None         # that there is no network, asked without the browser (alone.py); None: there is none
+        self.starts = STARTS
 
     def run(self, *args: str, timeout: int = 60) -> str:
         done = subprocess.run([self.program, *(["-s", self.serial] if self.serial else []), *args], capture_output=True, text=True, timeout=timeout)
@@ -80,7 +69,7 @@ class Adb:
         found = re.search(r"Active default network: (\S+)", self.shell("dumpsys", "connectivity"))
         return found[1] if found else "not said"
 
-    def as_new(self, flags: str, debug_app: bool) -> None:
+    def as_new(self, flags: str) -> None:
         """The browser as on its first day, so that no start has the crash before it to go by, and with these flags. On an
         Android that is not a developer's build it reads them only while it is the "debug app" and debugging is on
         (CommandLineInitUtil.java), and the file has to be readable for it."""
@@ -90,12 +79,11 @@ class Adb:
                 self.shell("pm", *command)
             except RuntimeError as error:
                 print(f"the browser is not quite as new, or may ask about notifications: {error}")
-        self.shell(*(("am", "set-debug-app", "--persistent", BROWSER) if debug_app else ("am", "clear-debug-app")))
-        self.shell(f"echo '{flags}' > {FLAG_FILE} && chmod 644 {FLAG_FILE}" if flags else f"rm -f {FLAG_FILE}")
-        if flags:
-            now = (self.shell("settings", "get", "global", "adb_enabled"), self.shell("settings", "get", "global", "debug_app"), self.shell("cat", FLAG_FILE))
-            if now != ("1", BROWSER, flags):
-                raise RuntimeError(f"the browser would not read our flags: debugging {now[0]}, debug app {now[1]}, the file {'is ours' if now[2] == flags else 'is not ours'}")
+        self.shell("am", "set-debug-app", "--persistent", BROWSER)
+        self.shell(f"echo '{flags}' > {FLAG_FILE} && chmod 644 {FLAG_FILE}")
+        now = (self.shell("settings", "get", "global", "adb_enabled"), self.shell("settings", "get", "global", "debug_app"), self.shell("cat", FLAG_FILE))
+        if now != ("1", BROWSER, flags):
+            raise RuntimeError(f"the browser would not read our flags: debugging {now[0]}, debug app {now[1]}, the file {'is ours' if now[2] == flags else 'is not ours'}")
 
     def calm_down(self, seconds: float = 120) -> None:
         """A phone that has just started is busy with itself for a while, and a browser started then is slow enough to be called dead."""
@@ -111,18 +99,12 @@ class Adb:
     def start_browser(self) -> int:
         """Starts the browser anew, and returns the port here on which its DevTools answer. One line in the log for each way of
         starting it: what was tried, whether it lived, and the first line of the crash. The way that worked is kept."""
-        for way in self.ladder:
-            what, flags, debug_app, useful = way
-            if not useful and not self.proof:
-                print(f"Start with {what}: left out, because it is not proved without the browser that the phone has no network")
-                continue
-            self.as_new(flags, debug_app)
-            if not useful:
-                self.proof()
+        for what, flags in self.starts:
+            self.as_new(flags)
             before = len(self.crash_lines())
             browser, lived = self._lives()
             print(f"Start with {what}: {lived or 'lived 20 seconds'}{self._first_line(before, browser) if lived else ''}")
-            if lived or not useful:
+            if lived:
                 continue
             try:
                 socket = self._its_devtools(browser)
@@ -130,11 +112,9 @@ class Adb:
                 print(f"  but {error}")
                 continue
             print(f"The browser came up with {what}")
-            self.ladder = (way,)
+            self.starts = ((what, flags),)
             return int(self.run("forward", "tcp:0", f"localabstract:{socket}"))
-        if self.proof and any(not way[3] for way in self.ladder):
-            self.proof()                    # and none came while the last of them ran
-        raise RuntimeError("the browser did not come up in any way that the journeys may use; the lines above say what was tried")
+        raise RuntimeError("the browser did not come up; the lines above say what was tried")
 
     def main_process(self) -> str:
         return self.shell(f"pidof {BROWSER} || true")
