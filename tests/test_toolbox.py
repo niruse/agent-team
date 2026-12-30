@@ -16,11 +16,11 @@ LATER = date(2999, 1, 1)                    # for the real table: dates in it ar
 TOOLS = toolbox.load(CATALOGUE, LATER)
 
 TODAY = date(2030, 3, 10)
-HEAD = "## Made up\n\n| " + " | ".join(toolbox.COLUMNS) + " |\n|" + "---|" * 10 + "\n"
-GOOD = "| path-finder | Finds routes | game-designer, frontend-developer | https://github.com/example/path-finder | package | - | checked: core only | 1.2.3 | MIT | 2030-03-04 |\n"
-READER = "| page-reader | Reads pages | librarian | https://github.com/example/page-reader | service | money, sends data | checked: public pages only | none | MIT | 2030-03-04 |\n"
-WAITS = "| slow-tool | Waits | librarian | | | money | waiting: no version | | | |\n"
-BAD = "| x-proxy | A proxy | - | | | | rejected: holds sign-in details | | | 2030-03-04 |\n"
+HEAD = "## Made up\n\n| " + " | ".join(toolbox.COLUMNS) + " |\n|" + "---|" * 11 + "\n"
+GOOD = "| path-finder | Finds routes | game-designer, frontend-developer | https://github.com/example/path-finder | package | - | checked: core only | 1.2.3 | 2030-02-01 | MIT | 2030-03-04 |\n"
+READER = "| page-reader | Reads pages | librarian | https://github.com/example/page-reader | service | money, sends data | checked: public pages only | none | | MIT | 2030-03-04 |\n"
+WAITS = "| slow-tool | Waits | librarian | | | money | waiting: no version | | | | |\n"
+BAD = "| x-proxy | A proxy | - | | | | rejected: holds sign-in details | | | | 2030-03-04 |\n"
 TABLE = HEAD + GOOD + READER + WAITS + BAD
 
 
@@ -131,12 +131,15 @@ def test_a_check_holds_for_ninety_days(tmp_path, capsys):
     ("checked: core only", "checked", "a checked tool has no limit"),
     ("| package | - | checked: core only", "| rules | - | checked: core only", "the limit of rules does not begin with"),
     ("| 1.2.3 |", "| none |", "Version is not one exact version"),               # only rules and services have none
+    ("2030-02-01", "", "Published is not a date"),
+    ("2030-02-01", "2030-02-30", "Published is not a date"),
+    ("2030-02-01", "2030-03-05", "Published is later than Checked"),
     ("| MIT |", "| |", "Licence is empty"),
     ("2030-03-04", "", "Checked is not a date up to today"),
     ("2030-03-04", "2030-03-11", "Checked is not a date up to today"),
     ("| path-finder |", "| Path finder |", "Id is not small letters"),
     ("| path-finder |", "| page-reader |", "page-reader is listed twice"),
-    ("| MIT |", "| MIT | more |", "not 10 columns"),
+    ("| MIT |", "| MIT | more |", "not 11 columns"),
 ])
 def test_a_fault_in_the_table_switches_nothing_on(tmp_path, capsys, old, new, fault):
     assert old in GOOD
@@ -146,6 +149,7 @@ def test_a_fault_in_the_table_switches_nothing_on(tmp_path, capsys, old, new, fa
 
 
 @pytest.mark.parametrize("table, fault", [("", "no tools found"), ("## Made up\n" + GOOD, "without the table's heading"),
+                                          (HEAD + WAITS.replace("| | | | |", "| | soon | | |"), "Published is not a date"),
                                           (HEAD + BAD.replace(": holds sign-in details", ""), "a rejected tool has no reason")])
 def test_a_table_that_cannot_be_trusted_is_refused(tmp_path, capsys, table, fault):
     code, _, err = run(tmp_path, capsys, table=table)

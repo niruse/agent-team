@@ -13,11 +13,15 @@ import argparse
 import difflib
 import re
 import sys
-from datetime import date
+from collections.abc import Mapping
+from datetime import date, timedelta
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import package_wait  # noqa: E402
+
 TABLE = Path(__file__).resolve().parent.parent / "team" / "toolbox.md"
-COLUMNS = ("Id", "For", "Roles", "Link", "Kind", "Needs", "Result", "Version", "Licence", "Checked")
+COLUMNS = ("Id", "For", "Roles", "Link", "Kind", "Needs", "Result", "Version", "Published", "Licence", "Checked")
 KINDS = ("rules", "package", "service")
 NEEDS = ("computer", "money", "sends data")
 MAX_AGE_DAYS = 90
@@ -62,6 +66,10 @@ def row_faults(tool: dict, today: date) -> list[str]:
         faults.append("Version is not one exact version")
     if (checked or result == "rejected" or tool["Checked"]) and not (tool["checked"] and tool["checked"] <= today):
         faults.append("Checked is not a date up to today")
+    if tool["Published"] and not tool["published"] or checked and tool["Kind"] == "package" and not tool["published"]:
+        faults.append("Published is not a date")
+    elif tool["published"] and tool["checked"] and tool["published"] > tool["checked"]:
+        faults.append("Published is later than Checked")
     faults += [f"{name} is empty" for name in ("For", "Roles") + (("Licence",) if checked else ()) if not tool[name]]
     if checked and not note:
         faults.append("a checked tool has no limit")
@@ -90,7 +98,7 @@ def load(text: str, today: date) -> dict[str, dict]:
         elif not all(re.fullmatch(r":?-+:?", cell) for cell in cells):
             tool = dict(zip(COLUMNS, cells))
             state = RESULT.fullmatch(tool["Result"])
-            tool |= {"field": field, "state": state and state[1], "note": state and state[2] or "", "checked": day(tool["Checked"]),
+            tool |= {"field": field, "state": state and state[1], "note": state and state[2] or "", "checked": day(tool["Checked"]), "published": day(tool["Published"]),
                      "roles": [] if tool["Roles"] == "-" else tool["Roles"].split(", "),
                      "needs": [] if tool["Needs"] in ("", "-") else tool["Needs"].split(", ")}
             faults += [f"line {number}: {fault}." for fault in row_faults(tool, today)]
@@ -112,7 +120,14 @@ def entries(card: list[str] | None, project: str = "") -> list[str]:
     return [*(card or []), *(line for line in lines if line)]
 
 
-def allow(asked: list[str], tools: dict[str, dict], today: date) -> list[dict]:
+def early(tool: dict, wait: int, urgent: Mapping) -> str | None:
+    """None: its version had been out long enough when it was checked. Otherwise the advisory that lets it in sooner, or ""."""
+    if tool["Kind"] != "package" or (tool["checked"] - tool["published"]).days >= wait:
+        return None
+    return urgent.get((tool["Id"], tool["Version"]), "")
+
+
+def allow(asked: list[str], tools: dict[str, dict], today: date, wait: int = package_wait.DEFAULT, urgent: Mapping = {}) -> list[dict]:
     """The tools behind the entries, or Refused with every reason."""
     faults, approved = [], {}
     for entry in asked:
@@ -134,6 +149,9 @@ def allow(asked: list[str], tools: dict[str, dict], today: date) -> list[dict]:
             faults.append(f"{name} was rejected on {tool['Checked']}: {tool['note']}.")
         elif (today - tool["checked"]).days > MAX_AGE_DAYS:
             faults.append(f"{name} was checked on {tool['Checked']}, more than {MAX_AGE_DAYS} days ago. It needs a new check.")
+        elif early(tool, wait, urgent) == "":
+            faults.append(f"{name} {tool['Version']} was published on {tool['Published']}, less than {wait} days before its check ({package_wait.NAME}). "
+                          f"It can be checked again from {tool['published'] + timedelta(days=wait)}.")
         elif yes and yes < tool["checked"]:
             faults.append(f"{name}: the operator's yes ({yes}) is older than the check ({tool['Checked']}). Ask again.")
         elif tool["needs"] and not yes:
@@ -161,13 +179,16 @@ def main(args: list[str], today: date, table: Path = TABLE) -> int:
                 print(f"{tool['Id']}: {tool['For']}. {tool['Result']}")
             return 0
         project = options.project.read_text(encoding="utf-8") if options.project else ""
-        allowed = allow(entries(options.entry, project), tools, today)
-    except (Refused, OSError, UnicodeDecodeError) as error:
-        print(*(error.args if isinstance(error, Refused) else [error]), "Nothing is switched on.", sep="\n", file=sys.stderr)
+        wait, urgent = package_wait.days(), package_wait.urgent(package_wait.DOCUMENT.read_text(encoding="utf-8"))
+        allowed = allow(entries(options.entry, project), tools, today, wait, urgent)
+    except (Refused, package_wait.Invalid, OSError, UnicodeDecodeError) as error:
+        print(*(error.args if isinstance(error, (Refused, package_wait.Invalid)) else [error]), "Nothing is switched on.", sep="\n", file=sys.stderr)
         return 1
     for tool in allowed:
         may = "may be read. Install nothing, run nothing from it." if tool["Kind"] == "rules" else f"allowed. Kind: {tool['Kind']}."
         print(f"{tool['Id']}: {may} Version: {tool['Version']}. Limit: {tool['note']}. Roles: {', '.join(tool['roles'])}. {tool['Link']}")
+        if advisory := early(tool, wait, urgent):
+            print(f"URGENT: {tool['Id']} {tool['Version']} is used before its waiting time is over, for {advisory}.")
     ways = [tool["Id"] for tool in allowed if tool["field"] == WORKING and tool["Kind"] == "rules"]
     if len(ways) > 1:
         print(f"Warning: more than one way of working is on: {', '.join(ways)}. They can contradict each other; choose one.", file=sys.stderr)

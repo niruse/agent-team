@@ -28,10 +28,29 @@ opentelemetry-api, typing-extensions, typing-inspection, annotated-types, annota
 pinned, with the sha256 of every file, in `requirements.lock`, which is what the build installs
 (`pip install --require-hashes -r requirements.lock`). None of them reaches the browser; what does is below.
 
-**Held back:** `annotated-types` stays at 0.8.0 (2026-07-23). 0.9.0 was published on 2026-12-28, too recently for a
-package of the running service; pydantic asks for 0.6.0 or newer. `tools/lock.py` takes the newest version of
-everything that is not named in the two short files, so until 0.9.0 is accepted run it with a constraint file:
-`PIP_CONSTRAINT=<file with annotated-types==0.8.0> python tools/lock.py`, and read the difference before it is committed.
+## The waiting time
+
+A version is not used until it has been out for a while, because a harmful release is often found in its first days. How long
+is the setting `PACKAGE_WAIT_DAYS`, a whole number of days from 0 to 90, **7 by default** (decided by the operator on
+2026-12-30). `tools/lock.py` and `tools/toolbox.py` both follow it.
+
+- `tools/lock.py` takes the newest version that is old enough, and says which one it held back, until when, and what it
+  took instead. The age is that of the newest file of the release on PyPI.
+- A version that is named in one of the two short files and is too new stops it: no older one is taken in silence.
+- **Held back now:** `annotated-types` stays at 0.8.0 (2026-07-23). 0.9.0 was published on 2026-12-28 and waits until
+  2027-01-04.
+- An urgent security fix may be used sooner, one version of one package at a time:
+  `python tools/lock.py --urgent some-package==1.2.3 GHSA-xxxx-xxxx-xxxx`. It is printed at every run and written in the
+  table below, where later runs find it. The vulnerability researcher confirms the advisory; the tool cannot. For a tool
+  of `team/toolbox.md` the row is written by hand, with the tool's id. There is no switch that turns the waiting off for
+  everything, other than the number itself.
+
+## Used before the waiting time was over
+
+Only security fixes, each with its advisory. An empty table means none.
+
+| Package | Version | Advisory | Written on |
+|---|---|---|---|
 
 ## Vendored for the browser (`app/static/vendor/`)
 

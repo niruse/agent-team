@@ -1,0 +1,63 @@
+"""How long a new version waits before we use it (rule 9): the one place that reads PACKAGE_WAIT_DAYS.
+
+Used by tools/lock.py and tools/toolbox.py. The board service does not read it. An urgent security fix may be used
+sooner, one at a time: by a row in docs/packages.md that names the package, the version and the advisory.
+"""
+import os
+import re
+from collections.abc import Mapping
+from datetime import date
+from pathlib import Path
+
+NAME, DEFAULT, MOST = "PACKAGE_WAIT_DAYS", 7, 90
+DOCUMENT = Path(__file__).resolve().parent.parent / "docs" / "packages.md"
+SECTION = "## Used before the waiting time was over\n"
+HEADING = ("| Package | Version | Advisory | Written on |", "|---|---|---|---|")
+ADVISORY = re.compile(r"GHSA(?:-[0-9a-z]{4}){3}|CVE-\d{4}-\d{4,}|(?:PYSEC|RUSTSEC)-\d{4}-\d+")
+ROW = re.compile(r"\| ([A-Za-z0-9][A-Za-z0-9._-]*) \| ([0-9][^\s|]*) \| (\S+) \| \d{4}-\d\d-\d\d \|")
+
+
+class Invalid(Exception):
+    """The setting or a row cannot be read. Nothing is guessed."""
+
+
+def days(env: Mapping[str, str] = os.environ) -> int:
+    raw = env.get(NAME, "").strip()
+    if not raw:
+        return DEFAULT
+    if not re.fullmatch(r"[0-9]{1,3}", raw) or int(raw) > MOST:
+        raise Invalid(f"{NAME} must be a whole number from 0 to {MOST}.")
+    return int(raw)
+
+
+def plain(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def entry(name: str, version: str, advisory: str) -> tuple[tuple[str, str], str]:
+    if not ADVISORY.fullmatch(advisory):
+        raise Invalid(f"{name} {version}: an advisory number is needed, such as GHSA-xxxx-xxxx-xxxx, CVE-2030-12345, PYSEC-2030-1 or RUSTSEC-2030-0001.")
+    return (plain(name), version), advisory
+
+
+def urgent(document: str) -> dict[tuple[str, str], str]:
+    """{(package, version): advisory} of the rows in docs/packages.md."""
+    found = {}
+    for line in document.partition(SECTION)[2].split("\n## ")[0].splitlines():
+        if line.startswith("|") and line not in HEADING:
+            row = ROW.fullmatch(line)
+            if not row:
+                raise Invalid(f'docs/packages.md, "{SECTION[3:].strip()}": this row cannot be read: {line}')
+            key, advisory = entry(row[1], row[2], row[3])
+            found[key] = advisory
+    return found
+
+
+def with_row(document: str, name: str, version: str, advisory: str, today: date) -> str:
+    """The document with one more row at the end of the table."""
+    before, section, after = document.partition(SECTION)
+    table, heading, rows = after.partition("\n".join(HEADING) + "\n")
+    if not section or not heading:
+        raise Invalid(f'docs/packages.md has no table under "{SECTION[3:].strip()}".')
+    kept = re.match(r"(?:\|.*\n)*", rows)[0]
+    return before + section + table + heading + kept + f"| {name} | {version} | {advisory} | {today} |\n" + rows[len(kept):]

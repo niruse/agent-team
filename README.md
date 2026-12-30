@@ -239,6 +239,7 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `FEATURE_VIEW_BUTTONS` | `on` | Feature flag. `off`: the office has no buttons for zooming, moving the plan and turning; keys, fingers and the mouse still do. |
 | `DEFAULT_LANG` | `en` | The language before a visitor chooses one: `en` or `he`. |
 | `COMPUTER_ROLES` | empty | The roles that may use somebody's own computer or phone: a comma-separated list of role ids. Empty: none of them. The manager follows it when starting a role, and the board shows it. A name that is not such a role is an error in the log and is ignored. Which roles these are, and what works without them, is under "Roles that need your computer". |
+| `PACKAGE_WAIT_DAYS` | `7` | For the team's tools, not for the service, which does not read it: how many days a new version of a package must have been out before `tools/lock.py` and `tools/toolbox.py` accept it (rule 9). A whole number from 0 to 90. Set it in the shell that runs them. A value that is not one stops them with an error. |
 | `PYTHON_VERSION` | set in `render.yaml` | Read by Render only, to pick the Python version. The app does not read it. |
 
 Flags accept `on/off`, `true/false`, `yes/no`, `1/0`. A bad value in any variable never stops the
@@ -386,6 +387,9 @@ short file, then regenerate and review the diff:
 git diff requirements.lock requirements-dev.lock
 ```
 
+A version that has been out for less than `PACKAGE_WAIT_DAYS` (7 days) is held back, and the command says what it took
+instead. For an urgent security fix there is `--urgent`; see "The waiting time" in `docs/packages.md`.
+
 `tools/lock.py` uses only pip and the standard library. Tests fail if a direct pin is loosened, if
 the lock and the short files disagree, or if an installed package is not the locked version.
 
@@ -464,6 +468,7 @@ tests/            pytest tests (tests/browser/run.js, office.js and lang.js driv
 team/             the team itself: rules, design rules, board format, decisions, runbook, toolbox, role files
 tools/toolbox.py  may an outside tool be switched on (see "The toolbox")
 tools/lock.py     regenerates the hashed lock files
+tools/package_wait.py  how long a new version waits before those two tools accept it
 tools/release_check.py, tools/hooks/       was a release checked by every role that has to (see "Release")
 docs/             design spec and its change list, the office spec, review, packages, screenshots
 requirements.txt, requirements-dev.txt     the direct packages, pinned
