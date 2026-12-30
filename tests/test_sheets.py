@@ -59,4 +59,5 @@ def test_the_two_places_that_say_how_high_the_lower_height_is_agree_with_the_scr
     where = "(max-width: 899px) and (min-height: 460px)"
     assert f"@media {where} {{" in css and f'matchMedia("{where}")' in script
     assert "--half: 58;" in css and ".a11y { --half: 70; }" in css and 'getPropertyValue("--half")' in script
-    assert '>= 150 ? "tall"' in script and re.findall(r'data-text="(\d+)"', css) == ["150", "175", "200"]
+    assert 'sheet.id !== "card" && Number(root.getAttribute("data-text")) >= 150 ? "tall"' in script and ':not([data-size="half"], #card)' in css        # the card opens low at every size
+    assert re.findall(r'data-text="(\d+)"', css) == ["150", "175", "200"] * 2

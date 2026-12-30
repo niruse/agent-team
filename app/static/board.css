@@ -62,6 +62,8 @@ body[data-sections="0"] .top, body[data-sections="0"] #banners, body[data-sectio
 #refresh-state::before { content: " · "; }
 /* The buttons appear when the script starts; the row already has their height, so nothing shifts. */
 .top__actions { display: flex; flex-wrap: wrap; gap: var(--s2); min-block-size: var(--target); }
+.top__actions .btn { max-inline-size: 100%; overflow-wrap: anywhere; }       /* a word larger than a narrow page breaks (mobile review, P3) */
+.top__actions .btn > span { min-inline-size: 0; }
 .btn--link { display: inline-flex; align-items: center; text-decoration: none; }
 .btn {
   min-block-size: var(--target); min-inline-size: var(--target); padding-inline: var(--s4);
@@ -121,6 +123,9 @@ h2, .card { scroll-margin-block-start: var(--s6); }
 .card__doing {
   margin-block-start: var(--s1); overflow-wrap: anywhere;
 }
+/* A text in the other direction stands at its own side of the card, in every browser (mobile review, N1: WebKit left it at the page's). */
+[dir="ltr"] :is(.card__doing, .card__lessons li):has(> bdi[dir="rtl"]:only-child) { direction: rtl; }
+[dir="rtl"] :is(.card__doing, .card__lessons li):has(> bdi[dir="ltr"]:only-child) { direction: ltr; }
 .card__meta { margin-block-start: var(--s1); font-size: var(--fs-sm); color: var(--muted); overflow-wrap: anywhere; }
 .meta__state { color: var(--text); font-weight: 600; }
 /* The dots between the parts follow the page's direction: a text in another language stands in a <bdi> of its own

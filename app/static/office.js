@@ -904,7 +904,8 @@ function clearView() {
   const mode = world ? world.viewMode() : "eye", sticks = stick.on && Boolean(world), buttons = Boolean(world) && !(sticks && mode === "eye");
   setAttr(dock, "data-mode", mode); setAttr(viewBox, "data-mode", mode);
   const at = (step) => {
-    setAttr(room, "data-step", step); dock.style.setProperty("--stick", clearRule.stickAt(step, clearRule.SIZES[display.size]) + "px");
+    setAttr(room, "data-level", step);       // (not "data-step": the accessibility menu's buttons have that)
+    dock.style.setProperty("--stick", clearRule.stickAt(step, clearRule.SIZES[display.size]) + "px");
     show(quickButton, Boolean(world) && step < 5); show(pads, sticks && step < clearRule.LAST); show(viewBox, buttons && step < clearRule.LAST);
     setAttr(viewBox, "data-line", step >= 2 ? "" : null);
     show(alertButton, false);
@@ -920,6 +921,9 @@ function clearView() {
   viewNow = clearRule.choose(stage.width, stage.height, at, alertAt);
   if (hidden) { show(pads, false); show(viewBox, false); }       // tapping, dragging and the keys go on
   show(alertButton, viewNow.alert === "box");
+  const waiting = stick.on && Boolean(world) && viewNow.step === clearRule.LAST;       // chosen, and there is no room for them: said where they are chosen, and once aloud
+  if (waiting && $("#no-stick-room").hidden) { tell(t("stick_no_room")); }
+  show($("#no-stick-room"), waiting);
   [$("#set-size"), $("#set-strength")].forEach((part) => show(part, stick.on));       // they are about the joysticks
   const carries = viewNow.alert === "menu", count = $(".menu__count"), named = noticed.count ? t(noticed.count === 1 ? "menu_one" : "menu_n").replace("{n}", String(noticed.count)) : t("menu");
   setText(count, carries ? "!" : String(noticed.count)); show(count, carries || noticed.count);
@@ -1626,7 +1630,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const made = canvasTexture(512 * sharp(), BUBBLE * sharp()); made.ctx.scale(sharp(), sharp());
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: made.texture, transparent: true, depthWrite: false }));
       sprite.center.set(0.5, 0); sprite.renderOrder = 2;
-      scene.add(sprite); figure.bubble = { ...made, sprite };
+      sprite.visible = false; scene.add(sprite); figure.bubble = { ...made, sprite };       // (seen only once it is placed: a new one stands at the corner of the plan)
     }
     if (figure.text === key) { return; }
     figure.text = key;
@@ -1679,7 +1683,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const made = canvasTexture(384 * sharp(), tall * sharp()); made.ctx.scale(sharp(), sharp());
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: made.texture, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false }));
       sprite.center.set(0.5, 0); sprite.renderOrder = 3;
-      scene.add(sprite); figure.tag = { ...made, sprite, width: 384, tall };
+      sprite.visible = false; scene.add(sprite); figure.tag = { ...made, sprite, width: 384, tall };
     }
     figure.tagText = key;
     const ctx = figure.tag.ctx;
@@ -1706,6 +1710,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const natural = 2 * scale() * figure.bubble.w / 512, fits = Math.min(1, Math.max(0.3, depth * widthOfView * 0.8 / (2 * natural)));
     return [natural * fits, 0.75 * scale() * figure.bubble.h / 192 * fits];
   }
+  // A bubble squeezed into a narrow window is worth less than a name tag once its name is written smaller than the tag's.
+  const bubbleReadable = (figure, widePx) => 36 * widePx / figure.bubble.w >= 11 * scale();
   // ---- names with a clear view (section 22.7) ----
   // How many names and signs may be shown now, and how much of the picture they may take together (as parts of the whole).
   function namesFor(kind) { return hidden ? { kind, names: 0, signs: 0, space: 0, none: true } : clearRule.room(kind, above(), display.names, figures.size); }
@@ -1715,7 +1721,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     if (figure.mark && figure.markKey === key) { return; }
     if (!figure.mark) {
       const made = canvasTexture(64, 64), sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: made.texture, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false }));
-      sprite.center.set(0.5, 0); sprite.renderOrder = 3; scene.add(sprite); figure.mark = { ...made, sprite };
+      sprite.center.set(0.5, 0); sprite.renderOrder = 3; sprite.visible = false; scene.add(sprite); figure.mark = { ...made, sprite };
     }
     figure.markKey = key;
     const ctx = figure.mark.ctx;
@@ -1742,7 +1748,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const wanted = carded || (guest && guest.id) || focusId, middle = above() ? [] : seen.filter((one) => one.there && Math.abs(one.at.x) <= 1).sort((a, b) => Math.abs(a.at.x) - Math.abs(b.at.x));
     const ahead = seen.find((one) => one.figure.id === wanted && one.there) || middle[0] || null;
     const rank = (one) => (one === ahead ? 0 : (one.late >= 0 ? 1 : (one.stuck ? 2 : 3)));
-    const crowded = built && W < 700 && viewMode() === "whole";       // on a phone the whole plan has no room for the names of a crowd: its sign counts them
+    // On a phone the whole plan has no room for the names of a crowd: its room's sign counts them.
+    const small = built && W < 700 && viewMode() === "whole", crowded = ({ figure }) => small && figure.phase === "still" && (plan.rooms[figure.place.kind] || 0) >= CROWD;
     const row = seen.filter((one) => one.there).sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? b.late - a.late : a.distance - b.distance));
     const hits = (list, x, y, w, h) => list.some((r) => Math.abs(r.x - x) < r.halfWidth + w && Math.abs(r.y - y) < r.halfHeight + h);
     // The nearest free place to (x, y), at most `far` px from it; null when there is none.
@@ -1770,21 +1777,21 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     let bubbles = 0;
     row.forEach((one) => {
       const { figure, p, at, depth } = one, first = one === ahead, must = first || one.late >= 0 || one.stuck, far = clearRule.MOVE[must ? "must" : "name"] * F;
-      if (!must && (one.distance < 1.2 || crowded || !most.others)) { return; }
+      if (!must && (one.distance < 1.2 || crowded(one) || !most.others)) { return; }
       figure.ahead = first;
       const faces = seen.filter((other) => other === one || other.depth < one.depth + 0.1).map((other) => other.face);
       const room = (w, h) => first || (most.names > 0 && most.space >= w * h);
       const count = (w, h) => { most.names -= 1; most.space -= w * h; };
       // a full bubble for whoever is near; in a low window only for the person ahead
       if (one.distance >= 1.2 && one.distance <= FULL_NEAR && bubbles < (most.kind === "low" ? 1 : (F >= 1.5 ? 3 : FULL_MOST)) && (first || most.kind !== "low")) {
-        drawBubble(figure, p, figure.id === focusId); figure.bubble.sprite.visible = false;       // (a new sprite is seen until somebody says otherwise)
+        drawBubble(figure, p, figure.id === focusId);
         const [wide, tall] = bubbleSize(figure, depth, viewWidth), w = wide / (depth * viewWidth), h = tall / (depth * viewHeight), x = side(at.x, w);
-        if (room(w, h) && at.y + 2 * h <= topLimit && !hits(placed, x, at.y + h, w, h) && !hits(faces, x, at.y + h, w, h)) {
+        if (room(w, h) && bubbleReadable(figure, w * W) && at.y + 2 * h <= topLimit && !hits(placed, x, at.y + h, w, h) && !hits(faces, x, at.y + h, w, h)) {
           bubbles += 1; count(w, h); figure.bubble.sprite.scale.set(wide, tall, 1); put(one, figure.bubble.sprite, x, at.y + h, w, h); figure.bubbleShown = true;
           return;
         }
       }
-      drawTag(figure, p); figure.tag.sprite.visible = false;
+      drawTag(figure, p);
       const w = TAG_PX * F * figure.tag.width / 72 / W, h = TAG_PX * F * figure.tag.tall / 72 / H, x = side(at.x, w), y = Math.max(bottomLimit + h, Math.min(topLimit - h, at.y + h));
       const spot = room(w, h) ? free(x, y, w, h, far, faces) || (first ? free(x, y, w, h, Math.max(W, H), faces) || free(x, y, w, h, Math.max(W, H), []) : null) : null;
       if (spot) {
@@ -1792,7 +1799,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         return;
       }
       if (one.late < 0 && !one.stuck) { return; }
-      drawMark(figure, p); figure.mark.sprite.visible = false;
+      drawMark(figure, p);
       const mw = 24 * F / W, mh = 24 * F / H, my = Math.max(bottomLimit + mh, Math.min(topLimit - mh, at.y + mh)), mark = free(side(at.x, mw), my, mw, mh, far, []);
       if (mark) { figure.mark.sprite.scale.set(24 * F / W * viewWidth, 24 * F / H * viewHeight, 1); put(one, figure.mark.sprite, mark.x, mark.y, mw, mh); figure.markShown = true; }
     });
@@ -1947,7 +1954,10 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
           return null;
         };
         // From above a sign goes under the name tag it would cover; at eye level it goes up, clear of the figures.
-        const y = above() ? (seek(-1) ?? seek(1)) : (seek(1) ?? seek(-1));
+        let y = above() ? (seek(-1) ?? seek(1)) : (seek(1) ?? seek(-1));
+        if (clearRule) {       // it stands at its place or a step beside it, or it waits: no towers, nothing beside the plan; and at eye level never lower, where a wall would cut it
+          y = (above() ? [seek(-1), seek(1)] : [seek(1)]).filter((one) => one !== null && Math.abs(one - first) * H / 2 <= clearRule.MOVE.sign * F).sort((a, b) => Math.abs(a - first) - Math.abs(b - first))[0] ?? null;
+        }
         if (limits && y !== null && limits.space < halfWidth * halfHeight) { return; }
         if (y === null || (F > 1 && Math.abs(y - start) * H / 2 > 60 * F)) { return; }       // large text: a sign far from its place would name the wrong one
         label.position.addScaledVector(right, (x - at.x) * depth * viewWidth / 2).addScaledVector(up, (y - first) * depth * viewHeight / 2);
@@ -2031,16 +2041,21 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     if (crown.depth < 0.3) { return none; }
     const tallOfView = 2 * Math.tan(probe.fov * Math.PI / 360), metre = H / (crown.depth * tallOfView);
     let half = 0.3 * metre, high = 0;
-    if (away >= 1.2 && away <= FULL_NEAR) {
-      drawBubble(figure, p, figure.id === focusId);
-      const [wide, tall] = bubbleSize(figure, crown.depth, tallOfView * probe.aspect);
+    const near = away >= 1.2 && away <= FULL_NEAR;
+    if (near) { drawBubble(figure, p, figure.id === focusId); }
+    const [wide, tall] = near ? bubbleSize(figure, crown.depth, tallOfView * probe.aspect) : [0, 0];
+    if (near && (!clearRule || bubbleReadable(figure, wide * metre))) {
       half = Math.max(half, wide * metre / 2); high = tall * metre;
     } else if (away > FULL_NEAR || clearRule) {       // (with a clear view the person of the card has a name however near)
       drawTag(figure, p);
       half = Math.max(half, TAG_PX * scale() * figure.tag.width / 72 / 2); high = TAG_PX * scale() * figure.tag.tall / 72;
     }
     const reach = (wanted, most) => Math.max(0, Math.min(wanted, most));
-    if (where === "below") { return { x: 0, y: reach((feet.depth < 0.1 ? Infinity : feet.y) - (sheet.top - area.top - CLEAR), crown.y - high - CLEAR) }; }
+    if (where === "below") {
+      // the label stays under the buttons at the top where it is wide enough to meet them (large text on a small phone)
+      const roof = Math.max(CLEAR, ...(clearRule ? controlBoxes(true).map(onStage).filter((box) => box.top < H / 3 && box.right + 4 > crown.x - half && box.left - 4 < crown.x + half).map((box) => box.bottom - area.top + 6) : []));
+      return { x: 0, y: reach((feet.depth < 0.1 ? Infinity : feet.y) - (sheet.top - area.top - CLEAR), crown.y - high - roof) };
+    }
     if (sheet.left - area.left > 1) { return { x: reach(crown.x + half - (sheet.left - area.left - CLEAR), crown.x - half - CLEAR), y: 0 }; }
     const back = reach(sheet.right - area.left + CLEAR - (crown.x - half), W - CLEAR - (crown.x + half));
     return { x: back ? -back : 0, y: 0 };
@@ -2793,7 +2808,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         return { left: a.x - wide, right: a.x + wide, top: a.y, bottom: b.y, depth };
       };
       return { ...viewNow, kind: clearRule.kind(W, H), hidden, display: { ...display }, area: { left: area.left, width: W, height: H }, above: above(), controls: controlBoxes(true),
-        names: seen.filter((f) => f.rect).map((f) => ({ id: f.id, mark: Boolean(f.markShown), full: Boolean(f.bubbleShown), ...pixels(f.rect) })), signs: labels.filter((label) => label.visible && label.rect).map((label) => ({ id: label.named, ...pixels(label.rect) })),
+        names: seen.filter((f) => f.rect).map((f) => ({ id: f.id, mark: Boolean(f.markShown), full: Boolean(f.bubbleShown), ...pixels(f.rect) })), signs: labels.filter((label) => label.visible && label.rect).map((label) => ({ id: label.named, place: toScreen(label.home.x, label.home.y, label.home.z), ...pixels(label.rect) })),
         people: seen.map((f) => ({ id: f.id, ahead: Boolean(f.ahead), late: person(f.id).late >= 0, stuck: person(f.id).state === "blocked", face: body_(f, 1.38, 1.69, 0.13), chest: body_(f, 0.85, 1.35, 0.2) })) };
     },
     slide: () => ({ ...slide, sliding: Boolean(sliding), person: carded, fov: camera.fov }),

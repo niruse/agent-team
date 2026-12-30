@@ -28,7 +28,7 @@ BUDGET = {"low": 0.12, "narrow": 0.16, "wide": 0.10}               # written her
 # What the page's test handle says, beside what the page's own elements say: every thing that can be pressed on the picture.
 VIEW = """(() => { const own = [...document.querySelectorAll('button, a[href], input, summary, .pad canvas')].filter((e) => !e.closest('dialog, .to-list, .noscript, #no-3d') && e.checkVisibility() && getComputedStyle(e).visibility !== 'hidden')
     .map((e) => { const r = e.getBoundingClientRect(); return { name: e.id || e.dataset.view || e.className, left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }), sheet = document.querySelector('dialog[open]:not([data-beside])'), box = sheet && sheet.getBoundingClientRect();
-  return { ...window.__office.view(), own, width: innerWidth, height: innerHeight, sheet: box && { left: box.left, right: box.right, top: box.top, bottom: box.bottom }, sideways: document.documentElement.scrollWidth - innerWidth }; })()"""
+  return { ...window.__office.view(), own, text: window.officeA11y.holds().text, width: innerWidth, height: innerHeight, sheet: box && { left: box.left, right: box.right, top: box.top, bottom: box.bottom }, sideways: document.documentElement.scrollWidth - innerWidth }; })()"""
 TWICE = "(async () => { const one = JSON.stringify(window.__office.view().controls), step = window.__office.view().step; window.dispatchEvent(new Event('resize')); await new Promise((done) => setTimeout(done, 450)); return [one === JSON.stringify(window.__office.view().controls), step === window.__office.view().step]; })()"
 BY_STICK = [{"probe": "(() => { localStorage.setItem('office-move', 'stick'); })()"}, {"goto": "/office"}]
 ENTER = {"probe": "(() => { document.querySelector('#view-toggle').click(); })()", "wait": 1300}
@@ -93,6 +93,8 @@ def wrong(v: dict, names: bool = True) -> list:
         box = next((c for c in v["own"] if c["name"] == name), None)
         if box is None or box["right"] - box["left"] < 43.5 or box["bottom"] - box["top"] < 43.5:
             out.append(("missing or small", name))
+    text = v["text"] / 100                    # a sign stands at its place or a step beside it: no towers, nothing beside the plan, and at eye level none that a wall cuts
+    out += [("a sign far from its place", s["id"], round(s["place"]["y"] - s["bottom"])) for s in v["signs"] if not (-36 * text if v["above"] else -2) <= s["place"]["y"] - s["bottom"] <= 36 * text]
     seen = lambda p: p["face"]["depth"] > 0.6 and 0 < (p["face"]["left"] + p["face"]["right"]) / 2 < w and 0 < p["face"]["top"] and p["face"]["bottom"] < h and not (v["sheet"] and over(p["face"], v["sheet"]))
     if names and not v["above"]:
         ahead = next((p for p in v["people"] if p["ahead"]), None)

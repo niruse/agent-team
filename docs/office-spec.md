@@ -1263,7 +1263,7 @@ Only for a sheet that comes from the bottom (narrower than 900 px and at least 4
 | Half (how every sheet opens) | as high as its content, at most 58dvh; the accessibility menu 70dvh, as today |
 | Tall | as high as its content, at most `100dvh - 56px`, so a strip of the scene stays and a tap there closes it |
 
-- **Text at 150% or more:** the sheet opens tall. When the head takes more than 40% of the sheet's height it does not stick and scrolls with the content.
+- **Text at 150% or more:** the sheet opens tall, **except the card**, which opens at half at every text size (decided after the first look, 2026-12-30): opened tall it left a strip of 56 px, and the person the card is about was out of sight. The tall height is one press away. The strip above a tall sheet is 68 px with large text, so that the larger buttons at the top stay whole. When the head takes more than 40% of the sheet's height it does not stick and scrolls with the content.
 - The height is not remembered: each opening starts at half. New data does not change which of the two it is, and does not move the scroll.
 
 **By button:** `[data-tall]`, 44 x 44, before "Close", an arrow up or down, named `sheet_taller` or `sheet_smaller`. Its name says what it will do; it has no pressed state. It is an ordinary button, so Tab, Enter and Space work. When the whole content is already in view it is `aria-disabled` and dimmed, and keeps its place. Escape and "Close" close from either height.
@@ -1381,6 +1381,7 @@ In both engines (one of them WebKit), by touch, in both languages, in both looks
 - **The arrow under the head** stands on a small ground of its own, so that it is read over the text. A head that does not stick has no such sign.
 - **The page behind** is held on phones only (narrower than 900 px, or lower than 460 px). On a desktop holding it would take the scroll bar away, and the page would jump sideways.
 - **The button waits** (`aria-disabled`) whenever all of the content fits in the lower height, also when the sheet is tall.
+- **The label keeps clear of the buttons at the top** where it is wide enough to meet them; the picture then goes up a little less.
 - **Making the text larger while the menu is open** does not change its height; the next opening does.
 - **The label's height** is counted as that of a full bubble within 9 m, where the scene may choose the smaller name tag. The picture then stops a little earlier than it could; the face and the label are seen either way. Nearer than 1.2 m there is no label, and the head takes its place.
 - **While a card from the bottom is open** its person gets a label first, and labels may use the place of the hidden buttons.
@@ -1492,7 +1493,7 @@ NAME_SHARE     = 0.10       // of the picture, names and signs together, at eye 
 Importance, from last to go to first: accessibility and Menu (never go), moving, quick button, words.
 
 - **An alert never makes a joystick smaller.** The step is chosen without it. If the budget then still holds, the alert has its own box; if not, Menu carries it: "!" instead of the number, in `--warn`, and its name begins with the alert.
-- **When:** at the start, when the window or its direction changes, the text size, the way of moving, the display settings, the language. Not when the rule's own changes move something, so it cannot run in circles. It writes the step on `.huds` as `data-step`, and CSS does the rest.
+- **When:** at the start, when the window or its direction changes, the text size, the way of moving, the display settings, the language. Not when the rule's own changes move something, so it cannot run in circles. It writes the step on `.huds` as `data-level`, and CSS does the rest.
 - **Large text:** a sign grows to 56 px from 150% on; words appear only at step 0. The full words are always in the menu, at the full text size.
 - **The question "How to move?"** is no longer asked: the group Movement in the menu is the answer. Tapping is the first value, and a hint says so once (22.12).
 
@@ -1519,6 +1520,8 @@ What it comes to, with the medium joystick (calculated):
 - **Order:** the person ahead (nearest to the middle of the view, or visited, or with the keyboard's focus); late, the latest first; stuck; the rest by distance. Then signs.
 - **How many:** the numbers of 22.6 and the share, whichever comes first. The person ahead is never left out. Late or stuck people for whom there is no room keep a small mark on their colour, "!", 24 px, over the head: never colour alone.
 - In a low window only the person ahead has a full bubble; the others have a name.
+- **Signs of departments and rooms** (after the first look, 2026-12-30): a sign stands at its place or at most 32 px (times the text size) beside it, from above up or down, at eye level only up. **Where that is not free, it waits.** So signs do not pile up into a tower, do not lie beside the plan, and are not cut by a wall, which is lower than their place.
+- **A bubble** is only used where its name is written at least as large as a name tag's; otherwise the person ahead has a tag.
 - A name moves at most 24 px to find a free place; the person ahead and late or stuck people up to 96 px. Otherwise it is not shown. No name covers a face.
 - **The setting "Names":** *Automatic* is the above. *Few* is half of the numbers. *All* drops the numbers and the share but not the overlaps. *Late and stuck only* also shows the person ahead. Who has no name can be tapped and is in "All employees".
 
@@ -1608,7 +1611,7 @@ Used as they are: `move_setting`, `move_tap`, `move_stick`, `drag_invert`, `offi
 
 ### 22.12 How it was built
 
-- **Where the code is.** `app/static/clear-view.js` has every number and the rule, and knows nothing of the page: `office.js` measures the controls at each step and hands their boxes over (`clearView`, `controlBoxes`), and `clear-view.css` does the rest from `data-step`. The names are placed by `placeNames` in `office.js`. With the flag off, `fitButtons`, `fitSticks` and the old placing of names run as before; they go when the flag goes.
+- **Where the code is.** `app/static/clear-view.js` has every number and the rule, and knows nothing of the page: `office.js` measures the controls at each step and hands their boxes over (`clearView`, `controlBoxes`), and `clear-view.css` does the rest from `data-level`. The names are placed by `placeNames` in `office.js`. With the flag off, `fitButtons`, `fitSticks` and the old placing of names run as before; they go when the flag goes.
 - **From above with joysticks,** the view buttons stand in the place of the looking joystick. They do everything it does there, and zoom, which otherwise would need two fingers.
 - **Two columns, not one line:** in a low window the view buttons stand in two columns from step 2 on. In one line they would reach into the middle of the picture.
 - **The accessibility button and the menu's button are not asked where they lie.** They never go, and in a window of 320 x 200 they reach into the middle whatever is done.

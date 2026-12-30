@@ -11,7 +11,7 @@
   var NAMES = { low: 4, narrow: 6, wide: 12 }, NAMES_ABOVE = { low: 8, narrow: 12, wide: Infinity };
   var SIGNS = { low: 2, narrow: 4, wide: Infinity };               // at eye level
   var NAME_SHARE = 0.10;                                           // names and signs together, at eye level
-  var MOVE = { name: 24, must: 96 };                               // px a name may move to find a free place; `must`: the person ahead, late and stuck people
+  var MOVE = { name: 24, must: 96, sign: 32 };                     // px a name or a sign may move to find a free place; `must`: the person ahead, late and stuck people
   var STEP_BACK = { after: 0.4, joystick: 0.3 };                    // s: of walking until the quick button goes; until a joystick that was let go is see-through again
   var BESIDE = { width: 1200, height: 600 };                       // px: from this size the menu may stand open beside the picture
   // What a visitor may set, the first value of each being the one to start with.

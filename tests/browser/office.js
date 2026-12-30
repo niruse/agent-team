@@ -105,8 +105,12 @@ async function snapshot(page, requests) {
     if (where === 'menu') { await press('#menu-open'); await page.waitForTimeout(750); }
     return where !== 'nowhere';
   };
-  const touchOn = async (selector) => { const box = await page.locator(selector).boundingBox(); await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); };
+  // (the older steps name the movement sheet and its button; with one menu that is the menu)
+  const one = (selector) => (typeof selector === 'string' ? page.evaluate((s) => (document.querySelector('#menu') ? s.replace('#move-open', '#menu-open').replace('#settings', '#menu') : s), selector) : selector);
+  const touchOn = async (selector) => { await page.locator(selector).scrollIntoViewIfNeeded({ timeout: 5000 }); const box = await page.locator(selector).boundingBox();       // (as a person scrolls to what is further down in a sheet)
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2); };
   for (const step of steps) {
+    for (const name of ['click', 'touchEl', 'touchElIf', 'force']) { if (step[name]) { step[name] = await one(step[name]).catch(() => step[name]); } }
     const sheetBefore = step.raw ? null : await openSheet();
     if (step.goto !== undefined) { await page.goto(base + step.goto, { waitUntil: 'load' }); await ready(); await page.waitForTimeout(500); }
     if (step.control) { const r = await context.request.get(base + '/__control?do=' + step.control); if (!r.ok()) throw new Error('control ' + step.control); }

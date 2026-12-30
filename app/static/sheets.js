@@ -26,11 +26,12 @@
     set(button, "aria-label", button.getAttribute(down ? "data-smaller" : "data-taller"));
     if (button.textContent !== (down ? "↓" : "↑")) { button.textContent = down ? "↓" : "↑"; }
   }
-  // Every opening starts at the lower height; with text this large, at the higher one (as in sheets.css, which has it from the first moment).
+  // Every opening starts at the lower height; with text this large, at the higher one (as in sheets.css, which has it from the first
+  // moment). Not the card: it opens low at every size, so that its person stays in sight.
   function opened(sheet) {
     if (!sheet.open) { ["data-size", "data-more", "data-loose", "data-by"].forEach(function (name) { sheet.removeAttribute(name); }); return; }
     set(sheet, "data-by", byKey ? "key" : "");
-    if (sheet.querySelector("[data-tall]")) { set(sheet, "data-size", Number(root.getAttribute("data-text")) >= 150 ? "tall" : "half"); }
+    if (sheet.querySelector("[data-tall]")) { set(sheet, "data-size", sheet.id !== "card" && Number(root.getAttribute("data-text")) >= 150 ? "tall" : "half"); }
     draw(sheet);
   }
   document.addEventListener("keydown", function () { byKey = true; }, true);
