@@ -204,7 +204,7 @@ def test_helpers_that_search_are_not_logged_and_a_session_without_workers_is_fin
 
 @pytest.mark.parametrize("brief, expected", [
     ("Please write tests.", (None, None, None)), ("", (None, None, None)), (f"Hello\n{BRIEF}", (None, None, None)),
-    ("Run: T-7 developer", (None, None, None)), ("Run: T-12345678 developer: x", (None, None, None)), ("Run: T-007 Two Words: x", (None, None, None)),
+    ("Run: T-7 developer", (None, None, None)), ("Run: T-12345678 developer: x", (None, None, None)), ("Run: T-007 Two Words: x", (None, None, None)), ("Run: T-\u0660\u0660\u0667 developer: x", (None, None, None)),
     ("Run: none, a quick look", ("none", None, "a quick look")), ("\n  Run:T-007  developer :  x  ", ("T-007", "developer", "x")),
     ('Run: T-007 developer: say "hi" {}', ("T-007", "developer", 'say "hi" {}')),
     ("Run: T-007 developer: a\u202eb\x07c\ud800d\te", ("T-007", "developer", "a b c d e")),
@@ -231,6 +231,7 @@ def spoiled(change) -> Worker:
 
 @pytest.mark.parametrize("change", [
     lambda lines: lines[2].pop("timestamp"), lambda lines: lines[2].update(timestamp="yesterday"), lambda lines: lines[2].update(timestamp="2030-03-04T10:00:00"),
+    lambda lines: lines[2].update(timestamp="0001-01-01T00:00:00+14:00"), lambda lines: lines[2].update(timestamp="9999-12-31T23:59:59-14:00"),
     lambda lines: lines[2].pop("message"), lambda lines: lines[2]["message"].update(content=5), lambda lines: lines[2]["message"].update(content=["x"]),
     lambda lines: lines[2]["message"].pop("usage"), lambda lines: lines[2]["message"].pop("id"), lambda lines: lines[2]["message"].update(usage={"tokens": 5}),
     lambda lines: lines[2]["message"]["usage"].update(input_tokens="many"), lambda lines: lines[2]["message"]["usage"].update(output_tokens=-5),
@@ -626,6 +627,8 @@ def test_the_words_of_a_worker_do_not_reach_the_manager(place, capsys, depth):
     "write to violet" + "@example.com", "read /srv/plan", "C:\\plans", "see https://example.com", "a/b", "call " + "1234567", "call 1-2-3 45 67", "call (123) 4.567",
     "since 2030-03-04", "key abcdefghij0123456789", "write to dana\uff20example", "a b\u200fc \uff0fsrv", "x" * 20, "ש" * 20,
     "password: violet", "new Token=violet", "secrets : a b", 'the "api_key": violet', "KEY\uff1aviolet", "הסיסמה: סגול", "סיסמת=סגול", "טוקן : סגול", "הסוד: סגול", "מפתח: סגול",
+    "call 1\u201323\u201345\u201367", "call 12\u2011345\u201167", "1,234,567", "12_34_567", "12:345:67", "call 12 , 34567", "call 1      234567",
+    "see www.example", "WWW.Example", "ask example.com", "Example.Org.", "example\uff0ecom", "a.b." + "il,", "at 10.1.2.3", "v1.2.3.4",
 ])
 def test_private_text_is_refused_by_the_hook_and_left_out_by_the_scan(place, capsys, text):
     """W-M4"""
@@ -637,7 +640,8 @@ def test_private_text_is_refused_by_the_hook_and_left_out_by_the_scan(place, cap
     assert (line["task"], line["did"]) == ("T-007", "…")
 
 
-@pytest.mark.parametrize("text", ["Fix round 3 of T-055, 12 findings", "accessibility check, iPhone 17 and 390 px", "בדיקות לכפתור הייצוא", "123456 lines", "x" * 19, "the reset password page", "keyboard keys, tokens per run", "עמוד איפוס סיסמה"])
+@pytest.mark.parametrize("text", ["Fix round 3 of T-055, 12 findings", "accessibility check, iPhone 17 and 390 px", "בדיקות לכפתור הייצוא", "123456 lines", "x" * 19, "the reset password page", "keyboard keys, tokens per run", "עמוד איפוס סיסמה", "from 10:05 to 11:20", "main.py and a11y-first.js", "three.js 0.170.0, version 1.3.3",
+                                  "os.replace in runs.applied", "Done.Common mistakes", "round 1, 2 and 3 of 14"])
 def test_an_ordinary_text_passes(place, capsys, text):
     assert place.ask(capsys, "Agent", prompt=f"Run: T-007 developer: {text}") == (0, "")
 
