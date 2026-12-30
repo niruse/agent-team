@@ -1,5 +1,6 @@
 """What the release review of the new look found on cf88dc0, each with the test that would have caught it."""
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -91,9 +92,10 @@ def test_no_name_stays_under_the_hint_when_it_appears(look, viewport):
     assert one["seen"] and one["names"] and [n["id"] for n in one["names"] if over(one, n)] == []
 
 
-def test_the_hint_is_one_line_on_a_phone(lang):
+@pytest.mark.parametrize("letters", ["", "DejaVu Sans"], ids=["these letters", "wide letters"])
+def test_the_hint_is_one_line_on_a_phone(lang, letters):
     with Office() as office:
-        assert seen(office.run([{"goto": "/office"}, ENTER, {"probe": HINT}], viewport="390x844", TOUCH="1"))[-1]["lines"] == 1
+        assert seen(office.run([{"goto": "/office"}, ENTER, {"probe": HINT}], viewport="390x844", TOUCH="1", LETTERS=letters))[-1]["lines"] == 1
 
 
 def test_sideways_the_quick_button_has_its_word_with_joysticks_too_until_it_was_pressed(lang):
@@ -156,3 +158,53 @@ def test_the_number_of_notices_lies_on_no_letter(lang):
             office.source.mode = "demo"
             word, count = seen(office.run([{"goto": "/office"}, keep('{"text": %d}' % text), {"goto": "/office"}, {"probe": boxes}], viewport="1280x800"))[-1]
         assert word["right"] > word["left"] and count["right"] > count["left"] and not over(word, count, 0), text
+
+
+@pytest.mark.parametrize("letters", ["", "DejaVu Sans"], ids=["these letters", "wide letters"])
+@pytest.mark.parametrize("choice", ["{}", '{"spacing": true}', '{"text": 150}', '{"text": 200}'])
+def test_every_filter_of_the_list_is_whole_when_it_is_chosen(lang, choice, letters):
+    """In a line that could be moved sideways without saying so, 3% of the last one was seen (the accessibility review of 2026-12-30). Without 3D: only the list is asked."""
+    state = """(() => { const one = document.activeElement.closest('label'), panel = document.querySelector('#panel').getBoundingClientRect(), r = one.getBoundingClientRect(), head = document.querySelector('#panel .sheet__head').getBoundingClientRect(), foot = document.querySelector('#panel .sheet__rest').getBoundingClientRect(), word = document.createRange(); word.selectNodeContents(one); const w = word.getBoundingClientRect(), row = document.querySelector('#show');
+      return { value: one.querySelector('input').value, whole: r.left >= panel.left && r.right <= panel.right && r.top >= head.bottom - 1 && r.bottom <= foot.top + 1, words: w.left >= r.left - 0.5 && w.right <= r.right + 0.5, moves: row.scrollWidth - row.clientWidth, page: document.documentElement.scrollWidth - innerWidth, sheet: document.querySelector('#panel').scrollWidth - document.querySelector('#panel').clientWidth, high: r.height }; })()"""
+    sizes = [(320, 568), (360, 740), (390, 844), (375, 600), (667, 331), (844, 340)]
+    with Office(feature_new_look=True, **whole_team()) as office:
+        steps = [{"goto": "/office"}, keep(choice), {"goto": "/office?show=resting"}, {"probe": "(() => { document.querySelector('#everyone').click(); })()", "wait": 750}, {"focus": "#show input:checked"}]
+        for size in sizes:                                 # (the arrows do not go round in WebKit)
+            steps += [{"size": size}, {"press": ["ArrowUp"] * 3}, {"probe": state}, *[one for _ in range(3) for one in ({"press": "ArrowDown"}, {"probe": state})]]
+        found = seen(office.run(steps, viewport="320x568", TOUCH="1", NOWEBGL="1", LETTERS=letters))
+    assert len(found) == 4 * len(sizes)
+    for i, one in enumerate(found):
+        assert one["value"] == ("all", "late", "working", "resting")[i % 4] and one["whole"] and one["words"] and one["high"] >= 43.5, (sizes[i // 4], one)
+        assert one["moves"] <= 0 and one["page"] <= 0 and one["sheet"] <= 0, (sizes[i // 4], one)
+
+
+# For each of these people in turn, the card opened: the name over the head, the face, and the card.
+VISITS = """(async () => { const pause = (ms) => new Promise((done) => setTimeout(done, ms)), card = document.querySelector('#card'), out = []; const still = async () => { for (let i = 0, last = ''; i < 60; i++) { await pause(50); const now = JSON.stringify([window.__office.visitor(), window.__office.slide()]); if (now === last && i > 8) { break; } last = now; } await pause(120); };
+  for (const id of %s) { location.hash = '#a-' + id; await still(); const v = window.__office.view(), name = v.names.find((n) => n.id === id), one = v.people.find((p) => p.id === id), box = card.getBoundingClientRect(), f = window.__office.figures().find((g) => g.id === id);
+    out.push({ id, name: name && { full: name.full, mark: name.mark, left: name.left, right: name.right, top: name.top, bottom: name.bottom }, face: one.face, text: f.bubble && f.bubble.w, away: Math.hypot(f.x - window.__office.visitor().x, f.z - window.__office.visitor().z), sheet: { top: box.top, left: box.left, right: box.right, bottom: box.bottom } }); card.close(); await pause(500); }
+  return out; })()"""
+
+
+@pytest.mark.parametrize("viewport", ["667x331", "750x295", "1280x800"])
+def test_the_person_of_the_card_keeps_the_bubble_whoever_is_far_behind(lang, viewport):
+    """Its place was refused for the head of somebody late at the other end of the office, and the small tag beside it read as another's."""
+    with Office(feature_new_look=True, **whole_team()) as office:
+        who = seen(office.run([{"goto": "/office"}, {"probe": "window.__office.figures().map((f) => f.id)"}], viewport=viewport))[-1][:14]
+        found = seen(office.run([{"goto": "/office"}, {"probe": VISITS % json.dumps(who)}], viewport=viewport, TOUCH="1"))[-1]
+    assert len(found) == len(who) and all(one["name"] for one in found)
+    small = [one for one in found if one["away"] >= 1.2 and not one["name"]["full"]]
+    assert len(small) <= (2 if viewport == "667x331" else 0), [one["id"] for one in small]       # there two long names, whose bubbles would lie on the buttons at the top
+    for one in small:                                          # and then the tag is right over the head
+        name, face = one["name"], one["face"]
+        assert abs((name["left"] + name["right"]) / 2 - (face["left"] + face["right"]) / 2) <= 12 and 0 <= face["top"] - name["bottom"] <= 48, one       # (less than two tags high; it stood up to 96 px away)
+
+
+@pytest.mark.parametrize("viewport", ["375x600", "390x664", "320x568"])
+def test_the_face_is_whole_over_the_card_and_the_name_over_the_face(lang, viewport):
+    with Office(feature_new_look=True, **whole_team()) as office:
+        who = seen(office.run([{"goto": "/office"}, {"probe": "window.__office.figures().map((f) => f.id)"}], viewport=viewport))[-1][:14]
+        found = seen(office.run([{"goto": "/office"}, {"probe": VISITS % json.dumps(who)}], viewport=viewport, TOUCH="1"))[-1]
+    for one in found:
+        chin = 0.1 * (one["face"]["bottom"] - one["face"]["top"])       # (its lower edge is under the chin: the eyes and the mouth are what is asked for)
+        assert one["name"] and one["face"]["bottom"] - chin <= one["sheet"]["top"], (viewport, one)
+        assert one["name"]["top"] >= -1 and one["name"]["bottom"] <= one["face"]["bottom"], (viewport, one)

@@ -85,7 +85,8 @@ async function snapshot(page, requests) {
   const out = { snaps: {}, console: [], failed: [] };
   const requests = { count: 0 };
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') out.console.push(m.type() + ': ' + m.text()); });
-  page.on('pageerror', (e) => out.console.push('pageerror: ' + e.message));
+  const cutOff = require('./leaving.js').watch(page, process.argv[2]);
+  page.on('pageerror', (e) => { if (!cutOff(e.message)) { out.console.push('pageerror: ' + e.message); } });
   page.on('requestfailed', (r) => out.failed.push(r.url()));
   page.on('request', (r) => { if (new URL(r.url()).pathname === '/api/board') requests.count += 1; });
   await page.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => console.error('CSP violation: ' + e.violatedDirective)));

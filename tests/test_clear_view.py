@@ -206,3 +206,19 @@ def test_the_nearest_free_place_is_free_inside_and_the_nearest():
       }
       console.log(JSON.stringify(out));""")
     assert found["bad"] == 0 and found["tried"] == 60 and found["none"] < 30
+
+
+# ---- the browser runners' one exception ----
+
+@needs_node
+@pytest.mark.parametrize("text, leaving, left_out", [
+    ("/127.0.0.1:44485/api/board?lang=he due to access control checks.", True, True),            # as WebKit said it in a run on GitHub
+    ("Fetch API cannot load http://127.0.0.1:44485/api/board?lang=en due to access control checks.", True, True),
+    ("/127.0.0.1:44485/api/board?lang=he due to access control checks.", False, False),          # nobody is leaving: a finding
+    ("/127.0.0.1:44486/api/board?lang=he due to access control checks.", True, False),           # another address
+    ("/127.0.0.1:44485/static/office.js due to access control checks.", True, False), ("/127.0.0.1:44485/api/board?lang=he due to something else.", True, False),
+    ("TypeError: undefined is not an object", True, False)])
+def test_only_a_board_request_cut_off_by_leaving_the_page_is_no_finding(text, leaving, left_out):
+    runner = Path(__file__).parent / "browser" / "leaving.js"
+    ran = subprocess.run(["node", "-e", f"console.log(require({json.dumps(str(runner))}).cutOff({json.dumps(text)}, 'http://127.0.0.1:44485', {json.dumps(leaving)}))"], capture_output=True, text=True, timeout=30, check=True)
+    assert ran.stdout.strip() == json.dumps(left_out)

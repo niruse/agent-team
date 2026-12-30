@@ -216,7 +216,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "menu_view": "Navigation",
         "menu_hide": "Close the menu",
         "stick_no_room": "The joysticks do not fit in this window. Tap the floor to walk, drag to look.",
-        "walk_hint": "Tap the floor to walk. Joysticks: in the menu.",
+        "walk_hint": "Tap the floor to walk. Joysticks: Menu.",
         "hand": "Main hand",
         "hand_right": "Right",
         "hand_left": "Left",
