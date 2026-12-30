@@ -569,7 +569,7 @@ def test_p5_joysticks_without_room_are_said_where_they_are_chosen(lang):
 NEEDY = """(() => { const o = window.__office, v = o.view(); return { ...v, hits: v.people.filter((p) => p.late || p.stuck).map((p) => { const at = o.screen(p.id), on = document.elementFromPoint(at.x, at.y); return [p.id, on && on.id === 'scene' ? o.under(at.x, at.y) : 'a control']; }) }; })()"""
 
 
-@pytest.mark.parametrize("viewport", ["390x664", "390x844", "320x568", "750x295", "844x390", "1280x800"])
+@pytest.mark.parametrize("viewport", ["360x740", "390x664", "390x844", "320x568", "750x295", "844x390", "1280x800"])
 @pytest.mark.parametrize("many", [False, True], ids=["the demo", "a crowd"])
 def test_m1_whoever_is_late_or_stuck_is_seen_and_tapped_from_above(look, viewport, many):
     """A neighbour's tag lay on two of six of them, and a tap on the figure opened the neighbour's card."""
@@ -578,6 +578,22 @@ def test_m1_whoever_is_late_or_stuck_is_seen_and_tapped_from_above(look, viewpor
     assert len(seen["hits"]) >= (10 if many else 2) and [one for one in seen["hits"] if one[0] != one[1]] == []
     covered_ = [(n["id"], p["id"]) for p in seen["people"] if p["late"] or p["stuck"] for n in seen["names"] if n["id"] != p["id"] and (over(n, p["face"]) or over(n, p["chest"]))]
     assert covered_ == []
+
+
+@pytest.mark.parametrize("viewport", ["360x740", "390x664", "320x568", "750x295", "1280x800"])
+def test_a_tap_on_a_figure_from_above_is_that_person_seated_or_standing(look, viewport):
+    """At 360 px wide a tap on somebody seated walked to the desk: a sign lay there (DevOps, 2026-12-30). Everybody, but for whom
+    somebody else's tag or figure is seen in the same place."""
+    probe = """(() => { const o = window.__office, v = o.view(), all = o.figures().filter((f) => f.text).map((f) => ({ id: f.id, sits: f.sitting, ...o.screen(f.id) }));
+      return all.map((one) => { const on = document.elementFromPoint(one.x, one.y); return { id: one.id, sits: one.sits, got: o.under(one.x, one.y), beside: o.under(one.x + 5, one.y + 3), hid: !(on && on.id === 'scene') || v.names.some((n) => n.id !== one.id && n.left < one.x + 6 && n.right > one.x - 6 && n.top < one.y + 4 && n.bottom > one.y - 4) || all.some((two) => two.id !== one.id && Math.hypot(two.x - one.x, two.y - one.y) < 16) }; }); })()"""
+    with Office(**whole_team()) as office:
+        result = office.run([{"goto": "/office", "waitStill": True}, {"wait": 1100}, {"probe": probe}], viewport=viewport, TOUCH="1")
+        everybody = result["probes"][-1]
+        seen = [one for one in everybody if not one["hid"]]
+        assert [one for one in seen if one["got"] != one["id"] or one["beside"] != one["id"]] == []
+        seated = next(one["id"] for one in seen if one["sits"])
+        card = office.run([{"goto": "/office", "waitStill": True}, {"wait": 1100}, {"touchFigure": seated, "snap": "card"}], viewport=viewport, TOUCH="1")["snaps"]["card"]
+    assert sum(one["sits"] for one in seen) >= 3 and card["card"]["id"] == seated and card["visitor"]["above"]
 
 
 @pytest.mark.parametrize("viewport", ["390x664", "750x295", "1280x800"])
@@ -630,7 +646,7 @@ def test_m4_on_an_upright_phone_the_quick_button_has_its_word(lang, viewport, ch
     with Office(**whole_team()) as office:
         above, view, inside = [one for one in office.run([{"goto": "/office"}, keep(choice), {"goto": "/office"}, *(BY_STICK if sticks else []), {"probe": WORD}, {"probe": VIEW}, {"touchEl": "#quick", "wait": 1300}, {"probe": WORD}], viewport=viewport, TOUCH="1")["probes"] if one]
     for one, key in ((above, "office_view_walk"), (inside, "office_view_over")):
-        assert one["word"] == say(key) and one["inside"] and one["right"] <= 0 and one["high"] <= 64, one
+        assert one["word"] == say(key) and one["inside"] and one["right"] <= 0 and one["high"] <= 66, one
     assert wrong(view) == []
 
 

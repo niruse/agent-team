@@ -1754,11 +1754,12 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   // The bubble of the person ahead, or of the open card, is written at 13 px or larger: as much of the sentence as then has room.
   const READ = 13;
   function readable(depth, widthOfView) {
+    if (scale() >= 1.5) { return { unit: 0, room: 464 }; }       // (large text: a name tag takes its place where it would be squeezed)
     const metre = (canvas.clientWidth || stageWide()) / (depth * widthOfView), unit = Math.max(2 * scale() / 512, READ * scale() / 28 / metre);       // metres for one of the picture's 512 steps
     return { unit, room: Math.max(220, Math.min(464, Math.floor((0.8 * depth * widthOfView / unit - 48) / 16) * 16)) };
   }
   function bubbleSize(figure, depth, widthOfView, first) {
-    if (first && clearRule) { const { unit } = readable(depth, widthOfView); return [unit * figure.bubble.w, unit * figure.bubble.h]; }
+    if (first && clearRule && scale() < 1.5) { const { unit } = readable(depth, widthOfView); return [unit * figure.bubble.w, unit * figure.bubble.h]; }
     const natural = 2 * scale() * figure.bubble.w / 512, fits = Math.min(1, Math.max(0.3, depth * widthOfView * 0.8 / (2 * natural)));
     return [natural * fits, 0.75 * scale() * figure.bubble.h / 192 * fits];
   }
@@ -2010,6 +2011,10 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const bottom = low.project(camera), top = new THREE.Vector3(figure.x, 1.75 - 0.33 * figure.sit, figure.z).project(camera);
       return Math.abs(bottom.x) > 1.1 ? null : { x: bottom.x, y: (bottom.y + top.y) / 2, halfWidth: 0.3 / (depth * viewWidth) * 2, halfHeight: Math.abs(top.y - bottom.y) / 2 };
     }).filter(Boolean);
+    const bodies = clearRule && above() ? all.filter(({ figure }) => person(figure.id)).map(({ figure }) => {
+      const high = new THREE.Vector3(figure.x, 1.75 - 0.33 * figure.sit, figure.z).project(camera), low = new THREE.Vector3(figure.x, 0.4, figure.z).project(camera), side = new THREE.Vector3(figure.x, 1, figure.z).applyMatrix4(camera.matrixWorldInverse).z;
+      return { x: (high.x + low.x) / 2, y: (high.y + low.y) / 2, halfWidth: 0.28 / (-side * viewWidth) * 2, halfHeight: Math.abs(high.y - low.y) / 2 };
+    }) : [];
     // From above a sign stands over its own room or department, or it waits.
     const astray = (label, x, y) => {
       if (!clearRule || !above() || !label.area) { return false; }
@@ -2042,6 +2047,10 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         let y = above() ? (seek(-1) ?? seek(1)) : (seek(1) ?? seek(-1));
         if (clearRule) {       // it stands at its place or a step beside it, or it waits: no towers, nothing beside the plan; and at eye level never lower, where a wall would cut it
           y = (above() ? [seek(-1), seek(1)] : [seek(1)]).filter((one) => one !== null && Math.abs(one - first) * H / 2 <= clearRule.MOVE.sign * F).sort((a, b) => Math.abs(a - first) - Math.abs(b - first))[0] ?? null;
+          if (above()) {       // on nobody, if there is such a place that near
+            const onSomebody = (cy) => bodies.some((r) => Math.abs(r.x - x) < r.halfWidth + halfWidth && Math.abs(r.y - cy) < r.halfHeight + halfHeight), most = clearRule.MOVE.sign * F * 2 / H;
+            if (y === null || onSomebody(y)) { for (let off = 4 * 2 / H; off <= most; off += 4 * 2 / H) { const better = [first - off, first + off].find((cy) => cy + halfHeight <= topLimit && cy - halfHeight >= bottomLimit && !hit(cy) && !onSomebody(cy)); if (better !== undefined) { y = better; break; } } }
+          }
         }
         if (y !== null && astray(label, x, y)) { return; }
         if (limits && y !== null && limits.space < halfWidth * halfHeight) { return; }
@@ -2189,7 +2198,11 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     }
     const tag = near.find(({ figure }) => (figure.tagShown || figure.markShown) && on(figure.rect));
     if (tag) { return { id: tag.figure.id, ray }; }
-    if (above() && signs.length) { return { sign: signs[0], ray }; }
+    if (above()) {       // a figure is itself wherever it is touched, seated or standing, also where a sign's edge lies on it (it led to the desk instead)
+      const body = near.map(({ figure }) => ({ id: figure.id, at: bodyHit(figure, ray) })).filter((one) => one.at < Infinity).sort((a, b) => a.at - b.at)[0];
+      if (body) { return { id: body.id, ray }; }
+      if (signs.length) { return { sign: signs[0], ray }; }
+    }
     const reach = (mesh) => mesh.position.distanceTo(camera.position), met = [], screen = newWall && !above() ? onScreen(ray) : null;
     near.forEach(({ figure }) => {
       const body = bodyHit(figure, ray), isGuest = Boolean(guest) && guest.id === figure.id;
@@ -2206,7 +2219,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const middle = toScreen(figure.x, figure.sit >= 0.5 ? 0.75 : 0.9, figure.z);
       const inBox = ray.intersectsBox(new THREE.Box3(new THREE.Vector3(figure.x - 0.4, 0, figure.z - 0.4), new THREE.Vector3(figure.x + 0.4, 1.9, figure.z + 0.4)));
       const away = Math.hypot(middle.x - clientX, middle.y - clientY);
-      if (!middle.behind && away < least && (inBox || (!above() && away <= 22))) { closest = figure.id; least = away; }
+      if (!middle.behind && away < least && (inBox || away <= (above() ? 12 : 22))) { closest = figure.id; least = away; }
     });
     return { id: closest, ray };
   }

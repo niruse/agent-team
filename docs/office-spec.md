@@ -1536,6 +1536,7 @@ What it comes to, with the medium joystick (calculated):
 - **A bubble** is only used where its name is written at least as large as a name tag's; otherwise the person ahead has a tag.
 - **Nobody's tag covers somebody late or stuck:** from above the whole figure, at eye level the face. From above a press within 14 px of such a person is theirs, unless somebody else is nearer to it.
 - When the tag of somebody late or stuck stands further from them than its own height, a thin line leads to them.
+- From above a press on a figure, seated or standing, is that person's, also at a sign's edge and up to 12 px beside them. A sign looks for a place on nobody first.
 - From above a sign stands over its own room or department, or it waits. The rooms' signs hang at their doors at eye level only.
 - The bubble of the person ahead is written at 13 px or larger; a longer sentence ends in "…", and the card has it whole.
 - A name moves at most 24 px to find a free place; the person ahead and late or stuck people up to 96 px. Otherwise it is not shown. No name covers a face.
