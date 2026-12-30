@@ -82,7 +82,7 @@ body:has(dialog[open]) .view { visibility: hidden; }
   min-block-size: calc(var(--target) - 2px); padding: var(--s1) var(--s3); line-height: var(--lh-tight); display: flex; align-items: center; cursor: pointer; font-weight: 700; overflow-wrap: anywhere;
 }
 @media (max-height: 459px) { #notices summary { display: block; block-size: var(--target); line-height: var(--target); padding-block: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
-.office #banners { display: grid; gap: var(--s2); margin: 0; padding: 0 var(--s2) var(--s2); max-inline-size: none; }
+.office #banners { font-size: var(--fs-base); display: grid; gap: var(--s2); margin: 0; padding: 0 var(--s2) var(--s2); max-inline-size: none; }
 .office #banners .banner { border: 0; padding: var(--s1) var(--s2); background: transparent; }
 .banner--empty { color: var(--text); }
 .btn--primary { background: var(--accent); color: var(--surface); border-color: var(--accent); font-weight: 600; min-inline-size: 9rem; }

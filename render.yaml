@@ -13,7 +13,7 @@ services:
     healthCheckPath: /healthz
     envVars:
       - key: PYTHON_VERSION
-        value: 3.13.1
+        value: 3.13.18
       - key: BOARD_SOURCE
         value: demo
       - key: CLIENT_IP_HEADER
@@ -47,7 +47,7 @@ services:
     healthCheckPath: /healthz
     envVars:
       - key: PYTHON_VERSION
-        value: 3.13.1
+        value: 3.13.18
       - key: BOARD_SOURCE
         value: drive
       # The service account key (JSON), read-only metadata scope.

@@ -44,6 +44,8 @@
   apply();
   Object.keys(asks).forEach(function (name) { asks[name].addEventListener("change", apply); });
   if (offered) { window.addEventListener("storage", function (event) { if (event.key === KEY || event.key === null) { chosen = read(); apply(); } }); }
+  // A page that the browser kept and shows again as it was (the Back button) may be older than the last choice.
+  window.addEventListener("pageshow", function (event) { if (event.persisted) { chosen = offered ? read() : {}; apply(); } });
   window.officeA11y = {
     sizes: SIZES,
     holds: function () { return now; },

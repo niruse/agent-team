@@ -766,7 +766,7 @@ The demo board holds everybody who has a file in `team/roles/`, so most of the p
 
 **Built** (2026-12-30), for today's look; the parts that belong to the new look (16) come with it. How the open points were read is in 20.12. It holds for the list page, the office and the sign-in page with every other plain message page (`error.html`). `docs/design.md`, section 11, points here.
 
-The site passes WCAG 2.2 AA with the menu untouched; the menu is an addition and repairs nothing (rule 20). That is why the buttons for zooming and turning (20.7) are on the scene for everybody and are not an option of the menu.
+The site is built to meet WCAG 2.2 AA with the menu untouched, and was checked for it with automated tests and by review; a real screen reader, a real phone and high contrast on a real Windows computer are not checked yet. This is not a certification or a statement of legal compliance. The menu is an addition and repairs nothing (rule 20). That is why the buttons for zooming and turning (20.7) are on the scene for everybody and are not an option of the menu.
 
 Two flags, both on by default: `FEATURE_A11Y_MENU` (the button, the sheet and the options; off means no choice is applied either) and `FEATURE_VIEW_BUTTONS` (20.7).
 
@@ -1002,6 +1002,7 @@ First everything with the menu untouched. Then:
 - **The smallest screens.** When the buttons on the scene take more than 60% of the height even at their usual size, their letters and words are not spaced. The sheets always are.
 - **Low windows.** The view buttons stand in one line where two do not fit, and in a window too low for that (under about 260 px) they wait, like the joysticks. The keys of 20.7 and a tap on a sign do the same there.
 - **The free 40% of 20.4 is not reached in a window at 400% zoom** (320 px wide and about 200 high): with the text at 200% about 8% of the scene is free of buttons in English. There the list ("All employees", and the list page) is the equal of the scene and has everything that the scene has. The buttons get their usual size and spacing there; where even that is too high, they scroll, so each of them can be reached.
+- **Late and stuck people keep their tag** wherever there is free room between the buttons, over another label if there is no other place. The exception: in a window so low, or with text so large, that no place is clear of the buttons, there is none, since half a tag under a button helps nobody; the list and the counts still say it.
 - **The notice** stands on the line of the menu's button, as wide as its words. With larger text its words take a second line; only in a low window are they shortened.
 - **An option that the device has set** points to the line that says so (`aria-describedby`). The sentence about the keyboard is not shown on a device with touch only.
 - **Open, for a trial with a real screen reader:** whether the scene should have `role="application"`, so that the arrow keys reach it in a screen reader's reading mode. Until then `office_keys` says where the list of everybody is.

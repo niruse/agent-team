@@ -1,11 +1,16 @@
 # Packages
 
-Every package is pinned to an exact version. The versions are ones the team already runs in production
-in another service, so nothing here is new to its deployments. All come from PyPI (https://pypi.org),
-installed by exact name.
+Every package is pinned to an exact version. The Python packages come from PyPI (https://pypi.org),
+installed by exact name. Two files of other projects are kept in the repository itself: three.js, which
+the browser gets for the office page, and axe-core, which only the tests use; both are described below.
 
 A package enters only after the security check of rule 9 (source, known vulnerabilities, install
 scripts, typosquatting). The developer does not approve their own additions: the tester re-checks this list.
+
+## Python
+
+**3.13.18**, set as `PYTHON_VERSION` for both services in `render.yaml`. The tests run on the same version. It is
+raised with the packages, by hand, and never left on a version that has a newer security release.
 
 ## Runtime (`requirements.txt`)
 
@@ -21,7 +26,12 @@ These five pull in 21 more packages (starlette, pydantic, pydantic-core, cryptog
 h11, anyio, certifi, idna, charset-normalizer, click, MarkupSafe, pyasn1, pyasn1-modules, pycparser,
 opentelemetry-api, typing-extensions, typing-inspection, annotated-types, annotated-doc). All 26 are
 pinned, with the sha256 of every file, in `requirements.lock`, which is what the build installs
-(`pip install --require-hashes -r requirements.lock`). No front-end libraries are used at all.
+(`pip install --require-hashes -r requirements.lock`). None of them reaches the browser; what does is below.
+
+**Held back:** `annotated-types` stays at 0.8.0 (2026-07-23). 0.9.0 was published on 2026-12-28, too recently for a
+package of the running service; pydantic asks for 0.6.0 or newer. `tools/lock.py` takes the newest version of
+everything that is not named in the two short files, so until 0.9.0 is accepted run it with a constraint file:
+`PIP_CONSTRAINT=<file with annotated-types==0.8.0> python tools/lock.py`, and read the difference before it is committed.
 
 ## Vendored for the browser (`app/static/vendor/`)
 
@@ -59,8 +69,13 @@ Checks done by the developer (2026-12-29), to be repeated by the reviewer:
 | Package | `axe-core`, version **4.14.1**, licence MPL-2.0 (`tests/browser/vendor/LICENSE.axe.txt`) |
 | Why | Finds accessibility faults a machine can find, on every page and state, in every test run (`tests/test_axe_browser.py`). It is never served: nothing in `app/` knows it. |
 | Source | The npm registry, https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz (repository: github.com/dequelabs/axe-core) |
-| File kept | `axe.min.js` from that package, unchanged |
-| sha256 of the file and the licence | in `tests/test_no_private_data.py` (`VENDORED`), which fails when a byte differs. A missing file fails the test; it is never skipped. |
+| Files kept | `axe.min.js`, `LICENSE` (as `LICENSE.axe.txt`) and `LICENSE-3RD-PARTY.txt` (as `LICENSE-3RD-PARTY.axe.txt`: the licences of what is built into the file), unchanged |
+| sha256 of the three files | in `tests/test_no_private_data.py` (`VENDORED`), which fails when a byte differs. A missing file fails the test; it is never skipped. |
+
+## Drawn for this project
+
+The accessibility button's icon (`app/templates/a11y_button.html`, inline SVG) and the large cursor
+(`app/static/cursor.png`) were drawn here; nothing was copied for them.
 
 ## Development only (`requirements-dev.txt`)
 
@@ -79,6 +94,11 @@ already on the machine (`tests/browser/run.js`), and are skipped where it is mis
 | Playwright for Node | 1.63.0 (pinned in `tests/test_browser.py`) | Drives the browsers in the browser tests. | npm `playwright` (github.com/microsoft/playwright) |
 | Chromium (Playwright's build) | build 1243, the one that Playwright 1.63.0 installs | First engine of the browser tests. | Playwright's own download host, by `npx playwright install chromium` |
 | WebKit (Playwright's build) | build 2359, the one that Playwright 1.63.0 installs | Second engine of the browser tests: WebKit is the engine of every browser on an iPhone, and the office was first tried by its operator on one (rule 14). Approved by the operator and installed by the manager on 2026-12-29. | Playwright's own download host, by `npx playwright install webkit` |
+
+The Chromium on the machine that runs the tests today is not Playwright's build as it was published: the marker file
+beside `chrome-headless-shell` says that it and `libvk_swiftshader.so` were modified on 2026-12-23 by the provider of
+that machine, for use on it only. WebKit's folder has no such marker. So a result in Chromium there is evidence about that
+build; `npx playwright install chromium` on another machine gives the published one.
 
 Both browsers are tools on the test machine. Nothing of them is in this repository, in the service's
 requirements or on the server. Playwright's WebKit is a build of the WebKit engine for Linux; it is
