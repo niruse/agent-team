@@ -77,6 +77,21 @@ def test_empty_a_role_that_needs_a_computer_is_off_and_the_board_says_why(lang):
 
 
 @pytest.mark.parametrize("lang", sorted(strings.STRINGS))
+@pytest.mark.parametrize("state, wrong", [("working", True), ("meeting", True), ("blocked", True), ("idle", False), ("off", False)])
+def test_a_role_that_is_off_while_its_file_says_it_works_is_shown_as_a_problem(lang, state, wrong):
+    """The board said "Off" and nothing else, so that somebody really at work was hidden without a word (security review, E2)."""
+    people = [agent_file(name="video-maker", role="Video", state=state, doing="A film", task=None)]
+    for roles, expected in (("", wrong), ("video-maker", False)):
+        client = make_client(live_settings(computer_roles=load_settings({"COMPUTER_ROLES": roles}).computer_roles), FakeDrive(agents=people, tasks=[]))
+        board = client.get(f"/api/board?lang={lang}").json()
+        said = [(p["id"], p["field"], p["message"]) for p in board["problems"]]
+        assert said == ([("video-maker", "state", strings.t("problem_computer_off", lang))] if expected else []), (state, roles)
+        assert board["agents"][0]["state"] == ("off" if not roles else state) and board["agents"][0]["faults"] == (["state"] if expected else [])
+        page = Page(client.get(f"/?lang={lang}").text)
+        assert ("hidden" not in page.one("p", **{"data-banner": "faults"})["attrs"]) is expected
+
+
+@pytest.mark.parametrize("lang", sorted(strings.STRINGS))
 def test_listed_roles_work_and_have_a_small_mark(lang):
     api, marks = shown(lang, " Video-Maker, mobile-tester,,video-maker ")
     assert {role: (a["state"], a["computer"]) for role, a in api.items()} == {"video-maker": ("working", "on"), "mobile-tester": ("working", "on"), "developer": ("working", "")}

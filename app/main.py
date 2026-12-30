@@ -79,14 +79,14 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
     app.state.settings, app.state.store = settings, store
     app.mount("/static", files, name="static")
     if settings.closed:
-        log.error("start: VIEW_TOKEN is missing, so the board is closed and every request is refused. "
+        log.error("start: VIEW_TOKEN is missing, so the board is closed: nothing of it is read or shown. "
                   "Set VIEW_TOKEN, or OPEN_BOARD=on if anyone may read it")
     if settings.view_token and not settings.client_ip_header:
         log.warning("start: VIEW_TOKEN is set but CLIENT_IP_HEADER is not; behind a proxy every visitor "
                     "then shares one address for the rate limit and for the wrong-token count")
 
-    log.info("start: source=%s token_gate=%s agents=%s tasks=%s auto_refresh=%s office=%s cache=%ss hosts=%s",
-             settings.board_source, "on" if settings.view_token else "off",
+    log.info("start: source=%s token_gate=%s proxy_secret=%s agents=%s tasks=%s auto_refresh=%s office=%s cache=%ss hosts=%s",
+             settings.board_source, "on" if settings.view_token else "off", "on" if settings.proxy_secret else "off",
              settings.feature_agents, settings.feature_tasks, settings.feature_auto_refresh, settings.feature_office,
              settings.cache_seconds, len(settings.allowed_hosts) or "any")
 
@@ -99,6 +99,7 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
         if path == API_PATH or path.startswith("/static/") or path in security.EXEMPT_PATHS:
             return PlainTextResponse(message, status_code=status, headers=headers)
         context = {"s": strings.lang_strings(lang), "lang": lang, "direction": strings.DIRECTION[lang], "message": message,
+                   "state": message.split(". ")[0].rstrip("."),       # for the tab: what happened, without what to do about it
                    "languages": language.options(lang, settings, path if path in PAGES else "/")}
         return templates.TemplateResponse(request, "error.html", context, status_code=status, headers=headers)
 
@@ -135,8 +136,6 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
         """Everything that is decided before a route runs. None: go on to the route."""
         if path in security.EXEMPT_PATHS:
             return None
-        if settings.closed:
-            return refuse(request, 503)
         if settings.proxy_secret and not security.through_proxy(settings.proxy_secret, request.headers):
             if past_proxy.hit("").wait == 0:
                 log.warning("proxy: refused a request that did not come through the proxy (PROXY_SECRET)")
@@ -163,6 +162,9 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
             return None  # the stylesheet and the script hold nothing private
         if path == language.PATH:
             return None  # it only sets the language, also for a visitor who is not signed in
+        # Everything else of a closed board: only the files and the language of the page that says so are let through above.
+        if settings.closed:
+            return refuse(request, 503)
         try:
             return gate(request, key)
         except ValueError:  # a query string that cannot be parsed

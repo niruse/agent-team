@@ -153,6 +153,19 @@ def test_a_state_change_makes_a_figure_walk_and_arrive():
     assert clean(result) == []
 
 
+def test_a_refresh_does_not_send_somebody_who_is_walking_back_to_the_aisle():
+    """Each refresh of the data (every five seconds) made a new route from the aisle, although the place was the same:
+    somebody already in the room turned round, went out and came in again, until the 60 second limit put them down."""
+    watch = """(async () => { const out = [], from = performance.now();
+      while (performance.now() - from < 45000) { const f = window.__office.figures().find((one) => one.id === 'developer'); out.push([f.x, f.z]); if (f.phase === 'still') { break; } await new Promise((done) => setTimeout(done, 100)); }
+      return out; })()"""
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, {"control": "developer_idle", "waitPoll": True}, {"probe": watch}])
+    way = result["probes"][0]
+    walked = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(way, way[1:]))
+    assert near(way[-1][0], 23.45) and near(way[-1][1], 1.6) and walked < 36, walked
+
+
 def test_an_agent_that_goes_off_walks_out_and_is_removed():
     with Office() as office:
         result = office.run([{"goto": "/office"}, {"control": "tester_off", "waitPoll": True, "wait": 1000, "snap": "leaving"},

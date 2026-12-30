@@ -302,3 +302,106 @@ def test_journey_making_it_readable(lang):
     assert refused["probes"] == [["150", "dark", False]]
     probes = [p for p in result["probes"] if p]
     assert probes == [["115", "dark", False], ["115", "dark", True], [None, None, False]] and result["snaps"]["card"]["card"]["id"] == "qa-tester" and clean(result) == []
+
+
+# ---- the review of the menu (2026-12-30): each of these failed on 7690cfd ----
+
+NOTICES = {"agents": [office_tests.UNREADABLE, office_tests.FAULTY, *whole_team()["agents"]], "tasks": whole_team()["tasks"]}
+# Every control of the office that cannot be brought into the window: scrolled to, as the keyboard does, it must be whole.
+UNREACHED = """(() => [...document.querySelectorAll('.hud .btn, #notices summary')].filter((e) => e.checkVisibility()).filter((e) => {
+  e.focus(); const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1 || !(at && (at === e || e.contains(at))); }).map((e) => e.id || e.textContent.trim()))()"""
+
+
+@pytest.mark.parametrize("choices", ['{"text": 200}', STRONGEST % "light"], ids=["200%", "everything"])
+@pytest.mark.parametrize("viewport", ["320x203", "320x225", "320x160"])
+def test_e1_at_four_times_zoom_every_button_can_be_reached(lang, viewport, choices):
+    """A window of 1280 x 900 at 400% is 320 px wide and about 200 high: "CEO room" stood below its edge and nothing scrolled."""
+    with Office(**NOTICES) as office:
+        result = office.run([{"goto": "/office"}, keep(choices), {"goto": "/office", "wait": 600}, {"probe": UNREACHED}, {"probe": CONTROLS}, {"focus": "#ceo-go"}, {"click": "#ceo-go", "wait": 900, "snap": "in"}], viewport=viewport)
+    _, unreached, controls = result["probes"]
+    assert unreached == [] and "ceo-go" in controls["names"] and controls["over"] == []
+    assert result["snaps"]["in"]["visitor"]["inCeoRoom"]
+
+
+@pytest.mark.parametrize("viewport", ["320x568", "844x340", "640x400", "320x203"])
+def test_e2_long_words_break_inside_a_sheet(lang, viewport):
+    long = dict(NOTICES, agents=[*NOTICES["agents"], office_tests.agent_file(name="long", role="Accessibilityandcompatibilityspecialist", dept="Yard", state="working", updated=office_tests.iso(-60))])
+    wide = "[document.querySelector('dialog[open]').scrollWidth - document.querySelector('dialog[open]').clientWidth, ...[...document.querySelectorAll('dialog[open] h2, dialog[open] .row__link, dialog[open] .btn')].map((e) => e.getBoundingClientRect().right - document.querySelector('dialog[open]').getBoundingClientRect().right), ...[...document.querySelectorAll('dialog[open] h2, dialog[open] .row__link')].map((e) => e.scrollWidth - e.clientWidth)]"
+    with Office(**long) as office:
+        result = office.run([{"goto": "/office"}, keep('{"text": 200, "spacing": true, "font": true}'), {"goto": "/office", "wait": 600}, {"click": "#a11y-open"}, {"probe": wide}, {"press": "Escape", "wait": 500},
+                             {"focus": "#ceo-go"}, {"click": "#ceo-go", "wait": 1200}, {"probe": wide}, {"probe": "(() => { window.location.hash = '#a-long'; })()", "wait": 1000}, {"probe": wide}], viewport=viewport)
+    for sheet in (result["probes"][1], result["probes"][2], result["probes"][4]):
+        assert max(sheet) <= 1, sheet
+
+
+@pytest.mark.parametrize("contrast", ["contrast", "still"])
+def test_e5_an_option_the_device_has_set_says_why_it_cannot_be_changed(lang, contrast):
+    reason = f"[...document.querySelectorAll('#a11y [data-option=\"{contrast}\"]')].map((b) => [b.getAttribute('aria-disabled'), b.hasAttribute('aria-describedby') ? document.getElementById(b.getAttribute('aria-describedby')).textContent : ''])"
+    with Office() as office:
+        free = office.run([{"goto": "/office"}, {"click": "#a11y-open"}, {"probe": reason}])["probes"][0]
+        held = office.run([{"goto": "/office"}, {"click": "#a11y-open"}, {"probe": reason}], REDUCED="1", FORCED="1")["probes"][0]
+    assert free and all(one == ["false", ""] for one in free) and held and all(one == ["true", say("a11y_device")] for one in held)
+
+
+def test_e6_with_forced_colours_a_chosen_option_has_the_thicker_edge():
+    edge = "[...document.querySelectorAll('#a11y [data-option=\"links\"], #a11y [data-option=\"font\"]')].map((b) => getComputedStyle(b).borderTopWidth)"
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, keep('{"contrast": "dark", "links": true}'), {"goto": "/office"}, {"click": "#a11y-open"}, {"probe": edge}], FORCED="1")
+    font, links = result["probes"][-1]
+    assert float(links[:-2]) >= 3 > float(font[:-2])
+
+
+@pytest.mark.parametrize("viewport", ["320x568", "844x340"])
+def test_e7_no_tag_is_half_under_a_button(lang, viewport):
+    with Office(**NOTICES) as office:
+        result = office.run([{"goto": "/office"}, keep(STRONGEST % "light"), {"goto": "/office", "wait": 900, "snap": "above"}, {"probe": CONTROL_BOXES}, {"focus": "#view-toggle"}, {"click": "#view-toggle", "wait": 1300, "snap": "eye"}, {"probe": CONTROL_BOXES}], viewport=viewport)
+    width, height = map(int, viewport.split("x"))
+    for name, controls in zip(("above", "eye"), result["probes"][1:]):
+        for one in result["snaps"][name]["figures"]:
+            if one["rect"]:
+                x, y, w, h = ((one["rect"][k]) for k in ("x", "y", "halfWidth", "halfHeight"))
+                l, r, t, b = (x - w + 1) / 2 * width, (x + w + 1) / 2 * width, (1 - y - h) / 2 * height, (1 - y + h) / 2 * height
+                assert not [c for c in controls if l < c[1] - 1 and c[0] < r - 1 and t < c[3] - 1 and c[2] < b - 1], (name, one["id"])
+
+
+CONTROL_BOXES = """[...document.querySelectorAll('.hud .btn, #notices summary, .view .btn')].filter((e) => e.checkVisibility() && getComputedStyle(e).visibility !== 'hidden').map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right, r.top, r.bottom]; })"""
+
+
+@pytest.mark.parametrize("text", [100, 150, 200])
+@pytest.mark.parametrize("viewport", ["390x844", "320x568", "1280x800"])
+def test_the_menus_button_stays_at_the_start_of_the_line_beside_a_whole_notice(lang, viewport, text):
+    """The notice took a row of its own, cut, and pushed the button to the other side: in English at 100%, in Hebrew at 150%."""
+    see = "(() => { const a = document.querySelector('#a11y-open').getBoundingClientRect(), n = document.querySelector('#notices').getBoundingClientRect(), s = document.querySelector('#notices summary'); return { start: document.documentElement.dir === 'rtl' ? innerWidth - a.right : a.left, top: a.top, beside: n.top < a.bottom && a.top < n.bottom, cut: [s.scrollWidth - s.clientWidth, s.scrollHeight - s.clientHeight], out: Math.max(n.right - innerWidth, -n.left) }; })()"
+    for board_ in (dict(NOTICES), dict(NOTICES, agents=[office_tests.UNREADABLE, *whole_team()["agents"]])):
+        with Office(**board_) as office:
+            seen = office.run([{"goto": "/office"}, keep(f'{{"text": {text}}}'), {"goto": "/office", "wait": 600}, {"probe": see}], viewport=viewport)["probes"][-1]
+        assert seen["start"] <= 9 and seen["top"] <= 9 and seen["beside"] and max(seen["cut"]) <= 1 and seen["out"] <= 0, seen
+
+
+def test_the_page_of_a_closed_board_is_whole_and_can_be_adjusted(lang):
+    with Office(open_board=False) as office:
+        result = office.run([{"goto": "/", "raw": True}, {"probe": "[getComputedStyle(document.querySelector('.btn')).borderTopStyle, document.title]"}, {"click": "#a11y-open", "raw": True}, {"probe": OPEN},
+                             {"click": '[data-step="1"]', "raw": True}, {"probe": "document.documentElement.getAttribute('data-text')"}, {"press": "Escape", "raw": True}, {"click": ".lang a:not([aria-current])", "wait": 600, "raw": True}, {"probe": "document.documentElement.lang"}])
+    (border, title), opened, size, spoken = result["probes"]
+    assert border == "solid" and title != say("app_title") and opened and size == "115" and spoken == ("he" if lang == "en" else "en")
+
+
+def test_the_words_about_the_keyboard_are_only_there_where_there_may_be_one(lang):
+    see = "document.querySelector('.a11y__kept').innerText.trim()"
+    with Office() as office:
+        mouse = office.run([{"goto": "/office"}, {"click": "#a11y-open"}, {"probe": see}])["probes"][0]
+        touch = office.run([{"goto": "/office"}, {"touchEl": "#a11y-open"}, {"probe": see}], TOUCH="1", DPR="3")["probes"][0]
+    assert mouse == say("a11y_kept") and "Alt+A" in mouse
+    if office_tests.os.environ.get("ENGINE", "chromium") == "chromium":        # (WebKit's test build always reports a mouse)
+        assert touch and mouse.startswith(touch) and "Alt" not in touch
+
+
+def test_departments_without_a_sign_are_named_in_the_list():
+    """With more than nine departments the last ones have no block and no sign, and nothing said so."""
+    people = [office_tests.agent_file(name=f"p{i:02d}", role=f"תפקיד {i}", dept=f"מחלקה {i + 10}", state="working", task=None, doing="", updated=office_tests.iso(-60)) for i in range(11)]
+    with Office(agents=people, tasks=[]) as office:
+        result = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 900, "snap": "list"}])
+    signs = {sign["name"] for sign in result["snaps"]["list"]["signs"]}
+    missing = [f"מחלקה {i + 10}" for i in range(11) if f"מחלקה {i + 10}" not in signs]
+    assert len(missing) == 2 and result["snaps"]["list"]["panel"]["note"] == say("office_no_sign").replace("{names}", ", ".join(missing))
