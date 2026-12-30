@@ -1,0 +1,1 @@
+{"role": "Tester", "dept": "Review", "rank": "worker", "state": "blocked", "task": "T-004", "doing": "Waiting for T-002", "updated": "2026-12-30T10:05:00+00:00", "tokens": 22900, "actions": 45, "returns": 0, "lessons": []}

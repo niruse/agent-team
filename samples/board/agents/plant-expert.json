@@ -1,0 +1,1 @@
+{"role": "Plant expert", "dept": "Knowledge", "role_en": "Plant expert", "role_he": "ייעוץ צמחים", "dept_en": "Knowledge", "dept_he": "ידע", "rank": "worker", "state": "working", "task": "T-003", "doing": "כתיבה של עצות להשקיה בקיץ", "updated": "2026-12-30T10:12:00+00:00", "tokens": 17400, "actions": 22, "returns": 0, "lessons": []}

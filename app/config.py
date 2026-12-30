@@ -27,6 +27,7 @@ RATE_DEFAULT, RATE_MIN, RATE_MAX = 60, 10, 6000
 TOKEN_MAX = 200          # longer than any sane token; also the longest one accepted from a visitor
 TOKEN_WEAK = 16
 SECRET_WEAK = 32
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
 TRUE, FALSE = ("1", "true", "yes", "on"), ("0", "false", "no", "off")
 
 
@@ -34,12 +35,13 @@ TRUE, FALSE = ("1", "true", "yes", "on"), ("0", "false", "no", "off")
 class Settings:
     service_account: dict | None = None
     board_folder_id: str = ""
+    board_path: str = field(default="", repr=False)   # the board's folder on this computer, for the source `folder`
     board_source: str = "demo"           # which class in sources.py reads the board
     view_token: str = ""                 # empty: a real board stays closed, unless open_board says otherwise
     open_board: bool = False             # a real board may be read by anyone who has the address
     proxy_secret: str = ""               # set: only requests that come through the operator's own proxy are answered
     cache_seconds: int = CACHE_DEFAULT
-    allowed_hosts: tuple[str, ...] = ()  # empty: any host
+    allowed_hosts: tuple[str, ...] = ()  # empty: any host (the source `folder` is never without: LOCAL_HOSTS)
     client_ip_header: str = ""
     rate_per_minute: int = RATE_DEFAULT  # page and API requests one client may make in a minute
     feature_agents: bool = True
@@ -129,6 +131,14 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     elif source == "drive" and not drive_ready:
         notes.append("BOARD_SOURCE is drive but the key or the folder id is missing; using demo data")
         source = "demo"
+    path = env.get("BOARD_PATH", "").strip()
+    if source == "folder":
+        account, folder = None, ""  # a key that was left in the environment is not kept
+        if not path or not path.isprintable():
+            notes.append("BOARD_SOURCE is folder but BOARD_PATH is missing or is not a path; using demo data")
+            source = "demo"
+    elif path:
+        notes.append("BOARD_PATH is set but BOARD_SOURCE is not folder; BOARD_PATH is not used")
     if source == "demo":
         account, folder = None, ""  # a demo deployment holds no key at all, even if one was set
 
@@ -158,6 +168,11 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         else:
             notes.append("ALLOWED_HOSTS has an entry that is not a host name; it is ignored")
 
+    if source == "folder" and not hosts:
+        # A board on somebody's own computer: a web page elsewhere can point its own name at 127.0.0.1 and read it through
+        # the visitor's browser. Its requests carry that name, so only the names of this computer are answered.
+        hosts = list(LOCAL_HOSTS)
+
     header = env.get("CLIENT_IP_HEADER", "").strip().lower()
     if header and not HEADER_RE.match(header):
         notes.append("CLIENT_IP_HEADER is not a header name; clients are counted by their peer address")
@@ -177,6 +192,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     settings = Settings(
         service_account=account,
         board_folder_id=folder,
+        board_path=path if source == "folder" else "",
         board_source=source,
         view_token=token,
         open_board=_flag(env, "OPEN_BOARD", False, notes),
