@@ -15,6 +15,10 @@
    daylight, and the same room in the evening. In the light scheme what stands on the floor is darker
    than the floor, in the dark one lighter. */
 body.look-new {
+  /* the CEO's screen: the same colours by day and in the evening, like every monitor in the office */
+  --w-ground: #1D2427; --w-card: #303B3F; --w-text: #F4F1EA; --w-muted: #B9C2BF; --w-line: #8A9591; --w-work: #1F5F5B; --w-work-edge: #1F5F5B; --w-late: #FF9A8F; --w-stuck: #F0B560; --w-mark-text: #1D2427;
+  --skin-0: #F2D3B8; --skin-1: #E0B08A; --skin-2: #C68E63; --skin-3: #9A6442; --skin-4: #6B4530;
+  --hairc-0: #1E1A17; --hairc-1: #4A2F1E; --hairc-2: #8A5A2B; --hairc-3: #D2B15C; --hairc-4: #9A9A96; --hairc-5: #A8442A;
   --o-floor: #E9C894; --o-plank: #C9A066; --o-wall: #FBF7EE; --o-wall-top: #6B5744;
   --o-desk: #F6E7C8; --o-leg: #33383D; --o-wood: #8A5A2C; --o-monitor: #1F2327; --o-screen: #BFE3F5; --o-screen-off: #3A4046;
   --o-frame: #2E3338; --o-glass: #BFD9DC; --o-window: #D6EAF2; --o-key: #E4E2DC; --o-leaf: #3A7340; --o-pot: #A6532F; --o-shade: #FBF7EE; --o-pool: #FFFFFF00;
@@ -50,12 +54,14 @@ body.office main { max-inline-size: none; }
 }
 /* The same two contrast sets for the new look. Without a second colour the planks are not seen, and the light is white. */
 :root[data-contrast="light"] body.look-new {
+  --w-ground: #FFFFFF; --w-card: #FFFFFF; --w-text: #000000; --w-muted: #000000; --w-line: #000000; --w-work: #FFFFFF; --w-work-edge: #000000; --w-late: #8B0000; --w-stuck: #5C3700; --w-mark-text: #FFFFFF;
   --o-floor: #FFFFFF; --o-plank: #FFFFFF; --o-wall: #D9D9D9; --o-wall-top: #000000; --o-desk: #5A5A5A; --o-leg: #2C3440; --o-wood: #5A5A5A; --o-monitor: #000000;
   --o-frame: #000000; --o-glass: #D9D9D9; --o-window: #FFFFFF; --o-key: #FFFFFF; --o-leaf: #5A5A5A; --o-pot: #5A5A5A; --o-shade: #FFFFFF; --o-pool: #FFFFFF00;
   --o-screen: #FFFFFF; --o-screen-off: #000000; --o-shadow: #00000047; --o-sky: #FFFFFF; --o-ground: #D9D9D9; --o-sun: #FFFFFF; --o-sign: #000000; --o-sign-text: #FFFFFF; --jacket: #2F3A4A; --emblem: #FFFDF8;
   --dept-0: #2F6CA3; --dept-1: #A8560F; --dept-2: #2F7D50; --dept-3: #7A55B0; --dept-4: #1B747B; --dept-5: #A8456E; --dept-6: #5F6E1F; --dept-7: #4A5568; --dept-8: #3F4FA0;
 }
 :root[data-contrast="dark"] body.look-new {
+  --w-ground: #000000; --w-card: #000000; --w-text: #FFFFFF; --w-muted: #FFFFFF; --w-line: #FFFFFF; --w-work: #000000; --w-work-edge: #FFFFFF; --w-late: #FF9A9A; --w-stuck: #FFC15E; --w-mark-text: #000000;
   --o-floor: #000000; --o-plank: #000000; --o-wall: #8C8C8C; --o-wall-top: #FFFFFF; --o-desk: #B5B5B5; --o-leg: #C8CED8; --o-wood: #B5B5B5; --o-monitor: #C8CED8;
   --o-frame: #FFFFFF; --o-glass: #8C8C8C; --o-window: #000000; --o-key: #FFFFFF; --o-leaf: #B5B5B5; --o-pot: #B5B5B5; --o-shade: #FFFFFF; --o-pool: #FFFFFF00;
   --o-screen: #FFFFFF; --o-screen-off: #5A5A5A; --o-shadow: #00000000; --o-sky: #FFFFFF; --o-ground: #8C8C8C; --o-sun: #FFFFFF; --o-sign: #FFFFFF; --o-sign-text: #000000; --jacket: #8D9AB3; --emblem: #000000;
@@ -208,4 +214,16 @@ body:has(dialog[open]) .view { visibility: hidden; }
 @media (max-height: 459px) and (min-width: 560px) {
   #notices:not([open]) { flex: 1 1 8rem; max-inline-size: max-content; }
   #notices[open] { flex: 1 1 8rem; }
+}
+
+/* ---- the new look only ---- */
+/* The choice of the CEO's screen, in the list too. */
+.show { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); margin-block-end: var(--s2); }
+.show label { display: inline-flex; align-items: center; gap: var(--s1); min-block-size: var(--target); }
+.show input { inline-size: 1.25rem; block-size: 1.25rem; accent-color: var(--accent); }
+/* The joysticks do nothing under an open sheet and only cover the scene; and on a phone held sideways they are smaller. */
+body.look-new:has(dialog[open]) .pads { visibility: hidden; }
+@media (max-height: 459px) {
+  .look-new .pad canvas { inline-size: 104px; block-size: 104px; }
+  .look-new .pads:not([hidden]) + .view { margin-inline-end: 128px; }
 }

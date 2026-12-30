@@ -128,16 +128,33 @@ export function makeLook(THREE, colors, tools) {
     ctx.fillStyle = ring; ctx.fillRect(0, 0, 64, 64);
     return texture;
   }
-  // Soft shadows, and in the evening pools of light: flat squares just over the floor, all in one draw call.
-  function shadows(most, name = "o-shadow", more = {}) {
+  // Soft shadows: flat squares just over the floor, all in one draw call.
+  function shadows(most) {
     const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: fade(name), transparent: true, depthWrite: false, ...more, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), Math.max(1, most));
+      new THREE.MeshBasicMaterial({ map: fade("o-shadow"), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), Math.max(1, most));
     mesh.frustumCulled = false; mesh.count = 0; mesh.renderOrder = 1;
     return mesh;
   }
+  // Pools of lamp light on the floor, each ending at the walls of its room, and the soft light behind the CEO's screen: one mesh.
+  const ROOMS = [[0, 8, 0, 6], [8, 13, 0, 6], [13, 30, 0, 6], [0, 30, 6, 24], [30, 36, 0, 24]];
+  function pool(places) {
+    const position = [], uv = [], corner = (x, y, z, u, v) => { position.push(x, y, z); uv.push(u, v); };
+    const four = (a, b, c, d) => [a, b, c, a, c, d].forEach((point) => corner(...point));
+    places.forEach(([x, z, size]) => {
+      const [left, right, north, south] = ROOMS.find(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1) || ROOMS[3], half = size / 2;
+      const x0 = Math.max(left, x - half), x1 = Math.min(right, x + half), z0 = Math.max(north, z - half), z1 = Math.min(south, z + half), at = (px, pz) => [px, 0.012, pz, (px - x + half) / size, (pz - z + half) / size];
+      four(at(x0, z0), at(x0, z1), at(x1, z1), at(x1, z0));
+    });
+    four([0.3, 0, 0.11, 0, 0], [7.7, 0, 0.11, 1, 0], [7.7, 2.6, 0.11, 1, 0.85], [0.3, 2.6, 0.11, 0, 0.85]);
+    const shape = new THREE.BufferGeometry();
+    shape.setAttribute("position", new THREE.Float32BufferAttribute(position, 3)); shape.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map: fade("o-pool"), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    mesh.renderOrder = 1;
+    return mesh;
+  }
   const dummy = new THREE.Object3D();
-  function lay(mesh, x, z, width, depth, high = 0.01) {
-    dummy.position.set(x, high, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(width, 1, depth); dummy.updateMatrix();
+  function lay(mesh, x, z, width, depth) {
+    dummy.position.set(x, 0.01, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(width, 1, depth); dummy.updateMatrix();
     mesh.setMatrixAt(mesh.count, dummy.matrix); mesh.count += 1;
   }
 
@@ -169,7 +186,7 @@ export function makeLook(THREE, colors, tools) {
     const monitor = (x, z, yaw, lit, high = 0.77) => {       // `yaw`: where its screen looks
       put(box(-0.25, 0.25, high + 0.06, high + 0.38, -0.03, 0), x, z, yaw, "o-monitor"); put(box(-0.04, 0.04, high, high + 0.08, -0.05, -0.02), x, z, yaw, "o-monitor");
       quad(glowing, 0.46, 0.28, x + Math.sin(yaw) * 0.004, high + 0.22, z + Math.cos(yaw) * 0.004, yaw, lit ? "o-screen" : "o-screen-off");
-      if (lit) { pools.push([x + Math.sin(yaw) * 0.8, z + Math.cos(yaw) * 0.8, 1.6, 1.6]); }
+      if (lit) { pools.push([x + Math.sin(yaw) * 0.8, z + Math.cos(yaw) * 0.8, 1.6]); }
     };
     const keyboard = (x, z, yaw, high = 0.77) => put(box(-0.2, 0.2, high, high + 0.015, -0.065, 0.065), x, z, yaw, "o-key");
     const table = (x, z, radius, sides) => { post(sides, radius, radius, 0.05, x, 0.71, z, "o-desk"); post(8, 0.05, 0.05, 0.68, x, 0.03, z, "o-leg", true); post(8, radius * 0.4, radius * 0.45, 0.03, x, 0, z, "o-leg"); rounds.push([x, z, radius]); under.push([x, z, radius * 2.4, radius * 2.4]); };
@@ -177,7 +194,8 @@ export function makeLook(THREE, colors, tools) {
     // walls, with their pale faces and dark caps, and the glass ones: a sill, posts, a rail and panes
     const paint = wallPaint(), cap = c("o-wall-top"), wall = (x0, x1, y1, z0, z1, y0 = 0) => opaque.push([box(x0, x1, y0, y1, z0, z1), paint, cap]);
     PLAN.walls.forEach(([x0, x1, z0, z1]) => { wall(x0, x1, 1.2, z0, z1); solid(x0, x1, z0, z1); });
-    wall(0, 8, 2.6, -0.1, 0.1, 1.2);                                    // the screen wall's upper part
+    wall(0, 8, 2.6, -0.1, 0.1, 1.2);                                    // the screen wall's upper part, and the screen's frame
+    add(0.92, 7.08, 2.45, 2.53, 0.1, 0.18, "o-wood"); add(0.92, 7.08, 0.37, 0.45, 0.1, 0.18, "o-wood"); add(0.92, 1, 0.45, 2.45, 0.1, 0.18, "o-wood"); add(7, 7.08, 0.45, 2.45, 0.1, 0.18, "o-wood");
     PLAN.glass.forEach(([x0, x1]) => {
       wall(x0, x1, 0.25, 5.9, 6.1); solid(x0, x1, 5.9, 6.1); add(x0, x1, 1.15, 1.2, 5.975, 6.025, "o-frame");
       const bays = Math.ceil((x1 - x0) / 2), bay = (x1 - x0) / bays;
@@ -239,7 +257,7 @@ export function makeLook(THREE, colors, tools) {
       [[0.28, 0, 0.55, 0], [0.24, 0.07, 0.82, 0.05], [0.2, -0.05, 1.03, -0.04]].forEach(([radius, dx, y, dz]) => opaque.push([new THREE.IcosahedronGeometry(radius, 0).translate(x + dx, y, z + dz), c("o-leaf")]));
       post(6, 0.13, 0.15, 0.03, lx, 0, lz, "o-leg"); post(4, 0.02, 0.02, 1.45, lx, 0.03, lz, "o-leg", true);
       glowing.push([new THREE.CylinderGeometry(0.11, 0.17, 0.25, 8, 1, true).translate(lx, 1.5, lz), c("o-shade")]);
-      rounds.push([(x + lx) / 2, (z + lz) / 2, 0.45]); under.push([x, z, 0.8, 0.8]); pools.push([lx, lz, 5, 5]);
+      rounds.push([(x + lx) / 2, (z + lz) / 2, 0.45]); under.push([x, z, 0.8, 0.8]); pools.push([lx, lz, 5]);
     });
 
     const flat = (list, more) => new THREE.Mesh(merge(list), new THREE.MeshBasicMaterial({ vertexColors: true, ...more }));
@@ -249,8 +267,7 @@ export function makeLook(THREE, colors, tools) {
     glass.renderOrder = 2; standing.rects = rects; standing.rounds = rounds; [bright, shade, glass].forEach((mesh) => { mesh.rects = []; });
     const meshes = [standing, bright, shade, glass];
     if (dark() && !colors["o-pool"].css.endsWith("00")) {       // evening: warm light on the floor under every lamp and before every screen at work
-      const light = shadows(pools.length, "o-pool", { blending: THREE.AdditiveBlending });
-      pools.forEach(([x, z, width, depth]) => lay(light, x, z, width, depth, 0.012)); light.rects = []; meshes.push(light);
+      const light = pool(pools); light.rects = []; meshes.push(light);
     }
     return meshes;
   }

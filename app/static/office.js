@@ -205,6 +205,7 @@ const EYE = 1.6;
 const START = { x: 15, y: EYE, z: 23, yaw: 0, pitch: -8 * Math.PI / 180 };
 const CEO_SPOT = { x: 4, y: EYE, z: 4.6, yaw: 0, pitch: 4 * Math.PI / 180 };
 const EXIT = { x: 15, z: 23.8 };
+let newWall = null;      // the CEO's screen of the new look (office-wall.js)
 let built = null;       // the plan of the new look (office-look.js, PLAN) once it is loaded; without it, the plan written here
 const NORTH = Math.PI, SOUTH = 0;          // a figure's yaw: 0 faces south (+z), PI faces north
 const MAX_FIGURES = 40;
@@ -356,6 +357,23 @@ const MAX_INTERVAL_MS = 5 * 60 * 1000;
 const ways = () => window.officeA11y.holds();
 const still = () => ways().still;
 let features = board ? board.features : {};
+// The CEO's screen and the list show everybody, or a part (new look, section 16.14). Kept in the address, so that it can be
+// shared, and on the device; the address wins.
+const SHOW_KEY = "office-show", showParts = { all: "", late: "late", working: "working", resting: "resting" };
+let showing = "all";
+if (features.new_look) {
+  let kept = new URLSearchParams(window.location.search).get("show");
+  if (kept === null) { try { kept = window.localStorage.getItem(SHOW_KEY); } catch (error) { kept = null; } }
+  if (kept && kept in showParts) { showing = kept; }
+}
+function setShow(part) {
+  showing = part in showParts ? part : "all";
+  const address = new URL(window.location.href);
+  if (showing === "all") { address.searchParams.delete("show"); } else { address.searchParams.set("show", showing); }
+  history.replaceState(null, "", address.pathname + address.search + address.hash);
+  try { if (showing === "all") { window.localStorage.removeItem(SHOW_KEY); } else { window.localStorage.setItem(SHOW_KEY, showing); } } catch (error) { /* it holds for this page */ }
+  render();
+}
 let baseInterval = board ? Math.max(5, Number(board.refresh_seconds) || 10) * 1000 : 10000;
 let interval = baseInterval, paused = false, stopped = false, slowed = false, busy = false, timer = null;
 let faultSeen = false, goodAnswer = false, shownState = null, showOff = false;
@@ -405,8 +423,10 @@ panel.addEventListener("scroll", countBelow, { passive: true });
 window.addEventListener("resize", countBelow);
 function drawPanel(nowMs) {
   const list = $("#panel-rows");
-  const off = model.people.filter((p) => p.state === "off");
-  const rows = model.people.filter((p) => showOff || p.state !== "off");
+  const part = newWall ? newWall.chosen[showing] : () => true;
+  document.querySelectorAll('input[name="show"]').forEach((input) => { input.checked = input.value === showing; });
+  const off = showing === "resting" ? [] : model.people.filter((p) => p.state === "off" && part(p));
+  const rows = model.people.filter((p) => part(p) && (showOff || p.state !== "off" || showing === "resting"));
   const existing = {};
   [...list.children].forEach((row) => { existing[row.getAttribute("data-id")] = row; });
   Object.keys(existing).forEach((id) => { if (!rows.some((p) => p.id === id)) { existing[id].remove(); delete existing[id]; } });
@@ -450,6 +470,13 @@ function drawPanel(nowMs) {
   show($("#panel-empty"), !model.people.length);
 }
 
+// When a task that is not done is expected to be finished (section 16.14): what its owner says now; when nobody has said,
+// the start and the estimate; "" when neither is still ahead.
+function finishText(task, nowMs) {
+  if (task.status === "done") { return ""; }
+  const said = parse(task.expected), at = isNaN(said) ? parse(task.started) + (task.estimate_min || NaN) * 60000 : said;
+  return at > nowMs ? fill(t("wall_finish"), "time", clock(at, nowMs)) : "";
+}
 function drawCard(nowMs) {
   const id = card.getAttribute("data-id"), p = id ? person(id) : null;
   if (!card.open || !p) { return; }
@@ -471,13 +498,15 @@ function drawCard(nowMs) {
     if (current) { lines.push(current); }
     p.lateTasks.forEach((task) => { if (task !== current && lines.length < 3) { lines.push(task); } });
   }
-  const tasks = $(".card__tasks", card), key = JSON.stringify(lines.map((task) => [task.id, task.title, task.deadline, task.overdue, task.late_min]));
+  if (built) { lines.forEach((task, i) => { lines[i] = { ...task, finish: finishText(task, nowMs) || (task.overdue ? t("wall_finish_unknown") : "") }; }); }
+  const tasks = $(".card__tasks", card), key = JSON.stringify(lines.map((task) => [task.id, task.title, task.deadline, task.overdue, task.late_min, task.finish]));
   if (tasks.getAttribute("data-text") !== key) {
     tasks.setAttribute("data-text", key);
     tasks.replaceChildren(...lines.map((task) => {
       const item = el("li", "", {}, el("span", "", {}, el("bdi", "", { dir: "ltr" }, task.id), " ", said("span", task.title || "")));
       const deadline = parse(task.deadline);
       if (!isNaN(deadline)) { item.appendChild(el("span", "", {}, t("label_deadline") + " ", el("time", "", { dir: "ltr", datetime: task.deadline }, clock(deadline, nowMs)))); }
+      if (task.finish) { item.appendChild(el("span", "", {}, task.finish)); }
       if (task.overdue) { item.appendChild(document.createTextNode(" ")); item.appendChild(el("span", "badge badge--late", {}, lateText(task.late_min))); }
       return item;
     }));
@@ -640,6 +669,7 @@ function openSheet(sheet, from) {
   if (!sheet.open) { sheet.showModal(); sheetOpened = performance.now(); sheetReady = sheetOpened + QUIET; sheet.classList.add("sheet--quiet"); window.setTimeout(wake, QUIET + 20); }
   $("h2", sheet).focus();
   countBelow();
+  if (built && world) { world.refit(); }
 }
 function openCard(id, from) {
   if (!person(id)) { return; }
@@ -656,6 +686,7 @@ SHEETS.forEach((sheet) => {
     const back = openedFrom && !openedFrom.hidden ? openedFrom : ceoButton;
     openedFrom = null;
     if (back && back.focus) { back.focus({ preventScroll: true }); }
+    if (built && world) { world.refit(); }
   });
   // A tap outside closes the sheet, but only a tap that began on it while it was open: the click that
   // a touch sends after the tap that opened the sheet began before it, and must not close it again.
@@ -736,7 +767,8 @@ function makeStick(pad, push, glyph) {
   };
   const set = (event) => {
     const box = pad.getBoundingClientRect();
-    let x = (event.clientX - (box.left + box.width / 2)) / 36, y = (event.clientY - (box.top + box.height / 2)) / 36;
+    const reach = 36 * box.width / 132;       // (the joystick is smaller on a phone held sideways)
+    let x = (event.clientX - (box.left + box.width / 2)) / reach, y = (event.clientY - (box.top + box.height / 2)) / reach;
     const length = Math.hypot(x, y);
     if (length > 1) { x /= length; y /= length; }
     push.x = x; push.y = y; drawIt();
@@ -888,8 +920,11 @@ viewButton.addEventListener("click", once(() => { if (world) { if (world.above()
 ceoButton.addEventListener("click", once(() => {
   if (world && world.inCeoRoom()) { closeSheets(); world.leaveCeoRoom(); return; }
   if (world) { world.goToCeoRoom(); }
-  openSheet(panel, ceoButton);
+  if (!built) { openSheet(panel, ceoButton); }       // (the screen of the new look says what the list says; the list has a button of its own there)
 }));
+const everyoneButton = $("#everyone");
+if (everyoneButton) { everyoneButton.addEventListener("click", () => openSheet(panel, everyoneButton)); }
+if ($("#show")) { $("#show").addEventListener("change", (event) => setShow(event.target.value)); }
 
 document.addEventListener("a11y:change", () => {
   fitButtons(); fitSticks(); countBelow();
@@ -944,7 +979,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const style = getComputedStyle(body);
     ["bg", "surface", "text", "muted", "hair", "line", "accent", "late", "block", "block-bg", "jacket", "emblem",
       "scene-floor", "scene-wall", "scene-desk", "scene-chair",
-      "dept-0", "dept-1", "dept-2", "dept-3", "dept-4", "dept-5", "dept-6", "dept-7", "dept-8"].concat(newLook ? newLook.COLORS : []).forEach((name) => {
+      "dept-0", "dept-1", "dept-2", "dept-3", "dept-4", "dept-5", "dept-6", "dept-7", "dept-8"].concat(newLook ? newLook.COLORS.concat(newWall.WALL_COLORS) : []).forEach((name) => {
       const css = style.getPropertyValue("--" + name).trim() || "#888888";
       colors[name] = { css, three: new THREE.Color().setStyle(css.slice(0, 7)) };       // (a token with an opacity: its colour alone)
     });
@@ -1099,7 +1134,48 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   let wallKey = "";
   // With larger text there are fewer and larger tiles; the list beside the wall has everybody.
   const wallGrid = () => (scale() > 1 ? { cols: 5, rows: 4, k: 1.45 } : { cols: 7, rows: 6, k: 1 });
+  // What the new wall needs from here: the words, and the ways to write on a canvas.
+  function wallWords(nowMs) {
+    return {
+      say: { t, fill, countText, lateText, stateWord, number: (n) => numberFormat.format(n), time: parse, clock: (iso) => clock(parse(iso), nowMs), finish: (task) => finishText(task, nowMs), count: (name, n) => (n === 1 && t(name + "_one") !== name + "_one" ? t(name + "_one") : fill(t(name), "n", numberFormat.format(n))) },
+      pen: { setFont, measure, wrap, drawLine },
+    };
+  }
+  function drawScreen() {
+    if (!wall) {
+      const made = canvasTexture(2048, 683);
+      made.texture.generateMipmaps = true; made.texture.minFilter = THREE.LinearMipmapLinearFilter; made.texture.anisotropy = 4;
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(6, 2), new THREE.MeshBasicMaterial({ map: made.texture }));
+      mesh.position.set(4, 1.45, SCREEN_Z);
+      scene.add(mesh); wall = { ...made, mesh, hits: [], drawn: 0 };
+    }
+    const nowMs = now(), minute = (iso) => (parse(iso) > nowMs ? 1 : 0);       // only what changes a word on it draws it again
+    const key = JSON.stringify([showing, ways(), model.people.map((p) => [p.id, p.name, p.state, p.late, p.dept, p.doing, p.task]), model.tasks.map((task) => [task.id, task.title, task.status, task.deadline, task.expected, minute(task.expected), minute(task.deadline), finishText(task, nowMs), task.owner_name])]) + colors.bg.css;
+    if (key === wallKey) { return; }
+    wallKey = key; wall.drawn += 1; wall.people = model.people.length; wall.names = model.people.map((p) => p.name); wall.besides = 0;
+    wall.hits = newWall.drawWall(wall.ctx, { people: model.people, tasks: model.tasks, filter: showing, now: nowMs, rtl: RTL, colors, look: plan.look, scale: scale(), highlight: ways().links ? "accent" : "", ...wallWords(nowMs) });
+    wall.texture.needsUpdate = true;
+  }
+  const SCREEN_Z = 0.16;
+  // What of the screen a finger is on: the thing drawn there, and how far away it is.
+  function onScreen(ray) {
+    if (!wall || !wall.hits || visitor.z < SCREEN_Z) { return null; }
+    const spot = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -SCREEN_Z), new THREE.Vector3());
+    if (!spot || spot.x < 1 || spot.x > 7 || spot.y < 0.45 || spot.y > 2.45) { return null; }
+    const u = RTL ? 7 - spot.x : spot.x - 1, v = 2.45 - spot.y, metre = (canvas.clientHeight || window.innerHeight) / (spot.distanceTo(camera.position) * 2 * Math.tan(camera.fov * Math.PI / 360));
+    const inside = (hit, spare) => u >= hit.u - spare && u <= hit.u + hit.w + spare && v >= hit.v - spare && v <= hit.v + hit.h + spare;
+    const hit = wall.hits.slice().reverse().find((one) => inside(one, 0)) || wall.hits.find((one) => one.kind === "filter" && inside(one, 8 / metre));
+    return { hit: hit || null, at: spot.distanceTo(camera.position) };
+  }
+  function pressScreen(hit) {
+    if (!hit) { return; }
+    if (hit.kind === "person") { openCard(hit.id, canvas); return; }
+    if (hit.kind === "filter") { setShow(hit.filter); return; }
+    if (hit.kind === "free") { setShow("resting"); }
+    openSheet(panel, everyoneButton || canvas);
+  }
   function drawWall() {
+    if (newWall) { drawScreen(); return; }
     // 42 tiles; with more people the last one says how many there are besides
     const { cols, rows, k } = wallGrid(), most = cols * rows;
     const everyone = model.people.filter((p) => !p.invalid), shown = everyone.slice(0, everyone.length > most ? most - 1 : most), rest = everyone.length - shown.length;
@@ -1459,6 +1535,12 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const keep = viewBox.getBoundingClientRect();
       placed.push({ x: (keep.left + keep.width / 2 - box.left) / W * 2 - 1, y: 1 - (keep.top + keep.height / 2 - box.top) / H * 2, halfWidth: (keep.width + 8) / W, halfHeight: (keep.height + 8) / H });
     }
+    if (built) {       // nothing that is read lies under a joystick or a sheet either (section 16.14)
+      [stickPad, lookPad, ...SHEETS].filter((part) => part.getClientRects().length && getComputedStyle(part).visibility !== "hidden").forEach((part) => {
+        const keep = part.getBoundingClientRect();
+        placed.push({ x: (keep.left + keep.width / 2 - box.left) / W * 2 - 1, y: 1 - (keep.top + keep.height / 2 - box.top) / H * 2, halfWidth: keep.width / W, halfHeight: keep.height / H, page: true });
+      });
+    }
     let fullCount = 0;
     // A crowded room (spec section 19). Somebody there who is neither late nor blocked is named only where the
     // name fits beside its own figure; the room's sign says how many are there. The order of placing: the
@@ -1473,6 +1555,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const musts = all.filter((item) => !optional(item) || item.distance < 5).sort((a, b) => first(a) - first(b));
     const name = (item) => {
       const figure = item.figure, p = person(figure.id), fits24 = optional(item);
+      if (fits24 && built && W < 700 && viewMode() === "whole") { return; }       // on a phone the whole plan has no room for the names of a crowd: its sign counts them (B2)
       if (!p || p.state === "off" || item.distance < 1.2) { return; }       // closer than that a label would fill the screen
       const base = new THREE.Vector3(figure.x, 1.85 - 0.3 * figure.sit, figure.z);
       const depth = -base.clone().applyMatrix4(camera.matrixWorldInverse).z;
@@ -1649,7 +1732,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const tag = near.find(({ figure }) => figure.tagShown && on(figure.rect));
     if (tag) { return { id: tag.figure.id, ray }; }
     if (above() && signs.length) { return { sign: signs[0], ray }; }
-    const reach = (mesh) => mesh.position.distanceTo(camera.position), met = [];
+    const reach = (mesh) => mesh.position.distanceTo(camera.position), met = [], screen = newWall && !above() ? onScreen(ray) : null;
     near.forEach(({ figure }) => {
       const body = bodyHit(figure, ray), isGuest = Boolean(guest) && guest.id === figure.id;
       if (body < Infinity) { met.push({ id: figure.id, at: body, isGuest }); }
@@ -1657,6 +1740,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     });
     met.sort((a, b) => a.at - b.at);
     const sign = signs.sort((a, b) => reach(a) - reach(b))[0];
+    if (screen && (!met.length || screen.at < met[0].at) && (!sign || screen.at < reach(sign))) { return { screen, ray }; }
     if (met.length && (!sign || met[0].isGuest || met[0].at <= reach(sign))) { return { id: met[0].id, ray }; }
     if (sign) { return { sign, ray }; }
     let closest = null, least = Infinity;
@@ -1671,6 +1755,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   function tap(clientX, clientY) {
     const found = under(clientX, clientY);
     if (found.id) { openCard(found.id, canvas); return; }
+    if (found.screen) { pressScreen(found.screen.hit); return; }
     // A tap on a sign goes to what it names: into the room (its sign hangs at its door), or to the department's desks.
     if (found.sign) {
       const named = found.sign, spot = named.goal || { x: named.home.x, z: Math.abs(named.home.z - 6) < 0.01 ? 3.8 : named.home.z };
@@ -1781,9 +1866,20 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     }
     return best || { x: START.x, z: START.z };
   }
+  // Arrived: when somebody is near but outside the view, the view turns to the nearest one (review B1: a walk to a desk could
+  // end with the back to whoever sits there).
+  function faceSomebody() {
+    if (!built) { return; }
+    const near = [...figures.values()].map((f) => ({ f, d: Math.hypot(f.x - visitor.x, f.z - visitor.z) })).filter(({ d }) => d > 0.5 && d < 4.5).sort((a, b) => a.d - b.d);
+    const off = ({ f }) => Math.abs(((Math.atan2(-(f.x - visitor.x), -(f.z - visitor.z)) - visitor.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    const half = Math.atan(Math.tan(eyeLens() * Math.PI / 360) * camera.aspect) * 0.8;
+    if (!near.length || near.some((one) => off(one) < half)) { return; }
+    const { f } = near[0], to = { ...visitor, yaw: Math.atan2(-(f.x - visitor.x), -(f.z - visitor.z)) };
+    if (still()) { Object.assign(visitor, to); } else { glide = { from: { ...visitor }, to, clock: 0, time: 0.4, small: true }; }
+  }
   function walkStep(dt) {
     const dx = walkTo.x - visitor.x, dz = walkTo.z - visitor.z, distance = Math.hypot(dx, dz), step = Math.min(distance, 3 * dt);
-    if (distance < 0.05) { walkTo = walkTo.rest.length ? { ...walkTo.rest[0], rest: walkTo.rest.slice(1), stuck: 0 } : null; return; }
+    if (distance < 0.05) { walkTo = walkTo.rest.length ? { ...walkTo.rest[0], rest: walkTo.rest.slice(1), stuck: 0 } : null; if (!walkTo) { faceSomebody(); } return; }
     const before = { x: visitor.x, z: visitor.z };
     if (distance > 0.8) {       // look where the walk is going, at most 140 degrees a second
       const turn = ((Math.atan2(-dx, -dz) - visitor.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI, most = 140 * Math.PI / 180 * dt;
@@ -1829,7 +1925,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
 
   // ---- one press, one step (section 20.7): the buttons in the corner, and the same by keys ----
   const RAD = Math.PI / 180, PITCH = [-35 * RAD, 20 * RAD];
-  const viewMode = () => { if (!above()) { return "eye"; } const v = glide ? glide.to : visitor; return v.y <= EYE + 0.5 ? "eye" : (v.y / lookDown(v) < zoomLimits(v).whole * 0.985 ? "zoomed" : "whole"); };
+  let arriving = false;       // on the way to the CEO's screen: the controls are already those of eye level, so the view is framed clear of them
+  const viewMode = () => { if (arriving) { return "eye"; } if (!above()) { return "eye"; } const v = glide ? glide.to : visitor; return v.y <= EYE + 0.5 ? "eye" : (v.y / lookDown(v) < zoomLimits(v).whole * 0.985 ? "zoomed" : "whole"); };
   function stepTo(v, way) {       // where one press leads from `v`
     const W = canvas.clientWidth || window.innerWidth, H = canvas.clientHeight || window.innerHeight, turn = { left: 1, right: -1 }[way] || 0, tilt = { up: 1, down: -1 }[way] || 0;
     if (v.y > EYE + 0.5) {
@@ -1983,10 +2080,11 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const moving = step(dt);
       updateCamera(); placeBubbles();
       if (crowdOfParts) { crowdOfParts.write(figures); }
-      if (wall) { wall.mesh.visible = !above() && Math.hypot(visitor.x - 4, visitor.z) < 7; }       // from further away its tiles are unreadable specks
+      if (wall && !newWall) { wall.mesh.visible = !above() && Math.hypot(visitor.x - 4, visitor.z) < 7; }       // from further away its tiles are unreadable specks
       setText(ceoButton, inCeoRoom() ? t("office_ceo_back") : t("office_ceo_go"));
       setText(viewButton, above() ? t("office_view_walk") : t("office_view_over"));
-      askHowToMove(!above());
+      if (everyoneButton && built) { show(viewButton, !inCeoRoom()); show(everyoneButton, inCeoRoom()); }
+      askHowToMove(!above() && !(built && inCeoRoom()));       // (in front of the new screen there is something to read first)
       drawView();
       renderer.render(scene, camera);
       lastInfo = { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, ms: performance.now() - started };
@@ -2142,7 +2240,52 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     return points.every((point) => { const v = point.project(camera); return v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1; });
   }
   // Where the visitor stands in the CEO room to read the screen wall, for this size of screen. `instant`: without the glide.
+  // The new look: square to the screen, where its first part (on a wide window all of it) is whole and as large as can be in what
+  // the buttons, the joysticks and an open sheet leave free. How large it is there comes back, in pixels for a metre.
+  function screenPose() {
+    const area = canvas.getBoundingClientRect(), W = area.width, H = area.height, spare = 4, whole = W >= 900 && H >= 460;
+    const seen = (part) => part && part.getClientRects().length && getComputedStyle(part).visibility !== "hidden" ? part.getBoundingClientRect() : null;
+    const top = hudTop.getBoundingClientRect().bottom - area.top + spare, low = hudBottom.getBoundingClientRect().top - area.top - spare, sheet = SHEETS.map((one) => (one.open ? seen(one) : null)).find(Boolean);
+    let left = spare, right = W - spare, bottom = low;
+    if (sheet) { if (sheet.width >= W - 1) { bottom = Math.min(bottom, sheet.top - area.top - spare); } else if (sheet.left <= area.left + 1) { left = sheet.right - area.left + spare; } else { right = sheet.left - area.left - spare; } }
+    const low1 = [stickPad, lookPad, viewBox].map(seen).filter(Boolean).map((r) => ({ left: r.left - area.left, right: r.right - area.left, top: r.top - area.top }));
+    const clear = [{ left, right, top, bottom: Math.min(bottom, ...low1.map((r) => r.top - spare)) }, { left: Math.max(left, ...low1.filter((r) => r.right < W / 2).map((r) => r.right + spare)), right: Math.min(right, ...low1.filter((r) => r.left > W / 2).map((r) => r.left - spare)), top, bottom }];
+    const x0 = whole || !RTL ? 0.92 : 3.8, x1 = whole || RTL ? 7.08 : 4.2, tall = Math.tan(eyeLens() * Math.PI / 360), wide = tall * W / H;
+    let best = null;
+    clear.forEach((free) => {
+      const nl = free.left / W * 2 - 1, nr = free.right / W * 2 - 1, nt = 1 - free.top / H * 2, nb = 1 - free.bottom / H * 2;
+      if (nr <= nl || nt <= nb) { return; }
+      for (let degrees = -35; degrees <= 20; degrees += 0.5) {
+        const pitch = degrees * Math.PI / 180, sin = Math.sin(pitch), cos = Math.cos(pitch);
+        for (let z = 0.9; z <= 5.6; z += 0.05) {
+          const away = z - SCREEN_Z, over = 2.53 - EYE, under = 0.37 - EYE, d1 = away * cos + over * sin, d2 = away * cos + under * sin;
+          if (d1 < 0.2 || d2 < 0.2 || (over * cos - away * sin) / (d1 * tall) > nt || (under * cos - away * sin) / (d2 * tall) < nb) { continue; }
+          const from = Math.max(x1 - nr * d1 * wide, x1 - nr * d2 * wide), to = Math.min(x0 - nl * d1 * wide, x0 - nl * d2 * wide);
+          if (from > to || to < 0.8 || from > 7.2) { continue; }
+          const metre = H / (2 * tall * away * cos), x = Math.min(7.2, Math.max(0.8, Math.min(to, Math.max(from, 4))));
+          if ((!best || metre > best.metre + 0.5) && !blocked(x, z)) { best = { metre, x, z, pitch }; }
+          break;       // further away is only smaller
+        }
+      }
+    });
+    return best ? { metre: best.metre, pose: { x: best.x, y: EYE, z: best.z, yaw: 0, pitch: best.pitch } } : { metre: 0, pose: { x: RTL ? 5.4 : 2.6, y: EYE, z: 3.4, yaw: 0, pitch: 0 } };
+  }
+  // The sheet opened or closed, or the joysticks came or went: a visitor who has not moved since arriving is placed again.
+  function refit() {
+    if (!newWall || !frameOf || frameOf.name !== "ceo" || !unmoved()) { return; }
+    const { metre, pose } = screenPose();
+    if (metre < 90 && SHEETS.some((one) => one.open)) { return; }
+    jump(pose, null, "ceo");
+  }
   function ceoView(instant) {
+    if (newWall) {
+      arriving = true; askHowToMove(false); drawView();
+      const { pose } = screenPose();
+      arriving = false;
+      jump(pose, null, "ceo");
+      if (instant) { Object.assign(visitor, pose); glide = null; invalidate(); }
+      return;
+    }
     // Review O4: with the sheet open the wall's first tiles (top right: the late and blocked ones)
     // must be readable. Bottom sheet: stand close to that corner and look so its rows sit in the
     // band above the sheet. Side column: turn until the whole wall is clear of the column.
@@ -2187,7 +2330,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     facing(pose);
   }
   const api = {
-    sync, settle, restyle, press, viewMode, inCeoRoom, wake: invalidate, stop() { walkTo = null; },
+    sync, settle, restyle, refit, press, viewMode, inCeoRoom, wake: invalidate, stop() { walkTo = null; },
     goToCeoRoom() {
       if (!inCeoRoom()) { remembered = unmoved() && frameOf.name === "above" ? { whole: true } : { ...visitor }; }
       ceoView();
@@ -2257,6 +2400,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       for (let i = 0; i < data.length; i += 4) { if (data.slice(i, i + 3).join() !== first) { return true; } }
       return false;
     }),
+    screen_: () => (wall && wall.hits ? { drawn: wall.drawn, showing, hits: wall.hits.map((hit) => { const at = (u, v) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z), a = at(hit.u, hit.v), b = at(hit.u + hit.w, hit.v + hit.h); return { kind: hit.kind, id: hit.id || hit.filter || "", left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), top: a.y, bottom: b.y }; }),
+      corners: [[0, 0], [3.2, 0], [0, 2], [3.2, 2], [6, 0], [6, 2]].map(([u, v]) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z)) } : null),
     texts: () => ({ scale: scale(), tags: [...figures.values()].filter((f) => f.tagShown).map((f) => ({ id: f.id, px: f.tag.sprite.scale.y / viewWidth * camera.aspect * (canvas.clientHeight || window.innerHeight), lines: f.tag.tall > 72 ? 2 : 1 })), font: TEXT_FONT(), colors: Object.fromEntries(Object.entries(colors).map(([name, tone]) => [name, tone.css])) }),
     viewMode: () => viewMode(),
     put: (x, z, yaw, pitch = -0.12) => { Object.assign(visitor, { x, y: EYE, z, yaw, pitch }); glide = null; walkTo = null; invalidate(); },       // for a picture from a place of one's own
@@ -2311,7 +2456,7 @@ async function start() {
     if (!(window.WebGLRenderingContext && (probe.getContext("webgl2") || probe.getContext("webgl")))) { no3d("WebGL is not available"); followAddress(); return; }
     let newLook = null;
     if (features.new_look) {       // its own file, so without the flag nothing of it is even loaded
-      try { newLook = await import("./office-look.js"); } catch (error) { scriptFault("the new look did not load", error); body.classList.remove("look-new"); }
+      try { newWall = await import("./office-wall.js"); newLook = await import("./office-look.js"); } catch (error) { newWall = null; scriptFault("the new look did not load", error); body.classList.remove("look-new"); }
     }
     if (newLook) { built = newLook.PLAN; plan = layout(model.people); }       // its rooms are not where they were
     world = buildWorld(THREE, newLook);

@@ -46,7 +46,8 @@
 <div class="hud hud--bottom">
 <p class="ask" id="move-ask" hidden><span>{{ s.move_ask }}</span> <button class="btn" type="button" data-move="tap">{{ s.move_tap }}</button> <button class="btn" type="button" data-move="stick">{{ s.move_stick }}</button></p>
 <button class="btn" id="view-toggle" type="button">{{ s.office_view_walk }}</button>
-<button class="btn btn--primary" id="ceo-go" type="button">{{ s.office_ceo_go }}</button>
+{% if features.new_look %}<button class="btn" id="everyone" type="button" hidden>{{ s.office_everyone }}</button>
+{% endif %}<button class="btn btn--primary" id="ceo-go" type="button">{{ s.office_ceo_go }}</button>
 </div>
 <div class="pads" dir="ltr" hidden>
 <div class="pad"><canvas id="stick" width="132" height="132" role="img" aria-label="{{ s.stick_walk }}"></canvas><span dir="auto" aria-hidden="true">{{ s.stick_walk_word }}</span></div>
@@ -68,7 +69,8 @@
 
 <dialog id="panel" class="sheet" aria-labelledby="panel-h">
 <div class="sheet__head"><h2 id="panel-h" tabindex="-1">{{ s.office_everyone }}</h2><button class="btn" type="button" data-close>{{ s.card_close }}</button></div>
-<p class="empty" id="panel-empty" hidden>{{ s.empty_agents }}</p>
+{% if features.new_look %}<div class="show" id="show" role="radiogroup" aria-label="{{ s.wall_filter }}">{% for value, word in (("all", s.wall_all), ("late", s.wall_needs), ("working", s.wall_working), ("resting", s.wall_resting)) %}<label><input type="radio" name="show" value="{{ value }}"{% if loop.first %} checked{% endif %}> {{ word }}</label>{% endfor %}</div>
+{% endif %}<p class="empty" id="panel-empty" hidden>{{ s.empty_agents }}</p>
 <ul class="rows" id="panel-rows"></ul>
 <button class="btn" id="panel-more" type="button" hidden></button>
 <p class="panel__note" hidden></p>
