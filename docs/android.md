@@ -27,6 +27,9 @@ Both are needed. Without either of them nothing is downloaded.
    device numbers, nothing of the operator's and no account. Then its network is cut, and the run stops when it is not. In the
    toolbox (rule 22) that is the entry `android-emulator approved 2026-12-30 for T-054`.
 
+   A third yes, 2026-12-30 at 18:45, in every run of these checks: the emulator program may ask Google whether there is a newer version of it
+   (below, "with which rights").
+
    Any other use, another package or another licence is a new question.
 
 2. **The switch is on**, in one of two ways:
@@ -59,13 +62,14 @@ that a free account may use at once.
   descriptions do not say which programs are in them; the first run found Chrome there. A run stops at once when there is none.
 - **Chrome's start.** This Android is not a developer's build, so Chrome reads our flags only while it is the "debug app" and debugging
   is on (Chromium's own `CommandLineInitUtil.java`). Without them its first-run screen opens, and while that is open it does not open
-  its DevTools. The run sets both, reads them back, and then waits up to four minutes for the DevTools. When Chrome does not come up it is
-  tried once more with fewer flags, and the log says which set worked.
-- **A slow program is waited for.** Android asks whether to close a program that does not answer for some seconds. With its error
-  dialogs hidden it does not ask but closes it; that most likely ended Chrome in the second run. So they are not hidden, the run
-  waits until the phone is less busy before it starts Chrome, and it answers that question with "Wait", and says so in the log.
+  its DevTools. The run sets both, reads them back, and then waits up to four minutes for the DevTools. Before
+  each start Chrome is set back to its first day.
+- **A slow program is waited for.** Android asks whether to close a program that does not answer for some seconds; with its error
+  dialogs hidden it does not ask but closes it. So they are not hidden, the run waits until the phone is less busy before it starts
+  Chrome, and it answers that question with "Wait", and says so in the log.
+- **Chrome crashes, cause not known yet.** See "The crash in the third run".
 - **When it fails** the log says what the phone was doing: the versions, the screen in front, the open DevTools sockets, the network, whether our flags could
-  be read, whether Chrome still runs, Android's own record of why its processes ended, and the last lines about Chrome and about crashes. No picture and no list of anything else.
+  be read, whether Chrome still runs, its memory, Android's own record of why its processes ended, the last lines about Chrome, and the last crash once, 14 frames of it. No picture and no list of anything else.
 - **The touches** go through Android itself (`adb shell input`), as from a finger, and the page is asked where each one came down.
   Only two thumbs at once begin inside the browser, because `adb` has one finger. The page is read with the Chrome
   DevTools protocol. Playwright can drive Android too, but its makers call that experimental and its touches begin inside the browser.
@@ -76,6 +80,26 @@ that a free account may use at once.
 
 **Time, an estimate:** 10 to 20 minutes. Measured in the first run (2026-12-30), which failed before the first journey: a minute and a half for
 downloading, unpacking and starting Android. The journeys themselves, which draw in 3D without a graphics chip, are not measured yet.
+
+### The crash in the third run
+
+2026-12-30, Chrome 133.0.6943.137: its main process ended with a segmentation fault about three seconds after its start and one second after
+its graphics process began, twice, at the same place in its own code, with all of our flags and with few of them. No dialog, no
+"does not answer" and no lack of memory was in the log, so what was thought after the second run (hidden dialogs) was wrong.
+
+| Candidate | For and against | Asked by |
+|---|---|---|
+| Drawing through Vulkan, which here a program does | For: the moment; just before, Chrome had set Vulkan up and closed it again; Google's own help for the emulator names Chrome with Vulkan. Against: the crash is not in the graphics process | Without Vulkan; drawing inside the main process |
+| One of the flags that were in both sets | Possible | Without `--metrics-recording-only`; without `--disable-breakpad`; only `--disable-fre`; no flags |
+| Being the "debug app" | Unlikely | No flags, and not the debug app |
+| No network at all | Unlikely: Chrome runs on phones in flight mode every day. It is what remains when every start crashes | **Not asked.** The network stays off; switching it on is a new question to the operator |
+| Too little memory | Unlikely: 4 GB, and Android ended nothing for it | The line "memory" in the log |
+
+So `LADDER` in `tests/android/adb.py` starts Chrome in one way after the other, each a change of one thing, until one lives for 20 seconds and
+opens its DevTools. The log has one line for each: what was tried, whether it lived, the first line of the crash. The journeys go
+on with the way that worked. A start without the flags that keep Chrome's statistics and crash reports off is only to find the cause:
+the journeys never use it, and it happens on an empty page after Android has said that it has no network. "No flags" opens Chrome's
+first-run screen, so living there proves less than living with `--disable-fre`. When the cause is known the ladder goes.
 
 ### What runs, and with which rights
 
@@ -97,7 +121,7 @@ For the vulnerability researcher (rules 9 and 22) and the security defender. Exa
 - **The image is from August 2025 and lacks every security fix since.** So it opens our own pages and never another site: the journeys refuse any
   address but this machine's own, and after each one they look where the browser has been. A test keeps it so.
 - The emulator program itself, outside the phone, may ask Google whether there is a newer version of it: with the machine's address, its own version and a
-  number made up for that machine. Google documents no way to switch that off.
+  number made up for that machine. Google documents no way to switch that off (the operator's third yes, above).
 - Everything ends with the machine, after 45 minutes at the latest.
 - The scan for private data allows two more hosts, `dl.google.com` and `developer.android.com`: both are public addresses of Google
   that stand in this document and in `terms.py`. No others were added.

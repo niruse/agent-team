@@ -7,6 +7,7 @@ The touches go through Android; only the two thumbs at once begin inside the bro
 """
 import os
 from contextlib import contextmanager
+from subprocess import SubprocessError
 
 import pytest
 
@@ -36,10 +37,12 @@ def _phone():
         with Site() as site:
             phone.adb.reach(site.port)
             phone.measure(f"http://127.0.0.1:{site.port}/no-such-page")
-    except (NotAlone, OSError, RuntimeError, AssertionError) as error:             # once, and not seventeen times the same
-        print(f"\nWhat the phone was doing:\n{adb.describe()}")
-        adb.close()
-        pytest.exit(f"stopped before the first journey: {type(error).__name__}: {error}", returncode=1)
+    except (NotAlone, OSError, RuntimeError, AssertionError, SubprocessError) as error:             # once, and not seventeen times the same
+        try:
+            adb.close()
+        except (OSError, RuntimeError, SubprocessError):        # a phone that is gone; the first error is the one to say
+            pass
+        pytest.exit(f"stopped before the first journey: {type(error).__name__}: {error}\n(what the phone was doing: python -m tests.android.adb)", returncode=1)
     yield phone
     phone.close()
 

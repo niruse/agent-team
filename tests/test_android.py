@@ -1,5 +1,6 @@
 """The Android checks without a phone (docs/android.md): the switch and the terms, the workflow's shape, and the code that
 speaks to `adb` and to the browser, against stand-ins. Nothing here reaches the network or downloads anything."""
+import itertools
 import json
 import os
 import re
@@ -220,7 +221,7 @@ args = sys.argv[1:]
 open({str(tmp_path / 'asked')!r}, "a").write(json.dumps(args) + "\\n")
 answers = {{"pm": "package:{SAID['BROWSER']}", "dumpsys": "    versionName=133.0.1 x", "getprop": "16", "wm": "Physical size: 720x1600\\nOverride size: 700x1500", "forward": "40123",
            "connectivity": "NetworkProviders for:\\nActive default network: none\\n", "adb_enabled": "1", "debug_app": "{SAID['BROWSER']}", "cat": {adb.ALL!r}, "start": "Status: ok\\nComplete",
-           "/proc/net/unix": "0: 2 0 1 @jdwp-control\\n0: 2 0 1 @chrome_devtools_remote\\n0: 2 0 1 @webview_devtools_remote_9", "activities": "  topResumedActivity=ActivityRecord{{1f u0 {SAID['BROWSER']}/.FirstRunActivity t8}}", "broken": ""}}
+           "/proc/net/unix": "0: 2 0 1 @jdwp-control\\n0: 2 0 1 @chrome_devtools_remote\\n0: 2 0 1 @webview_devtools_remote_9", "activities": "  topResumedActivity=ActivityRecord{{1f u0 {SAID['BROWSER']}/.FirstRunActivity t8}}", "broken": "", "pidof {SAID['BROWSER']} || true": "4455"}}
 words = [word for word in args if word in answers]
 if "broken" in words: sys.exit("error: device offline")
 print(answers[words[-1]] if words else "")
@@ -238,13 +239,15 @@ def test_a_hand_is_androids_own_input(hand):
                             ([*(["input", *one] for one in inputs), ["settings", "put", "system", "user_rotation", "1"]])] + [["-s", "emulator-5554", "reverse", "tcp:8000", "tcp:8000"]]
 
 
-def test_the_phone_is_prepared_and_the_browser_started_without_statistics_or_an_account(hand):
+def test_the_phone_is_prepared_and_the_browser_started_without_statistics_or_an_account(hand, monkeypatch):
+    clock = itertools.count(0, 5)
+    monkeypatch.setattr(adb, "time", type("Clock", (), {"monotonic": lambda: next(clock), "sleep": lambda _: None}))
     assert hand.prepare() == f"Android 16 (16), {SAID['BROWSER']} 133.0.1" and hand.size() == (700, 1500) and hand.start_browser() == 40123
     written = [" ".join(one) for one in hand.asked()]
     assert "chmod 644" in next(one for one in written if "chrome-command-line" in one)
-    for flags in (adb.ALL, adb.FEW):                                # whichever set the browser comes up with
-        assert all(flag in flags.split() for flag in ("--metrics-recording-only", "--disable-breakpad", "--disable-sync", "--disable-fre"))
-    assert set(adb.FEW.split()) < set(adb.ALL.split())
+    for _, flags, debug_app, useful in adb.LADDER:                  # whichever way the browser comes up, the journeys use none without these
+        assert not useful or debug_app and {"--metrics-recording-only", "--disable-breakpad", "--disable-sync", "--disable-fre"} <= set(flags.split())
+        assert flags.count("--disable-features=") <= 1              # a second one would take the place of the first
     assert "shell settings put global hide_error_dialogs 0" in " ".join(written)       # hidden, a slow browser is closed and not waited for
     assert any("svc wifi disable" in one for one in written) and any("svc data disable" in one for one in written) and any("airplane-mode enable" in one for one in written)
     assert any("set-debug-app" in one for one in written)          # without it Chrome on a phone that is not a developer's own does not read them
@@ -262,11 +265,12 @@ def test_a_phone_on_which_the_browser_would_ignore_our_flags_is_said_at_once(han
 
 
 class Phonelike(adb.Adb):
-    """A phone with a browser that behaves as told, and a clock of its own. `life(flags, seconds)`: "open" (its DevTools), "up", "gone", "asked" or "first"."""
+    """A phone with a browser that behaves as told, and a clock of its own. `life(self, seconds)`: "open" (its DevTools), "up", "gone", "asked" or "first"."""
 
     def __init__(self, monkeypatch, life, loads=(1.0,)) -> None:
         super().__init__("no adb is asked")
         self.now, self.started, self.life, self.loads, self.flags, self.taps, self.waited = 0.0, 0.0, life, list(loads), "", [], False
+        self.debug_app, self.starts, self.crashes = "null", [], []
         monkeypatch.setattr(adb, "time", type("Clock", (), {"monotonic": lambda: self.now, "sleep": self.sleep}))
 
     def sleep(self, seconds: float) -> None:
@@ -279,17 +283,29 @@ class Phonelike(adb.Adb):
         said, state = " ".join(args), self.life(self, self.now - self.started)
         if said.startswith("echo "):
             self.flags = re.search("'(.*)'", said)[1]
+        if said.startswith("rm -f"):
+            self.flags = ""
         if "chrome-command-line" in said:
             return self.flags
+        if "debug-app" in said:
+            self.debug_app = "null" if "clear" in said else adb.BROWSER
         if "am start" in said:
             self.started = self.now
+            self.starts.append((self.flags, self.debug_app))
             return "Status: ok\nComplete"
         if "input tap" in said:
             self.taps.append(args[-2:])
             self.waited = True
+        if said.startswith("logcat -b crash"):
+            if state == "gone" and len(self.crashes) < 2 * len(self.starts):
+                pid = 4000 + len(self.starts)
+                self.crashes += [f"F/libc ( 77): Fatal signal 6 (SIGABRT), pid 77 ({adb.BROWSER}:privileged_process0)", f"F/libc ( {pid}): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x{len(self.starts)}, pid {pid} (.android.chrome)"]
+            return "\n".join(self.crashes)
+        if said.startswith("pidof"):
+            return "" if state == "gone" else str(4000 + len(self.starts))
         front = {"gone": "com.example.launcher/.Home", "first": f"{adb.BROWSER}/.FirstRunActivity"}.get(state, f"{adb.BROWSER}/.Main")
         question = '<node text="Close" resource-id="android:id/aerr_close" bounds="[0,0][9,9]"/><node text="Wait" resource-id="android:id/aerr_wait" class="b" bounds="[100,700][300,800]"/>'
-        return {"settings get global adb_enabled": "1", "settings get global debug_app": adb.BROWSER, "uptime": f"up 1 min, load average: {self.loads.pop(0) if len(self.loads) > 1 else self.loads[0]}, 1, 1",
+        return {"settings get global adb_enabled": "1", "settings get global debug_app": self.debug_app, "uptime": f"up 1 min, load average: {self.loads.pop(0) if len(self.loads) > 1 else self.loads[0]}, 1, 1",
                 "cat /proc/net/unix": "0: 1 @chrome_devtools_remote" if state == "open" else "", "dumpsys activity activities": f"  mResumedActivity: ActivityRecord{{1 u0 {front} t8}}",
                 "dumpsys window displays": f"  mCurrentFocus=Window{{1 u0 Application Not Responding: {adb.BROWSER}}}" if state == "asked" else "", "cat /data/local/tmp/question.xml": question}.get(said, "")
 
@@ -301,31 +317,65 @@ def test_a_browser_that_is_slow_but_alive_is_waited_for(monkeypatch, capsys):
 
 
 def test_when_android_asks_the_answer_is_to_wait(monkeypatch, capsys):
-    """The second run: with hidden dialogs nobody was asked, and Chrome was closed some seconds after its first page."""
     held = Phonelike(monkeypatch, lambda self, seconds: "open" if self.waited and seconds > 30 else "asked" if seconds > 10 and not self.waited else "up")
     assert held.start_browser() == 40123 and held.taps == [("200", "750")]
     assert f"{adb.BROWSER} does not answer; told it to wait" in capsys.readouterr().out
 
 
-def test_a_browser_that_goes_away_is_tried_once_more_with_few_flags_and_the_log_says_which_set_worked(monkeypatch, capsys):
-    held = Phonelike(monkeypatch, lambda self, seconds: "gone" if self.flags == adb.ALL and seconds > 10 else "open" if self.flags == adb.FEW and seconds > 5 else "up")
+def test_each_step_of_the_ladder_changes_one_thing():
+    whole = adb.ALL.split()
+    steps = {what: (set(whole) ^ set(flags.split()), debug_app) for what, flags, debug_app, _ in adb.LADDER}
+    assert steps["all of our flags"] == (set(), True)
+    assert steps["drawing without Vulkan"] == ({"--disable-features=Translate", "--disable-features=Translate,Vulkan"}, True)
+    assert steps["drawing inside the main process"] == ({"--in-process-gpu"}, True)
+    for flag in ("--metrics-recording-only", "--disable-breakpad"):
+        assert steps[f"without {flag}"] == ({flag}, True)
+    assert steps["no flags at all"] == (set(whole), True) and steps["no flags at all, and not the debug app"] == (set(whole), False)
+
+
+def test_a_browser_that_crashes_is_started_in_the_next_way_and_each_way_is_one_line(monkeypatch, capsys):
+    """The third run on GitHub: a crash some seconds after the start, whatever the flags."""
+    held = Phonelike(monkeypatch, lambda self, seconds: "open" if "Vulkan" in self.flags else "gone" if seconds > 3 else "up")
     assert held.start_browser() == 40123 and held.now < 60          # it does not wait four minutes for a browser that has gone
-    said = capsys.readouterr().out
-    assert re.search(r"with all of our flags: it was gone \d+ seconds after its start; in front: com.example.launcher/.Home\n  build:", said) and "came up with few of our flags" in said
+    assert capsys.readouterr().out.splitlines() == [
+        "Start with all of our flags: died, at most 4 seconds after Android said that it had started; F/libc ( 4001): Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x1, pid 4001 (.android.chrome)",
+        "Start with drawing without Vulkan: lived 20 seconds", "The browser came up with drawing without Vulkan"]
+    held.start_browser()                                            # and after a test that lost its browser, that way again and no other
+    assert len(held.starts) == 3 and held.starts[1] == held.starts[2] == (adb.LADDER[1][1], adb.BROWSER)
 
 
-@pytest.mark.parametrize("state, why", [("gone", "it was gone"), ("up", "it did not open its DevTools in 24\\d seconds"), ("first", "it did not open its DevTools in 6\\d seconds; in front: .*FirstRunActivity")])
-def test_after_the_second_try_it_is_given_up(monkeypatch, state, why):
-    held = Phonelike(monkeypatch, lambda self, seconds: state)
-    with pytest.raises(RuntimeError, match=f"with few of our flags too: {why}"):
+def test_when_every_way_crashes_the_log_has_a_line_for_each_and_the_run_stops(monkeypatch, capsys):
+    held = Phonelike(monkeypatch, lambda self, seconds: "gone" if seconds > 3 else "up")
+    with pytest.raises(RuntimeError, match="did not come up in any way"):
         held.start_browser()
+    said = capsys.readouterr().out.splitlines()
+    assert len(said) == len(adb.LADDER) and held.starts == [(flags, adb.BROWSER if debug_app else "null") for _, flags, debug_app, _ in adb.LADDER]
+    assert all(line.startswith(f"Start with {way[0]}: died") and f"fault addr 0x{number}," in line for number, (line, way) in enumerate(zip(said, adb.LADDER), 1))
 
 
-def test_a_browser_that_cannot_be_started_is_said(hand):
-    real = hand.shell
-    hand.shell = lambda *args: "Error: Activity class does not exist." if "start" in args else adb.FEW if args == ("cat", adb.FLAG_FILE) and any(adb.FEW + "'" in " ".join(one) for one in hand.asked()) else real(*args)
-    with pytest.raises(RuntimeError, match="it did not start: Error: Activity class"):
-        hand.start_browser()
+def test_a_way_without_what_keeps_statistics_off_is_never_used_for_the_journeys(monkeypatch, capsys):
+    held = Phonelike(monkeypatch, lambda self, seconds: "open" if self.flags in [way[1] for way in adb.LADDER if not way[3]] else "gone")
+    with pytest.raises(RuntimeError, match="in any way that the journeys may use"):
+        held.start_browser()
+    said = capsys.readouterr().out
+    assert said.count("lived 20 seconds") == 5 and said.count("died before Android said") == 3 and "came up" not in said
+
+
+@pytest.mark.parametrize("state, why", [("up", "it did not open its DevTools in 24\\d seconds"), ("first", "it did not open its DevTools in 6\\d seconds more; in front: .*FirstRunActivity"), ("late", "it died \\d+ seconds later")])
+def test_a_browser_that_lives_but_cannot_be_used_is_said(monkeypatch, capsys, state, why):
+    held = Phonelike(monkeypatch, lambda self, seconds: ("gone" if seconds > 40 else "up") if state == "late" else state)
+    with pytest.raises(RuntimeError, match="did not come up"):
+        held.start_browser()
+    assert len(re.findall(f"  but {why}", capsys.readouterr().out)) == 3 and held.now < 1200
+
+
+def test_a_browser_that_cannot_be_started_is_said(monkeypatch, capsys):
+    held = Phonelike(monkeypatch, lambda self, seconds: "up")
+    real = held.shell
+    held.shell = lambda *args: "Error: Activity class\ndoes not exist." if "start" in args else real(*args)
+    with pytest.raises(RuntimeError, match="did not come up"):
+        held.start_browser()
+    assert capsys.readouterr().out.count("did not start: Error: Activity class does not exist.") == len(adb.LADDER)
 
 
 def test_a_busy_phone_is_left_alone_for_a_while_but_not_for_ever(monkeypatch, capsys):
@@ -343,16 +393,17 @@ def test_what_is_said_of_a_run_that_failed_goes_on_when_one_answer_is_missing(ha
     for row in ("browser: 133.0.1", f"in front: {SAID['BROWSER']}/.FirstRunActivity", "DevTools sockets: chrome_devtools_remote, webview_devtools_remote_9", "network: none", "debugging: 1"):
         assert f"  {row}\n" in said, said
     hand.program = "/nowhere/adb"
-    assert hand.describe().count("not known (FileNotFoundError)") == 15
+    assert hand.describe().count("not known (FileNotFoundError)") == 16
 
 
 def test_what_is_said_of_a_browser_that_ended_is_short_and_about_it_only(hand):
     logs = {"-b events": [f"am_anr: [0,{number},{adb.BROWSER},Input dispatching timed out]" for number in range(60)] + ["am_proc_died: [0,9,com.example.another]"],
-            "-b crash": ["x" * 900] * 90, "exit-info": ["  reason=6 (ANR)", "  description=user request after error", "  importance=100"], "ActivityManager:E": [f"ANR in {adb.BROWSER}", "Load: 9.5 / 3 / 1", "12% 9/com.example.another"]}
+            "-b crash": ["Fatal signal 6, an older one", "backtrace:", "#00 pc 01 old"] + ["Fatal signal 11 (SIGSEGV), fault addr 0x0", "x" * 900] + [f"#{number:02} pc 03b4  /data/app/~~a==/b==/Trichrome.apk!libmonochrome_64.so (BuildId: 8a)" for number in range(36)], "exit-info": ["  reason=6 (ANR)", "  description=user request after error", "  importance=100"], "ActivityManager:E": [f"ANR in {adb.BROWSER}", "Load: 9.5 / 3 / 1", "12% 9/com.example.another"]}
     hand.shell = lambda *args: next(("\n".join(lines) for key, lines in logs.items() if key in " ".join(args)), "")
     said = hand.describe()
     assert "reason=6 (ANR)" in said and "user request after error" in said and "importance" not in said and "com.example.another" not in said
-    assert said.count("am_anr") == 25 and said.count("x" * 300) == 40 and max(map(len, said.splitlines())) <= 304 and f"ANR in {adb.BROWSER}" in said and "Load: 9.5" in said
+    assert said.count("am_anr") == 25 and said.count("x" * 300) == 1 and max(map(len, said.splitlines())) <= 304 and f"ANR in {adb.BROWSER}" in said and "Load: 9.5" in said
+    assert said.count("Fatal signal") == 1 and said.count(" pc ") == 14 and "#13 pc 03b4  Trichrome.apk!libmonochrome_64.so (BuildId: 8a)" in said
 
 
 def test_no_picture_is_ever_taken():
@@ -550,7 +601,8 @@ def test_the_proof_comes_before_the_browser_and_the_first_page_and_is_in_the_log
     said = capsys.readouterr().out
     assert "a phone" in said and "Android's word for its network: none" in said and f"{phone.OUTSIDE}: failed" in said
     text = (HERE / "journeys.py").read_text(encoding="utf-8")
-    assert text.index("Phone(adb)") < text.index("phone.measure(") < text.index("adb.describe()") < text.index("pytest.exit(") and text.count("returncode=1") == 2
+    assert text.index("Phone(adb)") < text.index("phone.measure(") < text.index("pytest.exit(") and text.count("returncode=1") == 2
+    assert "describe()" not in text                               # the workflow asks for it when a run failed: once is enough
 
 
 @pytest.mark.parametrize("address", ["https://example.com/", "http://127.0.0.1.example.com:80/", "http://localhost:80/", "https://127.0.0.1:1/", "file:///sdcard/x", "chrome://version", "about:blank"])

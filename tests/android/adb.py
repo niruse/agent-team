@@ -11,11 +11,23 @@ from tests.android.terms import machine
 
 BROWSER, ACTIVITY = machine()["BROWSER"], machine()["BROWSER_ACTIVITY"]
 FLAG_FILE = "/data/local/tmp/chrome-command-line"
-# In both sets: no first-run pages, no usage statistics, no reports of crashes, no account.
-FEW = "_ --disable-fre --no-first-run --no-default-browser-check --metrics-recording-only --disable-breakpad --disable-sync"
-# The offer to translate would lie over the page. The list of graphics chips on which Chrome refuses to draw in 3D has the
-# emulator's, which is no chip at all, on it.
-ALL = FEW + " --disable-features=Translate --ignore-gpu-blocklist --disable-background-networking --disable-component-update"
+# No first-run pages, no usage statistics, no reports of crashes, no account; and nothing over the page that offers to translate.
+# The list of graphics chips on which Chrome refuses to draw in 3D has the emulator's, which is no chip at all, on it.
+ALL = ("_ --disable-fre --no-first-run --no-default-browser-check --metrics-recording-only --disable-breakpad --disable-sync "
+       "--disable-features=Translate --ignore-gpu-blocklist --disable-background-networking --disable-component-update")
+# In the third run Chrome's main process crashed some seconds after its start, with all of our flags and with few of them
+# (docs/android.md). So it is started in one way after the other, each a change of one thing, until one lives and can be used.
+# What it is, the flags (none: no file), whether Chrome is the "debug app", and whether the journeys may use it: those that
+# leave out what keeps Chrome's statistics off only look for the cause, on a phone without a network and on an empty page.
+LADDER = (("all of our flags", ALL, True, True),
+          ("drawing without Vulkan", ALL.replace("=Translate", "=Translate,Vulkan"), True, True),
+          ("drawing inside the main process", ALL + " --in-process-gpu", True, True),
+          ("without --metrics-recording-only", ALL.replace(" --metrics-recording-only", ""), True, False),
+          ("without --disable-breakpad", ALL.replace(" --disable-breakpad", ""), True, False),
+          ("only --disable-fre", "_ --disable-fre", True, False),
+          ("no flags at all", "", True, False),
+          ("no flags at all, and not the debug app", "", False, False))
+CRASH = r"(?i)\bsignal \d+ \(|FATAL EXCEPTION"
 
 
 class Adb:
@@ -23,6 +35,7 @@ class Adb:
         home = os.environ.get("ANDROID_HOME")
         self.program = program or os.environ.get("ADB") or (str(Path(home) / "platform-tools" / "adb") if home else "adb")
         self.serial = serial or os.environ.get("ANDROID_SERIAL", "")
+        self.ladder = LADDER
 
     def run(self, *args: str, timeout: int = 60) -> str:
         done = subprocess.run([self.program, *(["-s", self.serial] if self.serial else []), *args], capture_output=True, text=True, timeout=timeout)
@@ -42,18 +55,12 @@ class Adb:
             raise RuntimeError(f"this Android has no {BROWSER}")
         for command in (("svc", "power", "stayon", "true"), ("wm", "dismiss-keyguard"),
                         # Not hidden: with hidden dialogs Android does not ask whether to wait for a program that is slow, it ends
-                        # it (AppErrors.java, handleShowAnrUi). That is what most likely ended Chrome in the second run on GitHub.
+                        # it (AppErrors.java, handleShowAnrUi).
                         ("settings", "put", "global", "hide_error_dialogs", "0"),
                         ("settings", "put", "system", "accelerometer_rotation", "0"), ("settings", "put", "system", "user_rotation", "0"),
                         ("cmd", "connectivity", "airplane-mode", "enable"), ("svc", "wifi", "disable"), ("svc", "data", "disable"),       # nothing on it talks to anybody: the page comes by the cable
-                        # On an Android that is not a developer's build Chrome reads the file with our flags only while it is the
-                        # "debug app" and debugging is on (CommandLineInitUtil.java). The file has to be readable for it.
-                        ("settings", "put", "global", "adb_enabled", "1"), ("am", "set-debug-app", "--persistent", BROWSER)):
+                        ("settings", "put", "global", "adb_enabled", "1")):
             self.shell(*command)
-        try:                        # or its question lies over the page
-            self.shell("pm", "grant", BROWSER, "android.permission.POST_NOTIFICATIONS")
-        except RuntimeError as error:
-            print(f"the browser may ask about notifications: {error}")
         return f"Android {self.shell('getprop', 'ro.build.version.release')} ({self.shell('getprop', 'ro.build.type')}), {BROWSER} {self.version()}"
 
     def version(self) -> str:
@@ -65,11 +72,22 @@ class Adb:
         found = re.search(r"Active default network: (\S+)", self.shell("dumpsys", "connectivity"))
         return found[1] if found else "not said"
 
-    def write_flags(self, flags: str) -> None:
-        self.shell(f"echo '{flags}' > {FLAG_FILE} && chmod 644 {FLAG_FILE}")
-        now = (self.shell("settings", "get", "global", "adb_enabled"), self.shell("settings", "get", "global", "debug_app"), self.shell("cat", FLAG_FILE))
-        if now != ("1", BROWSER, flags):
-            raise RuntimeError(f"the browser would not read our flags: debugging {now[0]}, debug app {now[1]}, the file {'is ours' if now[2] == flags else 'is not ours'}")
+    def as_new(self, flags: str, debug_app: bool) -> None:
+        """The browser as on its first day, so that no start has the crash before it to go by, and with these flags. On an
+        Android that is not a developer's build it reads them only while it is the "debug app" and debugging is on
+        (CommandLineInitUtil.java), and the file has to be readable for it."""
+        self.shell("am", "force-stop", BROWSER)
+        for command in (("clear", BROWSER), ("grant", BROWSER, "android.permission.POST_NOTIFICATIONS")):        # or its question lies over the page
+            try:
+                self.shell("pm", *command)
+            except RuntimeError as error:
+                print(f"the browser is not quite as new, or may ask about notifications: {error}")
+        self.shell(*(("am", "set-debug-app", "--persistent", BROWSER) if debug_app else ("am", "clear-debug-app")))
+        self.shell(f"echo '{flags}' > {FLAG_FILE} && chmod 644 {FLAG_FILE}" if flags else f"rm -f {FLAG_FILE}")
+        if flags:
+            now = (self.shell("settings", "get", "global", "adb_enabled"), self.shell("settings", "get", "global", "debug_app"), self.shell("cat", FLAG_FILE))
+            if now != ("1", BROWSER, flags):
+                raise RuntimeError(f"the browser would not read our flags: debugging {now[0]}, debug app {now[1]}, the file {'is ours' if now[2] == flags else 'is not ours'}")
 
     def calm_down(self, seconds: float = 120) -> None:
         """A phone that has just started is busy with itself for a while, and a browser started then is slow enough to be called dead."""
@@ -83,47 +101,81 @@ class Adb:
         return float(found[1]) if found else 0.0
 
     def start_browser(self) -> int:
-        """Starts the browser anew. Returns the port here on which its DevTools answer. When it does not come up with all our
-        flags it is tried once more with few of them, and the log says which set it was."""
-        for name, flags in (("all", ALL), ("few", FEW)):
-            self.write_flags(flags)
-            try:
-                socket = self._open_browser()
-            except RuntimeError as error:
-                print(f"The browser with {name} of our flags: {error}\n{self.describe()}")
-                last = error
+        """Starts the browser anew, and returns the port here on which its DevTools answer. One line in the log for each way of
+        starting it: what was tried, whether it lived, and the first line of the crash. The way that worked is kept."""
+        for way in self.ladder:
+            what, flags, debug_app, useful = way
+            self.as_new(flags, debug_app)
+            before = len(self.crash_lines())
+            browser, lived = self._lives()
+            print(f"Start with {what}: {lived or 'lived 20 seconds'}{self._first_line(before, browser) if lived else ''}")
+            if lived or not useful:
                 continue
-            print(f"The browser came up with {name} of our flags")
+            try:
+                socket = self._its_devtools(browser)
+            except RuntimeError as error:
+                print(f"  but {error}")
+                continue
+            print(f"The browser came up with {what}")
+            self.ladder = (way,)
             return int(self.run("forward", "tcp:0", f"localabstract:{socket}"))
-        raise RuntimeError(f"with few of our flags too: {last}")
+        raise RuntimeError("the browser did not come up in any way that the journeys may use; the lines above say what was tried")
 
-    def _open_browser(self, seconds: float = 240, away: float = 20) -> str:
+    def main_process(self) -> str:
+        return self.shell(f"pidof {BROWSER} || true")
+
+    def _lives(self, seconds: float = 20) -> tuple[str, str]:
+        """Its main process, and what became of it: nothing when it is still the same after this time."""
+        try:
+            said = self.shell("am", "start", "-W", "-n", f"{BROWSER}/{ACTIVITY}", "-a", "android.intent.action.VIEW", "-d", "about:blank")
+        except (RuntimeError, subprocess.TimeoutExpired) as error:
+            said = str(error)
+        if "Complete" not in said:
+            return "", f"did not start: {' '.join(said.split())[:300]}"
+        started, browser = time.monotonic(), self.main_process()
+        if not browser:
+            return "", "died before Android said that it had started"
+        while (after := time.monotonic() - started) < seconds:
+            if self.main_process() != browser:
+                return browser, f"died, at most {after:.0f} seconds after Android said that it had started"
+            self.wait_for_the_slow()
+            time.sleep(1)
+        return browser, ""
+
+    def crash_lines(self) -> list[str]:
+        return self.shell("logcat -b crash -d -v time").splitlines()
+
+    def _first_line(self, before: int, browser: str, seconds: float = 10) -> str:
+        """Android writes it down a moment after the crash. The main process's own, when others crashed too."""
+        until = time.monotonic() + seconds
+        while not (found := [line for line in self.crash_lines()[before:] if re.search(CRASH, line)]) and time.monotonic() < until:
+            time.sleep(1)
+        own = [line for line in found if browser and re.search(rf"\bpid {browser}\b|\( *{browser}\)", line)]
+        return "; " + (own or found or ["Android wrote down no crash"])[0].strip()[:300]
+
+    def _its_devtools(self, browser: str, seconds: float = 240) -> str:
         """The name of its DevTools socket. Chrome opens it some time after its first page, and never while its first-run
         screen is open; the very first start on a new phone is slow."""
-        self.shell("am", "force-stop", BROWSER)
-        said = self.shell("am", "start", "-W", "-n", f"{BROWSER}/{ACTIVITY}", "-a", "android.intent.action.VIEW", "-d", "about:blank")
-        if "Complete" not in said:
-            raise RuntimeError(f"it did not start: {said}")
-        started = seen = time.monotonic()
+        started = time.monotonic()
         while not (sockets := [name for name in self.sockets() if re.fullmatch(r"chrome_devtools_remote(_\d+)?", name)]):
             self.wait_for_the_slow()
-            now, front = time.monotonic(), self.in_front()
-            seen = now if BROWSER in front else seen
-            if now - seen > away:
-                raise RuntimeError(f"it was gone {seen - started:.0f} seconds after its start; in front: {front}")
-            if now - started > seconds or now - started > seconds / 4 and "firstrun" in front.lower():       # that screen does not go away by itself
-                raise RuntimeError(f"it did not open its DevTools in {now - started:.0f} seconds; in front: {front}")
+            after, front = time.monotonic() - started, self.in_front()
+            if self.main_process() != browser:
+                raise RuntimeError(f"it died {after:.0f} seconds later; in front: {front}")
+            if after > seconds or after > seconds / 4 and "firstrun" in front.lower():       # that screen does not go away by itself
+                raise RuntimeError(f"it did not open its DevTools in {after:.0f} seconds more; in front: {front}")
             time.sleep(2)
         return sockets[0]
 
     def wait_for_the_slow(self) -> bool:
         """Android asks whether to close a program that does not answer, or to wait: the answer is always to wait. What it
-        says of a program that crashed is closed, or it would lie over the page. Both are printed."""
+        says of a program that crashed is closed, or it would lie over the page. Both are printed, but for the browser's own crash: start_browser says that."""
         asked = re.search(r"mCurrentFocus=.*Application (Not Responding|Error): ([\w.:]+)", self.shell("dumpsys", "window", "displays"))
         if not asked:
             return False
         slow = asked[1] == "Not Responding"
-        print(f"Android says that {asked[2]} " + ("does not answer; told it to wait" if slow else "crashed"))
+        if slow or asked[2] != BROWSER:
+            print(f"Android says that {asked[2]} " + ("does not answer; told it to wait" if slow else "crashed"))
         screen = "/data/local/tmp/question.xml"
         self.shell("uiautomator", "dump", screen)
         button = re.search(rf'resource-id="android:id/{"aerr_wait" if slow else "aerr_close"}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', self.shell("cat", screen))
@@ -151,17 +203,29 @@ class Adb:
         def lines(command: str, wanted: str, most: int):
             """The last lines that are about the browser, each cut short. Nothing else is taken over."""
             return lambda: "".join(f"\n    {line.strip()[:300]}" for line in [one for one in self.shell(command).splitlines() if re.search(wanted, one)][-most:])
+        def crash() -> str:
+            """The last one, once: its head and 14 frames. A frame's long path is cut to the file, so that the file's own number fits."""
+            every = self.crash_lines()
+            begins = max((number for number, line in enumerate(every) if re.search(r"Fatal signal|FATAL EXCEPTION", line)), default=0)
+            kept, frames = [], 0
+            for line in every[begins:]:
+                frames += bool(re.search(r"#\d+ pc |\bat \S+\(", line))
+                if frames > 14 or len(kept) == 45:
+                    break
+                kept.append("\n    " + re.sub(r"/data/app/\S*/", "", line.strip())[:300])
+            return "".join(kept)
         about = re.escape(BROWSER)
-        rows = {"build": lambda: self.shell("getprop", "ro.build.type"), "browser": self.version, "its processes": lambda: self.shell(f"pidof {BROWSER} || true"), "in front": self.in_front,
+        rows = {"build": lambda: self.shell("getprop", "ro.build.type"), "browser": self.version, "its processes": self.main_process, "in front": self.in_front,
                 "DevTools sockets": lambda: ", ".join(self.sockets()), "network": self.network, "load": lambda: str(self.load()),
+                "memory": lambda: ", ".join(re.findall(r"(?:MemTotal|MemAvailable): +\d+ kB", self.shell("cat", "/proc/meminfo"))),
                 "debugging": lambda: self.shell("settings", "get", "global", "adb_enabled"), "debug app": lambda: self.shell("settings", "get", "global", "debug_app"),
                 "file of flags": lambda: self.shell("ls", "-lZ", FLAG_FILE),
                 # Android's own record of why each of its processes ended: a crash, no answer, memory, somebody's request.
                 "how it ended": lines(f"dumpsys activity exit-info {BROWSER}", r"process=|reason=|description=", 16),
                 "events": lines("logcat -b events -d -v time am_crash am_anr am_proc_died am_kill am_proc_start am_low_memory wm_finish_activity '*:S'", about + "|am_low_memory", 25),
                 "no answer": lines("logcat -d -v time ActivityManager:E '*:S'", r"ANR in|Reason:|Load:|" + about, 15),
-                "crashes": lines("logcat -b crash -d -v time", r".", 40),
-                "log": lines("logcat -d -v time chromium:W cr_CommandLine:V cr_DevToolsServer:V cr_FirstRun:V ActivityTaskManager:I AndroidRuntime:E libc:F DEBUG:F '*:S'", r"(?i)chrom|AndroidRuntime|libc|DEBUG", 40)}
+                "crashes": crash,
+                "log": lines("logcat -d -v time chromium:W cr_CommandLine:V cr_DevToolsServer:V cr_FirstRun:V ActivityTaskManager:I AndroidRuntime:E '*:S'", r"(?i)chrom|AndroidRuntime", 40)}
         return "\n".join(f"  {name}: {said(what)}" for name, what in rows.items())
 
     def reach(self, port: int) -> None:
