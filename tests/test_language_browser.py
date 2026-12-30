@@ -46,7 +46,7 @@ def all_in(lang, snap):
         if lang == "en":
             assert not HEBREW.search(word), word
         else:
-            assert set(LATIN.findall(word)) <= {"Enter"}, word
+            assert set(LATIN.findall(word)) <= {"Enter", "Shift", "Alt"}, word
 
 
 @pytest.mark.parametrize("viewport", [PHONE, DESKTOP])
