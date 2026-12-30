@@ -2685,9 +2685,17 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
 
   // ---- frames: drawn only when something changes ----
   function invalidate() { if (!frame && !document.hidden && !lost) { frame = window.requestAnimationFrame(draw); } }
+  // Another size empties the canvas, and WebKit does not show the first picture that is drawn on the new one: after the phone was
+  // turned the office stayed empty until the next look at the board (the mobile tester, 2026-12-30; like Z3 at the opening). So the
+  // size is set only when it is another one, and then more than one frame is drawn, and one more a little later for a phone that is slow to turn.
+  let sizeSet = "", freshFrames = 0, laterFrame = null;
+  function drawAfresh() {
+    freshFrames = 2; invalidate();
+    window.clearTimeout(laterFrame); laterFrame = window.setTimeout(() => { resize(); invalidate(); }, 250);
+  }
   function resize() {
-    const width = canvas.clientWidth || stageWide(), height = canvas.clientHeight || stageHigh();
-    renderer.setPixelRatio(pixelRatio); renderer.setSize(width, height, false);
+    const width = canvas.clientWidth || stageWide(), height = canvas.clientHeight || stageHigh(), size = [width, height, pixelRatio].join();
+    if (size !== sizeSet) { sizeSet = size; renderer.setPixelRatio(pixelRatio); renderer.setSize(width, height, false); drawAfresh(); }
     camera.aspect = width / height; camera.fov = eyeLens(); camera.updateProjectionMatrix();
     viewWidth = 2 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect;       // how wide the view is, per metre of distance
     if (look3d) { setLens(); }
@@ -2797,6 +2805,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         }
         invalidate();
       } else { lastTime = 0; }
+      if (freshFrames) { freshFrames -= 1; invalidate(); }
     } catch (error) { scriptFault("a frame failed", error); }
   }
   const inCeoRoom = () => !above() && visitor.x < 7.9 && visitor.z < 5.9;
@@ -2960,7 +2969,11 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   inTones = tones(); inLetters = letters();
   buildStatics(); buildGeometries(); buildPeople(); resize(); updateCamera();
   window.addEventListener("resize", () => { resize(); reframe(); clearAgain(); invalidate(); });
-  window.addEventListener("pageshow", () => { resize(); invalidate(); });
+  // Coming back from another app or by the browser's way back: what was on the canvas may be gone. And a phone may say that it was
+  // turned before the page has its new size.
+  window.addEventListener("pageshow", () => { resize(); drawAfresh(); });
+  window.addEventListener("orientationchange", drawAfresh);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { resize(); drawAfresh(); } });
   let lostTimer = null;
   // A phone drops the 3D context when the tab goes to the background. Coming back, the scene is
   // rebuilt in place; if the context does not return within 3 s the page says so and links to the list.
@@ -2969,7 +2982,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     lostTimer = window.setTimeout(() => { if (lost) { no3d("the 3D context was lost and did not come back"); } }, 3000);
   });
   canvas.addEventListener("webglcontextrestored", () => {
-    window.clearTimeout(lostTimer); lost = false; restored += 1;
+    window.clearTimeout(lostTimer); lost = false; restored += 1; sizeSet = "";
     // the library forgets everything it had uploaded and uploads it again on the next frame
     try { resize(); invalidate(); } catch (error) { scriptFault("the scene could not be drawn again", error); }
   });

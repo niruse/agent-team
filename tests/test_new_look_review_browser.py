@@ -208,3 +208,27 @@ def test_the_face_is_whole_over_the_card_and_the_name_over_the_face(lang, viewpo
         chin = 0.1 * (one["face"]["bottom"] - one["face"]["top"])       # (its lower edge is under the chin: the eyes and the mouth are what is asked for)
         assert one["name"] and one["face"]["bottom"] - chin <= one["sheet"]["top"], (viewport, one)
         assert one["name"]["top"] >= -1 and one["name"]["bottom"] <= one["face"]["bottom"], (viewport, one)
+
+
+EYE = {"colours": [120, 70, 180, 120]}                     # a part of the picture without buttons, in both ways of holding the phone
+
+
+@pytest.mark.parametrize("card", [False, True], ids=["above", "card"])
+def test_the_office_is_there_at_once_after_the_phone_was_turned(look, card):
+    """In WebKit it was empty for up to five seconds, until the next look at the board. Turned twice, then the browser's bar goes and comes."""
+    opened = [{"probe": "(() => { location.hash = '#a-developer'; })()", "wait": 1500}] if card else []
+    sizes = [[600, 375], [375, 600], [600, 375], [375, 600], [375, 540], [375, 600]]
+    with Office() as office:
+        steps = [{"goto": "/office"}, {"probe": "(() => { localStorage.setItem('board-refresh-paused', '1'); })()"}, {"goto": "/office", "wait": 1500}, *opened, EYE]
+        for size in sizes:                                 # (looked at 0.15 s after the turn; the board is not asked, so nothing else draws)
+            steps += [{"turn": size}, EYE]
+        found = seen(office.run(steps, viewport="375x600", TOUCH="1", DPR="2"))
+    assert len(found) == 1 + len(sizes) and all(colours > 12 for colours in found), found
+
+
+def test_coming_back_from_another_app_draws_the_office_again():
+    """While the refresh is paused nothing else did."""
+    count = "(async () => { window.__drawn = 0; const real = WebGL2RenderingContext.prototype.clear; WebGL2RenderingContext.prototype.clear = function (what) { window.__drawn += 1; return real.call(this, what); }; const pause = (ms) => new Promise((done) => setTimeout(done, ms)), out = []; await pause(300); window.__drawn = 0; await pause(400); out.push(window.__drawn); document.dispatchEvent(new Event('visibilitychange')); await pause(200); out.push(window.__drawn); window.__drawn = 0; window.dispatchEvent(new Event('pageshow')); await pause(200); out.push(window.__drawn); return out; })()"
+    with Office() as office:
+        rest, back, shown = seen(office.run([{"goto": "/office"}, {"probe": "(() => { localStorage.setItem('board-refresh-paused', '1'); })()"}, {"goto": "/office", "wait": 2000}, {"probe": count}], viewport="390x844"))[-1]
+    assert rest == 0 and back >= 2 and shown >= 2
