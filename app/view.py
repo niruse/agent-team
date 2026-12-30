@@ -6,7 +6,7 @@ in docs/design.md (sorting in section 4, cards in 5 and 6, states in 8, helpers 
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from . import strings
 from .clock import israel, system_clock
@@ -160,6 +160,19 @@ def late_text(s: dict, minutes) -> str:
     return fill(s["task_late"], dur=dur(s, minutes)) if isinstance(minutes, int) and minutes >= 1 else s["task_late_soon"]
 
 
+def finish_text(s: dict, t: dict, now: datetime) -> str:
+    """When a task is expected to be finished (office spec 16.14), by the rule of the office's card: what its owner says; when nobody
+    has said, the start and the estimate; when neither is still ahead, a late task says that it is not known."""
+    if t.get("invalid") or t.get("status") == "done":
+        return ""
+    at, started, estimate = _parse(t.get("expected")), _parse(t.get("started")), t.get("estimate_min")
+    if at is None and started and estimate:
+        at = started + timedelta(minutes=estimate)
+    if at and at > now:
+        return fill(s["wall_finish"], time=clock(s, at, now))
+    return s["wall_finish_unknown"] if t.get("overdue") else ""
+
+
 def _task(s: dict, key: str, t: dict, now: datetime) -> dict:
     invalid, status = bool(t.get("invalid")), t.get("status")
     deadline = _parse(t.get("deadline"))
@@ -179,7 +192,7 @@ def _task(s: dict, key: str, t: dict, now: datetime) -> dict:
         "reviewer": t.get("reviewer_name") or s["value_missing"],
         "estimate": dur(s, estimate),
         "deadline": t.get("deadline") or "", "deadline_text": clock(s, deadline, now) or s["value_missing"],
-        "deadline_abs": absolute(s, deadline),
+        "deadline_abs": absolute(s, deadline), "finish": finish_text(s, t, now),
         "done": status == "done" and not invalid, "actual": dur(s, actual),
         "over": status == "done" and isinstance(actual, int) and isinstance(estimate, int) and actual > estimate,
         "fault": _fault(s, t), "capped": False,

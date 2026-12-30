@@ -109,7 +109,7 @@ def test_every_change_is_said_once_kept_in_this_browser_only_and_undone_by_reset
     steps = [{"goto": "/office"}, MARK, {"click": "#a11y-open"}, {"click": '[data-step="1"]'}, {"probe": SAID}, pick("contrast", "dark"), {"probe": SAID}, pick("links"), {"probe": SAID}, pick("links"), {"probe": SAID}, pick("font"), pick("cursor"), {"probe": MENU},
              {"probe": "[JSON.parse(localStorage.getItem('office-a11y')), document.cookie, location.href.replace(location.origin, '')]"}, MARK,
              {"press": "Escape"}, LIST, {"probe": "['data-text', 'data-contrast', 'data-font', 'data-links'].map((n) => document.documentElement.getAttribute(n))"},
-             {"click": "#a11y-open"}, {"probe": MENU}, {"click": "#a11y [data-reset]"}, {"probe": SAID}, {"probe": MENU}, {"probe": "[localStorage.getItem('office-a11y'), document.documentElement.getAttributeNames().sort()]"}]
+             {"click": "#a11y-open"}, {"probe": MENU}, {"click": "#a11y [data-reset]"}, {"probe": SAID}, {"probe": MENU}, {"probe": "[localStorage.getItem('office-a11y'), document.documentElement.getAttributeNames().filter((name) => name !== 'data-by').sort()]"}]
     with Counted(**board()) as office:
         result = office.run(steps, viewport="1280x800")
     larger, dark, on, off, now, stored, _, attributes, there, said, after, cleared = result["probes"]
@@ -118,6 +118,7 @@ def test_every_change_is_said_once_kept_in_this_browser_only_and_undone_by_reset
     assert stored == [{"text": 115, "contrast": "dark", "font": True, "cursor": True}, "", "/office"] and attributes == ["115", "dark", "", None]
     chosen = {name for name, pressed in now.items() if pressed}
     assert chosen == {name for name, pressed in there.items() if pressed} == {"contrast:dark", "font", "cursor"} and [one for one in office.parts[1] if one not in board_questions(office.parts[1])] == []       # no request while choosing
+    # (`data-by` says that the page was last used by a finger or a mouse, for the ring of the focus: no choice of the visitor's)
     assert {name for name, pressed in after.items() if pressed} == {"contrast:"} and cleared == [None, ["data-a11y", "dir", "lang"]] and clean(result) == []
 
 
