@@ -174,8 +174,8 @@ Something new is planned in a meeting (`skills/planning-something-new/SKILL.md`)
 ## Runs
 
 The work log says who worked on what, from when to when, and how it ended. `tools/worklog.py` reads it from the AI tool's own
-record; nobody types a time or a number. How it works and how to switch it on: `docs/work-log.md`. **The web service does not
-read it yet.** One file holds about ten runs of one session. Its name is the day, four characters that stand for the
+record; nobody types a time or a number. How it works and how to switch it on: `docs/work-log.md`. The web service
+reads the last two days to show who works now ("How the service reads it"). One file holds about ten runs of one session. Its name is the day, four characters that stand for the
 session, and a number: `2030-03-04-7f3a-01`. The example is made up:
 
 ```json
@@ -274,5 +274,18 @@ approves them like any change to the rules.
 
 The web service lists the `agents` and `tasks` folders, reads each file's name and description (in a local folder: name and content), and
 shows them. A description that is missing, not JSON, or has a faulty field is still listed and is
-reported as a problem; it never takes the page down. The fields the service returns are described
+reported as a problem; it never takes the page down.
+
+Who is at work it takes from the work log, when the folder `runs` is there:
+
+| The log says | Shown |
+|---|---|
+| A start and no end, less than an hour ago | Working, on that task, since then. |
+| A start and no end, longer ago | Not working: "Started 10:05, its end is not recorded". |
+| The last run ended | Not working, also when the file still says `working`. |
+| Nothing in the last two days | What the agent's file says. |
+
+`blocked`, `meeting` and `off` always stay as the file says: the log cannot know them. Where the file and the log differ, the difference is
+reported as a problem. So keep writing the state in the agent's file as well.
+ The fields the service returns are described
 under "`GET /api/board`" in the main `README.md`.

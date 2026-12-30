@@ -229,6 +229,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "problem_text_cut": "The text was too long and was cut",
         "problem_computer_off": "The file says that the role is at work, but it needs a computer and is not enabled",
         "problem_source_unavailable": "No connection to the board source",
+        "problem_log_differs": "The file and the work log differ on whether the agent is at work; the log is shown",
+        "problem_run_lost": "A run in the work log has a start and no end",
+        "problem_bad_run": "A file of the work log has a line that cannot be read",
+        "problem_log_unavailable": "The work log could not be read; what the files say is shown",
+        # in the place of "doing", when a run was started long ago and its end is missing in the work log
+        "run_lost": "Started {time}, its end is not recorded",
         # plain error pages
         "error_unauthorized": "Access is required. Sign in the way you did the first time, or ask whoever runs this board.",
         "error_forbidden": "No access.",
@@ -458,6 +464,11 @@ STRINGS: dict[str, dict[str, str]] = {
         "problem_text_cut": "טקסט ארוך מדי, קוצר",
         "problem_computer_off": "בקובץ כתוב שהתפקיד בעבודה, אבל הוא דורש מחשב ולא הופעל",
         "problem_source_unavailable": "אין קשר למקור הלוח",
+        "problem_log_differs": "הקובץ ויומן העבודה לא מסכימים אם הסוכן בעבודה; מוצג לפי היומן",
+        "problem_run_lost": "ביומן העבודה יש ריצה עם התחלה ובלי סוף",
+        "problem_bad_run": "בקובץ של יומן העבודה יש שורה שאי אפשר לקרוא",
+        "problem_log_unavailable": "אי אפשר היה לקרוא את יומן העבודה; מוצג מה שכתוב בקבצים",
+        "run_lost": "התחיל ב-{time}, הסוף לא נרשם",
         # plain error pages
         "error_unauthorized": "נדרשת הרשאה. היכנסו כמו בפעם הראשונה, או פנו למי שמפעיל את הלוח.",
         "error_forbidden": "אין הרשאה.",

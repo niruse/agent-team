@@ -22,6 +22,7 @@ HEADER_RE = re.compile(r"^[a-z0-9-]{1,64}$")
 SOURCE_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 ACCOUNT_KEYS = ("client_email", "private_key", "token_uri")
 
+OPEN_DEFAULT, OPEN_MIN, OPEN_MAX = 60, 10, 480      # minutes after which a run without an end no longer counts as work
 CACHE_DEFAULT, CACHE_MIN, CACHE_MAX = 10, 5, 3600
 RATE_DEFAULT, RATE_MIN, RATE_MAX = 60, 10, 6000
 TOKEN_MAX = 200          # longer than any sane token; also the longest one accepted from a visitor
@@ -52,6 +53,8 @@ class Settings:
     feature_a11y_menu: bool = True       # the accessibility menu, on every page
     feature_view_buttons: bool = True    # zooming, moving and turning by buttons in the office
     default_lang: str = strings.DEFAULT_LANG
+    feature_work_log: bool = True        # who works now is read from the board's folder `runs` (runs.py)
+    open_minutes: int = OPEN_DEFAULT
     computer_roles: tuple[str, ...] = ()  # roles that may use somebody's own computer (rule 21)
     notes: tuple[str, ...] = field(default=(), compare=False)  # what was wrong in the environment
 
@@ -209,6 +212,8 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         feature_a11y_menu=_flag(env, "FEATURE_A11Y_MENU", True, notes),
         feature_view_buttons=_flag(env, "FEATURE_VIEW_BUTTONS", True, notes),
         default_lang=lang or strings.DEFAULT_LANG,
+        feature_work_log=_flag(env, "FEATURE_WORK_LOG", True, notes),
+        open_minutes=_number(env, "WORK_LOG_OPEN_MINUTES", OPEN_DEFAULT, OPEN_MIN, OPEN_MAX, notes),
         computer_roles=tuple(role for role in roles if role not in strange),
         notes=tuple(notes),
     )

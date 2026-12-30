@@ -41,6 +41,9 @@ class BoardSource(Protocol):
         Raises SourceError when the board cannot be read."""
         ...
 
+    # Optional: `read_runs(since: datetime) -> list[dict]`, the records of the folder `runs` that were changed since then,
+    # the newest first. No such folder is an empty list. A source without the method has no work log.
+
 
 class DemoSource:
     """Built-in sample data, made up, relative to the current time. It reads nothing from anywhere.

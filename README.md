@@ -56,7 +56,8 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
   "tasks": [{"id": "T-002", "title": "...", "status": "doing", "owner": "developer", "owner_name": "...", "reviewer": "tester", "reviewer_name": "...",
              "estimate_min": 30, "deadline": "...", "started": "...", "finished": null, "actual_min": null,
              "doing": "...", "updated": "...", "overdue": false, "late_min": 0, "invalid": false, "faults": []}],
-  "problems": [{"kind": "agent", "id": "tester", "code": "not_json", "field": "description", "message": "..."}]
+  "problems": [{"kind": "agent", "id": "tester", "code": "not_json", "field": "description", "message": "..."}],
+  "runs": [{"who": "developer", "task": "T-002", "did": "...", "start": "...", "recorded": true}]
 }
 ```
 
@@ -81,6 +82,9 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
 - Every fault of either kind is one entry in `problems` and one line in the log (once, when it appears).
 - No record, whatever it holds, takes the page or the API down. Control characters, characters that
   change text direction and broken characters are removed from every text before it is sent.
+- `runs`: the runs of the work log that have no end, of the last two days. `recorded: false`: the end should have come by now
+  (`WORK_LOG_OPEN_MINUTES`). An agent's `state`, `task`, `doing` and `updated` follow the log where it knows better
+  (`team/board-format.md`, "How the service reads it"), and a difference is an entry in `problems`.
 - With a feature off, its list is empty and its problems are left out. Storage ids never appear.
 
 ## The board format: what an agent record may hold
@@ -251,6 +255,8 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `FEATURE_LANG_SWITCH` | `on` | Feature flag. `off`: every page is in `DEFAULT_LANG`, there is no switch, `/lang` answers 404, and the cookie and `?lang=` are ignored. |
 | `FEATURE_A11Y_MENU` | `on` | Feature flag. `off`: no accessibility menu on any page, and no choice made in it is applied. What the device itself asks for (less motion, more contrast, its own colours) always is. |
 | `FEATURE_VIEW_BUTTONS` | `on` | Feature flag. `off`: the office has no buttons for zooming, moving the plan and turning; keys, fingers and the mouse still do. |
+| `FEATURE_WORK_LOG` | `on` | Feature flag. `off`: who is at work is taken only from the agents' own files, and the board's folder `runs` is not read. |
+| `WORK_LOG_OPEN_MINUTES` | `60` | How many minutes a run in the work log counts as work while its end is missing. Minimum 10, maximum 480. |
 | `DEFAULT_LANG` | `en` | The language before a visitor chooses one: `en` or `he`. |
 | `COMPUTER_ROLES` | empty | The roles that may use somebody's own computer or phone: a comma-separated list of role ids. Empty: none of them. The manager follows it when starting a role, and the board shows it. A name that is not such a role is an error in the log and is ignored. Which roles these are, and what works without them, is under "Roles that need your computer". |
 | `PACKAGE_WAIT_DAYS` | `7` | For the team's tools, not for the service, which does not read it: how many days a new version of a package must have been out before `tools/lock.py` and `tools/toolbox.py` accept it (rule 9). A whole number from 0 to 90. The team may raise the number; only the operator lowers it. Below 7 both tools print a warning, and a test fails on the lock files. Set it in the shell that runs them. A value that is not one stops them with an error. |
@@ -459,6 +465,7 @@ file says, and `git push --no-verify` goes round it.
 - **One part misbehaves:** set its flag to `off` (`FEATURE_AGENTS`, `FEATURE_TASKS`,
   `FEATURE_AUTO_REFRESH`, `FEATURE_OFFICE`, `FEATURE_LANG_SWITCH`, `FEATURE_A11Y_MENU`,
   `FEATURE_VIEW_BUTTONS`) and save. The rest keeps working.
+- **The work log misbehaves:** set `FEATURE_WORK_LOG=off`; the agents' own files count again.
 - **The source misbehaves:** set `BOARD_SOURCE=demo`; the page shows sample data and says so.
 - **In git:** `git revert <commit>` undoes one change with a new commit.
 
@@ -544,6 +551,7 @@ app/config.py     settings from the environment
 app/team.py       the names of roles and departments in every language, for the real board and the demo
 app/sources.py    the board source interface, the demo source, the registry
 app/drive.py      the Drive source (metadata only)
+app/runs.py       who works now, from the work log
 app/folder.py     the source for a folder on this computer (reads only, follows no link)
 app/board.py      records -> board model, defensive parsing, overdue
 app/store.py      cached snapshot, stale fallback

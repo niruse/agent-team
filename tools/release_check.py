@@ -42,9 +42,9 @@ from pathlib import Path
 VIEW = "app/view.py"       # turns the board into what both pages show: texts, screens and what comes from outside, so all four roles answer for it
 SCREENS = ("app/static/*", "app/templates/*", VIEW)
 TEXTS = ("app/strings.py", "app/team.py", "app/sources.py", "app/templates/*", VIEW)
-DATA = ("app/board.py", "app/store.py", "app/drive.py", "app/folder.py")
+DATA = ("app/board.py", "app/store.py", "app/drive.py", "app/folder.py", "app/runs.py")
 DEPENDENCIES = ("requirements*", "app/static/vendor/*")
-INPUT = ("app/main.py", "app/security.py", "app/config.py", "app/language.py", "app/board.py", "app/drive.py", "app/folder.py", VIEW, "render.yaml", ".github/*", *DEPENDENCIES)
+INPUT = ("app/main.py", "app/security.py", "app/config.py", "app/language.py", "app/board.py", "app/drive.py", "app/folder.py", "app/runs.py", VIEW, "render.yaml", ".github/*", *DEPENDENCIES)
 CODE = ("app/*", "tests/*", "tools/*", ".github/*", "render.yaml", "requirements*")
 DOCS = ("*.md", "docs/*")
 PACKAGES = ("tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md")      # what decides which packages and outside tools are let in
