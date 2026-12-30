@@ -614,6 +614,7 @@ def test_m2_in_a_low_window_the_list_shows_two_people_whole_at_once(lang, look):
     with Office(**whole_team()) as office:
         seen = office.run([{"goto": "/office"}, {"touchEl": "#everyone"}, {"probe": boxes}], viewport="750x295", TOUCH="1")["probes"][-1]
     assert len(seen["rows"]) == 2 and seen["rows"][1][1] <= seen["foot"] + 2, seen
+    assert all(bottom - top >= 44 for top, bottom in seen["rows"])
     assert not look or (len(seen["show"]) == 4 and len({round(top) for top, _ in seen["show"]}) == 1 and all(bottom - top >= 43.5 for top, bottom in seen["show"]))
 
 
