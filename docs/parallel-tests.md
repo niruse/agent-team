@@ -16,6 +16,28 @@ A newer push to the same branch cancels the older run. Neither site is deployed 
 made of it: the services of `render.yaml` follow `main`, and previews are off unless the file asks for them (a test
 fails when it does).
 
+## A light run
+
+`.github/workflows/tests-light.yml` runs only the tests that need no browser: one machine, about a minute. It starts for a branch named
+`test/light-<something>`, or `test/android<something>` (those have a run of their own in the emulator), and `tests.yml` does not start there.
+
+- **For:** a branch that changes no page, such as documents, roles or the tools, while it is being worked on.
+- **It never counts in a release.** The gate accepts a run of `tests.yml` only. Before a release the same commit, or the one it was merged
+  into, is pushed to another `test/<something>` branch.
+- Step 1 of "Start a run" comes first here too: the branch is just as public.
+
+## A run of chosen files
+
+`.github/workflows/tests-part.yml` runs up to six files of browser tests, in both engines, on four machines. For the files that were just
+changed, **before** the full run: most full runs that failed did so in those. It takes as long as these files need, not as long as all.
+
+1. Name them in the last line of the last commit; an empty commit will do, and it stays on this branch only:
+   `git commit --allow-empty -m "Try the sheets" -m "Run-tests: tests/test_sheets_browser.py tests/test_clear_view_browser.py"`
+2. Step 1 of "Start a run" (the private words), then push it to a branch named `test/part-<something>`.
+
+A name that is not a file `tests/test_..._browser.py` of this repository stops the run (`tools/chosen_tests.py`). Files that both hold few
+tests may leave a machine without any; that is an error and not a pass. **It never counts in a release,** like the light run.
+
 ## How the tests are divided
 
 - `light`: every test without a browser. `chromium-1-of-8` ... `webkit-8-of-8`: the browser tests of one engine.

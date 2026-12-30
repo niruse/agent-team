@@ -8,10 +8,11 @@ from pathlib import Path
 import pytest
 
 from tests.test_browser import PLAYWRIGHT_VERSION
-from tools import parts
+from tools import chosen_tests, parts
 
 ROOT = Path(__file__).parent.parent
 WORKFLOW = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+WORKFLOWS = ROOT / ".github" / "workflows"
 CODE = re.sub(r"(?m)(^|\s)#.*$", "", WORKFLOW)                  # without the comments
 PARTS = re.findall(r"(?m)^          - (\S+)$", CODE)
 COMMIT = "a" * 40
@@ -178,11 +179,57 @@ def test_the_workflow_runs_every_part_of_both_engines():
 def test_the_workflow_has_read_only_rights_no_secrets_and_no_strangers():
     assert CODE.count("permissions") == 1 and re.search(r"(?m)^permissions:\n  contents: read *\n\n", CODE)
     triggers = CODE.split("\non:\n")[1].split("\npermissions:")[0]
-    assert re.findall(r"(?m)^  (\w+):", triggers) == ["push", "workflow_dispatch"] and '["test/**"]' in triggers
+    assert re.findall(r"(?m)^  (\w+):", triggers) == ["push", "workflow_dispatch"] and '["test/**", "!test/light-*", "!test/part-*", "!test/android*"]' in triggers
     for word in ("secrets", "pull_request", "id-token", "write", "deploy", "github.token", "GITHUB_TOKEN", "environment:"):
         assert word not in CODE, word
     assert CODE.count("persist-credentials: false") == CODE.count("actions/checkout@") == 2
     assert not re.search(r"(?m)^\s+ref:", CODE)                    # what is tested is the commit that the run belongs to
+
+
+SMALL_RUNS = {"tests-light.yml": ["test/light-*", "test/android*"], "tests-part.yml": ["test/part-*"]}
+
+
+def test_the_small_runs_start_exactly_where_the_full_one_does_not():
+    left_out = re.findall(r'"!([^"]+)"', CODE.split("\non:\n")[1].split("\npermissions:")[0])
+    assert sorted(left_out) == sorted(branch for branches in SMALL_RUNS.values() for branch in branches)
+
+
+@pytest.mark.parametrize("name", SMALL_RUNS)
+def test_a_small_run_can_do_no_more_than_the_full_one(name):
+    code = re.sub(r"(?m)(^|\s)#.*$", "", (WORKFLOWS / name).read_text(encoding="utf-8"))
+    triggers = code.split("\non:\n")[1].split("\npermissions:")[0]
+    assert re.findall(r"(?m)^  (\w+):", triggers) == ["push"] and re.findall(r'"([^"]+)"', triggers) == SMALL_RUNS[name]
+    assert code.count("permissions") == 1 and re.search(r"(?m)^permissions:\n  contents: read *\n\n", code)
+    for word in ("secrets", "pull_request", "id-token", "write", "deploy", "github.token", "GITHUB_TOKEN", "environment:", "upload-artifact", "npx", "npm "):
+        assert word not in code, word
+    assert "persist-credentials: false" in code and not re.search(r"(?m)^\s+ref:", code)
+    assert set(re.findall(r"runs-on: (\S+)", code)) == {"ubuntu-24.04"} and code.count("timeout-minutes:") == 1
+    used = re.findall(r"uses: (\S+)", code)
+    assert len(used) == 2 and set(used) < set(re.findall(r"uses: (\S+)", CODE))       # the same pinned commits
+    assert code.count("pip install") == code.count("--require-hashes") == code.count("--only-binary :all:") == 1
+    for block in re.findall(r"(?m)^( +)run: (.*(?:\n(?:\1  .*|\s*$))*)", code):
+        assert "${{" not in block[1], block[1]
+
+
+@pytest.mark.parametrize("name", SMALL_RUNS)
+def test_the_gate_cannot_take_a_small_run_for_the_full_one(name):
+    from tools import release_check
+    assert release_check.TESTS == ".github/workflows/tests.yml" != f".github/workflows/{name}"
+    assert release_check.LAST_JOB not in (WORKFLOWS / name).read_text(encoding="utf-8")
+    assert release_check.required([f".github/workflows/{name}"], "fix") == ["qa-tester", "security-defender"]
+
+
+def test_the_chosen_files_are_the_ones_the_commit_names(tmp_path):
+    (tmp_path / "tests").mkdir()
+    for name in ("test_browser.py", "test_a_browser.py", "test_app.py"):
+        (tmp_path / "tests" / name).write_text("")
+    take = lambda text: chosen_tests.chosen(text, tmp_path)
+    assert take("Try it\n\nRun-tests: tests/test_a_browser.py  tests/test_browser.py tests/test_a_browser.py\n") == ["tests/test_a_browser.py", "tests/test_browser.py"]
+    for wrong in ("Try it", "Run-tests:", "Run-tests: tests/test_app.py", "Run-tests: tests/test_none_browser.py", "Run-tests: tests/../tests/test_a_browser.py",
+                  "Run-tests: tests/test_a_browser.py -p other", "Run-tests: --collect-only", "Run-tests: tests/test_a_browser.py;ls", "Run-tests: $(ls)",
+                  "Run-tests: " + " ".join(f"tests/test_{n}_browser.py" for n in range(7))):
+        with pytest.raises(ValueError):
+            take(wrong)
 
 
 def test_the_workflow_uses_free_machines_and_ends():

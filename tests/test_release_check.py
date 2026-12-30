@@ -333,7 +333,7 @@ def test_a_run_of_another_commit_never_counts(repo, github):
     assert not good and "not part of this release" in said
 
 
-@pytest.mark.parametrize("field, value", [("conclusion", "failure"), ("conclusion", None), ("status", "in_progress"), ("path", ".github/workflows/other.yml"), ("event", "pull_request"),
+@pytest.mark.parametrize("field, value", [("conclusion", "failure"), ("conclusion", None), ("status", "in_progress"), ("path", ".github/workflows/other.yml"), ("path", ".github/workflows/tests-light.yml"), ("path", ".github/workflows/tests-part.yml"), ("event", "pull_request"),
                                           ("run_attempt", 2), ("head_repository", {"full_name": "stranger/board"}), ("head_repository", None)])
 def test_what_makes_a_run_not_count(repo, github, field, value):
     commit, run, *_, record = github

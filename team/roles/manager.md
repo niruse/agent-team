@@ -53,6 +53,7 @@
 - the operator's settings (`team/board-format.md`, "Settings")
 - the whole board
 - the skill `team/skills/planning-something-new/SKILL.md`, when something new is planned
+- the skill `team/skills/parallel-work/SKILL.md`, when `PARALLEL_WORK` is `on` and more than one branch is open
 
 ## Review and hand-off
 

@@ -265,6 +265,8 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `DEFAULT_LANG` | `en` | The language before a visitor chooses one: `en` or `he`. |
 | `COMPUTER_ROLES` | empty | The roles that may use somebody's own computer or phone: a comma-separated list of role ids. Empty: none of them. The manager follows it when starting a role, and the board shows it. A name that is not such a role is an error in the log and is ignored. Which roles these are, and what works without them, is under "Roles that need your computer". |
 | `PACKAGE_WAIT_DAYS` | `7` | For the team's tools, not for the service, which does not read it: how many days a new version of a package must have been out before `tools/lock.py` and `tools/toolbox.py` accept it (rule 9). A whole number from 0 to 90. The team may raise the number; only the operator lowers it. Below 7 both tools print a warning, and a test fails on the lock files. Set it in the shell that runs them. A value that is not one stops them with an error. |
+| `PARALLEL_WORK` | `off` | `on`: the `parallel-coordinator` is shown as the board says. `off`: it is shown as "Off". An unknown value counts as `off` and is said in the log. The agents follow it too, see "Work side by side". |
+| `PARALLEL_BRANCHES` | `4` | For the team, not for the service, which does not read it: how many branches may be worked on at once. A whole number from 1 to 8. Anything else counts as 1, and the manager says so. |
 | `PYTHON_VERSION` | set in `render.yaml` | Read by Render only, to pick the Python version. The app does not read it. |
 
 Flags accept `on/off`, `true/false`, `yes/no`, `1/0`. A bad value in any variable never stops the
@@ -399,7 +401,7 @@ The tests use no network: the source is a fake, and Drive's HTTP calls are a fak
 
 ### On several machines
 
-A push to a branch named `test/...` runs all of this, except three tests that need something private, on
+A push to a branch named `test/...` (except `test/light-...`, `test/part-...` and `test/android...`) runs all of this, except three tests that need something private, on
 GitHub's free machines, in 17 jobs side by side, and a last job fails when any test was left out (`.github/workflows/tests.yml`, `tools/parts.py`). How to start it, how a run counts in
 a release, and what may appear in its public log: [docs/parallel-tests.md](docs/parallel-tests.md).
 
@@ -598,7 +600,7 @@ active.
 
 | Department | Roles |
 |---|---|
-| Management and product | [VP](team/roles/manager.md), [Product manager](team/roles/product-manager.md), [Architect](team/roles/architect.md), [HR manager](team/roles/hr-manager.md), [Expert advisor](team/roles/expert-advisor.md) |
+| Management and product | [VP](team/roles/manager.md), [Product manager](team/roles/product-manager.md), [Architect](team/roles/architect.md), [HR manager](team/roles/hr-manager.md), [Expert advisor](team/roles/expert-advisor.md), [Parallel work coordinator](team/roles/parallel-coordinator.md) (off until `PARALLEL_WORK` is `on`) |
 | Development | [Backend developer](team/roles/backend-developer.md), [Frontend developer](team/roles/frontend-developer.md), [UI/UX designer](team/roles/ui-ux-designer.md), [Game designer](team/roles/game-designer.md), [Database specialist](team/roles/database-specialist.md), [Mobile developer](team/roles/mobile-developer.md), [Integrations specialist](team/roles/integrations-specialist.md), [Reverse engineer](team/roles/reverse-engineer.md) |
 | Infrastructure | [Infrastructure specialist](team/roles/infrastructure-specialist.md), [DevOps](team/roles/devops.md), [System administrator](team/roles/sysadmin.md), [Cloud specialist](team/roles/cloud-specialist.md), [Network specialist](team/roles/network-specialist.md), [Storage specialist](team/roles/storage-specialist.md) |
 | Review (veto) | [QA tester](team/roles/qa-tester.md), [Code reviewers](team/roles/code-reviewers.md), [Usability tester](team/roles/usability-tester.md), [Performance tester](team/roles/performance-tester.md), [Mobile tester](team/roles/mobile-tester.md), [Accessibility and privacy](team/roles/accessibility-and-privacy.md) |
@@ -642,8 +644,9 @@ checking role runs in its own field. The steps are in
 Markdown that any AI, or a person, can read. The first ones are
 [screens and controls](team/skills/screens-and-controls/SKILL.md),
 [privacy in texts](team/skills/privacy-in-texts/SKILL.md),
-[tests that hold anywhere](team/skills/tests-that-hold-anywhere/SKILL.md) and
-[planning something new](team/skills/planning-something-new/SKILL.md).
+[tests that hold anywhere](team/skills/tests-that-hold-anywhere/SKILL.md),
+[planning something new](team/skills/planning-something-new/SKILL.md) and
+[parallel work](team/skills/parallel-work/SKILL.md).
 
 **Models.** All roles run on the default model and the expert advisor on a stronger one; the operator can
 replace either, with another vendor's model too ([the table](team/README.md#models)).
@@ -720,6 +723,8 @@ on the board. The permit list does not wait for it.
 | `HOURLY_CHECK` | Look every hour for what you wrote | `off`, `on` | `off` |
 | `HIRING` ² | Who hires: a specialised or new role that joins for one project (planned, not built yet) | `ask`, `auto` | `ask` |
 | `AUTO_HIRES` ² | At most so many hired automatically in one project (planned, not built yet) | `0` to `10` | `2` |
+| `PARALLEL_WORK` | `on`: the `parallel-coordinator` plans the branches, and up to `PARALLEL_BRANCHES` are worked on side by side. `off`: one branch after another; that role is not called and is shown as switched off | `off`, `on` | `off` |
+| `PARALLEL_BRANCHES` | At most so many branches at once, while `PARALLEL_WORK` is `on` | `1` to `8` | `4` |
 | `COMPUTER_ROLES` ² | Roles that may use your computer or phone | role ids | empty |
 | `PACKAGE_WAIT_DAYS` ² | How many days a new version of a package waits | `0` to `90` | `7` |
 | `WHO_DECIDES` ¹ | Whether a project runs "on its own" | `asks`, `on its own` | `asks` |
@@ -759,6 +764,21 @@ For planning something new these settings count in both ways of running a projec
   another machine, and a variable set only there does not reach the agents.
 - Permissions can name people. They never stand in a public repository, and the website neither reads nor shows them, though its key
   could, because the whole folder is shared with it. How each use is checked is in [team/permissions.md](team/permissions.md).
+
+### Work side by side
+
+With `PARALLEL_WORK=on` one role, the `parallel-coordinator`, plans which branches are
+worked on at once, watches that no two of them change the same files, and merges them into one integration branch. How it does
+that is in the skill [parallel work](team/skills/parallel-work/SKILL.md).
+
+- **It is `off` by default,** because every branch more uses more of your allowance at once, and a small project gains nothing: its work
+  is in the same few files. Switch it on when several separate pieces of work wait.
+- **No check becomes smaller.** The full run of the tests and every required verdict are on the released commit, as always.
+- **An unknown value counts as `off`:** the service says it in its log, the manager in its report. A `PARALLEL_BRANCHES` that is not a
+  whole number from 1 to 8 counts as 1. If the board and the environment differ, `off` and the smaller number count.
+- **Two places:** the board's website reads `PARALLEL_WORK` from its own environment, only to show the role as "Off" or not. The agents
+  follow the value in their own environment, or in `settings` on your board. Set both.
+- When it is `off` while the role's board file says that it is at work, the board shows a problem with that file.
 
 ### Roles that need your computer
 

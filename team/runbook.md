@@ -42,6 +42,10 @@ report through the board.
    The operator's settings say whether it opens by itself and whether building starts at its end ("Settings" in
    `board-format.md`). Its cards come out of the meeting, so step 4 ends there and step 5 begins.
    Before building something new, and again before its first release, the security defender answers `threat-checklist.md`.
+   **More than one branch?** While `PARALLEL_WORK` is `on`, start the `parallel-coordinator` before the builders: it says which cards
+   run at once (at most `PARALLEL_BRANCHES`), who owns which files and in what order they are merged
+   (`skills/parallel-work/SKILL.md`). While it is `off`, or has a value that is not `on` or `off`, that role is not started and
+   the branches are worked on one after another; say an unknown value in the report.
 5. **Brief each agent.** The brief names its card, tells it to read `rules.md`, its role file,
    its field's lines in `lessons.md` and the skills its role file names, and says exactly how to report to the board (which two
    files it may write, and when). It also lists what the agent must not touch, and names each tool that
@@ -117,6 +121,7 @@ report through the board.
      operator's own message for this action. Not found: there is no yes; ask again.
    - **Before a second try of anything that acts outside,** look whether the first one happened, where its result lives. Cannot be
      seen: stop and tell the operator. Repeat freely only what gives the same state twice.
+   For this project, GitHub itself refuses to delete `main` or rewrite its history (since 2026-12-30); a normal push after the gate is as before.
 11. **Report at the end:** what was done, what was not checked, and what is still open. In a project that runs
    "on its own", also what the team decided, why, and how to change it. Say plainly
    what was not run. When the operator rejects or corrects a result, add a line to `lessons.md`

@@ -35,6 +35,7 @@ ROLES: dict[str, tuple[str, Text]] = {
     "architect": ("management", ("Architect", "ארכיטקטורה")),
     "hr-manager": ("management", ("HR manager", "משאבי אנוש")),
     "expert-advisor": ("management", ("Expert advisor", "ייעוץ מומחה")),
+    "parallel-coordinator": ("management", ("Parallel work coordinator", "תיאום עבודה במקביל")),
     "backend-developer": ("build", ("Backend developer", "פיתוח מערכת")),
     "frontend-developer": ("build", ("Frontend developer", "פיתוח מסכים")),
     "ui-ux-designer": ("build", ("UI/UX designer", "עיצוב מסכים")),
@@ -85,6 +86,8 @@ COMPUTER: dict[str, str] = {
     **dict.fromkeys(("manager", "mobile-developer", "mobile-tester", "performance-tester", "accessibility-and-privacy",
                      "reverse-engineer", "storage-specialist"), "part"),
 }
+PARALLEL = "parallel-coordinator"      # the role that PARALLEL_WORK switches on (README, "Work side by side")
+AT_WORK = ("working", "meeting", "blocked")
 _DEPARTMENT_OF = {name.casefold(): key for key, pair in DEPARTMENTS.items() for name in (key, *pair)}
 _RENAMED = {old.casefold(): new for key, pairs in FORMER.items() for pair in pairs for old, new in zip(pair, DEPARTMENTS[key])}
 
@@ -142,9 +145,24 @@ def waiting_for_a_computer(agents: list[dict], switched_on: tuple[str, ...]) -> 
     since either the setting or the file is wrong. Marks the field in the agent and returns the problems."""
     found = []
     for agent in agents:
-        if agent.get("state") in ("working", "meeting", "blocked") and with_computer(agent, switched_on)["computer"] == "off":
+        if agent.get("state") in AT_WORK and with_computer(agent, switched_on)["computer"] == "off":
             agent["faults"] = sorted({*(agent.get("faults") or []), "state"})
             found.append({"kind": "agent", "id": agent["id"], "code": "computer_off", "field": "state", "message": ""})
+    return found
+
+
+def with_parallel(agent: dict, on: bool) -> dict:
+    """The coordinator of parallel work is off while PARALLEL_WORK is, whatever its board file says."""
+    return agent if on or agent["id"] != PARALLEL or agent.get("invalid") else {**agent, "state": "off"}
+
+
+def not_in_parallel(agents: list[dict], on: bool) -> list[dict]:
+    """The same fault as `waiting_for_a_computer`, for that role: shown as off while its board file says that it is at work."""
+    found = []
+    for agent in agents:
+        if agent.get("state") in AT_WORK and with_parallel(agent, on)["state"] == "off":
+            agent["faults"] = sorted({*(agent.get("faults") or []), "state"})
+            found.append({"kind": "agent", "id": agent["id"], "code": "parallel_off", "field": "state", "message": ""})
     return found
 
 

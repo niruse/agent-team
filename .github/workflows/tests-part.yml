@@ -1,0 +1,75 @@
+# The browser tests of a few chosen files, in both engines, on four machines (docs/parallel-tests.md, "A run of chosen files").
+# For work in progress: the files that were just changed, before the full run. It never counts in a release:
+# tools/release_check.py accepts a run of tests.yml only.
+# This repository is public, and so is everything a run prints: no secret may ever be used here.
+name: Chosen tests
+
+on:
+  push:
+    branches: ["test/part-*"]        # tests.yml leaves these out
+  # Never pull_request or pull_request_target (see tests.yml).
+
+permissions:
+  contents: read                 # everything that is not named is "none"
+
+concurrency:
+  group: tests-part-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash                  # stops at the first error, inside a pipe too
+
+jobs:
+  chosen:
+    name: chosen files ${{ matrix.part }}, not for a release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part:                    # four beside a full run are 21 jobs: one waits until the light part is finished
+          - chromium-1-of-2
+          - chromium-2-of-2
+          - webkit-1-of-2
+          - webkit-2-of-2
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      # No "ref" here: what is tested is always the commit the run belongs to.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13.18"
+      - name: Python packages, by their hashes
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet --no-cache-dir --only-binary :all: --require-hashes -r requirements-dev.lock
+      - name: Playwright, by its hashes, and one browser
+        run: |
+          list="$GITHUB_WORKSPACE/tests/browser/playwright.sha512"
+          cd "$RUNNER_TEMP"
+          while read -r _ file; do
+            name="${file%-[0-9]*.tgz}"
+            curl --fail --silent --show-error --location --retry 3 --output "$file" "https://registry.npmjs.org/$name/-/$file"
+          done < "$list"
+          sha512sum --check --strict "$list"
+          while read -r _ file; do
+            name="${file%-[0-9]*.tgz}"
+            mkdir -p "node_modules/$name"
+            tar -xzf "$file" --strip-components=1 -C "node_modules/$name"
+          done < "$list"
+          node --version
+          node node_modules/playwright/cli.js install --with-deps "${PART%%-*}"
+          fc-match system-ui; fc-match system-ui:lang=he; fc-match Arial        # the pages' letters: the first thing to compare when a layout test fails only here
+      - name: The chosen files
+        env:
+          PLAYWRIGHT_PATH: ${{ runner.temp }}/node_modules/playwright
+          REQUIRE_BROWSER_TESTS: "1"
+        run: |
+          python tools/chosen_tests.py > "$RUNNER_TEMP/chosen"
+          cat "$RUNNER_TEMP/chosen"
+          mapfile -t files < "$RUNNER_TEMP/chosen"
+          "$RUNNER_TEMP/venv/bin/python" -m pytest -q -p no:cacheprovider -p tools.parts --part "$PART" "${files[@]}"

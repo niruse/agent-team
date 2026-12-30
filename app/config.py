@@ -55,6 +55,7 @@ class Settings:
     feature_tall_sheets: bool = True     # a sheet on a phone has two heights, and the person stands above the card
     default_lang: str = strings.DEFAULT_LANG
     computer_roles: tuple[str, ...] = ()  # roles that may use somebody's own computer (rule 21)
+    parallel_work: bool = False          # the role that coordinates work side by side is switched on
     notes: tuple[str, ...] = field(default=(), compare=False)  # what was wrong in the environment
 
     @property
@@ -210,6 +211,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         feature_tall_sheets=_flag(env, "FEATURE_TALL_SHEETS", True, notes),
         default_lang=lang or strings.DEFAULT_LANG,
         computer_roles=tuple(role for role in roles if role not in strange),
+        parallel_work=_flag(env, "PARALLEL_WORK", False, notes),
         notes=tuple(notes),
     )
     for note in notes:
