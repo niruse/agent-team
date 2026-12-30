@@ -14,9 +14,13 @@ Without them the run is still logged, as "not said".
 
 **The text in the first line goes to the board.** Name no person in it; the tool cannot recognise a name. What it does recognise it refuses, and
 in a run that started without the hook it puts "…" instead of the whole text: anything with `@`, `/` or `\`, a number of seven or
-more digits (also with spaces or dashes in it, so dates too), and an unbroken run of 20 or more letters and digits.
+more digits (also with spaces or dashes in it, so dates too), an unbroken run of 20 or more letters and
+digits, and the words password, token, secret and key, or the same in Hebrew, with `:` or `=` after them.
 
 ## The commands
+
+The tool prints its commands with its own full path. Run them as printed: `tools/worklog.py` in the folder where you work may be
+the one of another branch.
 
 | Command | What it does |
 |---|---|
