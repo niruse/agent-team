@@ -386,22 +386,33 @@ def test_e1_at_four_times_zoom_every_button_can_be_reached(lang, viewport, choic
     assert result["snaps"]["in"]["visitor"]["inCeoRoom"]
 
 
+REAL_FINGER = pytest.mark.engines("chromium", why="Playwright's WebKit takes no real finger that scrolls; the wheel is checked there")
+
+
 def reached(one, least):
-    """What the runner's step "unreached" found; WebKit has no real finger here, so there the wheel speaks for both."""
-    if isinstance(one, str):
-        assert office_tests.os.environ.get("ENGINE") == "webkit"
-        return True
+    """What the runner's step "unreached" found."""
     return one["never"] == [] and one["count"] >= least and one["turns"] >= 1
 
 
-@pytest.mark.parametrize("by", ["wheel", "finger"])
-@pytest.mark.parametrize("viewport", ["320x203", "320x160"])
-def test_e1_every_button_is_reached_by_wheel_and_by_finger_too(lang, viewport, by):
+def by_hand(viewport, by):
     """Focus scrolls also what nobody can scroll by hand: with `overflow-y: hidden` on the rows the test above still passed."""
     with Office(**NOTICES) as office:
-        result = office.run([{"goto": "/office"}, keep('{"text": 200}'), {"goto": "/office", "wait": 600}, {"unreached": {"within": ".huds", "want": ".hud .btn, #notices summary", "by": by}}, {"probe": "document.querySelector('.huds').hasAttribute('data-scroll')"}],
+        result = office.run([{"goto": "/office"}, keep('{"text": 200}'), {"goto": "/office", "wait": 600}, {"unreached": {"within": ".huds", "want": ".hud .btn, #notices summary", "by": by}}, {"probe": "((room) => [room.hasAttribute('data-scroll'), room.scrollHeight > room.clientHeight + 1])(document.querySelector('.huds'))"}],
                             viewport=viewport, TOUCH="1" if by == "finger" else "")
-    assert reached(result["probes"][-2], 5) and result["probes"][-1] is True, result["probes"][-2]
+    found, (scrolls, higher) = result["probes"][-2:]
+    assert reached(found, 5), found
+    assert scrolls is higher and (higher or viewport != "320x160")       # they scroll where they do not fit: at 203 the shorter Hebrew words do, at 160 nothing does
+
+
+@pytest.mark.parametrize("viewport", ["320x203", "320x160"])
+def test_e1_every_button_is_reached_by_wheel(lang, viewport):
+    by_hand(viewport, "wheel")
+
+
+@REAL_FINGER
+@pytest.mark.parametrize("viewport", ["320x203", "320x160"])
+def test_e1_every_button_is_reached_by_finger(lang, viewport):
+    by_hand(viewport, "finger")
 
 
 @pytest.mark.parametrize("viewport", ["320x568", "844x340", "640x400", "320x203"])
@@ -573,6 +584,24 @@ def test_with_a_notice_open_every_button_can_still_be_reached(lang, many, viewpo
     assert opened and unreached == [] and controls["over"] == [] and len(banners) == (2 if many else 1)
     assert all(wide <= 1 and tall <= 1 and size >= 28 for wide, tall, size in banners), banners
     assert not still_open and scrolls is higher                               # closed again, the scene takes presses as before
+
+
+# ---- the performance test of 2026-12-30 ----
+
+@pytest.mark.parametrize("new", [False, True], ids=["today", "new"])
+def test_an_option_does_again_only_what_it_touches(monkeypatch, new):
+    """Each of them built the whole 3D scene again, a task of about 0.1 s, also the large cursor, which is no matter of the scene."""
+    monkeypatch.setitem(office_tests.LOOK, "new", new)
+    choices = [("cursor", "true"), ("still", "true"), ("links", "true"), ("spacing", "true"), ("font", "true"), ("text", "150"), ("contrast", "'dark'"), ("cursor", "false"), ("contrast", "''")]
+    steps = [{"probe": f"(() => {{ window.officeA11y.choose('{name}', {value}); return new Promise((done) => setTimeout(() => done(window.__office.made()), 400)); }})()"} for name, value in choices]
+    seen = "[window.__office.figures().filter((f) => f.rect).length, window.__office.signs().filter((s) => s.shown).length, window.__office.texts().scale]"
+    with Office(**whole_team()) as office:
+        result = office.run([{"goto": "/office", "waitStill": True}, {"probe": "window.__office.made()"}, *steps[:6], {"probe": seen}, *steps[6:], {"probe": seen}])
+    first, *made = [one for one in result["probes"] if isinstance(one, dict)]
+    done = [(name, after["scene"] - before["scene"], after["words"] - before["words"]) for (name, _), before, after in zip(choices, [first, *made], made)]
+    assert done == [("cursor", 0, 0), ("still", 0, 0), ("links", 0, 1), ("spacing", 0, 1), ("font", 0, 1), ("text", 0, 1), ("contrast", 1, 0), ("cursor", 0, 0), ("contrast", 1, 0)]
+    large, dark = [one for one in result["probes"] if isinstance(one, list)]
+    assert large == dark and large[0] >= 1 and large[1] >= 1 and large[2] == 1.5 and clean(result) == []       # everything that was written again is there
 
 
 # ---- the phone review of 2026-12-30 ----

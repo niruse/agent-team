@@ -1202,6 +1202,7 @@ First everything with the menu untouched. Then:
 ### 20.12 How it was built
 
 - **Where the code is.** `app/static/a11y-first.js` works out what holds and puts it on `<html>`; `a11y.js` is the button and the sheet; `a11y.css` is the sheet, the menu and what the choices do to ordinary HTML; the drawn part is in `office.js` (`setFont`, `scale`, `edge`, `restyle`). `a11y-first.js` is loaded with the menu switched off too: what the device itself asks for always holds.
+- **Only what a choice touches is done again** (`restyle` in `office.js`): a contrast set, or the device's dark scheme, builds the whole scene; the text size, spacing, font and marked links write only its signs, names, bubbles and the CEO's wall; stopping motion ends what moves; the large cursor changes nothing there.
 - **Wider spacing.** The space after a paragraph is put after running texts ("doing", messages), not after the one-line facts of a card, which are not paragraphs.
 - **The CEO wall of today's look** has 7 by 6 tiles. With larger text, at any step, it has 5 by 4, 1.45 times larger, and a phone is pointed at the first one instead of the first two; the last tile says "and n more". The rules of 20.4 for the new look's wall come with that wall.
 - **A sign far from its place** is left out when the text is larger than 100% and there is no room for it within 60 px (times the factor): it would name the wrong room.
@@ -1383,6 +1384,7 @@ In both engines (one of them WebKit), by touch, in both languages, in both looks
 
 - **With a clear view (section 22)** the sheet `#settings` is the menu, `#menu`, and under any open sheet the quick button, the joysticks and the view buttons are hidden, sideways too; the accessibility button and the menu's stay in sight.
 - **Where the code is.** `app/static/sheets.js` and `sheets.css` hold everything a sheet shows about itself, on every page. The script watches the sheets (the `open` attribute, `scroll`, a `ResizeObserver`) and is called by nobody. The slide is in `office.js` (`wayClear`, `slideTo`, `pushPicture`). The head's two buttons and the foot are `sheet_buttons.html` and `sheet_rest.html`, the same in all four sheets.
+- **The files stay as they are.** Tried in Chromium on a slow line (300 ms, 1.6 Mbit/s, five loadings each): the styles joined into fewer files, `sheets.css` out of the head, and the scripts at low priority. The first picture came after 0.97 to 1.14 s against 0.99 s, so nothing was won: with fewer styles the large scripts take their place on the line.
 - **The words of the foot keep their place** when they are not shown, so that the foot is as high with them as without, also with large text.
 - **The list** says "More below" instead of a count when no whole row is hidden but its note or its buttons are. In a column its foot is 32 px like the others, and has the count there too.
 - **The arrow under the head** stands on a small ground of its own, so that it is read over the text. A head whose title scrolls away has no such sign.

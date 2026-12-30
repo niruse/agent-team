@@ -1250,7 +1250,9 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     if (mesh.material) { if (mesh.material.map) { mesh.material.map.dispose(); } mesh.material.dispose(); }
   }
 
+  const made = { scene: 0, words: 0 };       // how often the whole scene was built, and how often only its words were written again (for the tests)
   function buildStatics() {
+    made.scene += 1;
     if (statics) { statics.forEach(disposeMesh); }
     scene.background = colors.bg.three;
     if (look3d) { statics = look3d.ground(); drawnStatic = []; statics.forEach((item) => scene.add(item)); return; }
@@ -1304,7 +1306,6 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     if (key === furnitureKey) { return; }
     furnitureKey = key;
     if (furniture) { furniture.forEach(disposeMesh); }
-    labels.forEach(disposeMesh); labels = [];
     if (look3d) { furniture = look3d.furniture(plan); } else { furniture = furnitureMeshes(); }
     furniture.forEach((mesh) => scene.add(mesh));
     // What stops the visitor is exactly what is drawn: each desk, each chair, each divider. (It used
@@ -1313,8 +1314,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     reach = null;
     if (look3d) {
       solids = furniture[0].rects; rounds = furniture[0].rounds;
-      plan.zones.forEach((zone) => sign(zone.name, zone.cell[0] * 10 + 5, 8 + zone.cell[1] * 5 + (zone.half === undefined ? 2.5 : 1.9 + 1.2 * zone.half)));
-      built.signs.forEach((one) => sign(t(one.text), one.x, one.z, one.room, one.goal));
+      hangSigns();
       return;
     }
     solids = WALLS.concat(FIXED); rounds = [];
@@ -1326,8 +1326,17 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     plan.zones.forEach((zone) => {
       const X = zone.cell[0] * 10, Z = 8 + zone.cell[1] * 5;
       solids.push([X + 0.95, X + 1.05, Z + 1.2, Z + 3.8], [X + 8.95, X + 9.05, Z + 1.2, Z + 3.8]);
-      sign(zone.name, X + 5, Z + 2.5);
     });
+    hangSigns();
+  }
+  function hangSigns() {
+    labels.forEach(disposeMesh); labels = [];
+    if (look3d) {
+      plan.zones.forEach((zone) => sign(zone.name, zone.cell[0] * 10 + 5, 8 + zone.cell[1] * 5 + (zone.half === undefined ? 2.5 : 1.9 + 1.2 * zone.half)));
+      built.signs.forEach((one) => sign(t(one.text), one.x, one.z, one.room, one.goal));
+      return;
+    }
+    plan.zones.forEach((zone) => sign(zone.name, zone.cell[0] * 10 + 5, 8 + zone.cell[1] * 5 + 2.5));
     sign(t("office_ceo_go"), DOORS.ceo, 6);
     Object.keys(SPOTS).forEach((room) => sign(t("office_room_" + room), DOORS[room], 6, room));
   }
@@ -1515,9 +1524,12 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     figure.bodyMesh.geometry = bodyGeometry(p.spot % 4, look); figure.whole.geometry = bodyGeometry(p.spot % 4, look, true);
     figure.armL.geometry = figure.armR.geometry = armGeometry(look);
   }
-  function removeFigure(figure) {
-    scene.remove(figure.group);
+  function dropWords(figure) {
     [figure.bubble, figure.tag, figure.mark].forEach((sprite) => { if (sprite) { scene.remove(sprite.sprite); sprite.texture.dispose(); sprite.sprite.material.dispose(); } });
+    figure.bubble = figure.tag = figure.mark = figure.rect = null; figure.text = figure.tagText = ""; figure.bubbleShown = figure.tagShown = figure.markShown = false;
+  }
+  function removeFigure(figure) {
+    scene.remove(figure.group); dropWords(figure);
     figures.delete(figure.id);
   }
   function pose(figure) {
@@ -2648,14 +2660,24 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   }
   function recolor() { readColors(); buildStatics(); furnitureKey = ""; wallKey = ""; buildGeometries(); buildPeople(); [...figures.values()].forEach(removeFigure); firstSync = true; sync(); }
 
-  // A choice in the menu, or something the device asks for, changed: colours, sizes and motion are taken again, once.
+  // Every sign, name and bubble, and the CEO's wall, written again: the walls, the furniture and the people stay as they are.
+  function rewrite() { made.words += 1; figures.forEach(dropWords); hangSigns(); wallKey = ""; drawWall(); invalidate(); }
+
+  // A choice in the menu, or something the device asks for, changed. Only what it touches is done again: a colour builds the
+  // whole scene (about 0.1 s on a phone), the text, its letters and spacing and the marked links write its words, stopping the
+  // motion ends what moves, and the large cursor is no matter of the scene (the performance test of 2026-12-30).
+  const tones = () => JSON.stringify([ways().contrast, ways().dark, ways().device.contrast]), letters = () => JSON.stringify([ways().text, ways().spacing, ways().font, ways().links]);
+  let inTones = "", inLetters = "";
   function restyle() {
     try {
-      fontName = "";
+      const repaint = tones() !== inTones, write = letters() !== inLetters;
+      inTones = tones(); inLetters = letters();
       if (still() && sliding) { slide = sliding.to; sliding = null; }
       if (still()) { settle(); if (glide) { const { to, done } = glide; Object.assign(visitor, to); glide = null; if (done) { done(); } } }
+      if (!repaint && !write) { invalidate(); return; }
+      fontName = "";
       const framed = unmoved() && frameOf.name === "ceo";
-      recolor();
+      if (repaint) { recolor(); } else { rewrite(); }
       if (framed) { ceoView(true); }
       clearAgain();
     } catch (error) { scriptFault("the colours could not be changed", error); }
@@ -2665,6 +2687,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     look3d = newLook.makeLook(THREE, colors, { box, canvasTexture, EMBLEMS: emblems(), dark: () => ways().dark, width: ROOM_WIDTH, depth: ROOM_DEPTH });
     camera.far = 200;
   }
+  inTones = tones(); inLetters = letters();
   buildStatics(); buildGeometries(); buildPeople(); resize(); updateCamera();
   window.addEventListener("resize", () => { resize(); reframe(); clearAgain(); invalidate(); });
   window.addEventListener("pageshow", () => { resize(); invalidate(); });
@@ -2861,6 +2884,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       corners: [[0, 0], [3.2, 0], [0, 2], [3.2, 2], [6, 0], [6, 2]].map(([u, v]) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z)) } : null),
     texts: () => ({ scale: scale(), tags: [...figures.values()].filter((f) => f.tagShown).map((f) => ({ id: f.id, px: f.tag.sprite.scale.y / viewWidth * camera.aspect * (canvas.clientHeight || window.innerHeight), lines: f.tag.tall > 72 ? 2 : 1 })), font: TEXT_FONT(), colors: Object.fromEntries(Object.entries(colors).map(([name, tone]) => [name, tone.css])) }),
     viewMode: () => viewMode(),
+    made: () => ({ ...made }),
     stray: () => [...figures.values()].filter((f) => !f.rect && [f.bubble, f.tag, f.mark].some((one) => one && one.sprite.visible)
       || (f.tagShown && Math.hypot(f.tag.sprite.position.x - f.x, f.tag.sprite.position.z - f.z) > 12)).map((f) => f.id),       // names that are drawn and have no place, or stand far from their person
     // Everything the check of section 22.9 asks for: what the rule said, and what is on the screen where, in pixels.
