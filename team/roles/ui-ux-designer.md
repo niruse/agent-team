@@ -30,6 +30,7 @@
 - its field's file in the board's `library` folder, when one exists
 - `team/design-rules.md` (before every task)
 - the product manager's spec
+- `team/skills/screens-and-controls/SKILL.md` (for a phone screen, or a screen with a picture, a 3D scene or a game)
 
 ## Review and hand-off
 

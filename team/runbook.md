@@ -38,7 +38,7 @@ report through the board.
    building: **no code is written until the architecture recommendation is accepted** (see
    `roles/architect.md`). A small change that does not touch structure skips this.
 5. **Brief each agent.** The brief names its card, tells it to read `rules.md`, its role file
-   and its field's lines in `lessons.md`, and says exactly how to report to the board (which two
+   its field's lines in `lessons.md` and the skills its role file names, and says exactly how to report to the board (which two
    files it may write, and when). It also lists what the agent must not touch, and names each tool that
    is on for the task, with its exact version and its limit; any other tool is off. Open each agent on
    the model that "Models" in `README.md` gives its role.
