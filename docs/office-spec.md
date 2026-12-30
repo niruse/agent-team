@@ -904,7 +904,7 @@ from above            from above, zoomed in      at eye level
 
 ### 20.8 Where the choice is kept
 
-- In this browser only: `localStorage`, one entry `office-a11y` holding only the options that are not at their first value, inside try/catch; without storage the choice holds for the page. Never in a cookie, the address, a request or the log. Values that are not on the lists of 20.3 are ignored.
+- In this browser only: `localStorage`, one entry `office-a11y` holding only the options that are not at their first value, inside try/catch; without storage the choice holds for the page. The choices are never put in a cookie, an address, a request or the log. One can be inferred: the large cursor's picture (`cursor.png`) is fetched from this server only when that option is on. No other option fetches anything. Values that are not on the lists of 20.3 are ignored.
 - `app/static/a11y-first.js`, a few lines in `<head>` before the stylesheet, puts the attributes on `<html>` before anything is drawn, so nothing flashes or jumps. Both are files of this server; the content policy does not change, and there is no inline script or style.
 - Another open tab follows at once (the `storage` event).
 - The README's list of what is kept in the browser gets this entry in the same change.
