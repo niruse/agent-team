@@ -773,6 +773,8 @@ Step 2:
 - **More than nine departments:** the smallest ones share a block, a row of desks each, with a sign over its row.
 - **On a phone, from above, the whole plan** names only those who must have a name (16.6): the free people of a crowded room are counted on its sign and get names when the visitor zooms in.
 - **At the end of a walk** the view turns to the nearest person within 4.5 m when nobody near is in it.
+- **What changes and what stands.** Who starts or stops working changes only the colour of a screen and its light on the evening floor. Both are written into the meshes that are there (`relight` in `office-look.js`); the furniture is built again only when a desk, a department or a colour changes.
+- **The numbers in "and n more"** are always people, never departments, and one word that is longer than its line is cut with "…".
 - **The screen's "and n more" line** can be pressed over a height of 0.27, more than the line itself, so that it is a finger's target also on a phone held sideways.
 - **The CEO button** does not ask how to move when it brings the visitor from above: there is something to read first. The question comes on the first walk.
 - **Two faults found on the way** were also in today's look and are corrected in both: a refresh sent an employee who was already walking back to the aisle; and the labels could lie half under a button.
@@ -840,7 +842,7 @@ A person at work is a card in `--w-work`: the face (the same skin, hair and shir
 
 | At work | First part, beside the card | Second part, above "Free" |
 |---|---|---|
-| none | "Nobody is working now", muted | only "Free", which may use the whole height |
+| none | "Nobody is working now", muted; from 130% text, where the first card fills the first part, it stands at the top of the second | only "Free", which may use the rest of the height |
 | 1 | one large card, 1.55 x 1.05: bubble of up to five lines | only "Free" |
 | 2 to 6 (so also 5) | two cards, 1.55 x 0.5, bubble of two lines | up to four cards, two by two, 1.3 x 0.62, bubble of two lines |
 | 7 or more (so also 12) | the same two cards | five rows the full width, 0.22 high, without a face: role in bold, then one line of `doing`; when there are more than seven at work the fifth row says "and 6 more" and a tap on it chooses "Working" |

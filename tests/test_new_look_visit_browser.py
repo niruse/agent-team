@@ -82,3 +82,12 @@ def test_a_full_office_with_high_walls_stays_inside_the_budget():
     seen = {name: (snap["stats"]["triangles"], snap["stats"]["calls"], sum(f["whole"] for f in snap["figures"])) for name, snap in snaps.items()}
     print("\nPEOPLE", seen)
     assert all(triangles <= 30000 and calls <= 220 for triangles, calls, _ in seen.values()), seen
+
+
+@pytest.mark.parametrize("look", [False, True], ids=["today", "new"])
+def test_in_the_low_list_a_row_without_a_second_line_is_a_whole_target_too(look, monkeypatch):
+    monkeypatch.setitem(LOOK, "new", look)
+    rows = "(() => { const rows = [...document.querySelectorAll('#panel .row')].slice(0, 3); rows.forEach((row) => { row.querySelector('.row__meta')?.remove(); }); return rows.map((row) => row.getBoundingClientRect().height); })()"
+    with Office(**whole_team()) as office:
+        seen = office.run([{"goto": "/office"}, {"click": "#everyone"}, {"probe": rows}], viewport="750x295", TOUCH="1")["probes"][-1]
+    assert len(seen) == 3 and all(high >= 44 for high in seen), seen
