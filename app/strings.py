@@ -610,7 +610,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "error_rate_limited": "יותר מדי בקשות. נסו שוב בעוד רגע.",
         "error_bad_request": "הבקשה אינה תקינה. בדקו את הכתובת ונסו שוב.",
         "error_not_found": "הדף לא נמצא. בדקו את הכתובת, או עברו לתצוגת רשימה.",
-        "error_method": "הפעולה אינה נתמכת. חזרו אחורה ופתחו את הדף שוב.",
+        "error_method": "הפעולה אינה נתמכת. חזרו לדף הקודם ונסו שוב.",
         "error_closed": "הלוח סגור כי חסרה הגדרה. הפרטים ביומן השרת.",
         "error_server": "משהו השתבש בשרת. מספר התקלה:",
         # the language switch, the error page and dates

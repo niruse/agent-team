@@ -944,8 +944,7 @@ function clearView() {
   }
   if (hidden) { show(pads, false); show(viewBox, false); }       // tapping, dragging and the keys go on
   show(alertButton, viewNow.alert === "box");
-  if (!pads.hidden) { placeSticks(); }       // (now that it is known whether the alert is there)
-  placeDemo();
+  if (!pads.hidden) { placeSticks(); } else { placeDemo(); }       // (now that it is known whether the alert is there)
   const waiting = stick.on && Boolean(world) && viewNow.step === clearRule.LAST;       // chosen, and there is no room for them: said where they are chosen, and once aloud
   if (waiting && $("#no-stick-room").hidden) { tell(t("stick_no_room")); }
   show($("#no-stick-room"), waiting);
@@ -985,6 +984,7 @@ function placeSticks(mover) {       // `mover`: the one in somebody's hand; it g
     if (at) { PADS[name].style.setProperty("translate", (at.left - home[name].left) + "px " + (at.top - home[name].top) + "px"); done[name] = PADS[name].getBoundingClientRect(); }
   });
   if (placing.open) { shown.forEach((name) => { const handle = $('[data-stick="' + name + '"]', placing); handle.style.setProperty("translate", done[name].left + "px " + done[name].top + "px"); handle.style.setProperty("--stick", done[name].width + "px"); }); }
+  placeDemo();
 }
 // The word "Demo" beside whatever stands in its place, measured, for the letters may be wide: to a side, else over it, else not at all.
 function placeDemo() {
@@ -2031,7 +2031,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const placed = [];
     // With a clear view there are no rows: names and signs stay clear of each control where it really is, and of an open sheet.
     const pageBox = (keep) => { placed.push({ x: ((keep.left + keep.right) / 2 - box.left) / W * 2 - 1, y: 1 - ((keep.top + keep.bottom) / 2 - box.top) / H * 2, halfWidth: (keep.right - keep.left + 4) / W, halfHeight: (keep.bottom - keep.top + 4) / H, page: true }); };
-    if (clearRule) { controlBoxes(true).forEach(pageBox); if (!hint.hidden && getComputedStyle(hint).visibility !== "hidden") { pageBox(hint.getBoundingClientRect()); } if ($("#demo-sign").checkVisibility()) { pageBox($("#demo-sign").getBoundingClientRect()); } if (placing.open) { pageBox($(".placing__bar").getBoundingClientRect()); } SHEETS.filter(over).forEach((sheet) => pageBox(sheet.getBoundingClientRect())); }
+    if (clearRule) { controlBoxes(true).forEach(pageBox); if (!hint.hidden && getComputedStyle(hint).visibility !== "hidden") { pageBox(hint.getBoundingClientRect()); } if ($("#demo-sign").checkVisibility({ visibilityProperty: true })) { pageBox($("#demo-sign").getBoundingClientRect()); } if (placing.open) { pageBox($(".placing__bar").getBoundingClientRect()); } SHEETS.filter(over).forEach((sheet) => pageBox(sheet.getBoundingClientRect())); }
     if (!clearRule && viewBox && !viewBox.hidden && !bare) {       // the view buttons are the page's: nothing is written under them
       const keep = viewBox.getBoundingClientRect();
       placed.push({ x: (keep.left + keep.width / 2 - box.left) / W * 2 - 1, y: 1 - (keep.top + keep.height / 2 - box.top) / H * 2, halfWidth: (keep.width + 8) / W, halfHeight: (keep.height + 8) / H, page: true });

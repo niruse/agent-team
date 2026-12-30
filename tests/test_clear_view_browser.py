@@ -966,3 +966,12 @@ def test_the_word_demo_gives_way_to_a_joystick(monkeypatch, viewport, choice, pl
     for word, seen in ((found[0], found[1]), (found[2], found[3])):
         assert word["seen"] and word["left"] >= 0 and word["right"] <= seen["width"] and word["top"] >= 0 and word["bottom"] <= seen["height"]
         assert [c["name"] for c in seen["own"] if over(word, c)] == []
+
+
+def test_the_word_demo_gives_way_while_a_joystick_is_carried_over_it():
+    """Not only when it is let go."""
+    both = """(() => { const box = (q) => { const e = document.querySelector(q), r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, seen: e.checkVisibility() && getComputedStyle(e).visibility !== 'hidden' }; }; return { word: box('#demo-sign'), stick: box('#stick') }; })()"""
+    with Office() as office:
+        office.source.mode = "demo"
+        first, held = [one for one in office.run([{"goto": "/office"}, *BY_STICK, ENTER, *MOVING, {"probe": both}, carry("walk", 130, 1, rest=150, probe=both)], viewport="390x844", TOUCH="1")["probes"] if one]
+    assert first["word"]["seen"] and held["word"]["seen"] and over(held["stick"], {**first["word"]}) and not over(held["stick"], held["word"])
