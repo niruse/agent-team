@@ -205,6 +205,7 @@ const EYE = 1.6;
 const START = { x: 15, y: EYE, z: 23, yaw: 0, pitch: -8 * Math.PI / 180 };
 const CEO_SPOT = { x: 4, y: EYE, z: 4.6, yaw: 0, pitch: 4 * Math.PI / 180 };
 const EXIT = { x: 15, z: 23.8 };
+let built = null;       // the plan of the new look (office-look.js, PLAN) once it is loaded; without it, the plan written here
 const NORTH = Math.PI, SOUTH = 0;          // a figure's yaw: 0 faces south (+z), PI faces north
 const MAX_FIGURES = 40;
 const CROWD = 7;       // from this many people on, a room's sign speaks for those whose name tags do not fit
@@ -221,6 +222,7 @@ function seatOf(cell, k) {
     ? { x, desk: Z + 2.15, seat: Z + 1.45, approach: Z + 0.9, anchor: Z, face: SOUTH, row }
     : { x, desk: Z + 2.85, seat: Z + 3.55, approach: Z + 4.1, anchor: Z + 5, face: NORTH, row };
 }
+let chairOf = {};       // who has which chair in the meeting hall of the new look
 // Where everybody is: zones, desks, and one place per agent that is in the office.
 function layout(people) {
   const readable = people.filter((p) => !p.invalid);
@@ -234,17 +236,33 @@ function layout(people) {
     return Object.keys(count).sort((a, b) => count[b] - count[a] || byCode(a, b))[0] || none;
   };
   const zones = [], desks = [], deskOf = {}, deptIndex = {}, homeless = new Set();
+  const vp = built ? readable.find((p) => p.id === "manager") : null, inDept = (name) => readable.filter((p) => deptOf(p) === name && p !== vp).sort((a, b) => byCode(a.id, b.id));
   names.forEach((name, index) => { deptIndex[name] = index % 9; });
   let free = 0;
+  // More than nine blocks are needed: the smallest departments, of four at most, share a block two by two (section 16.12).
+  const partner = {};
+  if (built) {
+    const blocks = names.reduce((sum, name) => sum + Math.ceil(inDept(name).length / 8), 0);
+    const small = names.filter((name) => inDept(name).length && inDept(name).length <= 4).sort((a, b) => inDept(a).length - inDept(b).length || byCode(a, b));
+    for (let over = blocks - CELLS.length; over > 0 && small.length > 1; over--) { const [a, b] = small.splice(0, 2).sort(byCode); partner[a] = b; partner[b] = ""; }
+  }
+  const put = (p, cell, k) => { const desk = { ...seatOf(cell, k), id: p.id, dept: deptIndex[deptOf(p)], lit: p.state === "working" }; desks.push(desk); deskOf[p.id] = desk; };
   names.forEach((name) => {
-    const members = readable.filter((p) => deptOf(p) === name).sort((a, b) => byCode(a.id, b.id));
+    const members = inDept(name);
+    if (partner[name] === "") { return; }       // it was given its half with the other
+    if (partner[name]) {
+      const cell = CELLS[free];
+      if (!cell) { members.concat(inDept(partner[name])).forEach((p) => homeless.add(p.id)); return; }
+      free += 1;
+      [name, partner[name]].forEach((one, half) => { zones.push({ cell, name: called(one), half }); inDept(one).forEach((p, index) => put(p, cell, half * 4 + index)); });
+      return;
+    }
     const need = Math.ceil(members.length / 8), mine = [];
     for (let i = 0; i < need && free < CELLS.length; i++) { mine.push(CELLS[free]); zones.push({ cell: CELLS[free], name: called(name) }); free += 1; }
     members.forEach((p, index) => {
       const cell = mine[Math.floor(index / 8)];
       if (!cell) { homeless.add(p.id); return; }
-      const desk = { ...seatOf(cell, index % 8), id: p.id, lit: p.state === "working" };
-      desks.push(desk); deskOf[p.id] = desk;
+      put(p, cell, index % 8);
     });
   });
   // The nine blocks are full: whoever needs a desk now sits at any free one, or at the desk of somebody who is away from it.
@@ -253,7 +271,7 @@ function layout(people) {
   const away = people.filter((p) => deskOf[p.id] && ["idle", "meeting", "off"].includes(p.state)).reverse();
   people.filter((p) => homeless.has(p.id) && !["idle", "meeting", "off"].includes(p.state)).forEach((p) => {
     const lit = p.state === "working";
-    if (spare.length) { deskOf[p.id] = { ...spare.shift(), id: p.id, lit }; desks.push(deskOf[p.id]); return; }
+    if (spare.length) { deskOf[p.id] = { ...spare.shift(), id: p.id, dept: deptIndex[deptOf(p)] || 0, lit }; desks.push(deskOf[p.id]); return; }
     const lender = away.shift();
     if (lender) { deskOf[p.id] = Object.assign(deskOf[lender.id], { id: p.id, lit }); delete deskOf[lender.id]; }
   });
@@ -266,10 +284,24 @@ function layout(people) {
   const room = (kind, x, z, face) => ({ kind, x, z, face, sit: false, via: { x: DOORS[kind], z: 5.5 }, anchor: { x: DOORS[kind], z: 8 } });
   // People are in trouble order, so when the cap bites the ones left out are those on a break.
   const present = people.filter((p) => !p.invalid && p.state !== "off");
-  const drawn = present.filter((p) => (["idle", "meeting"].includes(p.state) || !p.state || deskOf[p.id]) && (shown += 1) <= MAX_FIGURES);
+  const drawn = present.filter((p) => (["idle", "meeting"].includes(p.state) || !p.state || deskOf[p.id] || p === vp) && (shown += 1) <= MAX_FIGURES);
   // each to the spot of its own number; whoever has no such spot takes the first that nobody has
   const spotOf = {};
-  [["idle", "break"], ["meeting", "meeting"]].forEach(([state, kind]) => {
+  if (built) {
+    const resting = drawn.filter((p) => p.state === "idle"), used = new Set(resting.map((p) => p.spot).filter((n) => n < built.breakRoom));
+    resting.forEach((p) => {
+      let n = p.spot;
+      if (n >= built.breakRoom) { for (n = 0; used.has(n) && n < built.breakRoom; n++) { /* the first place that nobody has */ } used.add(n); }
+      if (n < built.breakRoom) { spotOf[p.id] = built.break(n); }
+    });
+    // In a meeting people sit together, table by table; whoever sits already stays there when others come and go.
+    const meeting = drawn.filter((p) => p.state === "meeting").sort((a, b) => a.spot - b.spot), kept = {};
+    meeting.forEach((p) => { if (p.id in chairOf) { kept[p.id] = chairOf[p.id]; } });
+    const sat = new Set(Object.values(kept));
+    meeting.forEach((p) => { if (!(p.id in kept)) { let n = 0; while (sat.has(n)) { n += 1; } sat.add(n); kept[p.id] = n; } if (kept[p.id] < built.meetingRoom) { spotOf[p.id] = built.meeting(kept[p.id]); } });
+    chairOf = kept;
+  }
+  if (!built) [["idle", "break"], ["meeting", "meeting"]].forEach(([state, kind]) => {
     const here = drawn.filter((p) => p.state === state), used = new Set();
     here.forEach((p) => { if (p.spot < SPOTS[kind].length) { used.add(p.spot); spotOf[p.id] = SPOTS[kind][p.spot]; } });
     here.forEach((p) => {
@@ -280,8 +312,10 @@ function layout(people) {
   });
   drawn.forEach((p) => {
     const desk = deskOf[p.id], spot = spotOf[p.id];
-    if (p.state === "working") { places[p.id] = own(desk, true); }
+    if (p === vp && !["idle", "meeting"].includes(p.state)) { places[p.id] = built.vp(p.state === "working"); }
+    else if (p.state === "working") { places[p.id] = own(desk, true); }
     else if (p.state === "blocked") { places[p.id] = own(desk, false); }
+    else if (spot && built) { places[p.id] = spot; }
     else if (spot) { places[p.id] = room(p.state === "idle" ? "break" : "meeting", spot.x, spot.z, spot.face); }
     else if (!p.state && (waiting < 8 || !desk)) {
       const x = 12.2 + 0.8 * waiting; waiting += 1;
@@ -292,14 +326,15 @@ function layout(people) {
   const look = {};       // what each agent wears: its department's colour and emblem, and a jacket for a manager
   readable.forEach((p) => { look[p.id] = { dept: deptIndex[deptOf(p)], manager: p.rank === "manager" }; });
   // `rooms`: everyone the board says is there, the ones beyond the cap included
-  return { zones, desks, places, look, notShown: left.length, notShownFree: left.length > 0 && left.every((p) => p.state === "idle"), rooms: { break: count("idle"), meeting: count("meeting") } };
+  Object.values(places).forEach((place) => { if (!place.steps) { place.steps = [place.via]; } else { place.via = place.steps[place.steps.length - 1]; } });
+  return { zones, desks, places, look, vp: built ? { dept: vp ? deptIndex[deptOf(vp)] : 0, lit: Boolean(vp) && vp.state === "working" } : null, notShown: left.length, notShownFree: left.length > 0 && left.every((p) => p.state === "idle"), rooms: { break: count("idle"), meeting: count("meeting") } };
 }
 // Straight segments on the aisles only (spec section 3): from a corner that knows its aisle anchor.
 function route(from, to) {
   const points = [];
-  const add = (x, z, anchor) => {
+  const add = (x, z, anchor, out = []) => {       // `out`: the way back from there to its anchor
     const last = points[points.length - 1];
-    if (!last || Math.abs(last.x - x) > 1e-6 || Math.abs(last.z - z) > 1e-6) { points.push({ x, z, anchor: anchor || { x, z } }); }
+    if (!last || Math.abs(last.x - x) > 1e-6 || Math.abs(last.z - z) > 1e-6) { points.push({ x, z, anchor: anchor || { x, z }, out }); }
   };
   const a = from.anchor, b = to.anchor;
   add(a.x, a.z);
@@ -308,8 +343,9 @@ function route(from, to) {
     add(spine, a.z); add(spine, b.z);
   }
   add(b.x, b.z);
-  add(to.via.x, to.via.z, b);
-  if (!to.sit) { add(to.x, to.z, b); }
+  const steps = to.steps || [to.via];
+  steps.forEach((step, i) => add(step.x, step.z, b, steps.slice(0, i).reverse()));
+  if (!to.sit) { add(to.x, to.z, b, steps.slice().reverse()); }
   return points;
 }
 
@@ -938,7 +974,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     [0, 3.2, 5.9, 6.1], [4.8, 14.2, 5.9, 6.1], [15.8, 25.2, 5.9, 6.1], [26.8, 30, 5.9, 6.1], [7.9, 8.1, 0, 6], [21.9, 22.1, 0, 6],
   ];
   const FIXED = [[3.3, 4.7, 2.2, 2.9], [22.5, 29.5, 0.2, 0.8]];     // the CEO desk and the counter
-  let solids = [], drawnStatic = [];
+  let solids = [], rounds = [], drawnStatic = [];       // what stops the visitor: rectangles, and circles (x, z, radius)
 
   function canvasTexture(width, height) {
     const picture = document.createElement("canvas");
@@ -948,7 +984,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     texture.minFilter = THREE.LinearFilter; texture.magFilter = THREE.LinearFilter;
     return { picture, texture, ctx: picture.getContext("2d") };
   }
-  const ROOM_WIDTH = 30, ROOM_DEPTH = 24;
+  const ROOM_WIDTH = built ? built.width : 30, ROOM_DEPTH = 24, EAST = ROOM_WIDTH - 0.3;       // EAST: how far a visitor can stand
   let look3d = null, crowdOfParts = null;       // the new look, and its figures by part
   // `start`: where a line of the page starts, its right edge in Hebrew, its left in English. `whole`: the text this is one line of; its direction is that of all its lines.
   function drawLine(ctx, text, start, y, whole) {
@@ -958,7 +994,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   }
   // A room's or a department's name on an upright sign that always faces the visitor, so it reads
   // from eye height and from above alike.
-  function sign(name, x, z, room) {
+  function sign(name, x, z, room, goal) {
     const people = room ? plan.rooms[room] : 0, text = people ? fill(fill(t("office_room_count"), "room", name), "n", people) : name;
     const { texture, ctx } = canvasTexture(512, 128);
     ctx.beginPath(); ctx.roundRect(5, 5, 502, 118, look3d ? look3d.signs.corner : 14);       // a border wide enough to stay whole when the sign is 18 px high
@@ -968,7 +1004,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     ctx.direction = directionOf(text);
     ctx.fillText(spaced(text), 256, 68, 472);
     const mesh = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
-    mesh.center.set(0.5, 0); mesh.scale.set(2.6, 0.65, 1); mesh.position.set(x, 1.3, z); mesh.home = mesh.position.clone(); mesh.renderOrder = 5; mesh.text = text; mesh.named = name; mesh.room = room || "";       // 1.3: just over the walls (1.2 m), not in the air above them
+    mesh.center.set(0.5, 0); mesh.scale.set(2.6, 0.65, 1); mesh.position.set(x, 1.3, z); mesh.home = mesh.position.clone(); mesh.renderOrder = 5; mesh.text = text; mesh.named = name; mesh.room = room || ""; mesh.goal = goal;       // 1.3: just over the walls (1.2 m), not in the air above them
     scene.add(mesh); labels.push(mesh);
   }
   function disposeMesh(mesh) {
@@ -1027,17 +1063,24 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   }
   let furnitureKey = "";
   function buildFurniture() {
-    const key = JSON.stringify([plan.desks.map((d) => [d.id, d.x, d.seat, d.lit]), plan.zones, plan.rooms]);
+    const key = JSON.stringify([plan.desks.map((d) => [d.id, d.x, d.seat, d.lit]), plan.zones, plan.rooms, plan.vp]);
     if (key === furnitureKey) { return; }
     furnitureKey = key;
     if (furniture) { furniture.forEach(disposeMesh); }
     labels.forEach(disposeMesh); labels = [];
-    if (look3d) { furniture = look3d.furniture(plan, WALLS); } else { furniture = furnitureMeshes(); }
+    if (look3d) { furniture = look3d.furniture(plan); } else { furniture = furnitureMeshes(); }
     furniture.forEach((mesh) => scene.add(mesh));
     // What stops the visitor is exactly what is drawn: each desk, each chair, each divider. (It used
     // to be one box over a department's whole block, 8 m by 2.6 m, however few desks stood in it:
     // open floor that could not be walked on. The operator's phone, 2026-12-29: "cannot pass here".)
-    solids = WALLS.concat(FIXED); reach = null;
+    reach = null;
+    if (look3d) {
+      solids = furniture[0].rects; rounds = furniture[0].rounds;
+      plan.zones.forEach((zone) => sign(zone.name, zone.cell[0] * 10 + 5, 8 + zone.cell[1] * 5 + (zone.half === undefined ? 2.5 : 1.9 + 1.2 * zone.half)));
+      built.signs.forEach((one) => sign(t(one.text), one.x, one.z, one.room, one.goal));
+      return;
+    }
+    solids = WALLS.concat(FIXED); rounds = [];
     plan.desks.forEach((desk) => {
       const away = desk.row === 0 ? -1 : 1, back = desk.seat + away * 0.225;
       solids.push([desk.x - 0.7, desk.x + 0.7, desk.desk - 0.35, desk.desk + 0.35]);
@@ -1233,10 +1276,10 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const from = figure.corner || { x: figure.x, z: figure.z, anchor: figure.place.anchor };
     const start = { anchor: from.anchor };
     const goal = figure.leaving ? { anchor: { x: 15, z: 23 }, via: EXIT, x: EXIT.x, z: EXIT.z, sit: false } : figure.target;
-    figure.path = route(start, goal).filter((point, index) => index > 0 || Math.hypot(point.x - figure.x, point.z - figure.z) > 1e-3);
-    if (figure.place && (figure.place.kind === "meeting" || figure.place.kind === "break") && !figure.corner) {
-      figure.path.unshift({ x: figure.place.via.x, z: figure.place.via.z, anchor: figure.place.anchor });
-    }
+    // first out of the room or from the desk the way that led in, then along the aisles
+    const out = figure.corner ? figure.corner.out || [] : (figure.place.steps || []).slice().reverse();
+    figure.path = out.map((step, i) => ({ x: step.x, z: step.z, anchor: from.anchor, out: out.slice(i + 1) })).concat(route(start, goal))
+      .filter((point, index) => index > 0 || Math.hypot(point.x - figure.x, point.z - figure.z) > 1e-3);
     figure.goal = goal; figure.phase = "walk";
   }
   function stepFigure(figure, dt) {
@@ -1244,11 +1287,11 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     figure.clock += dt;
     if (figure.phase === "up") {
       const k = Math.min(1, figure.clock / 0.4), place = figure.place;
-      figure.sit = 1 - k; figure.z = place.z + (place.via.z - place.z) * k; figure.x = place.x;
-      if (k >= 1) { figure.corner = { x: place.via.x, z: place.via.z, anchor: place.anchor }; depart(figure); }
+      figure.sit = 1 - k; figure.z = place.z + (place.via.z - place.z) * k; figure.x = place.x + (place.via.x - place.x) * k;
+      if (k >= 1) { figure.corner = { x: place.via.x, z: place.via.z, anchor: place.anchor, out: (place.steps || []).slice(0, -1).reverse() }; depart(figure); }
     } else if (figure.phase === "walk") {
       figure.walkClock = (figure.walkClock || 0) + dt; figure.walked += dt;
-      if (figure.walkClock > 45) { snap(figure); return false; }
+      if (figure.walkClock > 60) { snap(figure); return false; }
       let left = 1.8 * dt;
       while (left > 0 && figure.path.length) {
         const next = figure.path[0], dx = next.x - figure.x, dz = next.z - figure.z, distance = Math.hypot(dx, dz);
@@ -1271,7 +1314,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       }
     } else if (figure.phase === "down") {
       const k = Math.min(1, figure.clock / 0.4), place = figure.place;
-      figure.yaw = place.face; figure.sit = k; figure.z = place.via.z + (place.z - place.via.z) * k; figure.x = place.x;
+      figure.yaw = place.face; figure.sit = k; figure.z = place.via.z + (place.z - place.via.z) * k; figure.x = place.via.x + (place.x - place.via.x) * k;
       if (k >= 1) { arrive(figure); }
     } else if (figure.phase === "turn") {
       const k = Math.min(1, figure.clock / 0.15);
@@ -1530,10 +1573,10 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   // ---- the visitor (spec section 5) ----
   function blocked(x, z, room) {       // `room`: extra clearance, for planning a way that does not graze a corner
     const r = 0.3 + (room || 0);
-    return solids.some(([x0, x1, z0, z1]) => x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r);
+    return solids.some(([x0, x1, z0, z1]) => x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r) || rounds.some(([cx, cz, radius]) => Math.hypot(x - cx, z - cz) < radius + r);
   }
   function moveVisitor(dx, dz) {
-    const nx = Math.min(29.7, Math.max(0.3, visitor.x + dx));
+    const nx = Math.min(EAST, Math.max(0.3, visitor.x + dx));
     const straight = Math.min(23.7, Math.max(0.3, visitor.z + dz));
     if (!blocked(nx, straight)) { visitor.x = nx; visitor.z = straight; return; }       // the step itself is free: take it whole (a way past a corner is)
     // otherwise each direction on its own, so the visitor slides along what is in the way
@@ -1630,7 +1673,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     if (found.id) { openCard(found.id, canvas); return; }
     // A tap on a sign goes to what it names: into the room (its sign hangs at its door), or to the department's desks.
     if (found.sign) {
-      const named = found.sign, spot = { x: named.home.x, z: Math.abs(named.home.z - 6) < 0.01 ? 3.8 : named.home.z };
+      const named = found.sign, spot = named.goal || { x: named.home.x, z: Math.abs(named.home.z - 6) < 0.01 ? 3.8 : named.home.z };
       if (above()) { toFloor(spot.x, spot.z); return; }
       const way = findWay(visitor, spot);
       if (way.length) { walkTo = { ...way[0], rest: way.slice(1), stuck: 0 }; if (still()) { for (let i = 0; i < 1200 && walkTo; i++) { walkStep(0.05); } walkTo = null; } invalidate(); }
@@ -1638,7 +1681,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     }
     if (above()) {                  // from above, a tap on the floor goes down to that spot
       const spot = found.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
-      if (spot && spot.x > -1 && spot.x < 31 && spot.z > -1 && spot.z < 25) { toFloor(spot.x, spot.z); }
+      if (spot && spot.x > -1 && spot.x < ROOM_WIDTH + 1 && spot.z > -1 && spot.z < 25) { toFloor(spot.x, spot.z); }
       return;
     }
     if (sticksShown()) { return; }       // with the joysticks there, a tap on the floor does not walk
@@ -1646,7 +1689,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     if (!point) { return; }
     // The walk goes round walls, desks and dividers and through the doors (the operator's phone,
     // 2026-12-29: a straight line stopped at the first wall, so a room could not be walked into).
-    const way = findWay(visitor, { x: Math.min(29.7, Math.max(0.3, point.x)), z: Math.min(23.7, Math.max(0.3, point.z)) });
+    const way = findWay(visitor, { x: Math.min(EAST, Math.max(0.3, point.x)), z: Math.min(23.7, Math.max(0.3, point.z)) });
     if (!way.length) { return; }
     walkTo = { ...way[0], rest: way.slice(1), stuck: 0 };
     if (still()) {      // an instant cut, to the nearest free point on the way
@@ -1658,10 +1701,10 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   // The way from one spot to another: the shortest path over a grid of 0.4 m squares that are free
   // to stand on, then straightened wherever a straight walk is free. A spot that is not free (inside
   // a desk, behind a wall's edge) is replaced by the nearest free square.
-  const CELL = 0.4, COLS = 75, ROWS = 60;
+  const CELL = 0.4, COLS = Math.round(ROOM_WIDTH / CELL), ROWS = 60;
   const middle = (cell) => ({ x: (cell % COLS + 0.5) * CELL, z: (Math.floor(cell / COLS) + 0.5) * CELL });
   const cellOf = (x, z) => Math.min(ROWS - 1, Math.max(0, Math.floor(z / CELL))) * COLS + Math.min(COLS - 1, Math.max(0, Math.floor(x / CELL)));
-  const standable = (cell) => { const m = middle(cell); return m.x >= 0.3 && m.x <= 29.7 && m.z >= 0.3 && m.z <= 23.7 && !blocked(m.x, m.z, 0.04); };
+  const standable = (cell) => { const m = middle(cell); return m.x >= 0.3 && m.x <= EAST && m.z >= 0.3 && m.z <= 23.7 && !blocked(m.x, m.z, 0.04); };
   function clearLine(a, b) {
     const length = Math.hypot(b.x - a.x, b.z - a.z), steps = Math.max(1, Math.ceil(length / 0.12));
     for (let i = 1; i <= steps; i++) { if (blocked(a.x + (b.x - a.x) * i / steps, a.z + (b.z - a.z) * i / steps, 0.04)) { return false; } }
@@ -1716,7 +1759,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const dx = from.x - m.x, dz = from.z - m.z, along = ((o.x - m.x) * dx + (o.z - m.z) * dz) / (dx * dx + dz * dz);
       return along <= 0 || along >= 1 || Math.hypot(m.x + along * dx - o.x, m.z + along * dz - o.z) >= 0.35;
     });
-    const want = { x: Math.min(29.7, Math.max(0.3, x)), z: Math.min(23.7, Math.max(0.3, z)) };
+    const want = { x: Math.min(EAST, Math.max(0.3, x)), z: Math.min(23.7, Math.max(0.3, z)) };
     if (!reach) { reach = spread(cellOf(START.x, START.z), () => false).from; }
     const near = (m) => Boolean(from) && Math.hypot(m.x - from.x, m.z - from.z) < 1.4;
     if (!blocked(want.x, want.z, 0.04) && reach[cellOf(want.x, want.z)] >= 0 && !near(want) && free(want) && clear(want)) { return want; }
@@ -1725,7 +1768,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       for (let i = -40; i <= 40; i++) {
         for (let k = -40; k <= 40; k++) {
           const m = { x: from.x + i / 10, z: from.z + k / 10 }, away = Math.hypot(m.x - want.x, m.z - want.z) + (Math.hypot(i, k) < 20 ? 10 : 0);
-          if (away >= least || m.x < 0.3 || m.x > 29.7 || m.z < 0.3 || m.z > 23.7 || near(m) || reach[cellOf(m.x, m.z)] < 0) { continue; }
+          if (away >= least || m.x < 0.3 || m.x > EAST || m.z < 0.3 || m.z > 23.7 || near(m) || reach[cellOf(m.x, m.z)] < 0) { continue; }
           if (free(m) && !blocked(m.x, m.z, 0.04) && clear(m)) { least = away; best = m; }
         }
       }
@@ -1768,7 +1811,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const metres = (v.y / lookDown(v)) * 2 * Math.tan(camera.fov * Math.PI / 360) / H;
     const sin = Math.sin(v.yaw), cos = Math.cos(v.yaw), centre = groundCentre(v);
     const mx = -cos * dx * metres - sin * dy * metres / lookDown(v), mz = sin * dx * metres - cos * dy * metres / lookDown(v);
-    const x = Math.min(30, Math.max(0, centre.x + mx)), z = Math.min(24, Math.max(0, centre.z + mz));       // the plan never leaves the view
+    const x = Math.min(ROOM_WIDTH, Math.max(0, centre.x + mx)), z = Math.min(24, Math.max(0, centre.z + mz));       // the plan never leaves the view
     return { ...v, x: v.x + x - centre.x, z: v.z + z - centre.z };
   }
   const panAbove = (dx, dy) => { Object.assign(visitor, panned(visitor, dx, dy)); glide = null; invalidate(); };
@@ -1975,7 +2018,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   // office is inside the view with room for their labels, on an upright phone as on a wide screen.
   // It looks along the floor's long side on an upright screen and along its short side otherwise.
   function overviewPose() {
-    const x0 = 0, x1 = 30, z0 = 0, z1 = 24;       // the whole plan, so the visitor sees the office and not only where people are (review U6)
+    const x0 = 0, x1 = ROOM_WIDTH, z0 = 0, z1 = 24;       // the whole plan, so the visitor sees the office and not only where people are (review U6)
     const corners = [];
     [x0, x1].forEach((x) => [z0, z1].forEach((z) => [0, 2.6].forEach((y) => corners.push(new THREE.Vector3(x, y, z)))));
     const centre = new THREE.Vector3((x0 + x1) / 2, 0.8, (z0 + z1) / 2);
@@ -2172,7 +2215,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const px = label.scale.y * (canvas.clientHeight || window.innerHeight) / (Math.max(0.5, depth) * 2 * Math.tan(camera.fov * Math.PI / 360));
       return { x: v.x, y: v.y, px, text: label.text, name: label.named, room: label.room, rect: label.visible ? label.rect : null, shown: label.visible && depth > 0 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
     }),
-    planCorners: () => { updateCamera(); camera.updateMatrixWorld(); return [[0, 0], [30, 0], [0, 24], [30, 24]].map(([x, z]) => { const v = new THREE.Vector3(x, 0, z).project(camera); return { x: v.x, y: v.y }; }); },
+    planCorners: () => { updateCamera(); camera.updateMatrixWorld(); return [[0, 0], [ROOM_WIDTH, 0], [0, 24], [ROOM_WIDTH, 24]].map(([x, z]) => { const v = new THREE.Vector3(x, 0, z).project(camera); return { x: v.x, y: v.y }; }); },
     // Where the screen wall's first tile and its far corners are on the screen, in pixels, counted from
     // the side where the page starts reading being on the right: in English x is measured from the
     // other side of the screen and of the wall, so the same numbers mean the same thing in both.
@@ -2190,15 +2233,15 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     // visitor. Every point of a grid over the plan must be free to stand on exactly when nothing
     // drawn is within the visitor's radius of it.
     walkCheck: (step) => {
-      const drawn = drawnStatic.slice(), at = new THREE.Vector3(), matrix = new THREE.Matrix4();
+      const drawn = drawnStatic.slice(), circles = [], at = new THREE.Vector3(), matrix = new THREE.Matrix4();
       (furniture || []).forEach((mesh) => {
-        if (mesh.rects) { drawn.push(...mesh.rects); return; }       // the new look: one mesh, which knows what it holds
+        if (mesh.rects) { drawn.push(...mesh.rects); circles.push(...(mesh.rounds || [])); return; }       // the new look: one mesh, which knows what it holds
         mesh.geometry.computeBoundingBox(); const b = mesh.geometry.boundingBox;
         for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, matrix); at.setFromMatrixPosition(matrix); drawn.push([at.x + b.min.x, at.x + b.max.x, at.z + b.min.z, at.z + b.max.z]); }
       });
-      const within = (x, z, grow) => drawn.some(([x0, x1, z0, z1]) => x > x0 - grow && x < x1 + grow && z > z0 - grow && z < z1 + grow);
+      const within = (x, z, grow) => drawn.some(([x0, x1, z0, z1]) => x > x0 - grow && x < x1 + grow && z > z0 - grow && z < z1 + grow) || circles.some(([cx, cz, radius]) => Math.hypot(x - cx, z - cz) < radius + grow);
       const out = { points: 0, blockedWithNothingDrawn: [], freeInsideSomethingDrawn: [], drawn: drawn.length };
-      for (let x = 0.35; x <= 29.65; x += step) {
+      for (let x = 0.35; x <= ROOM_WIDTH - 0.35; x += step) {
         for (let z = 0.35; z <= 23.65; z += step) {
           out.points += 1;
           const stopped = blocked(x, z);
@@ -2216,6 +2259,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     }),
     texts: () => ({ scale: scale(), tags: [...figures.values()].filter((f) => f.tagShown).map((f) => ({ id: f.id, px: f.tag.sprite.scale.y / viewWidth * camera.aspect * (canvas.clientHeight || window.innerHeight), lines: f.tag.tall > 72 ? 2 : 1 })), font: TEXT_FONT(), colors: Object.fromEntries(Object.entries(colors).map(([name, tone]) => [name, tone.css])) }),
     viewMode: () => viewMode(),
+    put: (x, z, yaw, pitch = -0.12) => { Object.assign(visitor, { x, y: EYE, z, yaw, pitch }); glide = null; walkTo = null; invalidate(); },       // for a picture from a place of one's own
     turnTo: (yaw) => { visitor.yaw = yaw; invalidate(); },
     stats: () => ({ ...lastInfo, pixelRatio, lost, restored, mode: stick.on ? "stick" : "tap", push: [stick.x, stick.y], invert: drag.invert, walking: Boolean(walkTo), figures: figures.size, desks: plan.desks.length, zones: plan.zones.map((zone) => zone.name), notShown: plan.notShown, rooms: plan.rooms, drawing: Boolean(frame) }),
     screen: (id) => { const f = figures.get(id); updateCamera(); camera.updateMatrixWorld(); return f ? toScreen(f.x, f.sit >= 0.5 ? 0.9 : 1.0, f.z) : null; },
@@ -2269,6 +2313,7 @@ async function start() {
     if (features.new_look) {       // its own file, so without the flag nothing of it is even loaded
       try { newLook = await import("./office-look.js"); } catch (error) { scriptFault("the new look did not load", error); body.classList.remove("look-new"); }
     }
+    if (newLook) { built = newLook.PLAN; plan = layout(model.people); }       // its rooms are not where they were
     world = buildWorld(THREE, newLook);
   } catch (error) {
     if (/webgl|context/i.test(String(error && error.message))) { no3d("the 3D context could not be created", error); } else { scriptFault("the scene could not be built", error); no3d("the scene could not be built"); }
