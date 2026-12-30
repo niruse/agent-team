@@ -168,8 +168,8 @@ use only; the vulnerability researcher's check (rule 9) is in `team/toolbox.md`,
 | Android Emulator 37.3.10, the stable release | 2026-11-19 | Google, https://dl.google.com/android/repository/ | Android SDK licence (`android-sdk-license`) |
 | Android 16 with the Play mark, revision 7, with Google Chrome in it | 2025-08-05 | the same | the same; Chrome and Google's apps have Google's own terms |
 
-- Both are compared with the size and the SHA-1 in Google's own index, the only checksum it gives. The run prints their SHA-256: after the first run those
-  can be pinned instead.
+- Every download is compared with our size and SHA-256. Those are of the files of the first run, after they had been compared with the size and the
+  SHA-1 in Google's own index, the only checksum it gives. `terms.py` still compares the index with the two SHA-1.
 - No outside action and no `sdkmanager`: that would install the newest version, whatever it is, and accept licences by a switch.
 - `adb` is on GitHub's machine already. The code that speaks to it and to Chrome is ours and uses the standard library only.
 - The index has no dates; the vulnerability researcher found the two above. Both had been out for longer than `PACKAGE_WAIT_DAYS`.

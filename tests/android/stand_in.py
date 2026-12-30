@@ -26,6 +26,9 @@ class StandIn:
     def prepare(self) -> str:
         return "a stand-in, not a phone"
 
+    def describe(self) -> str:
+        return "  a stand-in"
+
     def network(self) -> str:
         return "none"               # as far as its browser goes: see start_browser
 

@@ -80,8 +80,8 @@ def test_when_google_does_not_answer_nothing_is_downloaded(monkeypatch, capsys):
 
 
 def test_the_machine_is_described_in_one_place_and_completely():
-    assert set(SAID) == {"EMULATOR_FILE", "EMULATOR_SIZE", "EMULATOR_SHA1", "IMAGE_FILE", "IMAGE_SIZE", "IMAGE_SHA1", "IMAGE_PLACE", "BROWSER", "LICENCE", "TERMS_DATE", "TERMS_SHA1", "ACCEPTED"}
-    assert all(re.fullmatch("[0-9a-f]{40}", SAID[name]) for name in SAID if name.endswith("_SHA1"))
+    assert set(SAID) == {"EMULATOR_FILE", "EMULATOR_SIZE", "EMULATOR_SHA1", "EMULATOR_SHA256", "IMAGE_FILE", "IMAGE_SIZE", "IMAGE_SHA1", "IMAGE_SHA256", "IMAGE_PLACE", "BROWSER", "BROWSER_ACTIVITY", "LICENCE", "TERMS_DATE", "TERMS_SHA1", "ACCEPTED"}
+    assert all(re.fullmatch("[0-9a-f]{40}", SAID[name]) for name in SAID if name.endswith("_SHA1")) and all(re.fullmatch("[0-9a-f]{64}", SAID[name]) for name in SAID if name.endswith("_SHA256"))
     assert SAID["LICENCE"] == "android-sdk-license" and "playstore" in SAID["IMAGE_FILE"] and SAID["IMAGE_PLACE"].split("/")[1] == SAID["IMAGE_FILE"].split("/")[1]
     for path in (*HERE.glob("*.py"), HERE / "emulator.sh", ROOT / ".github" / "workflows" / "android.yml"):
         text = path.read_text(encoding="utf-8")
@@ -116,7 +116,7 @@ def test_off_is_the_default_and_then_nothing_happens(tmp_path, env):
 def test_the_terms_are_asked_about_before_anything_is_downloaded():
     text = (HERE / "emulator.sh").read_text(encoding="utf-8")
     assert "set -euo pipefail" in text and text.index("terms.py\"") < text.index("curl ") and text.count("curl ") == 1
-    assert text.index("curl ") < text.index("stat --format") < text.index("sha1sum --check --strict") < text.index("unzip -q")
+    assert text.index("curl ") < text.index("stat --format") < text.index("sha256sum --check --strict") < text.index("unzip -q")
     assert "curl --proto '=https' --proto-redir '=https' " in text
     for word in ("sdkmanager", "--licenses", "yes |"):
         assert word not in re.sub(r"(?m)#.*$", "", text), word
@@ -142,7 +142,7 @@ def download(tmp_path, data: bytes, size: int) -> subprocess.CompletedProcess:
     for one in programs.iterdir():
         one.chmod(0o755)
     part = re.search(r"(?ms)^fetch\(\) \{.*?^\}", (HERE / "emulator.sh").read_text(encoding="utf-8"))[0]
-    checksum = terms.hashlib.sha1(b"the file").hexdigest()
+    checksum = terms.hashlib.sha256(b"the file").hexdigest()
     return subprocess.run(["bash", "-c", f"set -euo pipefail\nplace={tmp_path}\n{part}\nfetch a.zip {size} {checksum} there"], capture_output=True, text=True, env={"PATH": f"{programs}:{os.environ['PATH']}"})
 
 
@@ -218,7 +218,9 @@ def hand(tmp_path):
 import json, sys
 args = sys.argv[1:]
 open({str(tmp_path / 'asked')!r}, "a").write(json.dumps(args) + "\\n")
-answers = {{"pm": "package:{SAID['BROWSER']}", "dumpsys": "    versionName=133.0.1 x", "getprop": "16", "wm": "Physical size: 720x1600\\nOverride size: 700x1500", "forward": "40123", "connectivity": "NetworkProviders for:\\nActive default network: none\\n", "broken": ""}}
+answers = {{"pm": "package:{SAID['BROWSER']}", "dumpsys": "    versionName=133.0.1 x", "getprop": "16", "wm": "Physical size: 720x1600\\nOverride size: 700x1500", "forward": "40123",
+           "connectivity": "NetworkProviders for:\\nActive default network: none\\n", "adb_enabled": "1", "debug_app": "{SAID['BROWSER']}", "cat": {adb.FLAGS!r}, "start": "Status: ok\\nComplete",
+           "/proc/net/unix": "0: 2 0 1 @jdwp-control\\n0: 2 0 1 @chrome_devtools_remote\\n0: 2 0 1 @webview_devtools_remote_9", "activities": "  topResumedActivity=ActivityRecord{{1f u0 {SAID['BROWSER']}/.FirstRunActivity t8}}", "broken": ""}}
 words = [word for word in args if word in answers]
 if "broken" in words: sys.exit("error: device offline")
 print(answers[words[-1]] if words else "")
@@ -237,13 +239,42 @@ def test_a_hand_is_androids_own_input(hand):
 
 
 def test_the_phone_is_prepared_and_the_browser_started_without_statistics_or_an_account(hand):
-    assert hand.prepare() == f"Android 16, {SAID['BROWSER']} 133.0.1" and hand.size() == (700, 1500) and hand.start_browser() == 40123
+    assert hand.prepare() == f"Android 16 (16), {SAID['BROWSER']} 133.0.1" and hand.size() == (700, 1500) and hand.start_browser() == 40123
     written = [" ".join(one) for one in hand.asked()]
     flags = next(one for one in written if "chrome-command-line" in one)
-    assert all(flag in flags for flag in ("--metrics-recording-only", "--disable-breakpad", "--disable-sync", "--disable-fre"))
-    assert any("svc wifi disable" in one for one in written) and any("svc data disable" in one for one in written)
+    assert all(flag in flags for flag in ("--metrics-recording-only", "--disable-breakpad", "--disable-sync", "--disable-fre")) and "chmod 644" in flags
+    assert any("svc wifi disable" in one for one in written) and any("svc data disable" in one for one in written) and any("airplane-mode enable" in one for one in written)
     assert any("set-debug-app" in one for one in written)          # without it Chrome on a phone that is not a developer's own does not read them
     assert not any("account" in one for one in written)
+    assert any(f"-n {SAID['BROWSER']}/{SAID['BROWSER_ACTIVITY']} " in one for one in written) and written[-1].endswith("forward tcp:0 localabstract:chrome_devtools_remote")
+
+
+@pytest.mark.parametrize("name, answer, why", [("adb_enabled", "0", "debugging 0"), ("debug_app", "null", "debug app null"), ("cat", "_ --other", "the file is not ours")])
+def test_a_phone_on_which_the_browser_would_ignore_our_flags_is_said_at_once(hand, name, answer, why):
+    """The first run on GitHub waited for a browser that perhaps never read them."""
+    real = hand.shell
+    hand.shell = lambda *args: answer if name in args and "put" not in args else real(*args)
+    with pytest.raises(RuntimeError, match=f"would not read our flags: .*{why}"):
+        hand.prepare()
+
+
+def test_a_browser_that_does_not_open_its_devtools_is_given_up_with_what_is_in_front(hand):
+    real = hand.shell
+    hand.shell = lambda *args: "0: 2 0 1 @webview_devtools_remote_9" if "/proc/net/unix" in args else real(*args)
+    with pytest.raises(RuntimeError, match=r"did not open its DevTools in \d+ seconds; in front: .*/\.FirstRunActivity"):
+        hand.start_browser(0)
+    hand.shell = lambda *args: "Error: Activity class does not exist." if "start" in args else real(*args)
+    with pytest.raises(RuntimeError, match="the browser did not start: Error: Activity class"):
+        hand.start_browser(0)
+
+
+def test_what_is_said_of_a_run_that_failed_goes_on_when_one_answer_is_missing(hand):
+    said = hand.describe()
+    for row in ("browser: 133.0.1", f"in front: {SAID['BROWSER']}/.FirstRunActivity", "DevTools sockets: chrome_devtools_remote, webview_devtools_remote_9", "network: none", "debugging: 1"):
+        assert f"  {row}\n" in said, said
+    hand.program = "/nowhere/adb"
+    assert hand.describe().count("not known (FileNotFoundError)") == 9
+    assert "screencap" not in (HERE / "adb.py").read_text(encoding="utf-8")
 
 
 def test_android_says_itself_whether_it_has_a_network(hand):
@@ -419,15 +450,25 @@ class Alone(phone.Phone):
 
 
 def test_the_run_stops_when_the_phone_still_reaches_the_network():
-    Alone().prove_alone(0)
+    Alone().no_network(0), Alone().nothing_answers()
     for network in ("101", "not said"):
         with pytest.raises(phone.NotAlone, match="still has a network"):
-            Alone(network=network).prove_alone(0)
+            Alone(network=network).no_network(0)
     for outside in ("answered", "neither answered nor failed"):
         with pytest.raises(phone.NotAlone, match=outside):
-            Alone(outside=outside).prove_alone(0)
+            Alone(outside=outside).nothing_answers()
+
+
+def test_the_proof_comes_before_the_browser_and_the_first_page_and_is_in_the_log(monkeypatch, capsys):
+    done = []
+    monkeypatch.setattr(phone, "Page", lambda port: type("Made", (), {"errors": [], "send": lambda _, method, **params: done.append(method), "js": lambda _, code: done.append("asked outside") or "failed"})())
+    hand = type("Hand", (), {"prepare": lambda _: "a phone", "network": lambda _: done.append("network") or "none", "start_browser": lambda _: done.append("browser") or 1})()
+    phone.Phone(hand)
+    assert done == ["network", "browser", "Page.addScriptToEvaluateOnNewDocument", "asked outside"]
+    said = capsys.readouterr().out
+    assert "a phone" in said and "Android's word for its network: none" in said and f"{phone.OUTSIDE}: failed" in said
     text = (HERE / "journeys.py").read_text(encoding="utf-8")
-    assert text.index("phone.prove_alone()") < text.index("pytest.exit(") < text.index("phone.measure(") and text.count("returncode=1") == 2
+    assert text.index("Phone(adb)") < text.index("phone.measure(") < text.index("adb.describe()") < text.index("pytest.exit(") and text.count("returncode=1") == 2
 
 
 @pytest.mark.parametrize("address", ["https://example.com/", "http://127.0.0.1.example.com:80/", "http://localhost:80/", "https://127.0.0.1:1/", "file:///sdcard/x", "chrome://version", "about:blank"])
@@ -440,7 +481,7 @@ def test_nothing_goes_round_that():
     code = {path.name: path.read_text(encoding="utf-8") for path in HERE.glob("*.py")}
     assert {name: text.count("Page.navigate\"") for name, text in code.items() if "Page.navigate\"" in text} == {"phone.py": 2}      # go(), and leave() to an empty page
     assert re.findall(r'"Page\.navigate", url=(\S+?)\)', code["phone.py"]) == ["address", '"about:blank"']
-    assert re.findall(r'"-d", ([^,]+),', code["adb.py"]) == ['"about:blank"']
+    assert re.findall(r'VIEW", "-d", ([^,)]+)', code["adb.py"]) == ['"about:blank"']
     assert set(re.findall(r"https?://[^/\s\"'{]+", code["journeys.py"])) == {"http://127.0.0.1:"} and "location.href =" not in code["journeys.py"]
 
 

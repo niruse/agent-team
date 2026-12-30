@@ -4,7 +4,7 @@ Two levels. The first is built and **off**. The second is only described.
 
 | Level | What | Where | State |
 |---|---|---|---|
-| 1 | A real Chrome on an Android emulator | GitHub's free machines, `.github/workflows/android.yml` | Built, off unless asked for, never run yet |
+| 1 | A real Chrome on an Android emulator | GitHub's free machines, `.github/workflows/android.yml` | Built, off unless asked for; no run has passed yet |
 | 2 | A real Android phone on a USB cable | The operator's computer | Described below; nothing is built or installed |
 
 An emulator is a program that behaves like a phone. It is not a phone: a report says "Android emulator", never "checked on
@@ -56,7 +56,12 @@ that a free account may use at once.
   their checksums and the terms. To take another Android, change it there; a package under another licence is a new question to
   the operator.
 - **Why the Android with the Play mark:** Google's own guidance is to choose such an image when Chrome is needed. The packages' own
-  descriptions do not say which programs are in them, so the first run is what proves it: it stops at once when there is no Chrome.
+  descriptions do not say which programs are in them; the first run found Chrome there. A run stops at once when there is none.
+- **Chrome's start.** This Android is not a developer's build, so Chrome reads our flags only while it is the "debug app" and debugging
+  is on (Chromium's own `CommandLineInitUtil.java`). Without them its first-run screen opens, and while that is open it does not open
+  its DevTools. The run sets both, reads them back, and then waits up to four minutes for the DevTools.
+- **When it fails** the log says what the phone was doing: the versions, the screen in front, the open DevTools sockets, the network, whether our flags could
+  be read, and the last lines about Chrome. No picture and no list of anything else.
 - **The touches** go through Android itself (`adb shell input`), as from a finger, and the page is asked where each one came down.
   Only two thumbs at once begin inside the browser, because `adb` has one finger. The page is read with the Chrome
   DevTools protocol. Playwright can drive Android too, but its makers call that experimental and its touches begin inside the browser.
@@ -65,8 +70,8 @@ that a free account may use at once.
   its end; a sheet scrolled by a finger and closed by a touch outside; the back button closes a sheet first; coming back
   from another app. Both languages where the text matters.
 
-**Time, an estimate:** 12 to 20 minutes, most of it downloading (2.2 GB), starting Android, and drawing in 3D without a
-graphics chip. Replace it with the first run's own numbers.
+**Time, an estimate:** 10 to 20 minutes. Measured in the first run (2026-12-30), which failed before the first journey: a minute and a half for
+downloading, unpacking and starting Android. The journeys themselves, which draw in 3D without a graphics chip, are not measured yet.
 
 ### What runs, and with which rights
 
@@ -75,7 +80,7 @@ For the vulnerability researcher (rules 9 and 22) and the security defender. Exa
 | What | From where | Runs as |
 |---|---|---|
 | Three texts, read first: the terms and two indexes | `developer.android.com`, `dl.google.com` | Read by our own `terms.py`; nothing of them runs |
-| The emulator, 333 MB | `dl.google.com`, compared with our size and SHA-1 before it is unpacked, over https only | A program on GitHub's machine, as that machine's ordinary user, who may use `sudo` there |
+| The emulator, 333 MB | `dl.google.com`, compared with our size and SHA-256 before it is unpacked, over https only | A program on GitHub's machine, as that machine's ordinary user, who may use `sudo` there |
 | Android with Chrome, 1.8 GB | the same | Inside the emulator, behind the processor's virtualization |
 | `adb`, and the platform files | Already on GitHub's machine; their version is GitHub's choice | The ordinary user |
 | Our code, and the Python packages of `requirements-dev.lock` | This repository; PyPI, by hash | The ordinary user |

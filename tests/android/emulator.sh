@@ -19,17 +19,16 @@ mkdir -p "$sdk/system-images/$(dirname "$IMAGE_PLACE")" "$place/avd/phone.avd"
 ln -s "$ANDROID_HOME/platform-tools" "$sdk/platform-tools"
 ln -s "$ANDROID_HOME/platforms" "$sdk/platforms"
 
-fetch() {     # <file> <size in bytes> <sha1> <where to unpack>. Only https, also when it is sent on to another address
+fetch() {     # <file> <size in bytes> <sha256> <where to unpack>. Only https, also when it is sent on to another address
   curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 3 --max-filesize "$2" \
        --output "$place/package.zip" "https://dl.google.com/android/repository/$1"
   if [ "$(stat --format %s "$place/package.zip")" != "$2" ]; then echo "$1 is not $2 bytes long" >&2; exit 1; fi
-  echo "$3  $place/package.zip" | sha1sum --check --strict --quiet
-  echo "$1: $(sha256sum < "$place/package.zip" | cut -d ' ' -f 1) (sha256)"
+  echo "$3  $place/package.zip" | sha256sum --check --strict --quiet
   unzip -q "$place/package.zip" -d "$4"
   rm "$place/package.zip"
 }
-fetch "$EMULATOR_FILE" "$EMULATOR_SIZE" "$EMULATOR_SHA1" "$sdk"
-fetch "$IMAGE_FILE" "$IMAGE_SIZE" "$IMAGE_SHA1" "$sdk/system-images/$(dirname "$IMAGE_PLACE")"
+fetch "$EMULATOR_FILE" "$EMULATOR_SIZE" "$EMULATOR_SHA256" "$sdk"
+fetch "$IMAGE_FILE" "$IMAGE_SIZE" "$IMAGE_SHA256" "$sdk/system-images/$(dirname "$IMAGE_PLACE")"
 df -h "$place" | tail -n 1
 
 # A small phone: 360 x 800 for a page, two pixels to each of its own.

@@ -21,25 +21,33 @@ class Phone:
     def __init__(self, adb) -> None:
         self.adb = adb
         self.what = adb.prepare()
+        print(f"\n{self.what}")
         self.sideways, self.edges = False, {}
         self.page: Page
+        self.no_network()
         self.start()
+        self.nothing_answers()
 
     def start(self) -> None:
         self.page = Page(self.adb.start_browser())
         self.page.send("Page.addScriptToEvaluateOnNewDocument", source=LISTEN)
 
-    def prove_alone(self, seconds: float = 30) -> None:
-        """Before the first page: Android says that it has no network, and a request to the outside really fails."""
+    def no_network(self, seconds: float = 30) -> None:
+        """Before the browser starts: Android says itself that it has no network."""
         until = time.monotonic() + seconds
         while (network := self.adb.network()) != "none":            # switching it off takes a moment
             if time.monotonic() > until:
                 raise NotAlone(f"Android still has a network ({network})")
             time.sleep(1)
+        print("Android's word for its network: none")
+
+    def nothing_answers(self) -> None:
+        """Before the first page: a request to the outside really fails."""
         tried = self.page.js(f"Promise.race([fetch({OUTSIDE!r}, {{ mode: 'no-cors', cache: 'no-store' }}).then(() => 'answered', () => 'failed'), "
                              "new Promise((done) => setTimeout(() => done('neither answered nor failed'), 20000))])")
         if tried != "failed":
             raise NotAlone(f"{OUTSIDE} {tried}")
+        print(f"A request to {OUTSIDE}: failed, as it should")
         self.page.errors.clear()
 
     def stayed_at_home(self) -> None:

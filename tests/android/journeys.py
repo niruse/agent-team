@@ -28,18 +28,18 @@ def _phone():
         pytest.fail("ANDROID_CHECKS is not on (docs/android.md)")
     if os.environ.get("ANDROID_STAND_IN"):
         from tests.android.stand_in import StandIn
-        phone = Phone(StandIn(os.environ["ANDROID_STAND_IN"]))
+        adb = StandIn(os.environ["ANDROID_STAND_IN"])
     else:
-        phone = Phone(Adb())
-    print(f"\n{phone.what}")
+        adb = Adb()
     try:
-        phone.prove_alone()
-    except NotAlone as error:
-        phone.close()
-        pytest.exit(f"stopped before the first page: {error}", returncode=1)
-    with Site() as site:
-        phone.adb.reach(site.port)
-        phone.measure(f"http://127.0.0.1:{site.port}/no-such-page")
+        phone = Phone(adb)
+        with Site() as site:
+            phone.adb.reach(site.port)
+            phone.measure(f"http://127.0.0.1:{site.port}/no-such-page")
+    except (NotAlone, OSError, RuntimeError, AssertionError) as error:             # once, and not seventeen times the same
+        print(f"\nWhat the phone was doing:\n{adb.describe()}")
+        adb.close()
+        pytest.exit(f"stopped before the first journey: {type(error).__name__}: {error}", returncode=1)
     yield phone
     phone.close()
 
