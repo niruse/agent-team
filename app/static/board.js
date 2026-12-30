@@ -302,7 +302,7 @@
   }
   function fact(name, value) { return el("div", "fact fact--" + name, {}, el("dt"), value); }
   function newTask(key) {
-    return el("li", "card task", { "data-id": key },
+    var card = el("li", "card task", { "data-id": key },
       el("div", "card__head", {},
         el("h3", "card__title", {}, el("bdi", "id"), document.createTextNode(" "), el("span", "title__text", { dir: "auto" })),
         newBadges(true)),
@@ -315,6 +315,14 @@
         fact("estimate", el("dd")),
         fact("actual", el("dd", "", {}, el("span", "actual__value"), document.createTextNode(" "), el("span", "actual__over")))),
       newFault());
+    if (features.new_look) { card.insertBefore(el("p", "card__meta card__finish"), card.lastElementChild); }
+    return card;
+  }
+  // When a task is expected to be finished, by the same rule as the server and the office's card.
+  function finishText(task, nowMs) {
+    if (task.invalid || task.status === "done") { return ""; }
+    var said = parse(task.expected), at = isNaN(said) ? parse(task.started) + (task.estimate_min || NaN) * 60000 : said;
+    return at > nowMs ? fill(t("wall_finish"), "time", clock(at, nowMs)) : (task.overdue ? t("wall_finish_unknown") : "");
   }
   function lateText(minutes) {
     return minutes >= 1 ? fill(t("task_late"), "dur", dur(minutes)) : t("task_late_soon");
@@ -355,6 +363,8 @@
     show($(".actual__over", card), done && typeof task.actual_min === "number" &&
       typeof task.estimate_min === "number" && task.actual_min > task.estimate_min);
     show($(".fact--actual", card), done);
+    var finish = features.new_look ? finishText(task, nowMs) : "", line = $(".card__finish", card);
+    if (line) { setText(line, finish); show(line, finish); }
     setFault(card, task);
   }
 
@@ -527,7 +537,7 @@
   // ---- refresh ---------------------------------------------------------------------------
   function sameFeatures(a, b) {
     return a && b && a.agents === b.agents && a.tasks === b.tasks && a.auto_refresh === b.auto_refresh &&
-      ["office", "a11y_menu", "tall_sheets"].every(function (name) { return Boolean(a[name]) === Boolean(b[name]); });
+      ["office", "new_look", "a11y_menu", "tall_sheets"].every(function (name) { return Boolean(a[name]) === Boolean(b[name]); });
   }
   // Three different things can go wrong and they are told apart: the server cannot be reached or
   // answers with an error (offline banner, keep trying); the answer is not a board (a fault,

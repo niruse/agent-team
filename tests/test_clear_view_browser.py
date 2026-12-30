@@ -948,3 +948,18 @@ def test_the_demo_says_so_on_the_picture_and_the_word_lies_on_nothing(lang, view
         assert one["seen"] and one["text"] == say("demo_sign") and one["press"] == "none" and one["left"] >= 0 and one["right"] <= seen["width"] and one["top"] >= 0 and one["bottom"] <= seen["height"]
         assert [str(c.get("name") or c.get("id")) for c in seen["own"] + seen["names"] + seen["signs"] if over(one, c)] == []
     assert not hidden["seen"] and not live["seen"]
+
+
+@pytest.mark.parametrize("letters", ["", "DejaVu Sans"], ids=["these letters", "wide letters"])
+@pytest.mark.parametrize("viewport, choice, place", [("320x568", '{"text": 200, "spacing": true}', None), ("320x568", '{"text": 200, "spacing": true}', [0.5, 0]), ("390x844", "{}", [0.5, 0]), ("750x295", "{}", [0.5, 1])])
+def test_the_word_demo_gives_way_to_a_joystick(monkeypatch, viewport, choice, place, letters):
+    """In wide letters it lay on one (run 9); and a joystick may be moved to where it stands. In English, where the word is wider."""
+    monkeypatch.setitem(office_tests.SPOKEN, "lang", "en")
+    kept = json.dumps({"place": {turned: {"walk": place} for turned in ("upright", "sideways")}} if place else {})
+    sign = "(() => { const e = document.querySelector('#demo-sign'), r = e.getBoundingClientRect(); return { seen: e.checkVisibility() && getComputedStyle(e).visibility !== 'hidden', left: r.left, right: r.right, top: r.top, bottom: r.bottom }; })()"
+    with Office(**whole_team()) as office:
+        office.source.mode = "demo"
+        found = [one for one in office.run([{"goto": "/office"}, keep(choice), {"probe": f"(() => {{ localStorage.setItem('office-display', {json.dumps(kept)}); }})()"}, *BY_STICK, {"probe": sign}, {"probe": VIEW}, ENTER, {"probe": sign}, {"probe": VIEW}], viewport=viewport, TOUCH="1", LETTERS=letters)["probes"] if one]
+    for word, seen in ((found[0], found[1]), (found[2], found[3])):
+        assert word["seen"] and word["left"] >= 0 and word["right"] <= seen["width"] and word["top"] >= 0 and word["bottom"] <= seen["height"]
+        assert [c["name"] for c in seen["own"] if over(word, c)] == []
