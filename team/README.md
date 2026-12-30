@@ -51,7 +51,7 @@ Three things hold the rest together:
 |---|---|
 | `rules.md` | The twenty-two mandatory rules with their checks and checkers; when to stop for the operator; estimates and deadlines. |
 | `design-rules.md` | The design rules every screen passes before it ships. |
-| `board-format.md` | The board: folders, the JSON of an agent and of a task, who may write what and when. |
+| `board-format.md` | The board: folders, the JSON of an agent, a task and a meeting, the operator's settings, who may write what and when. |
 | `decisions.md` | What counts as a decision, how the arena decides it, when to consult the expert advisor, and the decisions recorded so far. |
 | `runbook.md` | How a manager session runs the team, step by step, starting with the size of the task; lessons from the first project. |
 | `toolbox.md` | The optional outside tools, each with its check result, its limit and how it is switched on. |
@@ -89,6 +89,7 @@ project, take the folder `skills/` along.
 | `screens-and-controls` | Phone screens, and every screen with a picture, a 3D scene or a game |
 | `privacy-in-texts` | Sentences about what is kept, sent or logged, and choices nobody outside should see |
 | `tests-that-hold-anywhere` | Writing and reviewing tests |
+| `planning-something-new` | Planning a new project, or a change of structure, as a meeting |
 
 - A role reads the skills named under "Reads before starting" in its file, when its task is of that kind.
 - How a skill gets a new line, or a new skill is made: "How a correction becomes standing" in `lessons.md`.

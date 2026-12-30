@@ -46,7 +46,9 @@
 - `team/runbook.md`
 - `team/decisions.md`
 - "Who decides" in the main `README.md`, and the operator's permit list
+- the operator's settings (`team/board-format.md`, "Settings")
 - the whole board
+- the skill `team/skills/planning-something-new/SKILL.md`, when something new is planned
 
 ## Review and hand-off
 

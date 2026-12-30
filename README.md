@@ -567,8 +567,9 @@ checking role runs in its own field. The steps are in
 **Skills.** What holds beyond one project becomes a short skill in [team/skills](team/README.md#skills): plain
 Markdown that any AI, or a person, can read. The first ones are
 [screens and controls](team/skills/screens-and-controls/SKILL.md),
-[privacy in texts](team/skills/privacy-in-texts/SKILL.md) and
-[tests that hold anywhere](team/skills/tests-that-hold-anywhere/SKILL.md).
+[privacy in texts](team/skills/privacy-in-texts/SKILL.md),
+[tests that hold anywhere](team/skills/tests-that-hold-anywhere/SKILL.md) and
+[planning something new](team/skills/planning-something-new/SKILL.md).
 
 **Models.** All roles run on the default model and the expert advisor on a stronger one; the operator can
 replace either, with another vendor's model too ([the table](team/README.md#models)).

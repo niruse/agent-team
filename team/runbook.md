@@ -37,6 +37,10 @@ report through the board.
    On a new project, or a change that touches structure, the architect's card comes before any
    building: **no code is written until the architecture recommendation is accepted** (see
    `roles/architect.md`). A small change that does not touch structure skips this.
+
+   Such work is planned in a meeting: `skills/planning-something-new/SKILL.md` says who is called and in which order.
+   The operator's settings say whether it opens by itself and whether building starts at its end ("Settings" in
+   `board-format.md`). Its cards come out of the meeting, so step 4 ends there and step 5 begins.
 5. **Brief each agent.** The brief names its card, tells it to read `rules.md`, its role file
    its field's lines in `lessons.md` and the skills its role file names, and says exactly how to report to the board (which two
    files it may write, and when). It also lists what the agent must not touch, and names each tool that

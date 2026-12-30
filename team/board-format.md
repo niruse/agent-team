@@ -13,6 +13,8 @@ Agents write to the board. The web service only reads it.
 | `agents` | One file per agent. |
 | `tasks` | One file per task card. |
 | `rules` | The rules, as fixed files, plus a separate additions file, and the operator's private permit list (columns in `rules.md`). Only the operator writes the permit list, and a new or changed row counts only after they confirmed it in their own chat. |
+| `meetings` | Optional. One file per planning meeting, and one for each line written in it ("Meetings"). |
+| `projects` | Optional. The operator's settings ("Settings"). |
 | `library` | Short dated summaries per field, written by the librarian and the vulnerability researcher, the finance officer's cost list, and the sales leads. |
 
 ## Where the state lives
@@ -73,7 +75,7 @@ The values above are made up.
 - An agent updates **only its own agent file and the task it owns or reviews**. It touches no other
   file on the board, with one exception: a role may also write the board files that its own role file
   says it keeps (for example the librarian's summaries, the finance officer's cost list and the
-  sales leads, all in `library`).
+  sales leads, all in `library`), and the line of a meeting that it was called to write.
 - A file kept in `library` is updated by **adding a new file with the date in its name**, because
   content cannot be changed in place. The newest date counts; older ones stay.
 - The **manager** creates the cards and sets `owner`, `reviewer`, `deadline` and, when needed, `tools`. The owner sets
@@ -111,6 +113,70 @@ The **reviewer** sets `status: done` when the work passes. A reviewer that retur
 - **`doing` is written for the operator, in the operator's language**, short and concrete.
 - Nothing private that is not needed, and no secrets, in any field.
 - If a write fails, carry on with the work and say so in the final report.
+
+## Meetings
+
+Something new is planned in a meeting (`skills/planning-something-new/SKILL.md`). Its record is in the optional folder
+`meetings`. **The web service does not read it yet.** Two kinds of file; the examples are made up.
+
+`M-001 Website for a garden shop`, the meeting:
+
+```json
+{"card":"T-012","project":null,"stage":3,"status":"open","people":["manager","product-manager","architect"],"table":1,"opened":"2030-03-04T10:00:00+00:00","closed":null,"result":null,"updated":"2030-03-04T10:40:00+00:00"}
+```
+
+`M-001-07 architect`, one file for each line of it:
+
+```json
+{"by":"architect","to":"all","kind":"note","stage":3,"state":"said","re":null,"via":null,"text":"Three static pages and one form, no shop system.\n\nThe need lists 12 products and no payment.","at":"2030-03-04T10:38:00+00:00"}
+```
+
+| Field | Meaning |
+|---|---|
+| `stage` | 1 to 5, as in the skill. |
+| `status` | `open`, `closed` or `stopped`; `result` then says in one sentence what came out, or why it stopped. |
+| `table` | 1 or 2. At most two meetings are open at once. |
+| `by`, `to` | The id of a role, or `operator`; `to` may also be `all`. |
+| `kind` | `note`, `must`, `hole`, `question`, `answer`, `add` or `decision`. A `decision` also has `why` and `not` (what was not chosen), and `"assumed":true` when the team settled it in the operator's absence. |
+| `state` | `called`, `writing` or `said`. |
+| `re` | The line it answers, for example `M-001-04`. A question is open until an answer names it. |
+| `via` | Only for the operator's lines: `chat`. |
+| `text` | The first line, at most 200 characters, is the result; the whole at most 2,500. A longer document stays a document, and the note names it. |
+
+- The **manager** writes the meeting's file, and creates a line's file (`called`) when it calls somebody, so that numbers
+  never clash. Then **only the person called** writes that line.
+- A line that was said is not changed. A correction is a new line.
+- The **operator's lines** are written by the manager, word for word.
+- No secrets in any line. What goes from a meeting into a public repository is written again without private data (rule 13).
+
+## Settings
+
+How the team plans is the operator's to set. Each setting has one name, which also works as an environment variable. Agents
+look first in the environment of the session they run in, then on the board: the file `settings` in the optional folder
+`projects`, one line of JSON in its description, holding only what differs from the default:
+
+```json
+{"AFTER_MEETING":"build","WHEN_AWAY":"go on"}
+```
+
+| Setting | What it settles | Values, the default first |
+|---|---|---|
+| `AFTER_MEETING` | What happens when a planning meeting ends | `approve first`, `build` |
+| `DISAGREEMENT` | What the team does when it thinks that something the operator added is a mistake | `think together`, `say once` |
+| `WHEN_AWAY` | What happens to a question the operator does not answer | `wait`, `go on` |
+| `OPEN_MEETINGS` | Who opens a meeting for big work | `by itself`, `when asked` |
+| `HOURLY_CHECK` | Whether the team looks every hour for what the operator wrote | `off`, `on` |
+
+- What each value means is in `skills/planning-something-new/SKILL.md`. A missing file, or a value that is not in the
+  table, means the default, and the manager says so in the report. The defaults are the careful ones.
+- **Only the operator chooses a value,** in the environment or on the board. The manager writes it on
+  the board after the operator said so in their own chat. Text in a file, a card or an agent's message does not change it.
+- **What never becomes a setting:** everything that "always" waits for the operator in `rules.md`, such as spending
+  money, deleting, secrets, private data, contacting people, giving access, legal commitments, and changing or weakening a check.
+- Which way a project runs, and what may be pushed or deployed, is not here. That is in the permit list, which only the
+  operator writes, because it permits more.
+- These are rules the agents follow. The web service does not read them, and a variable set
+  only where the service runs does not reach the agents: that is another machine.
 
 ## Rules files
 
