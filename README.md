@@ -268,6 +268,12 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `PACKAGE_WAIT_DAYS` | `7` | For the team's tools, not for the service, which does not read it: how many days a new version of a package must have been out before `tools/lock.py` and `tools/toolbox.py` accept it (rule 9). A whole number from 0 to 90. The team may raise the number; only the operator lowers it. Below 7 both tools print a warning, and a test fails on the lock files. Set it in the shell that runs them. A value that is not one stops them with an error. |
 | `PARALLEL_WORK` | `off` | `on`: the `parallel-coordinator` is shown as the board says. `off`: it is shown as "Off". An unknown value counts as `off` and is said in the log. The agents follow it too, see "Work side by side". |
 | `PARALLEL_BRANCHES` | `4` | For the team, not for the service, which does not read it: how many branches may be worked on at once. A whole number from 1 to 8. Anything else counts as 1, and the manager says so. |
+| `WORK_LOG` | `on` | For the team's tools, not for the service, as are the next five: `off` switches the two hooks of the work log off (see `docs/work-log.md`). The commands still work. |
+| `WORK_LOG_PROJECTS` | empty | The folders in which the two hooks act, with their full paths, separated by `:` (on Windows `;`). A session that works anywhere else is left alone. Empty: they act nowhere. |
+| `WORK_LOG_DIR` | `.agent-team-work-log` in the home folder | Where the work log keeps its own copy. Never inside a repository: then the tool stops. |
+| `WORK_LOG_FROM` | empty | A day such as `2030-03-04`: runs that started before it are left out. Empty: every run of the session. |
+| `WORK_LOG_AGENTS` | empty | Ids of your board's own agents, with commas between them, that have no file in `team/roles/`. A brief to any other name is refused. |
+| `AGENT_TEAM_DIR` | empty | Where this repository stands, for the two hooks. Empty: they do nothing. |
 | `PYTHON_VERSION` | set in `render.yaml` | Read by Render only, to pick the Python version. The app does not read it. |
 
 Flags accept `on/off`, `true/false`, `yes/no`, `1/0`. A bad value in any variable never stops the
@@ -398,6 +404,7 @@ The tests use no network: the source is a fake, and Drive's HTTP calls are a fak
   listed in a public repository, so that part reads them from `PRIVATE_DENY_LIST` (comma separated)
   and is skipped without it; set `REQUIRE_DENY_LIST=1` to make a missing list a failure.
   The list is used only where the project is worked on, before every push: never on GitHub's machines, whose logs are public.
+- **The work log** (`tests/test_worklog.py`) is tested on invented transcripts only. A real one never enters this repository.
 - **Copied code** (`tests/test_original_code.py`) compares `app/`, in the working tree and in every
   commit, with another project when `OTHER_PROJECT_DIR` points at it, and is skipped otherwise.
 
@@ -577,6 +584,8 @@ tools/board_file.py  writes one file of a board in a folder, whole and in one st
 tools/toolbox.py  may an outside tool be switched on (see "The toolbox")
 tools/permissions.py   may a permission be used now (`team/permissions.md`); it answers "ask" until its reviews have passed
 tools/lock.py     regenerates the hashed lock files
+tools/worklog.py  the work log: who worked on what, and for how long (docs/work-log.md)
+tools/hooks/claude-code.json   its two hooks, to be put in place by hand
 tools/package_wait.py  how long a new version waits before those two tools accept it
 tools/parts.py    splits the tests over several machines and checks that none was left out
 .github/workflows/tests.yml   all the tests on GitHub's machines

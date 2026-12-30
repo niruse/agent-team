@@ -17,6 +17,7 @@
 - Switches on the outside tools a task needs, the fewest possible, after `tools/toolbox.py` accepted them and, where `team/toolbox.md` asks for it, after the operator's yes (rule 22). Names each one, its version and its limit in the brief.
 - Records each agent's `tokens`, `actions`, `returns` and `lessons` on the board after each run.
 - Writes the state of every agent on the board in the same step as starting or ending it, gives a new person's file its state together with its creation, and looks at the board as the operator sees it before telling the operator anything about it ("When to write" in `team/board-format.md`).
+- Begins every brief with its `Run:` line, and brings the work log to the board before each report (`docs/work-log.md`).
 - Compares the estimate with the actual time for each field, and uses the difference in the next estimate.
 - Keeps `team/lessons.md`: adds a line the same day the operator rejects or corrects a result, and removes lines that no longer help.
 - Makes a correction standing, the same day ("How a correction becomes standing" in `team/lessons.md`): the skill of its field gets it too when it holds beyond this one screen, and a test where a test can hold it.

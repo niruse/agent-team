@@ -46,13 +46,17 @@ report through the board.
    run at once (at most `PARALLEL_BRANCHES`), who owns which files and in what order they are merged
    (`skills/parallel-work/SKILL.md`). While it is `off`, or has a value that is not `on` or `off`, that role is not started and
    the branches are worked on one after another; say an unknown value in the report.
-5. **Brief each agent.** The brief names its card, tells it to read `rules.md`, its role file,
+5. **Brief each agent.** The brief's first line is `Run: T-007 developer: tests for the export button` (the card, who, what it is about;
+   without a card `Run: none developer: the reason`), also when somebody is woken again. The brief asks for a report that begins with
+   `Result: done` (or `passed`, `sent back`) and, on the second line, `Version:` with the commit, or `none`. It names its card, tells it to read `rules.md`, its role file,
    its field's lines in `lessons.md` and the skills its role file names, and says exactly how to report to the board (which two
    files it may write, and when). It also lists what the agent must not touch, and names each tool that
    is on for the task, with its exact version and its limit; any other tool is off. Open each agent on
    the model that "Models" in `README.md` gives its role, and write its state on the board in the same step
    ("When to write" in `board-format.md`); the same when it ends.
-6. **Record the numbers when each agent finishes.** Write its `tokens`, `actions` and `returns` to
+6. **Record the numbers when each agent finishes.** The times, the result and the tokens of a run come from the work log and are not
+   typed: before each report to the operator, and whenever the hook asks, run `python3 tools/worklog.py scan`, then `pending`, and
+   write on the board exactly what it prints (`docs/work-log.md`). Write its `tokens`, `actions` and `returns` to
    its agent file, and its `lessons`. Compare its estimate with the actual time, and use the
    difference when giving the next estimate in that field.
 7. **Send the work to an independent reviewer.** The reviewer did not write the work and did not see
