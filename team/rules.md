@@ -80,7 +80,8 @@ and how it is used is in `permissions.md`, which binds like this file.** Only th
 **Until `tools/permissions.py` exists and has passed its reviews, no permission counts.** (The permit list below does not wait for it.)
 
 **Ending.** A permission ends on its day, when its limit is reached, or when the operator says so in any words, typed or spoken.
-"Stop" without a number ends all of them. Whoever hears it adds the ending at once and tells the agents that are working now: **every agent may add an
+"Stop" without a number ends all of them, with the rows of the permit list, the loosened protective settings (`COMPUTER_ROLES`,
+`PACKAGE_WAIT_DAYS`, `HIRING`, `AUTO_HIRES`: their defaults count again) and the standing decision about checks in `decisions.md`. Whoever hears it adds the ending at once and tells the agents that are working now: **every agent may add an
 ending, and nobody removes or changes one.** It cannot be taken back; a new permission is needed. No new use begins once the agents see it.
 What has already begun may still finish.
 
@@ -104,6 +105,7 @@ Three more settings say how a project runs. A row is one line in the same place 
 
 - A row needs no last day. It is confirmed by its number and ended by "stop" like a permission.
 - **Before each push and each deploy the endings are read again.** `all` ends these rows too.
+- Scheduled or unattended sessions use no permission and no row of the permit list.
 - **A list in the older form (a table) that was confirmed before keeps counting** until the operator has moved it into such lines, or says
   "stop". A missing folder of endings does not end it: that folder belongs to the numbered lines. When it is moved, the folder is made with
   the first line, and the table no longer counts. If the operator says stop while the list has the older form, the folder is made at once

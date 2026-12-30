@@ -212,7 +212,7 @@ export function makeLook(THREE, colors, tools) {
   // Everything that stands and does not move (16.3). What is solid is drawn, and what is drawn is solid: `rects` and
   // `rounds` of the first mesh are what the visitor walks round.
   function furniture(plan) {
-    const c = (name) => colors[name].three, opaque = [], glowing = [], panes = [], rects = [], rounds = [], under = [], pools = [];
+    const c = (name) => colors[name].three, opaque = [], screens = [], glowing = [], panes = [], rects = [], rounds = [], under = [], pools = [], before = [];
     const add = (x0, x1, y0, y1, z0, z1, tint, top) => { opaque.push([box(x0, x1, y0, y1, z0, z1), c(tint), top && c(top)]); };
     const solid = (x0, x1, z0, z1) => rects.push([x0, x1, z0, z1]);
     // a round thing with a top and no bottom
@@ -228,10 +228,10 @@ export function makeLook(THREE, colors, tools) {
       post(6, 0.03, 0.03, 0.37, x, 0.04, z, "o-leg", true); post(6, 0.22, 0.25, 0.04, x, 0, z, "o-leg");
       under.push([x, z, 0.7, 0.7]);
     };
-    const monitor = (x, z, yaw, lit, high = 0.77) => {       // `yaw`: where its screen looks
+    const monitor = (x, z, yaw, high = 0.77) => {       // `yaw`: where its screen looks; whether it is lit is for `relight`
       put(box(-0.25, 0.25, high + 0.06, high + 0.38, -0.03, 0), x, z, yaw, "o-monitor"); put(box(-0.04, 0.04, high, high + 0.08, -0.05, -0.02), x, z, yaw, "o-monitor");
-      quad(glowing, 0.46, 0.28, x + Math.sin(yaw) * 0.004, high + 0.22, z + Math.cos(yaw) * 0.004, yaw, lit ? "o-screen" : "o-screen-off");
-      if (lit) { pools.push([x + Math.sin(yaw) * 0.8, z + Math.cos(yaw) * 0.8, 1.6]); }
+      quad(screens, 0.46, 0.28, x + Math.sin(yaw) * 0.004, high + 0.22, z + Math.cos(yaw) * 0.004, yaw, "o-screen-off");
+      before.push([x + Math.sin(yaw) * 0.8, z + Math.cos(yaw) * 0.8, 1.6]);
     };
     const keyboard = (x, z, yaw, high = 0.77) => put(box(-0.2, 0.2, high, high + 0.015, -0.065, 0.065), x, z, yaw, "o-key");
     const table = (x, z, radius, sides) => { post(sides, radius, radius, 0.05, x, 0.71, z, "o-desk"); post(8, 0.05, 0.05, 0.68, x, 0.03, z, "o-leg", true); post(8, radius * 0.4, radius * 0.45, 0.03, x, 0, z, "o-leg"); rounds.push([x, z, radius]); under.push([x, z, radius * 2.4, radius * 2.4]); };
@@ -259,13 +259,13 @@ export function makeLook(THREE, colors, tools) {
 
     // the CEO room: the desk against the east wall, out of the way of the screen; a bookcase
     add(6.5, 7.25, 0.7, 0.75, 3.2, 4.8, "o-wood"); add(6.55, 7.2, 0, 0.7, 3.25, 3.65, "o-wood"); add(6.55, 7.2, 0, 0.7, 4.35, 4.75, "o-wood"); solid(6.5, 7.25, 3.2, 4.8);
-    monitor(6.75, 4, Math.PI / 2, false, 0.75); keyboard(7.05, 4, Math.PI / 2, 0.75); chair(7.6, 4, -Math.PI / 2, "o-monitor", 0.6); solid(7.375, 7.825, 3.775, 4.225); under.push([6.875, 4, 1.2, 2]);
+    monitor(6.75, 4, Math.PI / 2, 0.75); keyboard(7.05, 4, Math.PI / 2, 0.75); chair(7.6, 4, -Math.PI / 2, "o-monitor", 0.6); solid(7.375, 7.825, 3.775, 4.225); under.push([6.875, 4, 1.2, 2]);
     add(0.1, 0.45, 0, 1.6, 1.5, 3.5, "o-wood"); solid(0.1, 0.45, 1.5, 3.5);
     [["dept-0", 0.2], ["dept-2", 0.7], ["dept-3", 1.2]].forEach(([tint, y]) => add(0.45, 0.46, y, y + 0.28, 1.6, 3.4, tint));
     // the VP room
-    const vp = plan.vp || { dept: 0, lit: false };
+    const vp = plan.vp || { dept: 0 };
     add(9.7, 11.3, 0.7, 0.75, 2.025, 2.775, "o-wood"); add(9.75, 10.15, 0, 0.7, 2.075, 2.725, "o-wood"); add(10.85, 11.25, 0, 0.7, 2.075, 2.725, "o-wood"); solid(9.7, 11.3, 2.025, 2.775);
-    monitor(10.5, 2.55, Math.PI, vp.lit, 0.75); keyboard(10.5, 2.25, 0, 0.75); chair(10.5, 1.7, 0, "o-monitor", 0.6); solid(10.275, 10.725, 1.475, 1.925); under.push([10.5, 2.4, 2, 1.2]);
+    monitor(10.5, 2.55, Math.PI, 0.75); keyboard(10.5, 2.25, 0, 0.75); chair(10.5, 1.7, 0, "o-monitor", 0.6); solid(10.275, 10.725, 1.475, 1.925); under.push([10.5, 2.4, 2, 1.2]);
     [9.9, 11.1].forEach((x) => { chair(x, 3.55, Math.PI, "dept-" + vp.dept); solid(x - 0.225, x + 0.225, 3.325, 3.775); });
     // the meeting hall
     add(17.5, 25.5, 0.5, 1.15, 0.1, 0.14, "o-monitor");
@@ -285,7 +285,7 @@ export function makeLook(THREE, colors, tools) {
     plan.desks.forEach((desk, n) => {
       const away = desk.row === 0 ? -1 : 1, x = desk.x, z = desk.desk, look = desk.row === 0 ? 0 : Math.PI, back = desk.seat + away * 0.225, small = x + 0.52;
       add(x - 0.7, x + 0.7, 0.73, 0.77, z - 0.35, z + 0.35, "o-desk"); [-0.66, 0.66].forEach((side) => add(x + side - 0.02, x + side + 0.02, 0, 0.73, z - 0.3, z + 0.3, "o-leg"));
-      monitor(x, z - away * 0.15, look + Math.PI, desk.lit); keyboard(x, z + away * 0.14, look); chair(x, desk.seat, look, "dept-" + desk.dept);
+      monitor(x, z - away * 0.15, look + Math.PI); keyboard(x, z + away * 0.14, look); chair(x, desk.seat, look, "dept-" + desk.dept);
       if (n % 3 === 0) { post(6, 0.04, 0.035, 0.07, small, 0.77, z, "o-key"); } else if (n % 3 === 1) {
         [0, 0.05].forEach((move) => opaque.push([new THREE.PlaneGeometry(0.21, 0.29).rotateX(-Math.PI / 2).rotateY(0.2 + move * 5).translate(small - move, 0.775 + move / 20, z + move), c("o-key")]));
       } else { post(6, 0.05, 0.04, 0.08, small, 0.77, z, "o-pot"); opaque.push([new THREE.OctahedronGeometry(0.09).translate(small, 0.92, z), c("o-leaf")]); }
@@ -306,15 +306,32 @@ export function makeLook(THREE, colors, tools) {
     });
 
     const flat = (list, more) => new THREE.Mesh(merge(list), new THREE.MeshBasicMaterial({ vertexColors: true, ...more }));
-    const standing = new THREE.Mesh(merge(opaque), lambert({ vertexColors: true })), bright = flat(glowing, { side: THREE.DoubleSide }), shade = shadows(under.length);
+    const standing = new THREE.Mesh(merge(opaque), lambert({ vertexColors: true })), bright = flat([...screens, ...glowing], { side: THREE.DoubleSide }), shade = shadows(under.length);
     const glass = flat(panes, { transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false });
     under.forEach(([x, z, width, depth]) => lay(shade, x, z, width, depth));
     glass.renderOrder = 2; standing.rects = rects; standing.rounds = rounds; [bright, shade, glass].forEach((mesh) => { mesh.rects = []; });
     const meshes = [standing, bright, shade, glass];
     if (dark() && !colors["o-pool"].css.endsWith("00")) {       // evening: warm light on the floor under every lamp and before every screen at work
-      const light = pool(pools); light.rects = []; meshes.push(light);
-    }
+      const light = pool([...before, ...pools]); light.rects = []; meshes.push(light);
+      light.geometry.computeBoundingSphere(); lit = { bright, light, spread: light.geometry.attributes.position.array.slice() };
+    } else { lit = { bright }; }
+    relight(plan);
     return meshes;
+  }
+  // Who is at work changes all day, the furniture does not. So the screens' colours and their light on the floor are written
+  // into what is drawn already, and nothing is built again. The screens come first in both meshes, six corners each, in the
+  // order of `furniture`: the CEO's, the VP's, the desks'.
+  let lit = null;
+  function relight(plan) {
+    const tint = lit.bright.geometry.attributes.color, light = lit.light && lit.light.geometry.attributes.position, on = colors["o-screen"].three, off = colors["o-screen-off"].three;
+    [false, Boolean(plan.vp && plan.vp.lit), ...plan.desks.map((desk) => desk.lit)].forEach((work, n) => {
+      for (let i = n * 6; i < n * 6 + 6; i++) {
+        const c = work ? on : off, from = (work ? i : n * 6) * 3;       // (no light: all six corners in one point)
+        tint.setXYZ(i, c.r, c.g, c.b);
+        if (light) { light.setXYZ(i, lit.spread[from], lit.spread[from + 1], lit.spread[from + 2]); }
+      }
+    });
+    tint.needsUpdate = true; if (light) { light.needsUpdate = true; }
   }
 
   // ---- figures, by part (16.5, 16.7): one instanced mesh for each kind of part, however many people there are. Whoever is
@@ -445,7 +462,7 @@ export function makeLook(THREE, colors, tools) {
   }
 
   return {
-    ground, raise, furniture, people,
+    ground, raise, furniture, relight, people,
     signs: { back: "o-sign", ink: "o-sign-text", corner: 18 },
     // The view from above (16.8): a longer lens from further away, a lower angle, and on a wide screen turned 20 degrees off the plan's axis.
     above: (upright) => ({ fov: 30, pitch: (upright ? -58 : -45) * Math.PI / 180, yaws: upright ? [Math.PI / 2, 0] : [-20 * Math.PI / 180] }),

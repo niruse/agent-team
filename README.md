@@ -247,7 +247,7 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `BOARD_PATH` | none | For `folder`: the board's folder on this computer. It must contain folders named `agents` and `tasks`. Used only with `BOARD_SOURCE=folder`; missing then: demo mode. It is never written to the log. |
 | `VIEW_TOKEN` | none (the demo is open, a real board is closed) | The page and the API need it. Without it a real board (any source but the demo) answers 503 to everything except `/healthz`, the static files and the language switch (so that the page that says so can be read and adjusted), and never reads its source; so a lost setting never publishes it; `OPEN_BOARD` is the only way round that. Open `/?token=...` once: the server sets a cookie (HttpOnly, Secure, SameSite=Lax, 30 days) and redirects to the clean address. There is no sign-out link; changing `VIEW_TOKEN` signs out every device. No token: 401. Wrong: 403. A token of 32 characters or more is always checked, so wrong tries by others can never lock the operator out. A shorter token is protected by a lockout instead: after ten wrong tries from one client, every `?token=` from that client (even the right one) answers 429 until 15 minutes have passed since the first of those tries. **Known limit:** that lockout counts by address, so everyone behind the same address (a shared office or mobile network, or all visitors when `CLIENT_IP_HEADER` is not set) is locked out together for those 15 minutes. Use a long random token, which has no lockout. |
 | `CACHE_SECONDS` | `10` | How long a snapshot is kept before the source is read again. Minimum 5, maximum 3600. |
-| `ALLOWED_HOSTS` | any host | Comma-separated host names the service answers to. |
+| `ALLOWED_HOSTS` | any host; with `BOARD_SOURCE=folder` only this computer (`127.0.0.1`, `localhost`, `[::1]`) | Comma-separated host names the service answers to. On your own computer it keeps a website that points its own name at your computer from reading an open board. |
 | `OPEN_BOARD` | `off` | `on`: a real board without a `VIEW_TOKEN` may be read by anyone who has the address. |
 | `PROXY_SECRET` | none | For a service that stands behind a proxy of your own (see "Behind a proxy of your own"): every request except `/healthz` must carry it, or is refused with 403 (429 when there are too many of them). At least 32 random characters, and not the same as `VIEW_TOKEN` (the start of the log warns of that, and says `proxy_secret=on` or `off`). |
 | `CLIENT_IP_HEADER` | none (peer address) | The request header that carries the visitor's address when the service is behind a proxy. Without it, behind a proxy, all visitors share one address and therefore one rate limit and one wrong-token count; the server logs a warning at start when `VIEW_TOKEN` is set and this is not. Of `X-Forwarded-For` the last address counts. Any other header must hold one address: with more, the visitor is unknown, and all unknown visitors share one count. |
@@ -305,7 +305,8 @@ curl http://127.0.0.1:8000/api/board
 ```
 
 Open http://127.0.0.1:8000/ for the page. To read a real board, set `GOOGLE_SERVICE_ACCOUNT_JSON` and
-`BOARD_FOLDER_ID` in the shell first, and `OPEN_BOARD=on` (without a token a real board is closed). The sign-in cookie is `Secure`, so try `VIEW_TOKEN` over HTTPS.
+`BOARD_FOLDER_ID` in the shell first, `OPEN_BOARD=on` (without a token a real board is closed) and
+`ALLOWED_HOSTS=127.0.0.1,localhost` (without it a website that you visit could read the open board through your browser). The sign-in cookie is `Secure`, so try `VIEW_TOKEN` over HTTPS.
 
 ### On your own computer, without a Google account
 
@@ -348,11 +349,11 @@ set `BOARD_PATH` to the copy. What goes in the files is in `team/board-format.md
 python tools/board_file.py ../my-board agents developer --from state.json --now
 ```
 
-- **Who can read it:** `OPEN_BOARD=on` lets everybody who reaches the address read the board. Started as above, only
-  this computer does, and `ALLOWED_HOSTS` keeps other websites in your browser away from it. Do not add
-  `--host 0.0.0.0`: then the whole network could read it.
+- **Who can read it:** `OPEN_BOARD=on` lets everybody who reaches the address read the board. Started as above, that is
+  this computer only, but every program on it and every other user of it. `ALLOWED_HOSTS` keeps websites in your browser away from it;
+  for a board in a folder these names are also the default. Do not add `--host 0.0.0.0`: then the whole network could reach it.
 - **What the service does with the folder:** it only reads, only the `.json` files in `agents` and `tasks`, at most 500 of each
-  and none longer than 4,000 characters. It follows no link. A file that it cannot read is shown as faulty and the rest stays.
+  and none longer than 4,000 characters. It follows no link. (On Windows one gap stays: a folder swapped for a link and back again in the middle of a read.) A file that it cannot read is shown as faulty and the rest stays.
 - **Not on Render's free plan.** The disk there is erased at each start, so a board in a folder would be gone after every
   sleep and every release. There, use Drive.
 - **Moving a Drive board to a folder** has no ready tool. The state stands in the description of each Drive file, and a

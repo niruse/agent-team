@@ -27,7 +27,7 @@ the fixed part (what the role or the task is) and the description is the part th
 
 ### In a local folder
 
-With `BOARD_SOURCE=folder` the same folders stand on a computer's disk, and the files hold the same JSON. Three things differ:
+With `BOARD_SOURCE=folder` the same folders stand on a computer's disk, and the files hold the same JSON. Four things differ:
 
 - **The state is the content of the file,** as UTF-8 text, and there is no fixed part. A file on a disk has no description that works
   the same on Windows, Mac and Linux, and its content can be replaced in one step.
@@ -37,6 +37,7 @@ With `BOARD_SOURCE=folder` the same folders stand on a computer's disk, and the 
 - **Write a whole file and then replace the old one,** never into the old one: `python tools/board_file.py BOARD agents developer
   --from state.json --now`. The tool writes `agents`, `tasks` and `meetings`. It refuses `rules`, `projects` and the
   two permission folders.
+- **Read the file again right before writing it.** Nothing on a disk warns that somebody else wrote it since; the last writer wins.
 
 Who writes what stays as below, but nothing on the disk holds it: every program that runs under the same user can change every file.
 A line that stands in `permissions` therefore proves nothing by itself (`rules.md`, "It counts only when all of these are true").
@@ -225,7 +226,8 @@ An ending, `E-001-P-003`. For everything, `E-002-all`, with `"ends":"all"`:
 - A use of `ASK_LEGAL` also has the other party, the address, the date of the text, and a saved copy or its checksum.
 - Use no more personal details than needed; a role or initials are enough where the recipient is clear.
 - `ended` becomes `done`, `failed` or `unclear` after the action. Nothing else in a use is changed. Unclear counts as used.
-- An ending says when it was heard and by whom. `all` ends every permission and every row that was confirmed before that time.
+- An ending says when it was heard and by whom. `all` ends every permission, every row and every loosened protective setting
+  that was confirmed before that time, and the standing decision about checks in `decisions.md`.
 - The folder `permissions-ended` is made together with the first line in `permissions`. A permit list in the older form, a table,
   does not need it and keeps counting until the operator has moved it.
 - The numbers of the uses and of the endings have no gap. If one is missing, or a folder is missing or cannot be read, nothing in

@@ -156,7 +156,7 @@ def test_no_word_runs_out_of_the_screen_or_over_another(_spoken, choices, kind):
                 assert abs(y - y2) >= 24 or right <= left2 + 2 or right2 <= left + 2, (screen["showing"], text, other)
     first = words(screens[0])
     assert (say("wall_calm").split()[0] in " ".join(first)) is (kind["late"] + kind["stuck"] == 0)
-    if choices == "{}":                                                    # (with large text the card of what needs me has the whole width)
+    if choices == "{}" or kind["working"] + kind["late"] == 0:               # (in large text the sentence stands on the second part, over who is free)
         assert (say("wall_nobody").split()[-1] in " ".join(first)) is (kind["working"] + kind["late"] == 0)
 
 
