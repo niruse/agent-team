@@ -792,6 +792,17 @@ def test_without_a_drag_by_the_buttons_by_a_tap_and_by_keys(lang, viewport):
     assert not closed["open"] and near(closed["look"]["top"], keys["look"]["top"], 1) and closed["focus"] == "menu-open"
 
 
+def test_an_arrow_key_says_the_value_that_changed(lang):
+    """Up says how high, a side says how far from the left: one short line, each number worked out here from where the joystick stands."""
+    up, side = placed(*MOVING, {"focus": '[data-stick="look"]'}, {"press": ["ArrowUp", "ArrowUp"]}, {"probe": STICKS}, {"press": ["ArrowLeft", "ArrowLeft", "ArrowLeft"]}, {"probe": STICKS})
+    for one, name in ((up, "place_height"), (side, "place_side")):
+        box = one["look"]
+        size = box["right"] - box["left"]
+        share = (one["high"] - 8 - box["bottom"]) / (one["high"] - 16 - size) if name == "place_height" else (box["left"] - 8) / (one["wide"] - 16 - size)
+        assert one["says"] == say(name).replace("{n}", str(round(share * 100))), name
+    assert side["says"] != up["says"]
+
+
 def test_outside_that_mode_no_tap_and_no_drag_moves_them():
     box = "#stick"
     before, _, after = placed({"probe": STICKS}, {"touchEl": box}, {"pull": {"on": box, "y": 40, "by": -120, "ms": 200, "rest": 200, "mouse": True, "probe": STICKS}}, {"probe": STICKS})

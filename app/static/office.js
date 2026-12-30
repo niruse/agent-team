@@ -993,10 +993,10 @@ function moveStick(name, left, top) {
   kept[name] = [part((left - way.left) / way.across), part(1 - (top - way.top) / way.up)];
   placeSticks(); kept[name] = shareOf(name);
 }
-function stickMoved(quiet, name) {
+function stickMoved(quiet, name, sideways) {       // `sideways`: an arrow key moved it to a side, so that is what is said
   const [low, high] = ["lower", "higher"].map((way) => $('[data-place="' + way + '"]', placing)), shares = Object.keys(ways2go).map(shareOf);
   setAttr(low, "aria-disabled", String(shares.every((share) => share[1] <= 0.001)));
-  if (!quiet) { keepDisplay(); setText($(".sheet__live", placing), t("place_height").replace("{n}", String(Math.round((name ? shareOf(name) : shares[0])[1] * 100)))); }
+  if (!quiet) { keepDisplay(); setText($(".sheet__live", placing), t(sideways ? "place_side" : "place_height").replace("{n}", String(Math.round((name ? shareOf(name) : shares[0])[sideways ? 0 : 1] * 100)))); }
   setAttr(high, "aria-disabled", String(shares.every((share) => share[1] >= 0.999)));
   if (world) { world.wake(); }
 }
@@ -1033,7 +1033,7 @@ if (clearRule) {
     const name = event.target.getAttribute("data-stick"), by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
     if (!name || !by) { return; }
     const box = PADS[name].getBoundingClientRect(), far = clearRule.PLACE.key;
-    event.preventDefault(); moveStick(name, box.left + by[0] * far, box.top + by[1] * far); stickMoved(false, name);
+    event.preventDefault(); moveStick(name, box.left + by[0] * far, box.top + by[1] * far); stickMoved(false, name, by[0] !== 0);
   });
   placing.addEventListener("click", (event) => {
     const button = event.target.closest("[data-place]"), what = button && button.getAttribute("data-place");

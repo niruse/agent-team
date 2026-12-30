@@ -326,7 +326,7 @@ For page tests: the script exposes one read-only handle, `window.__office`, with
 | `stick_look` | Look joystick | ג'ויסטיק מבט |
 | `stick_walk_word` | Walk | הליכה |
 | `stick_look_word` | Look | מבט |
-| `drag_invert` | Invert the drag direction | להפוך את כיוון הגרירה |
+| `drag_invert` | Invert the drag direction | היפוך כיוון הגרירה |
 | `tag_late` | Late | באיחור |
 | `notices_count` | {n} notices | {n} הודעות |
 | `panel_below` | {n} more below ↓ | עוד {n} בהמשך הרשימה ↓ |
@@ -1443,14 +1443,14 @@ One sheet, `#menu`, built like the others and with the heights and signs of sect
 | Group | Items | After a press |
 |---|---|---|
 | Notices, only when there are any | one line, "2 notices", which opens them in full words. What cannot wait is read above it at once | stays |
-| **Go to** | View from above / Enter the office · CEO room / Back to the office (the primary one) · All employees · List view | the menu closes and it happens |
+| **Navigation** | View from above / Enter the office · CEO room / Back to the office (the primary one) · All employees · List view | the menu closes and it happens |
 | **Movement** | Joysticks / Tap to walk · Main hand: right / left · Joystick size: small, medium, large · Joystick visibility: outline, half, full · Move the joysticks · Invert the drag direction | stays, and shows at once |
 | **Names** | Automatic · All · Few · Late and stuck only | stays |
 | **Clear view** | Hide everything | the menu closes |
 | **Language** | the languages, each by its own name | the page loads |
 | last | Reset the display · Accessibility | stays · opens its sheet instead |
 
-- So the quick button is one press, and everything else two. **The first row of "Go to" is seen without scrolling,** also sideways with notices and an alert.
+- So the quick button is one press, and everything else two. **The first row of "Navigation" is seen without scrolling,** also sideways with notices and an alert.
 - Sound comes later as a group between Names and Clear view (the spec of the sound; its button in the top row goes there). Until it exists there is no empty place for it.
 - **On a window of 1200 px or more, at least 600 high,** the menu may stand open beside the picture: not modal, 300 px, and the scene is drawn in what is left, so it covers nothing. It is open the first time; the X in its head closes it, the menu's button opens and closes it, and the choice is kept.
 - "Main hand: left" puts walking on the right and looking on the left. Nothing else moves.
@@ -1466,9 +1466,9 @@ One sheet, `#menu`, built like the others and with the heights and signs of sect
 - **Touched:** the pad fills and the knob shows, at once; back 0.3 s after letting go.
 - "Half" and "full" fill the pad at rest too, to 50% and 100%.
 - **To start with they stand at the bottom,** one in each corner, 8 px from the edges or as far as the phone's safe area asks, upright and sideways (the operator, on his iPhone, 2026-12-30: "in most games they are at the bottom").
-- **The visitor can move them:** "Move the joysticks" in the menu, group Movement. The menu closes, the picture and both joysticks stay, and a bar at the top has "Higher", "Lower", "Back to the bottom" and "Done". A joystick is dragged to its place. Without dragging: a tap on a free place brings the nearer joystick there; "Higher" and "Lower" move both by a tenth of their way; with the keyboard each joystick takes the arrow keys, 16 px a press. Escape is "Done". Outside this mode nothing moves them.
+- **The visitor can move them:** "Move the joysticks" in the menu, group Movement. The menu closes, the picture and both joysticks stay, and a bar at the top has "Higher", "Lower", "Put them back" and "Done". A joystick is dragged to its place. Without dragging: a tap on a free place brings the nearer joystick there; "Higher" and "Lower" move both by a tenth of their way; with the keyboard each joystick takes the arrow keys, 16 px a press, and a screen reader hears the value that changed: the height, or how far from the left. Escape is "Done". Outside this mode nothing moves them.
 - **It never leaves the window or lies on another control:** it slides round the buttons and the other joystick, to the nearest free place, 6 px from them. If the window or the buttons change, the same rule finds its place again.
-- **Kept** with the display choices (`place` in `office-display`), apart for an upright and a sideways window, as shares of the way it can go, so that a corner stays a corner in every window. "Back to the bottom" forgets the place for the way the phone is held now, "Reset the display" both. The other hand changes the two places.
+- **Kept** with the display choices (`place` in `office-display`), apart for an upright and a sideways window, as shares of the way it can go, so that a corner stays a corner in every window. "Put them back" forgets the place for the way the phone is held now, "Reset the display" both. The other hand changes the two places.
 - **The rule of 22.6** counts a moved joystick's size as always, but does not ask whether it stands in the middle: the visitor put it there. Tags go round it. The plan from above and the view of the CEO's wall are framed as if it stood at the bottom.
 - The word under a joystick is gone from the picture; the names are in the menu and are read aloud.
 - Medium is 124 px, large 144, small 96. This is a wish: the rule of 22.6 may make them smaller, never under 88.
@@ -1616,7 +1616,7 @@ Second step: the same at every size, with `clearView()` and the whole check. Thi
 | `menu_hide` (the X on a wide screen) | Close the menu | סגירת התפריט |
 | `walk_hint` | Tap the floor to walk. Joysticks are in the menu. | כדי ללכת נוגעים ברצפה. הג'ויסטיקים בתפריט. |
 | `menu_notices` | Notices | הודעות |
-| `menu_view` | Go to | מעבר אל |
+| `menu_view` | Navigation | ניווט |
 | `hand` | Main hand | היד המובילה |
 | `hand_right` / `hand_left` | Right / Left | ימין / שמאל |
 | `stick_size` | Joystick size | גודל הג'ויסטיקים |
@@ -1632,10 +1632,10 @@ Second step: the same at every size, with `clearView()` and the whole check. Thi
 | `display_was_reset` | The display was reset | התצוגה אופסה |
 | `place_sticks` | Move the joysticks | הזזת הג'ויסטיקים |
 | `place_says` | Drag a joystick, or tap where you want it. | גוררים ג'ויסטיק, או נוגעים במקום הרצוי. |
-| `place_higher` / `place_lower` | Higher / Lower | גבוה יותר / נמוך יותר |
-| `place_bottom` / `place_done` | Back to the bottom / Done | חזרה לתחתית / סיום |
+| `place_higher` / `place_lower` | Higher / Lower | למעלה / למטה |
+| `place_bottom` / `place_done` | Put them back / Done | החזרה למקום / סיום |
 | `place_walk` / `place_look` | Walk joystick. The arrow keys move it. / Look joystick. The arrow keys move it. | ג'ויסטיק הליכה. מקשי החצים מזיזים אותו. / ג'ויסטיק מבט. מקשי החצים מזיזים אותו. |
-| `place_height` | Height: {n}% | גובה: {n}% |
+| `place_height` / `place_side` | Height: {n}% / From the left: {n}% | גובה: {n}% / מצד שמאל: {n}% |
 | `stick_no_room` | The joysticks do not fit in this window. Tap the floor to walk, drag to look. | הג'ויסטיקים לא נכנסים בחלון הזה. כדי ללכת נוגעים ברצפה, כדי להביט גוררים. |
 
 Used as they are: `move_setting`, `move_tap`, `move_stick`, `drag_invert`, `office_view_over`, `office_view_walk`, `office_ceo_go`, `office_ceo_back`, `office_everyone`, `nav_list`, `lang_label`, `a11y_title`, `card_close`, `stick_walk`, `stick_look`. No longer used: `move_ask`, `stick_walk_word`, `stick_look_word`.
@@ -1645,7 +1645,7 @@ Used as they are: `move_setting`, `move_tap`, `move_stick`, `drag_invert`, `offi
 - **Where the code is.** `app/static/clear-view.js` has every number and the rule, and knows nothing of the page: `office.js` measures the controls at each step and hands their boxes over (`clearView`, `controlBoxes`), and `clear-view.css` does the rest from `data-level`. The names are placed by `placeNames` in `office.js`. With the flag off, `fitButtons`, `fitSticks` and the old placing of names run as before; they go when the flag goes.
 - **From above with joysticks,** the view buttons stand in the place of the looking joystick. They do everything it does there, and zoom, which otherwise would need two fingers.
 - **Two columns, not one line:** in a low window the view buttons stand in two columns from step 2 on. In one line they would reach into the middle of the picture.
-- **At step 6** (a zoom of 400%) zooming, moving the plan and turning stand in the menu's group "Go to", in words, as "Zoom and turn" (`#menu-turn`): dragging must not be the only way (WCAG 2.5.7). The menu stays open, so that several presses in a row are possible.
+- **At step 6** (a zoom of 400%) zooming, moving the plan and turning stand in the menu's group "Navigation", in words, as "Zoom and turn" (`#menu-turn`): dragging must not be the only way (WCAG 2.5.7). The menu stays open, so that several presses in a row are possible.
 - **From above in a low window** the plan takes nearly all of the height, since there are no rows of buttons to keep clear of. It stands straight (16.8), beside the buttons and joysticks in the lower corners and not under them. Upright it stands between the row at the top and what is in the lower corners, so nobody is under a joystick.
 - **Whom the visitor comes to is in front.** In a full coffee corner there may be no free line from 2 m away. Then the visitor stands a step closer, from 1 m, and only if that is not free either, where there is most room on the line.
 - **The accessibility button and the menu's button are not asked where they lie.** They never go, and in a window of 320 x 200 they reach into the middle whatever is done.
