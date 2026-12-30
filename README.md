@@ -232,7 +232,7 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `FEATURE_TASKS` | `on` | Feature flag. `off`: the tasks section is not rendered and that part of the source is not read. |
 | `FEATURE_AUTO_REFRESH` | `on` | Feature flag. `off`: the page does not poll; it shows a "refresh now" button. |
 | `FEATURE_OFFICE` | `on` | Feature flag. `off`: `/office` answers 404 and the list page has no link to it. The office also needs `FEATURE_AGENTS`. |
-| `FEATURE_NEW_LOOK` | `off` | Feature flag. `on`: the 3D office in its new look (wood floor, warm light, an evening scheme; `docs/office-spec.md` section 16, being built in steps). `off`: today's look, and nothing of the new one is loaded. A page that is open reloads by itself when the flag changes. |
+| `FEATURE_NEW_LOOK` | `off` | Feature flag. `on`: the 3D office in its new look (wood floor, warm light, an evening scheme, a room for the VP, a break corner for 72, and a screen in the CEO room that says what needs attention, who is working on what and who is free, with four filters; `docs/office-spec.md` section 16; the new figures are not built yet). `off`: today's look, and nothing of the new one is loaded. A page that is open reloads by itself when the flag changes. |
 | `FEATURE_LANG_SWITCH` | `on` | Feature flag. `off`: every page is in `DEFAULT_LANG`, there is no switch, `/lang` answers 404, and the cookie and `?lang=` are ignored. |
 | `FEATURE_A11Y_MENU` | `on` | Feature flag. `off`: no accessibility menu on any page, and no choice made in it is applied. What the device itself asks for (less motion, more contrast, its own colours) always is. |
 | `FEATURE_VIEW_BUTTONS` | `on` | Feature flag. `off`: the office has no buttons for zooming, moving the plan and turning; keys, fingers and the mouse still do. |
@@ -450,7 +450,7 @@ app/language.py   which language a request is answered in, and the cookie that r
 app/main.py       the routes
 app/templates/board.html   app/static/board.css   app/static/board.js     the list page
 app/templates/office.html  app/static/office.css  app/static/office.js    the 3D office
-app/static/office-look.js  what the office's new look is made of (only with FEATURE_NEW_LOOK)
+app/static/office-look.js  app/static/office-wall.js  the office's new look and its CEO screen (only with FEATURE_NEW_LOOK)
 app/templates/lang.html    app/templates/error.html                       the language switch, the error page
 app/static/vendor/         three.js 0.170.0 (one file) and its licence
 tests/            pytest tests (tests/browser/run.js, office.js and lang.js drive Chromium and WebKit)

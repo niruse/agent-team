@@ -438,7 +438,7 @@ Each is walked end to end by touch at 390x844 by one test (`test_journey_*` in `
 
 ## 16. Look
 
-**Being built, behind the flag `FEATURE_NEW_LOOK`** (T-029). Step 1 of 16.9 is built; steps 2 and 3 are planned, not built. With the flag off the office looks as the other sections say. How the open points were read is in 16.13.
+**Being built, behind the flag `FEATURE_NEW_LOOK`** (T-029). Steps 1 and 2 of 16.9 are built, with the rooms of 16.12 and the screen of 16.14; step 3 is planned, not built. With the flag off the office looks as the other sections say. How the open points were read is in 16.13.
 
 A redesign of how the office looks. Nothing here changes the data, the controls or the user journeys of section 15. It adds three strings (16.12), a VP room and a larger break corner (16.12), and one rule for name tags in a crowded room (16.6). Where this section differs from sections 0, 2, 3, 4 and 9 on colour, shape, light, shadow and the floor plan, this section holds. It is built in three steps (16.9), each shippable on its own.
 
@@ -756,9 +756,19 @@ z=24 +--------------[entrance]--------+------+
 Step 1:
 - **A balanced light.** Seen for the first time (2026-12-30) the warm light of 16.4 turned everything orange: the floor, the desks and the walls all missed their tokens. The tints of 16.4 are kept, but the whole is balanced so that a face looking up has exactly the colour of its token; the warmth is seen on the sides. "Within 8% per channel" (16.9) is 8% of the full range, 20 of 255.
 - **Pale walls.** An upright face gets about half of the light a floor gets, so `--o-wall` came out beige by day and far too dark in the evening. Walls are painted lighter by what the light takes from them, less a tenth; they still have a sunny and a shaded side.
-- **Chairs** are `--o-leg` until step 2 gives them their department's colour, and a monitor is one box in the colour of its screen until step 2 gives it a body.
 - **The view from above** on a wide screen has the one angle of 16.8, 20 degrees off the axis; on an upright phone it stays straight. Between the two views the lens opens during the last metres of the way down.
 - **A late or blocked tag** keeps its thin outline: its own colour already separates it from the floor.
+
+Step 2:
+- **Where the code is:** the plan of 16.12 (`PLAN`: walls, rooms, places, routes) and the furniture are in `office-look.js`; the CEO's screen is laid out and drawn in `app/static/office-wall.js`, which gets its words and its ways to write from `office.js`.
+- **A chair is kept.** Whoever sits in a meeting stays in their chair while others come and go; a newcomer takes the first free one. Otherwise everybody would change places at each refresh.
+- **Lamp pools** end at the walls of their room, so no light lies on the other side of a wall.
+- **More than nine departments:** the smallest ones share a block, a row of desks each, with a sign over its row.
+- **On a phone, from above, the whole plan** names only those who must have a name (16.6): the free people of a crowded room are counted on its sign and get names when the visitor zooms in.
+- **At the end of a walk** the view turns to the nearest person within 4.5 m when nobody near is in it.
+- **The screen's "and n more" line** can be pressed over a height of 0.27, more than the line itself, so that it is a finger's target also on a phone held sideways.
+- **The CEO button** does not ask how to move when it brings the visitor from above: there is something to read first. The question comes on the first walk.
+- **Two faults found on the way** were also in today's look and are corrected in both: a refresh sent an employee who was already walking back to the aisle; and the labels could lie half under a button.
 
 ### 16.14 The CEO room's wall
 
@@ -851,7 +861,7 @@ A new optional task field, `expected`: date and time with its offset, like `dead
   4. otherwise "Finish time not known".
 - **Where:** the finish line on the wall (the large card and the "Needs me" cards), and the employee's card, in the task's line after the deadline. In the employee's card only cases 1 and 3 are shown; an unknown finish is said there only for a late task. A finish that is not today has its date first, as deadlines have.
 - "Still ahead" is measured on the page's clock (the server's time plus the time passed since), so the line changes on time between refreshes.
-- **What `team/board-format.md` will need** (not edited here), one line in the table of task fields: | `expected` | Optional. Date and time of the finish as the owner honestly expects it now. The owner sets it as soon as the task will not finish by its deadline, and renews it when it changes; the deadline stays as it is. |
+- **In `team/board-format.md`**, one line in the table of task fields: | `expected` | Optional. Date and time of the finish as the owner honestly expects it now. The owner sets it as soon as the task will not finish by its deadline, and renews it when it changes; the deadline stays as it is. |
 
 #### Arriving, and what lies on the screen
 

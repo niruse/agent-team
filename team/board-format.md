@@ -60,6 +60,7 @@ File name = the id, a space, and the title, for example `T-007 Export button`. I
 | `reviewer` | The id of the agent that checks it. Never the same as `owner`. |
 | `estimate_min` | The owner's estimate, in minutes. |
 | `deadline` | Set by the manager. |
+| `expected` | Optional. Date and time of the finish as the owner honestly expects it now. The owner sets it as soon as the task will not finish by its deadline, and renews it when it changes; the deadline stays as it is. |
 | `started`, `finished` | When work began and when it was handed to review; `null` until then. |
 | `actual_min` | Minutes actually spent, recorded at the end beside the estimate. |
 | `doing` | One short sentence: where the card stands. |
