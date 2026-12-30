@@ -35,6 +35,8 @@ services:
         value: "on"
       - key: FEATURE_VIEW_BUTTONS
         value: "on"
+      - key: FEATURE_TALL_SHEETS
+        value: "on"
       # The language before a visitor chooses one: en or he.
       - key: DEFAULT_LANG
         value: en
@@ -91,6 +93,8 @@ services:
       - key: FEATURE_A11Y_MENU
         value: "on"
       - key: FEATURE_VIEW_BUTTONS
+        value: "on"
+      - key: FEATURE_TALL_SHEETS
         value: "on"
       # The language before a visitor chooses one: en or he.
       - key: DEFAULT_LANG

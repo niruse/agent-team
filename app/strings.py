@@ -204,6 +204,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "wall_free": "Free · {n}",
         # the accessibility menu and the view buttons (docs/office-spec.md section 20)
         "notices_label": "Notices",
+        "sheet_more": "More below ↓",
+        "sheet_taller": "Make the window taller",
+        "sheet_smaller": "Make the window smaller",
         "a11y_title": "Accessibility",
         "a11y_size": "Text size",
         "a11y_size_up": "Larger text",
@@ -459,6 +462,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "wall_free": "פנויים · {n}",
         # the accessibility menu and the view buttons (docs/office-spec.md section 20)
         "notices_label": "הודעות",
+        "sheet_more": "יש עוד למטה ↓",
+        "sheet_taller": "הגדלת החלון",
+        "sheet_smaller": "הקטנת החלון",
         "a11y_title": "נגישות",
         "a11y_size": "גודל הטקסט",
         "a11y_size_up": "הגדלת הטקסט",

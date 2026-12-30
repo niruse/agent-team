@@ -50,6 +50,7 @@ class Settings:
     feature_lang_switch: bool = True     # the language switch; off: only default_lang
     feature_a11y_menu: bool = True       # the accessibility menu, on every page
     feature_view_buttons: bool = True    # zooming, moving and turning by buttons in the office
+    feature_tall_sheets: bool = True     # a sheet on a phone has two heights, and the person stands above the card
     default_lang: str = strings.DEFAULT_LANG
     computer_roles: tuple[str, ...] = ()  # roles that may use somebody's own computer (rule 21)
     notes: tuple[str, ...] = field(default=(), compare=False)  # what was wrong in the environment
@@ -194,6 +195,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         feature_lang_switch=_flag(env, "FEATURE_LANG_SWITCH", True, notes),
         feature_a11y_menu=_flag(env, "FEATURE_A11Y_MENU", True, notes),
         feature_view_buttons=_flag(env, "FEATURE_VIEW_BUTTONS", True, notes),
+        feature_tall_sheets=_flag(env, "FEATURE_TALL_SHEETS", True, notes),
         default_lang=lang or strings.DEFAULT_LANG,
         computer_roles=tuple(role for role in roles if role not in strange),
         notes=tuple(notes),

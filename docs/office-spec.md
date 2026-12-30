@@ -1207,3 +1207,180 @@ First everything with the menu untouched. Then:
 - **Open, for a trial with a real screen reader:** whether the scene should have `role="application"`, so that the arrow keys reach it in a screen reader's reading mode. Until then `office_keys` says where the list of everybody is.
 - **More than nine departments** (today's look): those without a block, and so without a sign, are named in the list (`office_no_sign`).
 - **Unlike the plan,** the buttons at the bottom also come before the scene in the order of Tab, since both rows are one flow (WCAG 1.4.10).
+
+## 21. Sheets on a phone (T-050)
+
+**State: built in two steps.** Step 1 is built: the signs, the foot, the button and the slide of the picture. Step 2, the finger drag of 21.5, is **planned, not built**. **Nothing of it has been seen in a browser yet**; the tests are written and wait. It holds for both looks. Where it differs from sections 5, 15 and 20.2 on a sheet's height, head or foot, this section holds. What was built differently is in 21.12. The numbers were worked out from the code and from one photograph of a phone.
+
+It covers the four sheets: the employee card `#card`, the list `#panel`, the movement settings `#settings`, the accessibility menu `#a11y` (also on the list page and the message pages).
+
+### 21.1 What is wrong today
+
+- Nothing says whether a sheet has more below. In the photograph the card ends about 16 px under its last line, so that card was probably shown **whole**: there was nothing to scroll, and nothing said so either. Both cases need an answer.
+- The sheet cannot be made taller or smaller.
+- The person stands in the lower half of the view, so the card covers everything below the face, while the upper half of the screen is empty.
+
+### 21.2 The parts of a sheet
+
+The sheet itself stays the one thing that scrolls; no wrapper is added. Its head and its foot stick to its edges.
+
+```
++------------------------------------------+
+|                  ----                    |  mark, 36 x 4, --line, centred
+| Documentation writer       [ ⌃ ] [Close] |  head: sticks to the top
+|---------------------- ↑ -----------------|  only when there is more above
+| ...content...                            |
+|------------------------------------------|
+|              More below ↓                |  foot: sticks to the bottom
++------------------------------------------+
+```
+
+- **Head** (`.sheet__head`, `position: sticky; inset-block-start: 0`, background `--surface`): the title, the badges, the new button `[data-tall]` and "Close". The mark above it is only a picture (`::before`), not a control of its own.
+- **Foot** (`.sheet__rest`, which the list has already; now in all four): 32 px high at least, in the other three; in the list it keeps its size and its count (`panel_below`), because it also keeps rows away from the CEO button. It replaces the sheet's bottom padding, so the last line always ends above it. `aria-hidden`; it is not a button.
+- The ring round the title when a sheet opens is shown only when it was opened by keyboard. The focus still goes to the title.
+
+### 21.3 More below, more above
+
+- One attribute on the sheet, `data-more`, with `below`, `above`, both or nothing. The script sets it when the sheet opens, scrolls or changes size (`scroll`, and the `ResizeObserver` that is there). More than 2 px counts.
+- **Below:** the foot shows `sheet_more` ("More below ↓") and a 1 px line over it. At the end both go; the foot's height stays, so nothing jumps.
+- **Above:** a line under the head, with "↑" in its middle, laid over the content so that it takes no room.
+- **Nothing to scroll:** no words and no lines. The empty foot under the last line shows that this is the end.
+- No fade or shadow: they vanish in forced colours. Words and lines use `--muted`, `--line` and `--surface`, so both contrast sets give at least 7:1 for the words, and in forced colours the system's own colours apply. With a contrast set the lines are 2 px.
+- With the keyboard: the focus is inside the sheet, so the arrow keys, Page Down and Space scroll it as now. A focused item is never under the head or the foot (`scroll-padding` for both).
+
+### 21.4 The last line and Safari's bar
+
+- Heights stay in `dvh`, which follows the bar as it grows and shrinks. No height in `vh`.
+- The foot is `max(32px, env(safe-area-inset-bottom))` high. `viewport-fit=cover` is **not** added: without it the browser keeps the page out of the unsafe edges by itself, and adding it would push every other button on the page under the notch sideways.
+- `overscroll-behavior: contain` on the sheet, and on the list page the page behind does not scroll while a sheet is open (`html:has(dialog[open]) { overflow: hidden }`).
+
+### 21.5 Two heights
+
+Only for a sheet that comes from the bottom (narrower than 900 px and at least 460 px high).
+
+| | Height |
+|---|---|
+| Half (how every sheet opens) | as high as its content, at most 58dvh; the accessibility menu 70dvh, as today |
+| Tall | as high as its content, at most `100dvh - 56px`, so a strip of the scene stays and a tap there closes it |
+
+- **Text at 150% or more:** the sheet opens tall. When the head takes more than 40% of the sheet's height it does not stick and scrolls with the content.
+- The height is not remembered: each opening starts at half. New data does not change which of the two it is, and does not move the scroll.
+
+**By button:** `[data-tall]`, 44 x 44, before "Close", an arrow up or down, named `sheet_taller` or `sheet_smaller`. Its name says what it will do; it has no pressed state. It is an ordinary button, so Tab, Enter and Space work. When the whole content is already in view it is `aria-disabled` and dimmed, and keeps its place. Escape and "Close" close from either height.
+
+**By finger** on the head, anywhere but its two buttons:
+
+| Drag | What happens |
+|---|---|
+| Up from half, with more to show | the sheet grows with the finger; let go past a third of the way, or with a flick, and it goes tall, otherwise back |
+| Up, with nothing more to show | it follows the finger for at most 24 px and comes back: the answer to "is there more?" is no |
+| Down from tall | the same rule, to half |
+| Down from half | the sheet goes down with the finger; past 30% of its height, or with a flick, it closes, otherwise back |
+
+One drag moves one step: a long pull down from tall ends at half and does not close.
+
+- **Told from scrolling by where it starts, never by guessing.** The head has `touch-action: none` and moves the sheet. The content has `touch-action: pan-y` and only scrolls, also when it is at its top and pulled down.
+- A drag starts after 8 px. Less is a press and does nothing on the head. A second finger is ignored. When the system takes the touch away the sheet returns to the height it had.
+- A flick is faster than 0.5 px per ms at the moment of letting go.
+- The quiet time after opening (section 15) holds for the drag as well: a finger that was down before it ended moves nothing. A drag that ends outside the sheet is not a tap outside.
+- The mouse drags the head the same way. In the script the height is set through the style object, which the content policy allows; there is no inline style in the HTML.
+- **Motion:** 0.2 s to settle. With motion stopped, by the menu or by the system, the sheet still follows the finger, and settles at once.
+
+### 21.6 The person above the card
+
+**The picture is slid, the camera is not turned.** When a card opens from the bottom, the finished picture moves up behind it (the camera's view offset, `setViewOffset`). The visitor's place, direction and lens do not change, so nothing tilts, turns or grows: it looks like a map being pushed up. Taps, labels and bubbles are worked out through the same camera and need no change.
+
+- **How far:** the free band is from 8 px under the top of the screen to 8 px over the card. The picture goes up until the person's feet are at the bottom of the band; if the label over the head would then leave the band, only until the label is at its top. So the face and the label are always seen, then as much of the body as there is room for. It never goes down, and not at all when the person is already whole in the band.
+- **Room:** while a card from the bottom is open the page's own rows of buttons and the sticks are hidden (they do nothing then). Without that a small phone has no band to speak of:
+
+| Screen (visible part) | Highest half card | Free band | A standing person at 2.5 m |
+|---|---|---|---|
+| 430 x 834 | 484 px | 334 px (566 with the short card of the photograph) | 370 px |
+| 390 x 664 | 385 px | 263 px | 294 px |
+| 320 x 568 | 329 px | 223 px | 252 px |
+
+- **When:** together with the card, 0.25 s. When a row of the list or the wall takes the visitor to a person, the slide is part of that glide, not a second movement. With motion stopped it is a cut.
+- **Making the card taller or smaller does not move the picture**, and neither does new data or a person who walks away while the card is open. It is worked out again only when the phone is turned or the text size changes.
+- **Closing** slides back to exactly where it was, in the same time.
+- **From above** it is the same: the plan slides up until the person and the label are in the band. A person who is there already moves nothing.
+- **Both looks and both ways of moving:** the same, since only the finished picture moves. In the new look the lens still opens on the way down; the slide is added after it. Nobody moves while a card is open, so no stick or walk can meet it.
+- **Sideways,** where the card is a column, the picture slides to the side instead, away from the column, and only as far as brings the person and the label out from under it. The rows of buttons stay.
+- The list keeps its own framing of the wall, and the settings and the accessibility menu move nothing: the visitor is choosing something, not looking at somebody.
+
+### 21.7 Sizes, text and direction
+
+- **Sideways** (lower than 460 px): the column, full height, as today. No mark, no taller button, no drag. It has the sticking head, the foot and the signs of 21.3. The head sticks only if it takes at most 40% of the height.
+- **Desktop** (900 px and wider): place, width and height as they are. The signs appear there too when the content is longer than the column. No mark, no button, no drag, no slide.
+- **320 px:** the title may take several lines; the two buttons stay together at the end and go to a line of their own when the title needs the width.
+- **200% text:** nothing has a fixed height except the mark; the foot grows with its words.
+- **Right to left:** the title at the right, the two buttons at the left; the arrows point up and down and are not mirrored. Only logical properties.
+
+### 21.8 Texts
+
+| id | English | Hebrew |
+|---|---|---|
+| `sheet_more` | More below ↓ | יש עוד למטה ↓ |
+| `sheet_taller` | Make the window taller | הגדלת החלון |
+| `sheet_smaller` | Make the window smaller | הקטנת החלון |
+
+`panel_below` stays as it is in the list.
+
+### 21.9 What is built with what
+
+| | |
+|---|---|
+| CSS only | sticking head and foot, heights, the mark, safe edge, contrast, forced colours, both directions, hiding the rows behind a card |
+| A few lines of script | `data-more`; the button; opening tall at 150%; the 40% rule |
+| Script | the drag on the head; the slide of the picture |
+
+One flag, `FEATURE_TALL_SHEETS`, on by default: off removes the button, the mark, the drag and the slide. 21.2 to 21.4 are repairs and have no flag.
+
+If it has to come in two steps: first 21.2 to 21.4 with the button and the slide, then the drag. The first step alone answers all three things the photograph shows.
+
+### 21.10 User journeys
+
+1. **Reading a long card.** Tap a person with many tasks and lessons: the face and the label are above the card, and "More below ↓" is at its foot. Scroll to the end: the words go, and the last line is whole above the browser's bar. Scroll back: "↑" goes.
+2. **Making it taller and closing it by hand.** Drag the head up: tall. Drag down: half. Drag down again: closed, and the view is as it was before.
+3. **The same without dragging.** The button, the button again, "Close"; and once more with the keyboard only.
+4. **A short card.** No sign; pulled up it comes back; the button is dimmed.
+5. **From the list to a person.** CEO room, list, "more below", a row: one movement, and the person stands above the card.
+6. **Large text.** 200% at 320 px: the accessibility menu opens tall, and every option and "Reset all" can be reached.
+
+### 21.11 Tests
+
+In both engines (one of them WebKit), by touch, in both languages, in both looks:
+
+| What | Where |
+|---|---|
+| `data-more` at the top, in the middle and at the end, and with nothing to scroll; again after new data makes a card longer | all four sheets, 390 x 664 and 320 x 568 |
+| The last line's box ends above the foot; the focused item is under neither head nor foot | all four, also at 200% |
+| Each row of the drag table, slow and as a flick; a touch taken away; a second finger; a drag begun in the quiet time | card and list |
+| A drag on the content only scrolls, and never closes, also from its top | card and list |
+| The button and the keyboard do all that the drag does | all four |
+| The label's and the head's boxes are inside the free band; the visitor's place, direction and lens are the same number before, during and after | card, from above and at eye level, from a tap, from the list, with sticks and with taps, late and blocked people, somebody close by |
+| Taller, smaller, new data and a person walking away move the picture by 0 px | card |
+| Turning the phone with a card open, both ways | card and list |
+| Motion stopped: no frame in between, for the sheet and the picture | card |
+| Both contrast sets and forced colours: words, lines and the button's arrow are seen | all four |
+| 1280 x 800: the column's box is the same as before the change | all four |
+| Flag off: as today, with the signs | card |
+
+**Only on a real iPhone.** The test engines have no browser bar and no real finger. Until somebody has done these, the report says "not checked":
+- the last line and the foot with Safari's bar full, shrunk and at the top of the screen, and with the page opened from the home screen;
+- whether the height follows the bar without a jump;
+- a drag up from the head near the bottom edge, against the system's own gesture for leaving the app, and a drag down against pull-to-refresh;
+- how the flick and the 8 px feel, and whether the slide is pleasant;
+- VoiceOver: scrolling the card with three fingers, and the name of the button after it changes.
+
+### 21.12 How it was built
+
+- **Where the code is.** `app/static/sheets.js` and `sheets.css` hold everything a sheet shows about itself, on every page. The script watches the sheets (the `open` attribute, `scroll`, a `ResizeObserver`) and is called by nobody. The slide is in `office.js` (`wayClear`, `slideTo`, `pushPicture`). The head's two buttons and the foot are `sheet_buttons.html` and `sheet_rest.html`, the same in all four sheets.
+- **The words of the foot keep their place** when they are not shown, so that the foot is as high with them as without, also with large text.
+- **The list** says "More below" instead of a count when no whole row is hidden but its note or its buttons are. In a column its foot is 32 px like the others, and has the count there too.
+- **The arrow under the head** stands on a small ground of its own, so that it is read over the text. A head that does not stick has no such sign.
+- **The page behind** is held on phones only (narrower than 900 px, or lower than 460 px). On a desktop holding it would take the scroll bar away, and the page would jump sideways.
+- **The button waits** (`aria-disabled`) whenever all of the content fits in the lower height, also when the sheet is tall.
+- **Making the text larger while the menu is open** does not change its height; the next opening does.
+- **The label's height** is counted as that of a full bubble within 9 m, where the scene may choose the smaller name tag. The picture then stops a little earlier than it could; the face and the label are seen either way. Nearer than 1.2 m there is no label, and the head takes its place.
+- **While a card from the bottom is open** its person gets a label first, and labels may use the place of the hidden buttons.
+- **The browser's bar** coming or going does not move the picture; turning the phone and another text size do.

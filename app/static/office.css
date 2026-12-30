@@ -182,9 +182,6 @@ body:has(dialog[open]) .view { visibility: hidden; }
 .card__lessons { list-style: disc; padding-inline-start: var(--s5); }
 .sheet .facts { grid-template-columns: repeat(3, 1fr); }
 
-@media (min-width: 900px), (max-height: 459px) {
-  .sheet__rest { display: none; }       /* the column is beside the buttons, not over them */
-}
 @media (max-height: 459px) {
   .hud--bottom { justify-content: flex-start; }
   /* beside the looking joystick, toward the middle, when both are there */

@@ -1,0 +1,56 @@
+/* The parts of a sheet that tell where the visitor is in it, and its two heights (docs/office-spec.md, section 21).
+   The last of the styles: where it differs from a11y.css and office.css on a sheet, this file holds. */
+.sheet { --half: 58; padding-block: 0; overscroll-behavior: contain; scroll-padding-block: calc(var(--sheet-head, 4rem) + 4px) calc(var(--sheet-rest, 2rem) + 4px); }
+.sheet:has(.sheet__rest) { scroll-padding-block-end: calc(var(--sheet-rest, 2rem) + 4px); }
+.a11y { --half: 70; }
+
+/* ---- the head: it sticks, with its buttons ---- */
+.sheet__head {
+  position: sticky; inset-block-start: 0; z-index: 1; background: var(--surface);
+  margin: 0 calc(-1 * var(--s4)); padding: var(--s3) var(--s4) var(--s2);
+}
+.sheet[data-loose] .sheet__head { position: relative; }       /* a head that takes too much of the sheet scrolls away */
+.sheet[data-loose] { scroll-padding-block-start: 4px; }
+.sheet__buttons { display: inline-flex; flex: none; gap: var(--s2); margin-inline-start: auto; }
+.sheet__buttons [data-tall] { display: none; padding: 0; min-inline-size: var(--target); font-size: 1.25rem; line-height: 1; }
+.sheet__buttons [data-tall][aria-disabled="true"] { opacity: 0.55; cursor: default; }
+.sheet:not([data-by="key"]) .sheet__head h2:focus { outline: none; }       /* the ring is for whoever came by keyboard */
+/* More above: a line under the head with an arrow in its middle, over the content, so that it takes no room. */
+.sheet[data-more~="above"]:not([data-loose]) .sheet__head::after {
+  content: "↑" / ""; position: absolute; inset-block-start: 100%; inset-inline: 0; pointer-events: none; text-align: center;
+  color: var(--muted); font-size: var(--fs-sm); font-weight: 600; line-height: 1.1; border-block-start: 1px solid var(--line);
+  background: linear-gradient(var(--surface), var(--surface)) center / 2em 100% no-repeat;
+}
+
+/* ---- the foot: the last line always ends above it ---- */
+.sheet__rest {
+  position: sticky; inset-block-end: 0; z-index: 1; display: grid; place-items: center; text-align: center;
+  min-block-size: max(32px, env(safe-area-inset-bottom)); margin: var(--s2) calc(-1 * var(--s4)) 0; padding-inline: var(--s4);
+  background: var(--surface); color: var(--muted); font-size: var(--fs-sm); font-weight: 600;
+}
+.sheet__rest:not(:empty) { border-block-start: 0; }
+/* The words keep their place when they are not shown, so that nothing jumps. The list says how many instead. */
+.sheet__rest:empty::after { content: attr(data-words); visibility: hidden; }
+.sheet[data-more~="below"] .sheet__rest:empty::after { visibility: visible; }
+.sheet[data-more~="below"] .sheet__rest::before { content: ""; position: absolute; inset-block-start: 0; inset-inline: 0; border-block-start: 1px solid var(--line); }
+[data-contrast] .sheet .sheet__head::after, [data-contrast] .sheet .sheet__rest::before { border-block-start-width: 2px; }
+
+@media (max-width: 899px), (max-height: 459px) { html:has(dialog[open]) { overflow: hidden; } }       /* the page behind stays where it is */
+
+/* ---- a sheet from the bottom ---- */
+@media (max-width: 899px) and (min-height: 460px) {
+  .sheet { max-block-size: calc(var(--half) * 1dvh); }
+  #panel .sheet__rest { min-block-size: calc(var(--target) + 2 * var(--s4)); }       /* it also keeps the rows away from the button that opened the list */
+  .sheet:has([data-tall]) { transition: max-block-size 0.2s ease-out; }
+  .sheet[data-size="tall"], :root:is([data-text="150"], [data-text="175"], [data-text="200"]) .sheet:has([data-tall]):not([data-size="half"]) { max-block-size: calc(100dvh - 56px); }
+  .sheet__buttons [data-tall] { display: inline-grid; place-items: center; }
+  /* the mark: only a picture */
+  .sheet:has([data-tall]) .sheet__head::before { content: ""; position: absolute; inset-block-start: 4px; inset-inline: 0; margin-inline: auto; inline-size: 36px; border-block-start: 4px solid var(--line); border-radius: 2px; }
+  /* Under an open card the page's own buttons do nothing, and the person needs the room. */
+  body:has(#card[open] [data-tall]) .huds { visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { .sheet:has([data-tall]) { transition: none; } }
+@media (forced-colors: active) {
+  .sheet__buttons [data-tall][aria-disabled="true"] { color: GrayText; opacity: 1; }
+  .sheet[data-more~="above"]:not([data-loose]) .sheet__head::after { background-image: linear-gradient(Canvas, Canvas); }
+}

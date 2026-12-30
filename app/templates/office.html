@@ -15,7 +15,9 @@
 <link rel="stylesheet" href="{{ static('board.css') }}">
 <link rel="stylesheet" href="{{ static('a11y.css') }}">
 <link rel="stylesheet" href="{{ static('office.css') }}">
+<link rel="stylesheet" href="{{ static('sheets.css') }}">
 <script type="module" src="{{ static('office.js') }}"></script>
+<script src="{{ static('sheets.js') }}" defer></script>
 {% if a11y_menu %}<script src="{{ static('a11y.js') }}" defer></script>
 {% endif %}</head>
 <body class="office{% if features.new_look %} look-new{% endif %}" data-strings="{{ strings_json }}" data-board="{{ board_json }}">
@@ -68,7 +70,7 @@
 </main>
 
 <dialog id="panel" class="sheet" aria-labelledby="panel-h">
-<div class="sheet__head"><h2 id="panel-h" tabindex="-1">{{ s.office_everyone }}</h2><button class="btn" type="button" data-close>{{ s.card_close }}</button></div>
+<div class="sheet__head"><h2 id="panel-h" tabindex="-1">{{ s.office_everyone }}</h2>{% include "sheet_buttons.html" %}</div>
 {% if features.new_look %}<div class="show" id="show" role="radiogroup" aria-label="{{ s.wall_filter }}">{% for value, word in (("all", s.wall_all), ("late", s.wall_needs), ("working", s.wall_working), ("resting", s.wall_resting)) %}<label><input type="radio" name="show" value="{{ value }}"{% if loop.first %} checked{% endif %}> {{ word }}</label>{% endfor %}</div>
 {% endif %}<p class="empty" id="panel-empty" hidden>{{ s.empty_agents }}</p>
 <ul class="rows" id="panel-rows"></ul>
@@ -77,22 +79,23 @@
 <p class="sheet__foot"><span id="updated"><span class="pre">{{ view.updated.pre }}</span><time datetime="{{ view.updated.iso }}" title="{{ view.updated.abs }}"{% if view.updated.ltr %} dir="ltr"{% endif %}>{{ view.updated.text }}</time><span class="post">{{ view.updated.post }}</span></span><span id="refresh-state"{% if not view.refresh_text %} hidden{% endif %}>{{ view.refresh_text }}</span>
 {% if features.auto_refresh %}<button class="btn" id="refresh-toggle" type="button" aria-pressed="false">{{ s.refresh_pause }}</button>{% endif %}
 <button class="btn" id="refresh-now" type="button" hidden>{{ s.refresh_now }}</button></p>
-<div class="sheet__rest" aria-hidden="true"></div>
+{% include "sheet_rest.html" %}
 <p class="sr-only sheet__live" role="status" aria-live="polite" aria-atomic="true"></p>
 </dialog>
 
 <dialog id="settings" class="sheet" aria-labelledby="settings-h">
-<div class="sheet__head"><h2 id="settings-h" tabindex="-1">{{ s.move_setting }}</h2><button class="btn" type="button" data-close>{{ s.card_close }}</button></div>
+<div class="sheet__head"><h2 id="settings-h" tabindex="-1">{{ s.move_setting }}</h2>{% include "sheet_buttons.html" %}</div>
 <fieldset class="setting" id="move-setting" aria-labelledby="settings-h">
 <label><input type="radio" name="move" value="tap" checked> {{ s.move_tap }}</label>
 <label><input type="radio" name="move" value="stick"> {{ s.move_stick }}</label>
 </fieldset>
 <p class="setting"><label><input type="checkbox" id="drag-invert"> {{ s.drag_invert }}</label></p>
+{% include "sheet_rest.html" %}
 <p class="sr-only sheet__live" role="status" aria-live="polite" aria-atomic="true"></p>
 </dialog>
 
 <dialog id="card" class="sheet" aria-labelledby="card-h">
-<div class="sheet__head"><h2 id="card-h" tabindex="-1"><bdi></bdi></h2><span class="badges"><span class="badge badge--late" hidden></span><span class="badge badge--state" data-kind="" hidden></span></span><button class="btn" type="button" data-close>{{ s.card_close }}</button></div>
+<div class="sheet__head"><h2 id="card-h" tabindex="-1"><bdi></bdi></h2><span class="badges"><span class="badge badge--late" hidden></span><span class="badge badge--state" data-kind="" hidden></span></span>{% include "sheet_buttons.html" %}</div>
 <p class="card__doing" hidden><bdi></bdi></p>
 <p class="card__meta" hidden></p>
 <h3 id="card-tasks-h" hidden>{{ s.h_tasks }}</h3>
@@ -101,6 +104,7 @@
 <h3 id="card-lessons-h" hidden>{{ s.h_lessons }}</h3>
 <ul class="card__lessons" hidden></ul>
 <p class="card__fault" hidden><span class="pre"></span><bdi></bdi><span class="post"></span></p>
+{% include "sheet_rest.html" %}
 <p class="sr-only sheet__live" role="status" aria-live="polite" aria-atomic="true"></p>
 </dialog>
 
