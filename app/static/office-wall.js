@@ -25,7 +25,12 @@ export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, l
     let px = size * S; pen.setFont(ctx, weight, px);
     const wide = pen.measure(ctx, text);
     if (wide > w * S) { px = Math.max(Math.min(least, size) * S, px * w * S / wide); pen.setFont(ctx, weight, px); }
-    const shown = pen.measure(ctx, text) > w * S + 1 ? pen.wrap(ctx, text, w * S, 1)[0] : text;
+    let shown = text;
+    if (pen.measure(ctx, text) > w * S + 1) {
+      shown = pen.wrap(ctx, text, w * S, 1)[0] || "";
+      const letters = [...shown.replace(/…$/, "")];       // one word longer than the line stays whole in `wrap`: it is cut by letters
+      while (letters.length && pen.measure(ctx, shown) > w * S + 1) { letters.pop(); shown = letters.join("").trimEnd() + "…"; }
+    }
     ctx.fillStyle = c(tint); ctx.textBaseline = "middle";
     pen.drawLine(ctx, shown, rtl ? (WIDE - u) * S : u * S, v * S, whole || text);
     return pen.measure(ctx, shown) / S;
@@ -184,17 +189,23 @@ export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, l
     const step = 0.15 * k, text = 0.12 * k, places = [];
     for (let y = top + step * 0.7; y < bottom - step * 0.3; y += step) { places.push([IN + 0.04, y, first - 0.08]); }
     for (let y = IN + step * 0.7; y < bottom - step * 0.3; y += step) { places.push([second.u, y, second.w]); }
-    const written = [];
+    const written = [], solid = (text) => text.replace(/\s+/g, "").length;       // `named`: how many of a department are written by the end of a line
     departments(list).forEach(([name, some]) => {
       written.push({ text: name, bold: true });
       pen.setFont(ctx, 400, text * S);
-      pen.wrap(ctx, some.map((p) => p.name + (p.state === "idle" ? "" : " (" + (p.invalid ? say.t("chip_invalid") : say.stateWord(p)) + ")")).join(", "), (second.w) * S * 0.98, 40).forEach((piece) => written.push({ text: piece }));
+      const entries = some.map((p) => p.name + (p.state === "idle" ? "" : " (" + (p.invalid ? say.t("chip_invalid") : say.stateWord(p)) + ")"));
+      let so = 0, end = 0, named = 0;
+      const ends = entries.map((text) => { end += solid(text) + 1; return end - 1; });       // (1: the comma)
+      pen.wrap(ctx, entries.join(", "), (second.w) * S * 0.98, 40).forEach((piece) => {
+        so += solid(piece); const all = ends.filter((one) => one <= so).length;
+        written.push({ text: piece, people: all - named }); named = all;
+      });
     });
     let shown = written.length > places.length ? places.length - 1 : written.length;
     if (shown < written.length && written[shown - 1].bold) { shown -= 1; }       // no department's name alone at the end
     written.slice(0, shown).forEach((one, i) => line(one.text, places[i][0], places[i][1], places[i][2], text, { weight: one.bold ? 700 : 400, tint: one.bold ? "w-text" : "w-muted", least: 0.09 }));
     if (shown < written.length) {
-      const [x, y, w] = places[shown], said = written.slice(0, shown).filter((one) => !one.bold).map((one) => one.text).join(" "), left = list.filter((p) => !said.includes(p.name)).length;
+      const [x, y, w] = places[shown], left = list.length - written.slice(0, shown).reduce((sum, one) => sum + (one.people || 0), 0);       // counted as they are written: two roles can have one name
       line(say.countText("office_wall_more", Math.max(1, left)), x, y, w, text, { weight: 700 }); press("list", x - 0.02, y + step / 2 - 0.27 * k, w, 0.27 * k);
     }
     return hits;
@@ -206,7 +217,10 @@ export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, l
   const beside = { u: IN + card + GAP, w: first - card - GAP }, near = large ? 0 : (busy.length === 1 ? 1 : 2);
   if (!busy.length && !large) { lines(say.t("wall_nobody"), beside.u + 0.05, top + 0.2, beside.w - 0.1, 0.13 * k, 3, 0.17 * k, { tint: "w-muted" }); }
   if (near === 1) { worker(busy[0], beside.u, top, beside.w, room, 5); } else if (near) { grid(busy.slice(0, 2), beside.u, top, beside.w, room, 1, 2, (p, x, y, w, h) => worker(p, x, y, w, h, 2)); }
-  const rest = busy.slice(near), free = people.filter((p) => valid(p) && p.state === "idle"), resting = departments(free), freeHigh = rest.length ? 0.5 * (large ? 1.2 : 1) : all, upper = all - (rest.length ? freeHigh + GAP : 0);
+  const rest = busy.slice(near), free = people.filter((p) => valid(p) && p.state === "idle"), resting = departments(free);
+  // with large text there is no room beside the first card: that nobody is at work stands over who is free
+  const alone = !busy.length && large ? lines(say.t("wall_nobody"), second.u + 0.03, IN + 0.09 * k, second.w - 0.03, 0.13 * k, 2, 0.17 * k, { tint: "w-muted" }) * 0.17 * k + GAP : 0;
+  const freeHigh = rest.length ? 0.5 * (large ? 1.2 : 1) : all - alone, upper = all - (rest.length ? freeHigh + GAP : 0);
   if (rest.length && rest.length <= 4 && !large) { grid(rest, second.u, IN, second.w, upper, 2, 2, (p, x, y, w, h) => worker(p, x, y, w, h, 2)); } else if (rest.length) {
     const rows = large ? 3 : 5, one = rest.length > rows ? rows - 1 : rest.length, thinHigh = (upper - GAP * (rows - 1)) / rows;
     rest.slice(0, one).forEach((p, i) => thin(p, second.u, IN + i * (thinHigh + GAP), second.w, thinHigh));
@@ -215,13 +229,13 @@ export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, l
   if (free.length) {
     const y = bottom - freeHigh, step = 0.135 * k, small = 0.11 * k;
     line(say.fill(say.t("wall_free"), "n", say.number(free.length)), second.u + 0.03, y + step * 0.5, second.w, 0.12 * k, { weight: 700 });
-    const names = free.length <= 6 ? free.map((p) => [p.name, look[p.id]]) : resting.map(([name, some]) => [name + " " + say.number(some.length), look[some[0].id]]);
+    const names = free.length <= 6 ? free.map((p) => [p.name, look[p.id], 1]) : resting.map(([name, some]) => [name + " " + say.number(some.length), look[some[0].id], some.length]);
     let x = second.u + 0.03, line_ = 1; const most = Math.min(4, Math.floor(freeHigh / step) - 1);
     pen.setFont(ctx, 400, small * S);
     const sizes = names.map(([text]) => pen.measure(ctx, text) / S + 0.2);
     for (let i = 0; i < names.length; i++) {
       if (x + sizes[i] > second.u + second.w && x > second.u + 0.1) { x = second.u + 0.03; line_ += 1; }
-      const left = names.length - i, ahead = line_ === most && i < names.length - 1 && x + sizes[i] + sizes[i + 1] > second.u + second.w;
+      const left = names.slice(i).reduce((sum, one) => sum + one[2], 0), ahead = line_ === most && i < names.length - 1 && x + sizes[i] + sizes[i + 1] > second.u + second.w;
       if (line_ > most) { break; }
       const cy = y + step * (line_ + 0.5);
       if (ahead) { line(say.countText("office_wall_more", left), x, cy, second.w, small); break; }
