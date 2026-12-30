@@ -20,7 +20,7 @@ from tests.test_office_browser import (  # noqa: F401  (these run once more here
     test_f3_a_sheet_that_opens_again_does_not_say_old_news,
 )
 from tests.test_a11y_browser import (  # noqa: F401
-    reached,
+    REAL_FINGER, reached,
     test_another_tab_follows_and_bad_or_blocked_storage_harms_nothing, test_stop_motion_means_no_frame_in_between, test_the_size_buttons_stop_at_the_ends_and_stay_under_the_finger,
 )
 
@@ -173,15 +173,26 @@ def test_everything_is_two_presses_away(lang, look):
     assert a11y[2] == "a11y" and focus2 == "a11y-open" and page == "/" and clean(result) == []
 
 
-@pytest.mark.parametrize("by", ["wheel", "finger"])
-@pytest.mark.parametrize("name", ["menu", "a11y"])
-@pytest.mark.parametrize("viewport, choice", [("320x200", "{}"), ("320x200", '{"text": 200}'), ("320x568", '{"text": 200}')])
-def test_everything_in_a_menu_is_reached_by_wheel_and_by_finger(name, viewport, choice, by):
+menus_by_hand = pytest.mark.parametrize("name, viewport, choice", [(name, *window) for name in ("menu", "a11y") for window in (("320x200", "{}"), ("320x200", '{"text": 200}'), ("320x568", '{"text": 200}'))])
+
+
+def menu_by_hand(name, viewport, choice, by):
     """Not by focus, which scrolls also what nobody can scroll by hand."""
     with Office() as office:
         result = office.run([{"goto": "/office"}, keep(choice), {"goto": "/office"}, {"click": f"#{'menu-open' if name == 'menu' else 'a11y-open'}", "wait": 800}, {"unreached": {"within": f"#{name}", "want": "button, a, input", "by": by}}],
                             viewport=viewport, TOUCH="1" if by == "finger" else "")
     assert reached(result["probes"][-1], 8), result["probes"][-1]
+
+
+@menus_by_hand
+def test_everything_in_a_menu_is_reached_by_wheel(name, viewport, choice):
+    menu_by_hand(name, viewport, choice, "wheel")
+
+
+@REAL_FINGER
+@menus_by_hand
+def test_everything_in_a_menu_is_reached_by_finger(name, viewport, choice):
+    menu_by_hand(name, viewport, choice, "finger")
 
 
 @pytest.mark.parametrize("sticks", [False, True], ids=["tap", "joysticks"])
@@ -442,7 +453,7 @@ IN_FRONT = """(async () => { const pause = (ms) => new Promise((done) => setTime
   return { all: out }; })()"""
 
 
-def test_p1_nobody_stands_in_front_of_whoever_is_visited():
+def test_p1_nobody_stands_in_front_of_whoever_is_visited(look):
     with Office(**full_demo()) as office:
         everybody = office.run([{"goto": "/office"}, {"wait": 500}, {"probe": IN_FRONT}], viewport="396x690", TOUCH="1", REDUCED="1")["probes"][-1]["all"]
     assert len(everybody) >= 30 and all(aside < 0.01 for *_, aside in everybody)       # (the visitor did go to each of them, and looks at them)

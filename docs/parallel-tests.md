@@ -31,6 +31,12 @@ was skipped or ran another commit, or when a test failed or was skipped. Three t
 (`LOCAL_ONLY` in `tools/parts.py`), because they need something private: the list of private words, and the other
 project that the code is compared with. **They are run where the project is worked on, before every release.**
 
+## What an engine cannot do
+
+A test that one engine cannot do is not made for it at all, by `@pytest.mark.engines("chromium", why="...")`. It is
+neither passed nor skipped there: the end of every run says **"not checked in webkit: ..."** with the reason, and the
+review report says it too (rule 16). Today that is scrolling with a real finger, which only a real iPhone shows.
+
 ## How a run counts in a release
 
 The check file gets one line, `- Tests: run <number> on <commit>`; the number is in the address of the run.

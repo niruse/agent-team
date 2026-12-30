@@ -127,7 +127,7 @@ def near(a, b, tolerance=0.02):
 
 def test_the_scene_draws_and_everyone_is_where_the_data_says():
     with Office() as office:
-        result = office.run([{"goto": "/office", "snap": "start"}])
+        result = office.run([{"goto": "/office", "waitStill": True, "snap": "start"}])       # it comes to rest by itself (the page draws once more a second after the first picture); a scene that never does fails here
     start = result["snaps"]["start"]
     assert start["canvas"] and not start["skeleton"] and start["no3d"] == ""
     pixels = start["pixels"]

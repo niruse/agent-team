@@ -213,8 +213,8 @@ async function snapshot(page, requests) {
     // Which of these controls never come into the window, whole and free to be pressed, when somebody scrolls with a wheel or a
     // finger from the top to the end. Never by focus: a focus brings a button into view also where nobody can scroll to it.
     if (step.unreached) {
-      const { within, want, by } = step.unreached, real = (process.env.ENGINE || 'chromium') === 'chromium', cdp = by === 'finger' && real ? await context.newCDPSession(page) : null;
-      if (by === 'finger' && !real) { out.probes = (out.probes || []).concat(['no real finger in this engine']); } else {
+      const { within, want, by } = step.unreached, cdp = by === 'finger' ? await context.newCDPSession(page) : null;       // (WebKit has no such door: that test is not run there, and the run says so)
+      {
         const look = () => page.evaluate(([within, want]) => {
           const room = document.querySelector(within), box = room.getBoundingClientRect(), all = [...room.querySelectorAll(want)].filter((e) => e.checkVisibility() && getComputedStyle(e).visibility !== 'hidden');
           const seen = all.filter((e) => { const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1 && at && (at === e || e.contains(at) || (at.closest('label') && at.closest('label').contains(e))); });
