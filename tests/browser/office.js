@@ -210,6 +210,34 @@ async function snapshot(page, requests) {
     }
     if (step.mouseDrag) { const [x, y, dx, dy] = step.mouseDrag; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(200); }
     if (step.wheel) { await page.mouse.move(step.wheel[0], step.wheel[1]); await page.mouse.wheel(0, step.wheel[2]); await page.waitForTimeout(200); }
+    // Which of these controls never come into the window, whole and free to be pressed, when somebody scrolls with a wheel or a
+    // finger from the top to the end. Never by focus: a focus brings a button into view also where nobody can scroll to it.
+    if (step.unreached) {
+      const { within, want, by } = step.unreached, real = (process.env.ENGINE || 'chromium') === 'chromium', cdp = by === 'finger' && real ? await context.newCDPSession(page) : null;
+      if (by === 'finger' && !real) { out.probes = (out.probes || []).concat(['no real finger in this engine']); } else {
+        const look = () => page.evaluate(([within, want]) => {
+          const room = document.querySelector(within), box = room.getBoundingClientRect(), all = [...room.querySelectorAll(want)].filter((e) => e.checkVisibility() && getComputedStyle(e).visibility !== 'hidden');
+          const seen = all.filter((e) => { const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1 && at && (at === e || e.contains(at) || (at.closest('label') && at.closest('label').contains(e))); });
+          const name = (e) => e.id || e.value || e.textContent.trim() || e.getAttribute('aria-label');
+          return { all: all.map(name), seen: seen.map(name), at: room.scrollTop, x: box.left + box.width / 2, top: Math.max(0, box.top), high: Math.min(innerHeight, box.bottom) - Math.max(0, box.top) };
+        }, [within, want]);
+        await page.evaluate((s) => { document.activeElement.blur(); document.querySelector(s).scrollTop = 0; }, within); await page.waitForTimeout(200);
+        const found = new Set(); let now = await look(), before = -1, turns = 0;
+        for (now.seen.forEach((name) => found.add(name)); now.at !== before && turns < 80; turns++) {
+          before = now.at;
+          const from = now.top + now.high * 0.7, by_ = Math.max(24, now.high * 0.3);
+          if (by === 'wheel') { await page.mouse.move(now.x, now.top + now.high / 2); await page.mouse.wheel(0, by_); } else {
+            const send = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: now.x, y, id: 0 }] });
+            await send('touchStart', from);
+            for (let i = 1; i <= 8; i++) { await send('touchMove', from - (by_ + 16) * i / 8); await page.waitForTimeout(20); }       // (the first pixels only tell a drag from a tap)
+            await page.waitForTimeout(120); await send('touchEnd');
+          }
+          await page.waitForTimeout(250); now = await look(); now.seen.forEach((name) => found.add(name));
+        }
+        out.probes = (out.probes || []).concat([{ count: now.all.length, never: now.all.filter((name) => !found.has(name)), turns }]);
+        if (cdp) { await cdp.detach(); }
+      }
+    }
     if (step.twice) { await page.evaluate((selector) => { const b = document.querySelector(selector); b.click(); b.click(); }, step.twice); await page.waitForTimeout(250); }
     if (step.touchSign) { const at = await page.evaluate((text) => { const sign = window.__office.signs().find((s) => s.name === text && s.rect); const box = document.querySelector('#scene').getBoundingClientRect(); return sign ? { x: box.left + (sign.rect.x + 1) / 2 * box.width, y: box.top + (1 - sign.rect.y) / 2 * box.height } : null; }, step.touchSign); if (!at) { throw new Error('sign not shown: ' + step.touchSign); } await page.touchscreen.tap(at.x, at.y); await page.waitForTimeout(100); }
     if (step.probe) { out.probes = (out.probes || []).concat([await page.evaluate(step.probe)]); }

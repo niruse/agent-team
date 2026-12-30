@@ -386,6 +386,24 @@ def test_e1_at_four_times_zoom_every_button_can_be_reached(lang, viewport, choic
     assert result["snaps"]["in"]["visitor"]["inCeoRoom"]
 
 
+def reached(one, least):
+    """What the runner's step "unreached" found; WebKit has no real finger here, so there the wheel speaks for both."""
+    if isinstance(one, str):
+        assert office_tests.os.environ.get("ENGINE") == "webkit"
+        return True
+    return one["never"] == [] and one["count"] >= least and one["turns"] >= 1
+
+
+@pytest.mark.parametrize("by", ["wheel", "finger"])
+@pytest.mark.parametrize("viewport", ["320x203", "320x160"])
+def test_e1_every_button_is_reached_by_wheel_and_by_finger_too(lang, viewport, by):
+    """Focus scrolls also what nobody can scroll by hand: with `overflow-y: hidden` on the rows the test above still passed."""
+    with Office(**NOTICES) as office:
+        result = office.run([{"goto": "/office"}, keep('{"text": 200}'), {"goto": "/office", "wait": 600}, {"unreached": {"within": ".huds", "want": ".hud .btn, #notices summary", "by": by}}, {"probe": "document.querySelector('.huds').hasAttribute('data-scroll')"}],
+                            viewport=viewport, TOUCH="1" if by == "finger" else "")
+    assert reached(result["probes"][-2], 5) and result["probes"][-1] is True, result["probes"][-2]
+
+
 @pytest.mark.parametrize("viewport", ["320x568", "844x340", "640x400", "320x203"])
 def test_e2_long_words_break_inside_a_sheet(lang, viewport):
     long = dict(NOTICES, agents=[*NOTICES["agents"], office_tests.agent_file(name="long", role="Accessibilityandcompatibilityspecialist", dept="Yard", state="working", updated=office_tests.iso(-60))])
@@ -568,10 +586,11 @@ def test_p3_no_button_is_wider_than_a_narrow_page(lang, path):
     assert page <= 0 and right <= 0 and left >= 0
 
 
-def test_n1_a_text_in_the_other_direction_stands_at_its_own_side_of_the_card(lang):
-    """WebKit put Hebrew at the left of an English list."""
+def test_n1_every_line_of_a_text_in_the_other_language_starts_at_the_pages_side(lang):
+    """The browsers may not differ (the phone review), and the side is the page's, like that of the title above it (section 7 of
+    the office's spec, and test_names_browser.py for a text of one line)."""
     said = {"en": "כותבת בדיקות לטופס ההזמנה ובודקת שכל השדות נשמרים גם כשחוזרים אחורה", "he": "Writing the tests of the order form and checking that every field is kept on the way back"}[lang]
     probe = "(() => { const text = document.querySelector('.card__doing bdi'), box = text.parentElement.getBoundingClientRect(); return [...text.getClientRects()].map((r) => [r.left - box.left, box.right - r.right]); })()"
     with Office(agents=[agent_file(name="developer", role="Developer", doing=said, updated=iso(-60))], tasks=[]) as office:
         lines = office.run([{"goto": "/office"}, {"probe": "(() => { location.href = '/'; })()", "wait": 1200}, {"probe": probe}], viewport="320x568", TOUCH="1")["probes"][-1]
-    assert len(lines) >= 2 and all(abs(right if lang == "en" else left) < 1 for left, right in lines), lines
+    assert len(lines) >= 2 and all(abs(left if lang == "en" else right) < 1 for left, right in lines), lines

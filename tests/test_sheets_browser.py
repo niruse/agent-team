@@ -25,7 +25,8 @@ SHEET = """(() => { const sheet = document.querySelector('dialog[open]:not([data
 # The visitor, the lens, the picture, and where the person of the open card is on the screen, with the label.
 SCENE = """((id) => { const o = window.__office, v = o.visitor(), s = o.slide(), f = o.figures().find((one) => one.id === id), box = document.querySelector('#scene').getBoundingClientRect(), y = (n) => box.top + (1 - n) / 2 * box.height, x = (n) => box.left + (n + 1) / 2 * box.width;
   const head = o.point(f.x, 1.7 - 0.33 * f.sitting, f.z), feet = o.point(f.x, 0, f.z), label = f.rect && (f.tag || f.bubble) ? { top: y(f.rect.y + f.rect.halfHeight), bottom: y(f.rect.y - f.rect.halfHeight), left: x(f.rect.x - f.rect.halfWidth), right: x(f.rect.x + f.rect.halfWidth) } : null;
-  return { pose: [v.x, v.y, v.z, v.yaw, v.pitch], fov: s.fov, slide: [s.x, s.y], sliding: s.sliding, head, feet, label, rows: getComputedStyle(document.querySelector('.dock')).visibility }; })('%s')"""
+  const tops = ['#a11y-open', '#menu-open', '#quick'].map((s) => document.querySelector(s)).filter((e) => e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map((e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, bottom: r.bottom }; });
+  return { tops, pose: [v.x, v.y, v.z, v.yaw, v.pitch], fov: s.fov, slide: [s.x, s.y], sliding: s.sliding, head, feet, label, rows: getComputedStyle(document.querySelector('.dock')).visibility }; })('%s')"""
 TO = "(() => { const s = document.querySelector('dialog[open]:not([data-beside])'); s.scrollTop = %s; })()"
 OPEN = {"panel": [{"touchEl": "#ceo-go", "wait": 1300}, {"touchElIf": "#everyone"}], "menu": [{"touchEl": "#menu-open"}],
         "a11y": [{"touchEl": "#a11y-open"}], "card": [{"probe": "(() => { location.hash = '#a-developer'; })()", "wait": 1200}]}
@@ -139,7 +140,8 @@ def test_with_large_text_the_menu_opens_high_and_all_of_it_is_reached(lang, page
     last = "(() => { const e = document.querySelector('#a11y [data-reset]'); e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(), rest = document.querySelector('#a11y .sheet__rest').getBoundingClientRect(); return [r.top, r.bottom, rest.top]; })()"
     with office_with() as office:
         sheet, (top, bottom, foot) = probes(office.run([{"goto": "/office"}, keep(STRONGEST % "dark"), {"goto": "/office"}, *([] if page == "/office" else [{"probe": "(() => { location.href = '/'; })()", "wait": 1200}]), *OPEN["a11y"], {"probe": SHEET}, {"probe": last}], viewport="320x568", TOUCH="1"))
-    assert sheet["size"] == "tall" and abs(sheet["box"]["height"] - (568 - 56)) <= 2 and 0 < top < bottom <= foot + 1 and sheet["sideways"] <= 0 and sheet["under"] == 2
+    strip = 68 if page == "/office" else 56               # above it the larger buttons of the picture stay whole (section 21.5)
+    assert sheet["size"] == "tall" and abs(sheet["box"]["height"] - (568 - strip)) <= 2 and 0 < top < bottom <= foot + 1 and sheet["sideways"] <= 0 and sheet["under"] == 2
 
 
 def test_the_page_behind_the_menu_stays_where_it_is():
@@ -185,8 +187,11 @@ def both(name="developer"):
 def above_the_card(sheet, scene, edge=2):
     assert scene["label"] is None or scene["label"]["top"] >= 8 - edge, scene
     assert 0 < scene["head"]["y"] < sheet["box"]["top"] and (scene["label"] is None or scene["label"]["bottom"] <= sheet["box"]["top"]), scene
-    # As much of the body as there is room for: either the feet are clear, or the label is already at the top.
-    assert scene["feet"]["y"] <= sheet["box"]["top"] - 8 + edge or scene["label"] is None or scene["label"]["top"] <= 8 + edge + 30, scene
+    # As much of the body as there is room for: either the feet are clear, or the label is already at the top. The top is right
+    # under the buttons where the label is wide enough to meet them (section 21.12), and otherwise the edge of the picture.
+    if scene["label"] and scene["feet"]["y"] > sheet["box"]["top"] - 8 + edge:
+        met = [one["bottom"] + 6 for one in scene["tops"] if one["left"] - 4 < scene["label"]["right"] and one["right"] + 4 > scene["label"]["left"]]
+        assert scene["label"]["top"] <= max([8 + 30, *met]) + edge, scene
 
 
 def same_place(one, other):
