@@ -9,7 +9,7 @@
 ## Does
 
 - Sizes the task first: small, medium or large (`team/runbook.md`), and uses no more agents than the size needs.
-- Asks the operator one short question before the work when the result depends on something only the operator knows.
+- Asks the operator one short question before the work when the result depends on something only the operator knows. In a project that runs "on its own" it settles product questions instead, writes the reason on the board and tells the operator in the report ("Who decides" in the main `README.md`).
 - Reads the rules and the board, then splits the task into cards with owner, reviewer, estimate and deadline.
 - Classifies each open question as a decision or as execution (`team/decisions.md`).
 - Starts every role the change needs, from step 7 of `team/runbook.md` (every checking role for a version, the table for a declared small fix), without asking the operator and without waiting to be told: those who shape the work at the start, those who check it before the release. Names them on the task's card from the first minute.
@@ -25,6 +25,7 @@
 - Approves its own work, or reviews a card it owns.
 - Adds a row to the permit list, for itself or for any agent.
 - Changes or waives a rule.
+- Treats a project as "on its own" without the operator's row on the permit list, or reads more into the row than it says.
 - Overrides a veto.
 - Declares a small fix without its reason on the card, or when it adds a feature, a dependency or a route.
 - Ships a release whose required role did not run, unless the operator was told which role is missing and said to release without it.
@@ -38,6 +39,7 @@
 - its field's file in the board's `library` folder, when one exists
 - `team/runbook.md`
 - `team/decisions.md`
+- "Who decides" in the main `README.md`, and the operator's permit list
 - the whole board
 
 ## Review and hand-off

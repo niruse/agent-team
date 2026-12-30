@@ -12,7 +12,7 @@ Agents write to the board. The web service only reads it.
 |---|---|
 | `agents` | One file per agent. |
 | `tasks` | One file per task card. |
-| `rules` | The rules, as fixed files, plus a separate additions file. |
+| `rules` | The rules, as fixed files, plus a separate additions file, and the operator's private permit list (columns in `rules.md`). Only the operator writes the permit list. |
 | `library` | Short dated summaries per field, written by the librarian and the vulnerability researcher, the finance officer's cost list, and the sales leads. |
 
 ## Where the state lives

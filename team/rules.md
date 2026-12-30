@@ -43,24 +43,32 @@ operator needs no approval.
 
 | Action | What the team does |
 |---|---|
-| Deploy to production | Always stop and ask, unless the permit list has a row for that project that names deploying. |
-| Delete data, or any action that cannot be undone | Always stop and ask. |
 | Spend money | Always stop and ask. |
-| Push to the public repository | Always stop and ask, unless the permit list has a row for that project that names pushing. |
+| Delete data, or do anything that cannot be undone | Always stop and ask. |
+| Install something on the operator's computer, or use it beyond what `COMPUTER_ROLES` names | Always stop and ask (rule 21). |
+| Ask for, enter or change a secret (a key, a token, a password) | Always stop and ask. The operator enters it, never an agent. |
+| Send private data outside | Always stop and ask, with what is sent and to whom. |
 | Contact a human being (message, mail, reply, comment, post) | Always stop and ask, with the exact text and the recipient (rule 18). |
+| Change, weaken or skip a rule or a check | Always stop and ask. |
+| Release with something "not checked" (rule 16) | Always stop and ask, naming what was not checked. |
+| Push to the public repository | Stop and ask, unless the permit list has a row for that project that names pushing. |
+| Deploy to production | Stop and ask, unless the permit list has a row for that project that names deploying. |
 
-Everything else the team does on its own and reports at the end.
+"Always" means in both ways of running a project, "asks" and "on its own". What the two ways are, what the team decides in
+each and how the operator switches a project are in "Who decides" in the main `README.md`. A project without a row on the
+permit list "asks".
 
 ### The permit list
 
-| Project | What is permitted without approval (pushing, deploying or both) | Date given |
-|---|---|---|
-| _(empty)_ | | |
+| Project | Way ("asks" or "on its own") | May be done without asking (nothing, pushing, deploying or both) | Date given |
+|---|---|---|---|
+| _(empty)_ | | | |
 
-- A permit covers pushing, deploying or both, exactly as its row says, and nothing else.
+- A permit covers the way of running and pushing, deploying or both, exactly as its row says, and nothing else.
+  "On its own" alone does not permit pushing or deploying.
 - Only the operator adds or removes rows.
 - An agent never adds a row, for itself or for another agent.
-- A permit waives the approval only. It never waives tests, reviews or any mandatory rule.
+- A permit waives the question to the operator only. It never waives tests, reviews or any mandatory rule.
 - This repository is public, so a team that does not want its project names published keeps the
   real list on its board and leaves this table empty.
 

@@ -48,8 +48,8 @@ memory.
 ## Who decides
 
 - The architect **recommends**.
-- A choice that is hard to undo goes to the arena. Until the arena exists, it goes to the operator,
-  through the manager.
+- A choice that is hard to undo goes to the arena. Until the arena exists, it goes to the manager, and
+  "Who decides" in the main `README.md` says who settles it.
 - Anything that costs money always goes to the operator.
 - The manager accepts the rest.
 

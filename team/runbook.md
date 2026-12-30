@@ -18,9 +18,10 @@ report through the board.
    steps below are written for the full route; a smaller task uses only the parts its route needs.
    The size decides who builds; who must check it before it ships is in step 7.
 2. **Ask before, not after.** When the result depends on something only the operator knows (a
-   relationship, taste, the audience, the purpose), ask one short question first. Never invent a
-   personal fact.
-3. **Read the rules and the board.** `rules.md`, `board-format.md`, every agent file and every open
+   relationship, taste, the audience, the purpose), ask one short question first. In a project that runs
+   "on its own", product questions are not asked: they are settled as "Who decides" in the main `README.md` says.
+   Never invent a personal fact, in either way: leave it out and say so in the report.
+3. **Read the rules and the board.** `rules.md`, the operator's permit list (which way this project runs), `board-format.md`, every agent file and every open
    card. Read `lessons.md` and the lessons below.
 4. **Write the task as cards.** One card per piece of work, each with an owner, a reviewer who is
    not the owner, an estimate and a deadline. A card without an estimate and a deadline does not
@@ -93,11 +94,10 @@ report through the board.
    hands over a list for a real device that takes two minutes. Read the review reports. Each "not checked" on something
    the user touches is either checked now, or put to the operator, who decides explicitly whether
    to release without it (rule 16). The manager never makes that decision for the operator.
-10. **Stop for the operator** before a deploy to production or a push to the public repository
-   (unless the permit list has a row for that project that names it), a deletion, any spending, or
-   contacting a human being (rule 18: the text and the recipient, with the approval recorded on the
-   card).
-11. **Report at the end:** what was done, what was not checked, and what is still open. Say plainly
+10. **Stop for the operator** before anything in the table "Stop for the operator's approval" in `rules.md`,
+   in both ways of running a project. The approval is recorded on the card.
+11. **Report at the end:** what was done, what was not checked, and what is still open. In a project that runs
+   "on its own", also what the team decided, why, and how to change it. Say plainly
    what was not run. When the operator rejects or corrects a result, add a line to `lessons.md`
    the same day.
 
