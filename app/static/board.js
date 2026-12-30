@@ -120,10 +120,11 @@
     var values = { dd: p.day, d: Number(p.day), mm: p.month, yyyy: p.year, month: t("months").split(" ")[Number(p.month) - 1] };
     return Object.keys(values).reduce(function (text, key) { return fill(text, key, values[key]); }, name);
   }
+  var YEAR_AWAY = 183 * 86400000; // a date in another year says which year only when it is further away than this (as in app/view.py)
   function clock(ms, nowMs) { // HH:mm in Israel time, with the date in front when it is not today
     if (isNaN(ms)) { return ""; }
     var p = parts(ms), n = parts(nowMs), text = p.hour + ":" + p.minute;
-    return (p.day === n.day && p.month === n.month && p.year === n.year) ? text : day(t(p.year === n.year ? "date_short" : "date_full"), p) + " " + text;
+    return (p.day === n.day && p.month === n.month && p.year === n.year) ? text : day(t(p.year === n.year || Math.abs(ms - nowMs) <= YEAR_AWAY ? "date_short" : "date_full"), p) + " " + text;
   }
   function absolute(ms) {
     if (isNaN(ms)) { return ""; }

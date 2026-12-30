@@ -146,10 +146,11 @@ function day(name, p) {       // a date the way the page's language writes it (d
   const values = { dd: p.day, d: Number(p.day), mm: p.month, yyyy: p.year, month: t("months").split(" ")[Number(p.month) - 1] };
   return Object.entries(values).reduce((text, [key, value]) => fill(text, key, value), name);
 }
+const YEAR_AWAY = 183 * 86400000;       // a date in another year says which year only when it is further away than this (as in app/view.py)
 function clock(ms, nowMs) {
   if (isNaN(ms)) { return ""; }
   const p = parts(ms), n = parts(nowMs), text = p.hour + ":" + p.minute;
-  return (p.day === n.day && p.month === n.month && p.year === n.year) ? text : day(t(p.year === n.year ? "date_short" : "date_full"), p) + " " + text;       // (a date in another year says which)
+  return (p.day === n.day && p.month === n.month && p.year === n.year) ? text : day(t(p.year === n.year || Math.abs(ms - nowMs) <= YEAR_AWAY ? "date_short" : "date_full"), p) + " " + text;
 }
 function absolute(ms) {
   if (isNaN(ms)) { return ""; }
