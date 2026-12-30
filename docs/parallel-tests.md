@@ -61,7 +61,8 @@ accepted either; start a new run. These may fail on a slow machine without a fau
 | `test_z3_...` | The first picture, about a second after opening |
 
 Layout tests do not depend on time but on the **letters installed on the machine**. Each browser job prints which ones
-the pages get; compare that first when such a test fails only there.
+the pages get; compare that first when such a test fails only there. Some layout tests also run in DejaVu Sans, which is
+wider; where it is not installed they fail and say so.
 
 ## What may appear in a run
 
