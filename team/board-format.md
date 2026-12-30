@@ -282,7 +282,7 @@ Who is at work it takes from the work log, when the folder `runs` is there:
 |---|---|
 | A start and no end, less than an hour ago | Working, on that task, since then. |
 | A start and no end, longer ago | Not working: "Started 10:05, its end is not recorded". |
-| The last run ended | Not working, also when the file still says `working`. |
+| The last run ended | Not working, also when the file still says `working`. Only a `working` written after that end counts, for 15 minutes from its `updated`: the next start may not be on the board yet. |
 | Nothing in the last two days | What the agent's file says. |
 
 `blocked`, `meeting` and `off` always stay as the file says: the log cannot know them. Where the file and the log differ, the difference is

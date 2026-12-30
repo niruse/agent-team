@@ -99,6 +99,34 @@ def test_when_the_last_run_has_ended_nobody_works_whatever_is_typed(typed, expec
     assert (agent["state"], agent["task"], agent["doing"], agent["updated"]) == expected and codes(answer) == problems and answer["runs"] == []
 
 
+@pytest.mark.parametrize("end, written, works", [
+    (30, 0, True), (30, 15, True), (30, 15.1, False),       # for 15 minutes from the time in the file
+    (5, 5, False), (5, 6, False), (5, 4.9, True),           # only when it was written after the end
+    (30, -0.5, True), (30, -5, False),                      # a time that was guessed, in the future, says nothing
+])
+def test_a_working_that_is_typed_after_the_last_end_counts_for_a_short_time(end, written, works):
+    """On Drive the next run's start comes to the board when the manager's turn ends."""
+    agent, answer = shown(line(40, end), state="working", task="T-009", doing="Typed", updated=at(written))
+    assert (agent["state"], agent["task"], agent["doing"]) == (("working", "T-009", "Typed") if works else ("idle", None, None))
+    assert codes(answer) == ([] if works else [("developer", "log_differs")])
+    assert shown(line(40, end), state="idle", updated=at(written))[0]["state"] == "idle"       # nobody is made to work by this
+    assert shown(line(300), state="working", updated=at(written))[0]["state"] == "idle"        # nor when an end is missing
+
+
+@pytest.mark.parametrize("written, expected", [(200, 20), (4, 4), (-90, 20), (None, 20)])
+@pytest.mark.parametrize("task", ["T-007", "T-002"])
+def test_the_start_of_an_open_run_is_an_update_too(written, expected, task):
+    agent, _ = shown(line(20), task=task, updated=None if written is None else at(written))
+    assert agent["updated"] == at(expected)
+
+
+def test_the_list_says_no_update_for_a_long_time_only_long_after_the_start():
+    for start, quiet in ((20, False), (40, True)):
+        source = WithLog(file(line(start)), agents=[agent_file(updated=at(200))])
+        text = make_client(live_settings(default_lang="en"), source).get("/").text
+        assert ('class="meta__quiet">' in text) == quiet, start
+
+
 @pytest.mark.parametrize("typed", ["blocked", "meeting", "off"])
 @pytest.mark.parametrize("lines, problems", [([line(5)], {"off": ["log_differs"]}), ([line(9, 5)], {}), ([line(300)], dict.fromkeys(("blocked", "meeting", "off"), ["run_lost"]))])
 def test_what_the_log_cannot_know_stays_as_typed(typed, lines, problems):
