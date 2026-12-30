@@ -49,6 +49,7 @@ CODE = ("app/*", "tests/*", "tools/*", ".github/*", "render.yaml", "requirements
 DOCS = ("*.md", "docs/*")
 PACKAGES = ("tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md")      # what decides which packages and outside tools are let in
 BINDING = ("team/rules.md", "team/toolbox.md", "docs/packages.md")       # documents that permit or forbid: a change in one is never "documentation only"
+GUARDS = ("team/rules.md", "tools/release_check.py", "tools/hooks/*")      # what stops a release, or an agent
 RECORDS = ("docs/checks/*", "docs/review*.md")       # what the checkers themselves write: it never calls for a check
 
 # A small fix: what it touches, the role that must also check it, and the files that say so.
@@ -59,13 +60,14 @@ FIX = {
     "Screens or personal data": ("accessibility-and-privacy", (*SCREENS, *DATA)),
     "Input, sign-in or secrets": ("security-defender", INPUT),
     "What lets a package or an outside tool in": ("vulnerability-researcher", PACKAGES),
+    "The rules, the gate or its hook": ("security-defender", GUARDS),
 }
 OF_THE_APP = {role for role, patterns in FIX.values() if any(pattern.startswith("app/") for pattern in patterns)}
 # A version: every checking role, with the files it answers for (a change there makes an older verdict too old).
 VERSION = {
     "qa-tester": CODE, "code-reviewers": CODE, "usability-tester": (*SCREENS, *TEXTS), "performance-tester": ("app/*",),
     "penetration-tester": INPUT, "documentation-writer": DOCS,
-    **{role: files for role, files in FIX.values()},
+    **{role: tuple(pattern for other, patterns in FIX.values() if other == role for pattern in patterns) for role, _ in FIX.values()},
     "vulnerability-researcher": (*INPUT, *PACKAGES, "tests/browser/vendor/*", "tests/browser/playwright.sha512"),
 }
 LEGAL = ("legal-advisor", (*TEXTS, *DATA, *DEPENDENCIES, "LICENSE*", "docs/packages.md"))
@@ -122,7 +124,7 @@ def required(files: list[str], kind: str) -> list[str]:
     if kind == "version":
         return [*VERSION, *([LEGAL[0]] if matching(files, LEGAL[1]) else [])]
     strange = nobodys(files)
-    return ["qa-tester", *(role for role, patterns in FIX.values() if strange and role in OF_THE_APP or matching(files, patterns))]       # a file nobody placed: ask everybody
+    return ["qa-tester", *dict.fromkeys(role for role, patterns in FIX.values() if strange and role in OF_THE_APP or matching(files, patterns))]       # a file nobody placed: ask everybody
 
 
 def read_record(base: str, commit: str) -> tuple[str, dict[str, tuple[str, str]], list[str], str]:
