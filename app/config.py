@@ -146,6 +146,9 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
     elif proxy_secret and len(proxy_secret) < SECRET_WEAK:
         notes.append(f"PROXY_SECRET is shorter than {SECRET_WEAK} characters; it is used, but it is weak")
 
+    if proxy_secret and proxy_secret == token:
+        notes.append("PROXY_SECRET is the same as VIEW_TOKEN: whoever has the link then also passes for the proxy; give each its own")
+
     hosts: list[str] = []
     for host in env.get("ALLOWED_HOSTS", "").split(","):
         host = host.strip().lower()

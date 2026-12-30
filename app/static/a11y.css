@@ -9,6 +9,8 @@
 }
 .sheet::backdrop { background: transparent; }
 .sheet__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-block-end: var(--s2); }
+/* a word longer than the sheet is wide breaks (review E2) */
+.sheet__head h2, .sheet h3, .sheet .btn { min-inline-size: 0; overflow-wrap: anywhere; }
 .sheet__head h2 { flex: 1 1 auto; font-size: var(--fs-lg); border: 0; margin: 0; padding: 0; }
 .sheet h3 { font-size: var(--fs-base); margin-block: var(--s3) var(--s1); }
 @media (min-width: 900px), (max-height: 459px) {
@@ -33,7 +35,7 @@
 .a11y .btn[data-step][aria-disabled="true"] { color: var(--muted); }
 .a11y__device, .a11y__kept { color: var(--muted); font-size: var(--fs-sm); margin-block-start: var(--s2); }
 .a11y__reset { margin-block-start: var(--s4); }
-@media not (any-pointer: fine) { .a11y [data-option="cursor"] { display: none; } }       /* nothing to enlarge on a touch phone */
+@media not (any-pointer: fine) { .a11y [data-option="cursor"], .a11y__keys { display: none; } }       /* nothing to enlarge on a touch phone, and no keys */
 
 /* ---- the choices: a11y-first.js puts what holds now on <html> ---- */
 :root[data-text="115"] { font-size: 115%; }
@@ -55,7 +57,7 @@
   --bg: #000000; --surface: #000000; --text: #FFFFFF; --muted: #D9D9D9; --hair: #FFFFFF; --line: #FFFFFF; --accent: #FFE14D;
   --block: #FFC15E; --block-bg: #000000; --warn: #FFE08A; --warn-bg: #000000; --late: #FF9A9A; --late-bg: #000000;
 }
-[data-contrast] :is(.btn, .card, .banner, #notices, .sheet) { border-width: 2px; }
+[data-contrast] :is(.btn, .card, .banner, .sheet), [data-contrast] #notices { border-width: 2px; }
 [data-contrast] :is(.badge[data-kind], .badge--late) { border: 2px solid currentColor; }
 [data-contrast] .badge--late { border-color: var(--late); }
 [data-contrast] .card[data-overdue="true"] { border-color: var(--late); }

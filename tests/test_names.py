@@ -43,7 +43,7 @@ def test_every_name_is_in_the_language_of_the_page(written, opened):
     for agent in api["agents"]:
         dept, name = team.KNOWN[agent["id"]]
         assert (agent["role"], agent["dept"]) == (name[column], team.DEPARTMENTS[dept][column])
-        assert "names" not in agent and agent["faults"] == []
+        assert "names" not in agent and agent["faults"] == (["state"] if agent["computer"] == "off" else [])       # (a file that says "working" for a role that is not enabled)
     shown = [e["text"] for tag, cls in (("h3", "card__title"), ("span", "meta__dept"), ("div", "fact--owner"), ("div", "fact--reviewer"))
              for e in page.find(tag, cls=cls) if e["text"] and "T-501" not in e["text"]]
     assert len(shown) >= 2 * len(team.KNOWN) + 2

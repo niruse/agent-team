@@ -324,7 +324,7 @@ def test_unreadable_cards_are_last_and_counted_in_the_banner():
                                                       tasks=[broken_task, task_file()])).get("/")
     p = Page(response.text)
     assert banners(response.text) == ["problems"]
-    assert p.one("p", data_banner="problems")["text"] == "לתשומת לב: 2 קבצים בלוח לא קריאים."
+    assert p.one("p", data_banner="problems")["text"] == "לתשומת לב: 2 קבצים לא קריאים."
     assert [a["attrs"]["data-id"] for a in p.find("li", cls="agent")] == ["developer", "tester"]
     assert [t["attrs"]["data-id"] for t in p.find("li", cls="task")] == ["T-002", "T-001"]
     assert [f["hidden"] for f in p.find("dl", cls="facts")] == [False, True]

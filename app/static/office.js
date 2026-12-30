@@ -255,11 +255,11 @@ function layout(people) {
       const cell = CELLS[free];
       if (!cell) { members.concat(inDept(partner[name])).forEach((p) => homeless.add(p.id)); return; }
       free += 1;
-      [name, partner[name]].forEach((one, half) => { zones.push({ cell, name: called(one), half }); inDept(one).forEach((p, index) => put(p, cell, half * 4 + index)); });
+      [name, partner[name]].forEach((one, half) => { zones.push({ cell, name: called(one), key: one, half }); inDept(one).forEach((p, index) => put(p, cell, half * 4 + index)); });
       return;
     }
     const need = Math.ceil(members.length / 8), mine = [];
-    for (let i = 0; i < need && free < CELLS.length; i++) { mine.push(CELLS[free]); zones.push({ cell: CELLS[free], name: called(name) }); free += 1; }
+    for (let i = 0; i < need && free < CELLS.length; i++) { mine.push(CELLS[free]); zones.push({ cell: CELLS[free], name: called(name), key: name }); free += 1; }
     members.forEach((p, index) => {
       const cell = mine[Math.floor(index / 8)];
       if (!cell) { homeless.add(p.id); return; }
@@ -328,7 +328,8 @@ function layout(people) {
   readable.forEach((p) => { look[p.id] = { dept: deptIndex[deptOf(p)], manager: p.rank === "manager" }; });
   // `rooms`: everyone the board says is there, the ones beyond the cap included
   Object.values(places).forEach((place) => { if (!place.steps) { place.steps = [place.via]; } else { place.via = place.steps[place.steps.length - 1]; } });
-  return { zones, desks, places, look, vp: built ? { dept: vp ? deptIndex[deptOf(vp)] : 0, lit: Boolean(vp) && vp.state === "working" } : null, notShown: left.length, notShownFree: left.length > 0 && left.every((p) => p.state === "idle"), rooms: { break: count("idle"), meeting: count("meeting") } };
+  const unsigned = names.filter((name) => name && inDept(name).length && !zones.some((zone) => zone.key === name)).map(called);       // beyond the nine blocks
+  return { zones, desks, places, look, unsigned, vp: built ? { dept: vp ? deptIndex[deptOf(vp)] : 0, lit: Boolean(vp) && vp.state === "working" } : null, notShown: left.length, notShownFree: left.length > 0 && left.every((p) => p.state === "idle"), rooms: { break: count("idle"), meeting: count("meeting") } };
 }
 // Straight segments on the aisles only (spec section 3): from a corner that knows its aisle anchor.
 function route(from, to) {
@@ -378,7 +379,7 @@ let baseInterval = board ? Math.max(5, Number(board.refresh_seconds) || 10) * 10
 let interval = baseInterval, paused = false, stopped = false, slowed = false, busy = false, timer = null;
 let faultSeen = false, goodAnswer = false, shownState = null, showOff = false;
 let world = null;                 // the 3D scene, once it is up
-let model = { tasks: [], people: [] }, plan = { zones: [], desks: [], places: {}, look: {}, notShown: 0 };
+let model = { tasks: [], people: [] }, plan = { zones: [], desks: [], places: {}, look: {}, unsigned: [], notShown: 0 };
 const MOVE_KEY = "office-move", DRAG_KEY = "office-drag";
 const drag = { invert: false };       // the "invert drag" setting
 try { drag.invert = window.localStorage.getItem(DRAG_KEY) === "invert"; } catch (error) { drag.invert = false; }
@@ -466,7 +467,8 @@ function drawPanel(nowMs) {
   const more = $("#panel-more");
   setText(more, off.length && !showOff ? countText("office_more_off", off.length) : ""); show(more, off.length && !showOff);
   const note = $(".panel__note");
-  setText(note, plan.notShown ? countText(plan.notShownFree ? "office_more_break" : "office_not_shown", plan.notShown) : ""); show(note, plan.notShown > 0);
+  const notes = [plan.notShown ? countText(plan.notShownFree ? "office_more_break" : "office_not_shown", plan.notShown) : "", plan.unsigned.length ? fill(t("office_no_sign"), "names", plan.unsigned.join(", ")) : ""].filter(Boolean);
+  setText(note, notes.join(" · ")); show(note, notes.length);
   show($("#panel-empty"), !model.people.length);
 }
 
@@ -839,7 +841,7 @@ function fitSticks() {
 // The buttons on the scene grow with the text, as long as the scene keeps 40% of the height free of them.
 function fitButtons() {
   const room = $(".huds"), sizes = window.officeA11y.sizes, wanted = ways().text;
-  room.style.removeProperty("--hud"); setAttr(room, "data-tight", null);
+  room.style.removeProperty("--hud"); setAttr(room, "data-tight", null); setAttr(room, "data-scroll", null);
   const fits = () => $(".hud--top").offsetHeight + $(".hud--bottom").offsetHeight <= 0.6 * window.innerHeight;
   for (let i = sizes.indexOf(wanted); i > 0; i--) {
     room.style.setProperty("--hud", String(sizes[i] / wanted));
@@ -847,6 +849,7 @@ function fitButtons() {
     room.style.setProperty("--hud", String(sizes[i - 1] / wanted));
   }
   if (ways().spacing && !fits()) { setAttr(room, "data-tight", ""); }       // on the smallest screens the spacing gives way too, on the scene only
+  if (room.scrollHeight > room.clientHeight + 1) { setAttr(room, "data-scroll", ""); }       // and in a window too low even so (400% zoom), the buttons scroll
 }
 const sticksShown = () => stick.on && !stickPad.closest(".pads").hidden;
 new ResizeObserver(() => { window.requestAnimationFrame(() => { fitButtons(); fitSticks(); }); }).observe($(".hud--top"));       // (in the next frame: what it changes may change the row again)
@@ -1533,7 +1536,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const placed = [];
     if (viewBox && !viewBox.hidden) {       // the view buttons are the page's: nothing is written under them
       const keep = viewBox.getBoundingClientRect();
-      placed.push({ x: (keep.left + keep.width / 2 - box.left) / W * 2 - 1, y: 1 - (keep.top + keep.height / 2 - box.top) / H * 2, halfWidth: (keep.width + 8) / W, halfHeight: (keep.height + 8) / H });
+      placed.push({ x: (keep.left + keep.width / 2 - box.left) / W * 2 - 1, y: 1 - (keep.top + keep.height / 2 - box.top) / H * 2, halfWidth: (keep.width + 8) / W, halfHeight: (keep.height + 8) / H, page: true });
     }
     if (built) {       // nothing that is read lies under a joystick or a sheet either (section 16.14)
       [stickPad, lookPad, ...SHEETS].filter((part) => part.getClientRects().length && getComputedStyle(part).visibility !== "hidden").forEach((part) => {
@@ -1599,6 +1602,19 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       }
       if (fits24 && !full && (Math.abs(y - Math.min(topLimit - halfHeight, at.y + halfHeight)) * H / 2 > 24 * F
         || placed.some((r) => Math.abs(r.x - x) < r.halfWidth + halfWidth && Math.abs(r.y - y) < r.halfHeight + halfHeight))) { return; }
+      // Never under the page's own buttons, not even by half (review E7): the nearest free place, or no label at all.
+      const clear = (cx, cy) => cy + halfHeight <= topLimit + 0.001 && cy - halfHeight >= bottomLimit - 0.001 && !placed.some((r) => r.page && Math.abs(r.x - cx) < r.halfWidth + halfWidth && Math.abs(r.y - cy) < r.halfHeight + halfHeight);
+      if (!clear(x, y)) {
+        let best = null;
+        for (let cy = topLimit - halfHeight; cy - halfHeight >= bottomLimit; cy -= 0.04) {
+          for (let cx = -0.98 + halfWidth; cx <= 0.98 - halfWidth; cx += 0.04) {
+            const far = Math.hypot((cx - at.x) * W, (cy - at.y) * H);
+            if (clear(cx, cy) && !covers(cx, cy) && (!best || far < best.far)) { best = { cx, cy, far }; }
+          }
+        }
+        if (!best || best.far > 240 * F) { return; }
+        x = best.cx; y = best.cy;
+      }
       placed.push({ x, y, halfWidth, halfHeight, full });
       sprite.position.copy(base).addScaledVector(right, (x - at.x) * depth * viewWidth / 2).addScaledVector(up, (y - halfHeight - at.y) * depth * viewHeight / 2);
       sprite.visible = true;

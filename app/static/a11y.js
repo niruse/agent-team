@@ -15,6 +15,7 @@
       var name = one.getAttribute("data-option"), value = one.getAttribute("data-value"), device = Boolean(now.device[name]);
       var on = value === null ? now[name] : (device ? now.contrast === value : (ways.choice(name) || "") === value);
       one.setAttribute("aria-pressed", String(on)); one.setAttribute("aria-disabled", String(device));
+      if (device) { one.setAttribute("aria-describedby", "a11y-why-" + name); } else { one.removeAttribute("aria-describedby"); }
     });
     all("[data-device]").forEach(function (one) { one.hidden = !now.device[one.getAttribute("data-device")]; });
   }

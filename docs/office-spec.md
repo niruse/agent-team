@@ -279,9 +279,9 @@ For page tests: the script exposes one read-only handle, `window.__office`, with
 | id | English | Hebrew |
 |---|---|---|
 | `office_title` | The office | המשרד |
-| `nav_office` | The office in 3D | המשרד בתלת ממד |
+| `nav_office` | The office in 3D | המשרד בתלת־ממד |
 | `nav_list` | List view | תצוגת רשימה |
-| `office_keys` | Arrows: walk and turn. Shift and arrows: look around, or move the plan from above. Plus and minus: zoom from above. Enter: the card of the employee in front of you. | חצים: הליכה וסיבוב. Shift וחצים: מבט לצדדים, למעלה ולמטה, ומלמעלה הזזת התוכנית. פלוס ומינוס: זום מלמעלה. Enter: כרטיס העובד שמולך. |
+| `office_keys` | Arrows: walk and turn. Shift and arrows: look around, or move the view when seen from above. Plus and minus: zoom, from above. Enter: the card of the employee in front of you. The "CEO room" button: the list of all employees. | חצים: הליכה וסיבוב. Shift וחצים: מבט סביב, ובמבט מלמעלה הזזת התצוגה. פלוס ומינוס: זום במבט מלמעלה. Enter: כרטיס העובד שמולך. הכפתור "חדר המנכ״ל": רשימת כל העובדים. |
 | `office_ceo_go` | CEO room | חדר המנכ״ל |
 | `office_ceo_back` | Back to the office | חזרה למשרד |
 | `office_everyone` | All employees | כל העובדים |
@@ -289,6 +289,7 @@ For page tests: the script exposes one read-only handle, `window.__office`, with
 | `office_more_off_one` | 1 more is off | עוד אחד לא פעיל |
 | `office_not_shown` | {n} employees are not shown in the office | {n} עובדים לא מוצגים במשרד |
 | `office_not_shown_one` | 1 employee is not shown in the office | עובד אחד לא מוצג במשרד |
+| `office_no_sign` | Departments with no sign in the office: {names} | מחלקות בלי שלט במשרד: {names} |
 | `office_more_break` | and {n} more on a break | ועוד {n} בהפסקה |
 | `office_more_break_one` | and 1 more on a break | ועוד אחד בהפסקה |
 | `office_wall_more` | and {n} more | ועוד {n} |
@@ -298,7 +299,7 @@ For page tests: the script exposes one read-only handle, `window.__office`, with
 | `office_room_break` | Coffee corner | פינת קפה |
 | `office_dept_none` | No department | ללא מחלקה |
 | `office_loading` | Loading the office… | טוען את המשרד… |
-| `office_no_3d` | The 3D office cannot be shown here. | אי אפשר להציג כאן את המשרד בתלת ממד. |
+| `office_no_3d` | The 3D office cannot be shown here. | אי אפשר להציג כאן את המשרד בתלת־ממד. |
 | `state_meeting` | In a meeting | בישיבה |
 | `card_close` | Close | סגירה |
 | `label_tokens` | Tokens | טוקנים |
@@ -980,11 +981,11 @@ One button, `#a11y-open`, on every page. Its icon is a plain drawing of a person
 Accessibility                          [Close]
 Text size        [ − ]   115%   [ + ]
 Contrast         (✓ Site colours) (Light) (Dark)
-Text             [Text spacing] [Readable font]
+Text             [Wider spacing] [Readable font]
 Movement         [Stop motion]
 Finding things   [Highlight links and buttons] [Large cursor]
 [Reset all]
-Kept in this browser only. Keyboard: Alt+A.
+Saved in this browser only. Keyboard shortcut: Alt+A.
 ```
 
 - An option is a real button with `aria-pressed`; its label never changes. When it is on it is filled, bold and has "✓" before the word, so the state is not colour alone and survives forced colours. Contrast is a group of three, one always chosen. Groups are `role="group"` with a visible heading. Buttons are at least 44 px high.
@@ -997,7 +998,7 @@ Kept in this browser only. Keyboard: Alt+A.
 |---|---|---|---|
 | **Text size** | 100, 115, 130, 150, 175, 200% | The root font size, as a percentage, so it multiplies the reader's own browser size. All type is already in `rem`. | Name tags, signs and bubbles are drawn and shown larger by the same factor; see 20.4. |
 | **Contrast** | Site colours, Light, Dark | The page's tokens get the values of 20.5: 7:1 or more for all text, 2 px edges on buttons, cards and badges. | The scene is recoloured the way it is when day turns to evening: the `--o-*` tokens of 20.5, no planks, no light pools. Tags, signs, bubbles and the CEO wall use the same black and white. |
-| **Text spacing** | on, off | The values of WCAG 1.4.12: line height 1.5 or more, 2 em after a paragraph, letters 0.12 em, words 0.16 em. | The same in drawn text: line height 1.5, letter and word spacing where the canvas supports them; elsewhere the words are placed one by one with the wider gap. Texts are measured after spacing, so they wrap and never run out. |
+| **Wider spacing** | on, off | The values of WCAG 1.4.12: line height 1.5 or more, 2 em after a paragraph, letters 0.12 em, words 0.16 em. | The same in drawn text: line height 1.5, letter and word spacing where the canvas supports them; elsewhere the words are placed one by one with the wider gap. Texts are measured after spacing, so they wrap and never run out. |
 | **Readable font** | on, off | Arial and the like for everything, task ids included; weight 500 for running text; nothing smaller than 14 px; second lines in the full text colour. | The same family and weight; second lines in the full text colour. |
 | **Stop motion** | on, off | No transition, no animation, no smooth scrolling. | Exactly what `prefers-reduced-motion` does today (section 5), through one function: people are in their new place and pose at once; going to a room, to a person, up or down, tap to walk and the view buttons are cuts. Walking and turning by keys or stick stay: the visitor drives them. |
 | **Highlight links and buttons** | on, off | Links and buttons get an underline and a 2 px outline; the focus ring is 5 px. | What can be pressed gets a 3 px outline in `--accent`: tags, bubbles, signs, and on the wall the filter, the cards and "and n more". The keyboard's current figure gets 6 px. |
@@ -1054,8 +1055,8 @@ One small script, `app/static/a11y.js`, on all pages, owns the choices and works
 
 | What holds | Is worked out so |
 |---|---|
-| Still or moving | still when the option **or** the system's reduced motion says so. When the system does, the option is shown on and disabled, with "Set on this device" under it. |
-| Contrast | 1. forced colours: the browser's own colours, the three choices disabled with "Set on this device"; the scene, which the browser cannot recolour, takes Dark or Light, as the system's scheme is. 2. otherwise the visitor's choice of Light or Dark, also against the system's scheme. 3. otherwise, with "Site colours", the system's scheme; and if the system asks for more contrast (`prefers-contrast: more`), the matching set of 20.5. |
+| Still or moving | still when the option **or** the system's reduced motion says so. When the system does, the option is shown on and disabled, with "Set by this device's settings" under it. |
+| Contrast | 1. forced colours: the browser's own colours, the three choices disabled with "Set by this device's settings"; the scene, which the browser cannot recolour, takes Dark or Light, as the system's scheme is. 2. otherwise the visitor's choice of Light or Dark, also against the system's scheme. 3. otherwise, with "Site colours", the system's scheme; and if the system asks for more contrast (`prefers-contrast: more`), the matching set of 20.5. |
 | Text size | the option times the browser's own font size times the browser's zoom. None replaces another. |
 
 - **Controls that exist stay where they are, and only there.** "Pause refresh" stops new data and stays in the list's header and at the foot of the office's list. "Stop motion" stops gliding and does not stop the data. The way of moving and the drag direction stay in the movement sheet. The menu has none of these, and says nothing about them.
@@ -1117,19 +1118,19 @@ For the translator to check. Names of the options are what is read aloud.
 | `a11y_size_down` | Smaller text | הקטנת הטקסט |
 | `a11y_contrast` | Contrast | ניגודיות |
 | `a11y_contrast_site` | Site colours | צבעי האתר |
-| `a11y_contrast_light` | Light | בהירה |
-| `a11y_contrast_dark` | Dark | כהה |
+| `a11y_contrast_light` | Light | רקע בהיר |
+| `a11y_contrast_dark` | Dark | רקע כהה |
 | `a11y_text` | Text | טקסט |
-| `a11y_spacing` | Text spacing | ריווח הטקסט |
+| `a11y_spacing` | Wider spacing | ריווח מוגדל |
 | `a11y_font` | Readable font | גופן קריא |
-| `a11y_motion` | Motion | תנועה על המסך |
-| `a11y_still` | Stop motion | עצירת תנועה |
+| `a11y_motion` | Motion | אנימציות |
+| `a11y_still` | Stop motion | עצירת אנימציות |
 | `a11y_find` | Finding things | התמצאות |
 | `a11y_links` | Highlight links and buttons | הדגשת קישורים וכפתורים |
 | `a11y_cursor` | Large cursor | סמן גדול |
 | `a11y_reset` | Reset all | איפוס הכול |
-| `a11y_kept` | Kept in this browser only. Keyboard: Alt+A. | נשמר בדפדפן הזה בלבד. במקלדת: Alt+A. |
-| `a11y_device` | Set on this device | נקבע במכשיר הזה |
+| `a11y_kept` | Saved in this browser only. Keyboard shortcut: Alt+A. | נשמר בדפדפן הזה בלבד. קיצור מקלדת: Alt+A. |
+| `a11y_device` | Set by this device's settings | לפי הגדרות המכשיר |
 | `a11y_on` / `a11y_off` | {name}: on / {name}: off | {name}: פועל / {name}: כבוי |
 | `a11y_size_now` | Text size {n}% | גודל הטקסט {n}% |
 | `a11y_was_reset` | All options were reset | כל ההתאמות אופסו |
@@ -1138,7 +1139,7 @@ For the translator to check. Names of the options are what is read aloud.
 | `view_plan_left` / `_right` / `_up` / `_down` | Move the view left / right / up / down | הזזת התצוגה שמאלה / ימינה / למעלה / למטה |
 | `view_turn_left` / `view_turn_right` | Turn left / Turn right | סיבוב שמאלה / סיבוב ימינה |
 | `view_look_up` / `view_look_down` | Look up / Look down | מבט למעלה / מבט למטה |
-| `office_keys` (changed) | Arrows: walk and turn. Shift and arrows: look around, or move the plan from above. Plus and minus: zoom from above. Enter: the card of the employee in front of you. | חצים: הליכה וסיבוב. Shift וחצים: מבט לצדדים, למעלה ולמטה, ומלמעלה הזזת התוכנית. פלוס ומינוס: זום מלמעלה. Enter: כרטיס העובד שמולך. |
+| `office_keys` (changed) | Arrows: walk and turn. Shift and arrows: look around, or move the view when seen from above. Plus and minus: zoom, from above. Enter: the card of the employee in front of you. The "CEO room" button: the list of all employees. | חצים: הליכה וסיבוב. Shift וחצים: מבט סביב, ובמבט מלמעלה הזזת התצוגה. פלוס ומינוס: זום במבט מלמעלה. Enter: כרטיס העובד שמולך. הכפתור "חדר המנכ״ל": רשימת כל העובדים. |
 
 The heading over "Stop motion" is `a11y_motion`, not the word of the movement button (`move_setting`), so the two are not taken for one thing.
 
@@ -1188,4 +1189,9 @@ First everything with the menu untouched. Then:
 - **A sign far from its place** is left out when the text is larger than 100% and there is no room for it within 60 px (times the factor): it would name the wrong room.
 - **The smallest screens.** When the buttons on the scene take more than 60% of the height even at their usual size, their letters and words are not spaced. The sheets always are.
 - **Low windows.** The view buttons stand in one line where two do not fit, and in a window too low for that (under about 260 px) they wait, like the joysticks. The keys of 20.7 and a tap on a sign do the same there.
+- **The free 40% of 20.4 is not reached in a window at 400% zoom** (320 px wide and about 200 high): with the text at 200% about 8% of the scene is free of buttons in English. There the list ("All employees", and the list page) is the equal of the scene and has everything that the scene has. The buttons get their usual size and spacing there; where even that is too high, they scroll, so each of them can be reached.
+- **The notice** stands on the line of the menu's button, as wide as its words. With larger text its words take a second line; only in a low window are they shortened.
+- **An option that the device has set** points to the line that says so (`aria-describedby`). The sentence about the keyboard is not shown on a device with touch only.
+- **Open, for a trial with a real screen reader:** whether the scene should have `role="application"`, so that the arrow keys reach it in a screen reader's reading mode. Until then `office_keys` says where the list of everybody is. Its last sentence and `office_no_sign` are new and have not been through the translator.
+- **More than nine departments** (today's look): those without a block, and so without a sign, are named in the list (`office_no_sign`).
 - **Unlike the plan,** the buttons at the bottom also come before the scene in the order of Tab, since both rows are one flow (WCAG 1.4.10).

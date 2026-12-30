@@ -100,6 +100,9 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 /* The accessibility menu's button is the first of the top row, at the start of the line; the rest stands at its end. */
 #a11y-open { padding-inline: 0; margin-inline-end: auto; display: inline-grid; place-items: center; }
 #a11y-open:has(+ #notices:not([hidden])) { margin-inline-end: 0; }
+/* The last resort, for a window at 400% zoom with the largest text: the buttons scroll, so that each can be reached (review E1). */
+.huds[data-scroll] { overflow-y: auto; justify-content: flex-start; pointer-events: auto; overscroll-behavior: contain; }
+.huds[data-scroll] > * { flex: none; }
 /* Zooming, moving the plan and turning, one press at a time: in the corner of the looking joystick, in every language. */
 .view { align-self: flex-end; display: grid; grid-template-columns: repeat(3, var(--target)); gap: 4px; pointer-events: none; direction: ltr; }
 [dir="rtl"] .view { align-self: flex-start; }       /* the same corner */
@@ -116,14 +119,14 @@ body:has(dialog[open]) .view { visibility: hidden; }
 .hud .lang { flex: 0 0 auto; }
 /* Notices: one compact line; the full text opens on demand, so it does not sit on the scene. */
 #notices {
-  /* as wide as its words; when the row has no room for them it takes a row of its own, whole */
-  flex: 0 0 auto; min-inline-size: 0; max-inline-size: min(26rem, 100%); margin-inline-end: auto;
+  /* as wide as its words, and always on the line of the menu's button: with larger text its words take a second line */
+  flex: 0 1 auto; min-inline-size: 0; max-inline-size: min(26rem, 100% - var(--target) - var(--s2)); margin-inline-end: auto;
   background: var(--warn-bg); color: var(--warn); border: 1px solid currentColor; border-radius: var(--r-sm);
 }
 #notices summary {
-  block-size: var(--target); line-height: var(--target); padding: 0 var(--s3); display: block; cursor: pointer; font-weight: 700;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  min-block-size: calc(var(--target) - 2px); padding: var(--s1) var(--s3); line-height: var(--lh-tight); display: flex; align-items: center; cursor: pointer; font-weight: 700; overflow-wrap: anywhere;
 }
+@media (max-height: 459px) { #notices summary { display: block; block-size: var(--target); line-height: var(--target); padding-block: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
 .office #banners { display: grid; gap: var(--s2); margin: 0; padding: 0 var(--s2) var(--s2); max-inline-size: none; }
 .office #banners .banner { border: 0; padding: var(--s1) var(--s2); background: transparent; }
 .banner--empty { color: var(--text); }
@@ -161,7 +164,7 @@ body:has(dialog[open]) .view { visibility: hidden; }
 .sheet__foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-block-start: var(--s3); color: var(--muted); font-size: var(--fs-sm); }
 .rows { display: block; }
 .row { position: relative; padding-block: var(--s2); border-block-end: 1px solid var(--hair); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
-.row__link { font-weight: 600; font-size: var(--fs-md); color: var(--text); text-decoration: none; flex: 1 1 auto; min-block-size: var(--target); display: flex; align-items: center; }
+.row__link { min-inline-size: 0; overflow-wrap: anywhere; font-weight: 600; font-size: var(--fs-md); color: var(--text); text-decoration: none; flex: 1 1 auto; min-block-size: var(--target); display: flex; align-items: center; }
 .row__link::after { content: ""; position: absolute; inset: 0; }
 .row:has(.row__link:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 .row__link:focus-visible { outline: none; }

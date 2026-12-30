@@ -68,7 +68,7 @@ ROLES: dict[str, tuple[str, Text]] = {
     "sales": ("business", ("Sales", "מכירות")),
     "marketing": ("business", ("Marketing", "שיווק")),
     "advertising-specialist": ("business", ("Advertising specialist", "פרסום")),
-    "video-maker": ("business", ("Video and 3D maker", "יוצר סרטונים ותלת־ממד")),
+    "video-maker": ("business", ("Video and 3D maker", "סרטונים ותלת־ממד")),
 }
 # The short ids that a small team uses on its board (team/README.md, "What exists today").
 SHORT_IDS: dict[str, tuple[str, Text]] = {
@@ -135,6 +135,17 @@ def with_computer(agent: dict, switched_on: tuple[str, ...]) -> dict:
     if needs and agent["id"] in switched_on:
         return {**agent, "computer": "on"}
     return {**agent, "state": "off", "computer": "off"} if needs == "all" else {**agent, "computer": ""}
+
+
+def waiting_for_a_computer(agents: list[dict], switched_on: tuple[str, ...]) -> list[dict]:
+    """The roles shown as off (`with_computer`) whose board file says that they are at work: a fault to see on the board,
+    since either the setting or the file is wrong. Marks the field in the agent and returns the problems."""
+    found = []
+    for agent in agents:
+        if agent.get("state") in ("working", "meeting", "blocked") and with_computer(agent, switched_on)["computer"] == "off":
+            agent["faults"] = sorted({*(agent.get("faults") or []), "state"})
+            found.append({"kind": "agent", "id": agent["id"], "code": "computer_off", "field": "state", "message": ""})
+    return found
 
 
 def with_names(task: dict, agents: list[dict], lang: str) -> dict:

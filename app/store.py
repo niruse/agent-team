@@ -70,6 +70,7 @@ class BoardStore:
         if self._failed:
             log.info("store: the board source is readable again")
         self._failed = False
+        fresh["problems"] = fresh["problems"] + team.waiting_for_a_computer(fresh["agents"], self.settings.computer_roles)
         self._good, self._good_at = fresh, self._now()
         self._log_problems(fresh["problems"])
 

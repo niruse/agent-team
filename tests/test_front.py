@@ -5,7 +5,7 @@ import re
 
 import pytest
 
-from app import security
+from app import security, strings
 from app.config import Settings, load_settings
 from tests.conftest import FakeDrive, live_settings
 from tests.test_app import make_client
@@ -15,13 +15,78 @@ SECRET = "s" * 40
 FRONT = {"X-Proxy-Secret": SECRET}
 
 
-@pytest.mark.parametrize("path", ADDRESSES)
+CLOSED = ("/", "/office", "/api/board", "/?token=x", "/nothing", "/lang/", "/lang/x", "/static", "/static/../api/board")
+
+
+def asked(client, path, **headers):
+    """The path as it is written, not tidied up by the test's own client first."""
+    return client.send(client.build_request("GET", "http://testserver/", headers=headers, extensions={"target": path.encode()}))
+
+
+@pytest.mark.parametrize("path", CLOSED)
 def test_a_real_board_without_a_token_is_closed(path):
     drive = FakeDrive()
     client = make_client(live_settings(open_board=False), drive)
     answer = client.get(path)
     assert answer.status_code == 503 and "T-00" not in answer.text and answer.headers["cache-control"] == "no-store"
-    assert client.post(path).status_code == 503 and client.get("/healthz").status_code == 200
+    assert "VIEW_TOKEN" not in answer.text and "OPEN_BOARD" not in answer.text       # what is missing is said in the log only
+    assert client.post(path).status_code == 405 and client.get("/healthz").status_code == 200
+    assert drive.calls == []                                                          # and the source is never read
+
+
+def test_the_page_of_a_closed_board_has_its_looks_its_menu_and_its_language_and_nothing_else_opens():
+    """Its stylesheet and the menu's script were refused too: a bare page, with no accessibility menu (accessibility review, E3)."""
+    drive = FakeDrive()
+    client = make_client(live_settings(open_board=False), drive)
+    page = client.get("/")
+    files = re.findall(r'(?:src|href)="(/static/[^"]+)"', page.text)
+    assert len(files) >= 4 and 'id="a11y-open"' in page.text and [client.get(name).status_code for name in files] == [200] * len(files)
+    assert client.get(files[0]).headers["cache-control"] == "public, max-age=31536000, immutable"
+    client = make_client(live_settings(open_board=False, default_lang="en"), drive)
+    assert 'lang="en"' in client.get("/").text
+    chosen = client.get("/lang?to=he", follow_redirects=False)
+    assert chosen.status_code == 303 and chosen.headers["location"] == "/"
+    hebrew = client.get("/", headers={"cookie": chosen.headers["set-cookie"].split(";")[0]})
+    assert hebrew.status_code == 503 and 'lang="he"' in hebrew.text
+    assert client.get("/lang?to=he&next=//evil.example", follow_redirects=False).headers["location"] == "/"
+    assert client.post("/lang?to=he").status_code == client.post(files[0]).status_code == 405
+    assert client.get("/static/%2e%2e/main.py").status_code == 404
+    for path in ("//lang", "/lang/", "/static"):
+        assert asked(client, path).status_code == 503, path
+    assert asked(client, "/static/../api/board").status_code in (404, 503)
+    assert drive.calls == []
+
+
+def test_a_closed_board_keeps_the_limits_and_the_proxys_secret():
+    client = make_client(live_settings(open_board=False, rate_per_minute=10), FakeDrive())
+    assert [client.get("/lang?to=he", follow_redirects=False).status_code for _ in range(11)] == [303] * 10 + [429]
+    assert client.get("/").status_code == 429
+    behind = make_client(live_settings(open_board=False, proxy_secret=SECRET), FakeDrive())
+    assert [behind.get(path).status_code for path in ("/", "/lang?to=en", "/static/board.css")] == [403] * 3
+    assert behind.get("/", headers=FRONT).status_code == 503 and behind.get("/static/board.css", headers=FRONT).status_code == 200
+
+
+def test_the_log_says_at_the_start_whether_there_is_a_proxy_secret_and_when_it_is_the_token(caplog):
+    with caplog.at_level(logging.INFO):
+        make_client(Settings(proxy_secret=SECRET)); make_client(Settings())
+    assert "proxy_secret=on" in caplog.text and "proxy_secret=off" in caplog.text and SECRET not in caplog.text
+    same = load_settings({"PROXY_SECRET": SECRET, "VIEW_TOKEN": SECRET})
+    assert any("PROXY_SECRET" in note and "VIEW_TOKEN" in note for note in same.notes) and SECRET not in " ".join(same.notes)
+    assert not [note for note in load_settings({"PROXY_SECRET": SECRET, "VIEW_TOKEN": "t" * 40}).notes if "VIEW_TOKEN" in note]
+
+
+@pytest.mark.parametrize("lang", ["en", "he"])
+def test_the_title_of_a_page_that_says_no_says_what_happened(lang):
+    """On a tab, 401, 403, 404 and 503 were all "Team board" (accessibility review, E4)."""
+    guarded = make_client(live_settings(view_token="t" * 32, default_lang=lang), FakeDrive())
+    pages = {401: guarded.get("/"), 403: guarded.get("/?token=" + "x" * 32), 404: make_client(Settings(default_lang=lang)).get("/nothing"),
+             503: make_client(live_settings(open_board=False, default_lang=lang), FakeDrive()).get("/")}
+    titles = {status: re.search("<title>(.*?)</title>", page.text).group(1) for status, page in pages.items()}
+    assert [page.status_code for page in pages.values()] == list(pages) and len(set(titles.values())) == 4
+    for status, key in ((401, "error_unauthorized"), (403, "error_forbidden"), (404, "error_not_found"), (503, "error_closed")):
+        said, _, name = titles[status].partition(" · ")
+        assert strings.t(key, lang).startswith(said) and len(said) > 5 and name == strings.t("app_title", lang)
+    assert "link" not in strings.t("error_unauthorized", lang) and "link" not in strings.t("banner_auth", "en") and "קישור" not in strings.t("banner_auth", "he")
 
 
 def test_the_log_says_why_the_board_is_closed(caplog):

@@ -1,4 +1,4 @@
-# Reverse engineering specialist
+# Reverse engineer
 
 - **Id:** `reverse-engineer`
 - **Department:** Development
