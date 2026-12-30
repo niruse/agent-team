@@ -1,6 +1,7 @@
 """A board written in one language, opened in the other: no name in the wrong language anywhere (see test_names.py)."""
 import pytest
 
+from app import team
 from tests import test_office_browser as office_tests
 from tests.test_browser import FOUND_VERSION, PLAYWRIGHT_VERSION, USABLE
 from tests.test_names import FOREIGN, written_in
@@ -34,9 +35,10 @@ def test_the_list_page_after_a_refresh_by_the_script_too(opened):
     assert foreign([title], opened) == [] and clean(result) == []
 
 
-def test_the_office_has_no_name_in_the_other_language(opened):
+@pytest.mark.parametrize("side_by_side", [False, True], ids=["PARALLEL_WORK off", "PARALLEL_WORK on"])
+def test_the_office_has_no_name_in_the_other_language(opened, side_by_side):
     board = written_in(OTHER[opened])
-    with Office(**board) as office:
+    with Office(parallel_work=side_by_side, **board) as office:
         result = office.run([{"goto": "/office", "snap": "above"}, {"click": "#view-toggle", "wait": 1200, "snap": "eye"},
                              {"probe": "(() => { window.location.hash = '#a-tester'; })()", "wait": 900}, {"probe": CARD}, {"press": "Escape", "wait": 200},
                              {"click": "#ceo-go", "wait": 1200, "snap": "ceo"}])
@@ -47,7 +49,11 @@ def test_the_office_has_no_name_in_the_other_language(opened):
         assert foreign([s["text"] for s in snaps[snap]["signs"]], opened) == [] and len(snaps[snap]["signs"]) >= 9
     assert foreign(snaps["ceo"]["wall"]["names"], opened) == [] and snaps["ceo"]["wall"]["names"]
     rows = snaps["ceo"]["panel"]["rows"]
-    assert len(rows) == len(board["agents"]) - 1 and foreign([row["name"] for row in rows], opened) == []
+    # Who is off is not in the list until it is asked for: the role that waits for a computer, and the coordinator while PARALLEL_WORK is off.
+    off = {"video-maker"} if side_by_side else {"video-maker", team.PARALLEL}
+    name = lambda who: team.KNOWN[who][1][team.LANGS.index(opened)]
+    assert sorted(row["name"] for row in rows) == sorted(name(who) for who in team.KNOWN if who not in off) and foreign([row["name"] for row in rows], opened) == []
+    assert (name(team.PARALLEL) in [row["name"] for row in rows]) is side_by_side
     assert foreign(result["probes"][1], opened) == [] and len(result["probes"][1]) >= 4
     assert foreign([snaps["ceo"]["title"]], opened) == [] and clean(result) == []
 

@@ -91,7 +91,9 @@ No package of the service and no served library changed. New on GitHub's machine
 
 **The complete runs on GitHub.** To be filled: the run named under "Tests", and the runs before it that failed, with the reason.
 
-- 52822841059 on 30ee6cf, an earlier state of this version: …
+- 52822841059 on 30ee6cf, an earlier state of this version: one test failed, in both languages and both engines. It counted the people in the office's list and did not know the
+  new role: like the role that waits for a computer, the coordinator is off while `PARALLEL_WORK` is off, and the list leaves out who is off until it is asked for.
+  The page was right. The test now says by name who is missing, and looks at the list with the switch on too.
 
 **Tests by the one who merged,** on this machine and not the complete set: the tests without a browser of the parts that
 were joined, not all of them again after the last merge. The new tests of the gate's lists, of the
@@ -106,12 +108,12 @@ other project, run by hand on the released commit: …
 - high contrast on a real Windows computer
 - a private board, from inside
 - a board in a folder on a real Windows or macOS computer
-- the two hooks of the work log in the operator's own environment
+- the two hooks of the work log: not checked, not in use. They are installed nowhere
 
 The first, second, fourth and fifth are covered by the operator's standing decision of 2026-12-30, 15:21, for this project. What else was not checked waits for the operator (rule 16).
 
-**The way back.** `FEATURE_NEW_LOOK`, `FEATURE_CLEAR_VIEW` and `FEATURE_TALL_SHEETS` all off give the screen from before the new look. The people and walls of points 1 and 2 have no switch of their own:
-they go back with a rollback to b3e5eb5. `PARALLEL_WORK` off switches the new role off.
+**The way back.** `FEATURE_NEW_LOOK`, `FEATURE_CLEAR_VIEW` and `FEATURE_TALL_SHEETS` all off give the screen from before the new look. The people, the walls and the CEO's screen of points 1 and 2
+belong to `FEATURE_NEW_LOOK` and go off with it. Back to the new look as it was on b3e5eb5: a rollback. `PARALLEL_WORK` off switches the new role off.
 
 **The operator's decisions that this release rests on**
 
