@@ -165,7 +165,7 @@ export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, s
     return hits;
   }
   // roles in running text under the names of their departments
-  const departments = (some) => { const by = {}; some.forEach((p) => { (by[p.dept || say.t("office_dept_none")] = by[p.dept || say.t("office_dept_none")] || []).push(p); }); return Object.entries(by).sort((a, b) => b[1].length - a[1].length); };
+  const departments = (some) => { const by = Object.create(null); some.forEach((p) => { (by[p.dept || say.t("office_dept_none")] = by[p.dept || say.t("office_dept_none")] || []).push(p); }); return Object.entries(by).sort((a, b) => b[1].length - a[1].length); };
   if (filter === "resting") {
     const step = 0.15 * k, text = 0.12 * k, places = [];
     for (let y = top + step * 0.7; y < bottom - step * 0.3; y += step) { places.push([IN + 0.04, y, first - 0.08]); }

@@ -168,6 +168,8 @@ function dur(minutes) {
 const countText = (name, n) => (n === 1 ? t(name + "_one") : fill(t(name), "n", n));
 const returnsText = (n) => (n < 3 ? t(["returns_none", "returns_one", "returns_two"][n]) : fill(t("returns_many"), "n", numberFormat.format(n)));
 const lateText = (minutes) => (minutes >= 1 ? fill(t("task_late"), "dur", dur(minutes)) : t("task_late_soon"));
+// For what is kept by an id or a name from the board: a plain `{}` already has something under "constructor" and its like.
+const byName = () => Object.create(null);
 const byCode = (a, b) => (a < b ? -1 : (a > b ? 1 : 0));
 
 // ---- what the data says (spec section 1.2) ------------------------------------------------------
@@ -188,7 +190,7 @@ const TROUBLE = ["working", "meeting", "idle", "off"];
 function derive(nowMs) {
   const tasks = timedTasks(nowMs);
   const agents = (board.agents || []).slice();
-  const spots = {};
+  const spots = byName();
   agents.map((a) => a.id).sort(byCode).forEach((id, index) => { if (!(id in spots)) { spots[id] = index; } });
   const people = agents.map((a) => {
     const own = tasks.filter((task) => task.overdue && task.owner === a.id && !a.invalid);
@@ -226,7 +228,7 @@ function seatOf(cell, k) {
     ? { x, desk: Z + 2.15, seat: Z + 1.45, approach: Z + 0.9, anchor: Z, face: SOUTH, row }
     : { x, desk: Z + 2.85, seat: Z + 3.55, approach: Z + 4.1, anchor: Z + 5, face: NORTH, row };
 }
-let chairOf = {};       // who has which chair in the meeting hall of the new look
+let chairOf = byName();       // who has which chair in the meeting hall of the new look
 // Where everybody is: zones, desks, and one place per agent that is in the office.
 function layout(people) {
   const readable = people.filter((p) => !p.invalid);
@@ -235,16 +237,16 @@ function layout(people) {
   const deptOf = (p) => p.dept_key || "";
   const names = [...new Set(readable.map(deptOf))].sort((a, b) => (a === "") - (b === "") || byCode(a, b));
   const called = (key) => {       // people of one department may have written it differently: its sign says it as most of them did
-    const count = {};
+    const count = byName();
     readable.forEach((p) => { if (deptOf(p) === key && p.dept) { count[p.dept] = (count[p.dept] || 0) + 1; } });
     return Object.keys(count).sort((a, b) => count[b] - count[a] || byCode(a, b))[0] || none;
   };
-  const zones = [], desks = [], deskOf = {}, deptIndex = {}, homeless = new Set();
+  const zones = [], desks = [], deskOf = byName(), deptIndex = byName(), homeless = new Set();
   const vp = built ? readable.find((p) => p.id === "manager") : null, inDept = (name) => readable.filter((p) => deptOf(p) === name && p !== vp).sort((a, b) => byCode(a.id, b.id));
   names.forEach((name, index) => { deptIndex[name] = index % 9; });
   let free = 0;
   // More than nine blocks are needed: the smallest departments, of four at most, share a block two by two (section 16.12).
-  const partner = {};
+  const partner = byName();
   if (built) {
     const blocks = names.reduce((sum, name) => sum + Math.ceil(inDept(name).length / 8), 0);
     const small = names.filter((name) => inDept(name).length && inDept(name).length <= 4).sort((a, b) => inDept(a).length - inDept(b).length || byCode(a, b));
@@ -279,7 +281,7 @@ function layout(people) {
     const lender = away.shift();
     if (lender) { deskOf[p.id] = Object.assign(deskOf[lender.id], { id: p.id, lit }); delete deskOf[lender.id]; }
   });
-  const places = {};
+  const places = byName();
   let waiting = 0, shown = 0;
   const own = (desk, sitting) => ({
     kind: sitting ? "seat" : "approach", x: desk.x, z: sitting ? desk.seat : desk.approach, face: desk.face, sit: sitting,
@@ -290,7 +292,7 @@ function layout(people) {
   const present = people.filter((p) => !p.invalid && p.state !== "off");
   const drawn = present.filter((p) => (["idle", "meeting"].includes(p.state) || !p.state || deskOf[p.id] || p === vp) && (shown += 1) <= MAX_FIGURES);
   // each to the spot of its own number; whoever has no such spot takes the first that nobody has
-  const spotOf = {};
+  const spotOf = byName();
   if (built) {
     const resting = drawn.filter((p) => p.state === "idle"), used = new Set(resting.map((p) => p.spot).filter((n) => n < built.breakRoom));
     resting.forEach((p) => {
@@ -299,7 +301,7 @@ function layout(people) {
       if (n < built.breakRoom) { spotOf[p.id] = built.break(n); }
     });
     // In a meeting people sit together, table by table; whoever sits already stays there when others come and go.
-    const meeting = drawn.filter((p) => p.state === "meeting").sort((a, b) => a.spot - b.spot), kept = {};
+    const meeting = drawn.filter((p) => p.state === "meeting").sort((a, b) => a.spot - b.spot), kept = byName();
     meeting.forEach((p) => { if (p.id in chairOf) { kept[p.id] = chairOf[p.id]; } });
     const sat = new Set(Object.values(kept));
     meeting.forEach((p) => { if (!(p.id in kept)) { let n = 0; while (sat.has(n)) { n += 1; } sat.add(n); kept[p.id] = n; } if (kept[p.id] < built.meetingRoom) { spotOf[p.id] = built.meeting(kept[p.id]); } });
@@ -327,7 +329,7 @@ function layout(people) {
     } else if (desk) { places[p.id] = own(desk, false); }
   });
   const left = present.filter((p) => !places[p.id]), count = (state) => present.filter((p) => p.state === state).length;
-  const look = {};       // what each agent wears: its department's colour and emblem, and a jacket for a manager
+  const look = byName();       // what each agent wears: its department's colour and emblem, and a jacket for a manager
   readable.forEach((p) => { look[p.id] = { dept: deptIndex[deptOf(p)], manager: p.rank === "manager" }; });
   // `rooms`: everyone the board says is there, the ones beyond the cap included
   Object.values(places).forEach((place) => { if (!place.steps) { place.steps = [place.via]; } else { place.via = place.steps[place.steps.length - 1]; } });
@@ -368,10 +370,10 @@ let showing = "all";
 if (features.new_look) {
   let kept = new URLSearchParams(window.location.search).get("show");
   if (kept === null) { try { kept = window.localStorage.getItem(SHOW_KEY); } catch (error) { kept = null; } }
-  if (kept && kept in showParts) { showing = kept; }
+  if (kept && Object.hasOwn(showParts, kept)) { showing = kept; }
 }
 function setShow(part) {
-  showing = part in showParts ? part : "all";
+  showing = Object.hasOwn(showParts, part) ? part : "all";
   const address = new URL(window.location.href);
   if (showing === "all") { address.searchParams.delete("show"); } else { address.searchParams.set("show", showing); }
   history.replaceState(null, "", address.pathname + address.search + address.hash);
@@ -382,7 +384,7 @@ let baseInterval = board ? Math.max(5, Number(board.refresh_seconds) || 10) * 10
 let interval = baseInterval, paused = false, stopped = false, slowed = false, busy = false, timer = null;
 let faultSeen = false, goodAnswer = false, shownState = null, showOff = false;
 let world = null;                 // the 3D scene, once it is up
-let model = { tasks: [], people: [] }, plan = { zones: [], desks: [], places: {}, look: {}, unsigned: [], notShown: 0 };
+let model = { tasks: [], people: [] }, plan = { zones: [], desks: [], places: byName(), look: byName(), unsigned: [], notShown: 0 };
 const MOVE_KEY = "office-move", DRAG_KEY = "office-drag";
 const drag = { invert: false };       // the "invert drag" setting
 try { drag.invert = window.localStorage.getItem(DRAG_KEY) === "invert"; } catch (error) { drag.invert = false; }
@@ -431,7 +433,7 @@ function drawPanel(nowMs) {
   document.querySelectorAll('input[name="show"]').forEach((input) => { input.checked = input.value === showing; });
   const off = showing === "resting" ? [] : model.people.filter((p) => p.state === "off" && part(p));
   const rows = model.people.filter((p) => part(p) && (showOff || p.state !== "off" || showing === "resting"));
-  const existing = {};
+  const existing = byName();
   [...list.children].forEach((row) => { existing[row.getAttribute("data-id")] = row; });
   Object.keys(existing).forEach((id) => { if (!rows.some((p) => p.id === id)) { existing[id].remove(); delete existing[id]; } });
   let cursor = list.firstElementChild;
@@ -545,7 +547,7 @@ function drawCard(nowMs) {
 
 // One short sentence for screen readers, only when something changed since the last draw.
 function announce(stale) {
-  const next = { status: {}, late: {}, agent: {}, stale }, changes = [];
+  const next = { status: byName(), late: byName(), agent: byName(), stale }, changes = [];
   model.tasks.forEach((task) => {
     if (task.invalid) { return; }
     next.status[task.id] = task.status || ""; next.late[task.id] = task.overdue;
@@ -832,19 +834,22 @@ const viewBox = $("#view-buttons");
 function fitSticks() {
   const pads = stickPad.closest(".pads"), room = $(".huds");
   const before = pads.hidden, over = () => $(".dock").getBoundingClientRect().bottom > room.getBoundingClientRect().bottom + 1;
+  const at = room.scrollTop; setAttr(room, "data-scroll", null);
   show(pads, stick.on && Boolean(world));
   const mode = world ? world.viewMode() : "";
   if (viewBox) { setAttr(viewBox, "data-mode", mode); setAttr(viewBox, "data-line", null); show(viewBox, Boolean(world) && !(stick.on && mode === "eye")); }
   if (viewBox && !viewBox.hidden && over()) { setAttr(viewBox, "data-line", ""); }
   if (!pads.hidden && over()) { show(pads, false); if (viewBox && mode === "eye") { show(viewBox, true); } }
   if (viewBox && !viewBox.hidden && over()) { show(viewBox, false); }
+  // In a window too low for all that (400% zoom, or a notice open with large text) the buttons scroll. Looked at last, and always.
+  if (room.scrollHeight > room.clientHeight + 1) { setAttr(room, "data-scroll", ""); room.scrollTop = at; }
   if (pads.hidden && !before) { letGo(); }
   if (world) { world.wake(); }       // the labels keep clear of where the buttons are now
 }
 // The buttons on the scene grow with the text, as long as the scene keeps 40% of the height free of them.
 function fitButtons() {
   const room = $(".huds"), sizes = window.officeA11y.sizes, wanted = ways().text;
-  room.style.removeProperty("--hud"); setAttr(room, "data-tight", null); setAttr(room, "data-scroll", null);
+  room.style.removeProperty("--hud"); setAttr(room, "data-tight", null);
   // (the notices somebody has opened are not counted: they lie on the scene until they are closed, and would make themselves smaller)
   const opened = () => ($("#notices").open ? $("#banners").offsetHeight : 0);
   const fits = () => $(".hud--top").offsetHeight - opened() + $(".hud--bottom").offsetHeight <= 0.6 * window.innerHeight;
@@ -854,7 +859,6 @@ function fitButtons() {
     room.style.setProperty("--hud", String(sizes[i - 1] / wanted));
   }
   if (ways().spacing && !fits()) { setAttr(room, "data-tight", ""); }       // on the smallest screens the spacing gives way too, on the scene only
-  if (room.scrollHeight > room.clientHeight + 1) { setAttr(room, "data-scroll", ""); }       // and in a window too low even so (400% zoom), the buttons scroll
 }
 const sticksShown = () => stick.on && !stickPad.closest(".pads").hidden;
 const rows = new ResizeObserver(() => { window.requestAnimationFrame(() => { fitButtons(); fitSticks(); }); });
