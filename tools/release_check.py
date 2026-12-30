@@ -141,7 +141,7 @@ def read_record(base: str, commit: str) -> tuple[str, dict[str, tuple[str, str]]
     if len(records) != 1:
         return "version", {}, [f"one check file is needed in docs/checks/, found {len(records)}"], ""
     text = git("show", f"{commit}:{records[0]}")
-    field = lambda name: (re.search(rf"^- {name}:\s*(.*\S)", text, flags=re.MULTILINE) or [None, ""])[1]
+    field = lambda name: (re.search(rf"^- {name}:[ \t]*(.*\S)", text, flags=re.MULTILINE) or [None, ""])[1]
     kind, wrong = field("Kind").lower() or "version", []
     if kind not in ("fix", "version"):
         kind, wrong = "version", [f"Kind is \"fix\" or \"version\", not \"{kind}\""]

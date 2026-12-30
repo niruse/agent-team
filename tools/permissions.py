@@ -64,7 +64,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import package_wait  # noqa: E402
 import release_check  # noqa: E402  (only its list of checking roles)
 
-# team/permissions.md: no permission counts until this tool has passed its reviews. True only in the change that takes that sentence away, in all its places.
+# team/permissions.md: no permission counts while this is off. Passing a review does not switch it on; only a change of its own does, and only after the
+# operator's yes. That change also takes the sentence away, in all its places.
 IN_FORCE = False
 
 DAYS = {"ASK_MONEY": 30, "ASK_DELETE": 30, "ASK_COMPUTER": 7, "ASK_SECRETS": 7, "ASK_PRIVATE_DATA": 30, "ASK_ACCESS": 7,
@@ -570,7 +571,7 @@ def said_about(line: dict, limit: Terms | None, options: argparse.Namespace) -> 
 
 def check(options: argparse.Namespace, now: datetime, environ: Mapping[str, str]) -> tuple[list[str], list[str]]:
     """(every reason to ask, what to say when there is none)."""
-    faults = [] if IN_FORCE else ["no permission counts yet: this tool has not passed its reviews (team/permissions.md)"]
+    faults = [] if IN_FORCE else ["no permission counts yet: IN_FORCE is off, and only a change of its own switches it on, after the operator's yes (team/permissions.md)"]
     needed = {"board": "the folder with the copy", "copied": "the time of the copy", "id": "the number", "project": "the project", "confirmed": "the hash from the chat",
               "confirmed_at": "the time of the yes", "last_use": "the last use reported", "last_ending": "the last ending reported"}
     faults += [f"--{name.replace('_', '-')} is missing: {what}" for name, what in needed.items() if getattr(options, name) is None]
@@ -719,7 +720,7 @@ def overview(place: Path, now: datetime, environ: Mapping[str, str]) -> tuple[li
         if loose is not False:
             say.append(f"Protective setting in the environment: {setting} {'cannot be read' if loose is None else 'is looser than its default'}")
     if not IN_FORCE:
-        say.append("No permission counts yet: this tool has not passed its reviews.")
+        say.append("No permission counts yet: IN_FORCE is off, and only a change of its own switches it on, after the operator's yes.")
     say.append("This tool cannot know which of these lines the operator confirmed, nor what the file `settings` says. This list permits nothing.")
     return faults, say
 

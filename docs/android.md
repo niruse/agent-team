@@ -8,7 +8,8 @@ Two levels. The first is built and **off**. The second is only described.
 | 2 | A real Android phone on a USB cable | The operator's computer | Described below; nothing is built or installed |
 
 An emulator is a program that behaves like a phone. It is not a phone: a report says "Android emulator", never "checked on
-Android" alone, and the list for a real phone stays "not checked" (rule 16) until somebody walks it.
+Android" alone, and a real phone stands as "not checked" in the report until somebody walks its list. No version of this project waits for that:
+the green run on the emulator is the whole Android check a version needs (`team/runbook.md`, step 9).
 
 ## The switch, and the operator's yes
 
@@ -22,6 +23,11 @@ Both are needed. Without either of them nothing is downloaded.
    | The operator's yes | To what | For what |
    |---|---|---|
    | 2026-12-30 | Android SDK licence: one agreement in two texts, on Google's page 2026-04-28 and with the packages 2019-01-16; and Google's terms for Chrome | Only checking this project's own website in Chrome, on an emulator, on GitHub's machines that are deleted after each run |
+
+   **This yes is only that of the operator of this repository. Whoever uses a copy empties `ACCEPTED`, reads the terms, and accepts them for themselves first.**
+
+   Chrome's terms are those of 30 September 2025, Google's general terms those of July 30, 2026. Chrome's and Google's general terms are not
+   checked by the run; the legal advisor looks at them when the machine is changed.
 
    A second yes, 2026-12-30, to what it sends out: while Android starts, it sends Google the address of GitHub's machine and made-up
    device numbers, nothing of the operator's and no account. Then its network is cut, and the run stops when it is not. In the
@@ -52,7 +58,8 @@ the SDK in this repository, in GitHub's cache or among uploaded files; no pictur
 
 A push to `test/...`, or by hand once the file is on `main`. It is a workflow of its own, beside the main run, so a slow
 emulator holds up nothing. **It is not part of the release gate:** the gate does not ask about it, and the mobile tester
-writes in the report what it showed. When it is on, its one machine and the 17 of the main run are together below the 20
+writes in the report what it showed. A version still needs a green run on the released code; until the gate asks for it, the manager
+looks (`team/runbook.md`, step 9). When it is on, its one machine and the 17 of the main run are together below the 20
 that a free account may use at once.
 
 - **The machine** is described in one place, `tests/android/machine.env`: the emulator, the Android version, the browser,

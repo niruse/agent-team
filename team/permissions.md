@@ -4,7 +4,8 @@
 "Permissions" in `rules.md`: that everything waits, and how the operator ends a permission.
 
 Each row of the table "Stop for the operator's approval" in `rules.md` that says "Always stop and ask" has a setting. **Every one of them is `ask`** until the operator gives a permission.
-**Until `tools/permissions.py` exists and has passed its reviews, no permission counts.** (The permit list in `rules.md` does not wait for it.)
+**No permission counts while `IN_FORCE` in `tools/permissions.py` is off.** Passing a review does not switch it on; only a change of its own does,
+and only after the operator's yes. (The permit list in `rules.md` does not wait for it.)
 
 | What waits | Setting | What one permission may cover | Days, at most |
 |---|---|---|---|

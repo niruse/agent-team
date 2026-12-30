@@ -18,8 +18,8 @@
 | documentation-writer | - | | |
 | legal-advisor | - | | |
 
-**On Android:** run … on … (`.github/workflows/android.yml`; the journeys run in the look that both sites have). From this version on it is needed: without a green run on
-the released code, Android is "not checked" and waits for the operator. The gate does not ask for it yet, so the manager looks.
+**On Android:** run … on … (`.github/workflows/android.yml`; the journeys run in the look that both sites have). From this version on it is needed, on the released code, and it is the
+whole Android check a version needs. The gate does not ask for it yet, so the manager looks. An earlier one, 52831946111 on efad905, was green, 17 of 17.
 
 **What is new, since b3e5eb5**
 
@@ -104,13 +104,13 @@ other project, run by hand on the released commit: …
 
 - a real screen reader
 - a real iPhone
-- a real Android phone. The check on an emulator is named above
 - high contrast on a real Windows computer
 - a private board, from inside
 - a board in a folder on a real Windows or macOS computer
 - the two hooks of the work log: not checked, not in use. They are installed nowhere
 
-The first, second, fourth and fifth are covered by the operator's standing decision of 2026-12-30, 15:21, for this project. What else was not checked waits for the operator (rule 16).
+The first four are covered by the operator's standing decision of 2026-12-30, 15:21, for this project. What else was not checked waits for the operator (rule 16).
+A real Android phone was not used either; nothing waits for that: the run on the emulator is what a version needs (runbook, step 9).
 
 **The way back.** `FEATURE_NEW_LOOK`, `FEATURE_CLEAR_VIEW` and `FEATURE_TALL_SHEETS` all off give the screen from before the new look. The people, the walls and the CEO's screen of points 1 and 2
 belong to `FEATURE_NEW_LOOK` and go off with it. Back to the new look as it was on b3e5eb5: a rollback. `PARALLEL_WORK` off switches the new role off.

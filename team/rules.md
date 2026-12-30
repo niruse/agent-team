@@ -77,7 +77,8 @@ ends it, and the default counts again. **Every other loosening goes through `ASK
 Each row above that says "Always stop and ask" has a setting, and **every one of them is `ask`** until the operator gives a permission: one
 numbered line with a limit, a project and a last day, confirmed in the operator's own chat. **What a permission may cover, when it counts
 and how it is used is in `permissions.md`, which binds like this file.** Only the `manager` uses one.
-**Until `tools/permissions.py` exists and has passed its reviews, no permission counts.** (The permit list below does not wait for it.)
+**No permission counts while `IN_FORCE` in `tools/permissions.py` is off.** Passing a review does not switch it on; only a change of its own does,
+and only after the operator's yes. (The permit list below does not wait for it.)
 
 **Ending.** A permission ends on its day, when its limit is reached, or when the operator says so in any words, typed or spoken.
 "Stop" without a number ends all of them, with the rows of the permit list, the loosened protective settings (`COMPUTER_ROLES`,

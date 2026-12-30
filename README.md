@@ -348,17 +348,23 @@ export BOARD_SOURCE=folder BOARD_PATH=samples/board OPEN_BOARD=on ALLOWED_HOSTS=
 .venv/bin/python -m uvicorn app.main:app --port 8000 --no-access-log
 ```
 
+For the office as in the demo also set `FEATURE_NEW_LOOK` to `on`.
+
 **3. Open http://127.0.0.1:8000/.** The sample's times are fixed, so the page says that nobody has written for a while.
 Open `samples/board/agents/developer.json` in a text editor, change the sentence after `doing` and save: the page shows
 it within seconds. `Ctrl+C` in the terminal stops the service.
+The settings last until you close this terminal; set them again next time.
 
 **4. Your own board.** Copy `samples/board` to a place outside this repository, so that it is never published with it, and
 set `BOARD_PATH` to the copy. What goes in the files is in `team/board-format.md`. Agents write with
-`tools/board_file.py`, which replaces a file in one step, so that the page never shows half of one:
+`tools/board_file.py`, which replaces a file in one step, so that the page never shows half of one. Write the new state, one JSON object like the ones in
+`samples/board/agents`, into a file of your own, here `state.json`:
 
 ```bash
-python tools/board_file.py ../my-board agents developer --from state.json --now
+.venv/bin/python tools/board_file.py ../my-board agents developer --from state.json --now
 ```
+
+(Windows: `.venv\Scripts\python tools\board_file.py ..\my-board agents developer --from state.json --now`)
 
 - **Who can read it:** `OPEN_BOARD=on` lets everybody who reaches the address read the board. Started as above, that is
   this computer only, but every program on it and every other user of it. `ALLOWED_HOSTS` keeps websites in your browser away from it;
@@ -423,7 +429,8 @@ a release, and what may appear in its public log: [docs/parallel-tests.md](docs/
 A small set of journeys in a real Chrome on an Android emulator, on GitHub's free machines, in a workflow of its own
 (`.github/workflows/android.yml`). **It starts only when it is asked for:** by a branch
 named `test/android...`, or on every test branch with the repository variable `ANDROID_CHECKS` set to `on`. `off` there stops it. The operator
-accepted Google's terms for it, for this use only; when they change, it stops until the operator is asked again. An emulator is not a phone; what it does not show, and how a real
+accepted Google's terms for it, for this use only; when they change, it stops until the operator is asked again. Chrome's terms (30 September 2025) and Google's general terms (July 30, 2026) are
+not checked by the run; the legal advisor looks at them when the machine is changed. An emulator is not a phone; what it does not show, and how a real
 phone on a cable could follow: [docs/android.md](docs/android.md).
 
 ## Deploy
@@ -594,7 +601,7 @@ team/             the team itself: rules, permissions, design rules, board forma
 samples/board/    a ready board with an invented team, for BOARD_PATH
 tools/board_file.py  writes one file of a board in a folder, whole and in one step
 tools/toolbox.py  may an outside tool be switched on (see "The toolbox")
-tools/permissions.py   may a permission be used now (`team/permissions.md`); it answers "ask" until its reviews have passed
+tools/permissions.py   may a permission be used now (`team/permissions.md`); it answers "ask" to everything while `IN_FORCE` in it is off
 tools/lock.py     regenerates the hashed lock files
 tools/worklog.py  the work log: who worked on what, and for how long (docs/work-log.md)
 tools/hooks/claude-code.json   its two hooks, to be put in place by hand
@@ -738,8 +745,9 @@ by itself.
 
 What you can set about how the team works, each with one name. The same name works as an environment variable and on your board.
 
-**No permission counts yet:** until `tools/permissions.py` exists and has passed its reviews, every `ASK_…` is `ask`, whatever stands
-on the board. The permit list does not wait for it.
+**No permission counts while `IN_FORCE` in `tools/permissions.py` is off.** Passing a review does not switch it on; only a change of its own does,
+and only after the operator's yes. Until then every `ASK_…` is `ask`,
+whatever stands on the board. The permit list does not wait for it.
 
 | Setting | What it does | Values | Default |
 |---|---|---|---|
@@ -776,6 +784,7 @@ to find. Making somebody else the owner of something can lock you out of it. A p
 
 **Legal commitments bind you, not the team.** When an agent accepts terms for you, treat it as if you had pressed the button yourself: you may
 owe money or damages, even if you never read the text. Ending a contract later does not undo what is already owed.
+Even with a permission you are asked once more, right before.
 
 For planning something new these settings count in both ways of running a project, also in one that runs "on its own".
 

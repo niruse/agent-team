@@ -185,9 +185,11 @@ def test_a_document_that_permits_or_forbids_is_not_documentation_only(repo, name
     assert code == 1 and "documentation only" not in said and "qa-tester: did not check it" in said
 
 
-def test_a_fix_without_a_reason_is_a_version(repo):
+@pytest.mark.parametrize("head", ["- Kind: fix", "- Kind: fix\n- Reason:", "- Kind: fix\n- Reason: \t\n- Tests:", "- Reason:\n- Kind: fix"])
+def test_a_fix_without_a_reason_is_a_version(repo, head):
+    """An empty field took the next line as its value, so "Reason:" with nothing after it passed."""
     commit = repo.change({"app/strings.py": "b"})
-    repo.record({role: (commit, "pass") for role in ("qa-tester", "translator")}, "- Kind: fix")
+    repo.record({role: (commit, "pass") for role in ("qa-tester", "translator")}, head)
     code, said = repo.gate()
     assert code == 1 and "needs its reason" in said and "code-reviewers" in said
 
@@ -420,6 +422,8 @@ def test_without_a_full_run_the_release_stops_and_the_gate_says_what_to_do(repo,
     assert not good and "MISSING  tests: the check file names no full run of the tests on GitHub" in said and gate.WHAT_TO_DO in said
     real = subprocess.run([sys.executable, str(SCRIPT), "--base", repo.base], cwd=repo.path, capture_output=True, text=True)       # the command itself, as the hook starts it
     assert real.returncode == 1 and "STOPPED" in real.stdout and gate.WHAT_TO_DO in real.stdout and real.stdout.count("MISSING") == 1
+    record("")                                                           # the field is there and empty: what stands in the next line is not its value
+    assert not verdict(repo)[0] and "names no full run" in verdict(repo)[1]
     record("run 77")                                                     # a line that is not in its form
     assert not verdict(repo)[0] and gate.WHAT_TO_DO in verdict(repo)[1]
     record(f"run 77 on {commit}")

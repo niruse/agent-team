@@ -132,10 +132,11 @@ def test_every_report_names_what_is_in_force():
 
 
 def test_no_permission_counts_before_the_tool_that_checks_it():
-    """The tool is there, but not reviewed: when it is, IN_FORCE, this test and the three sentences change together."""
+    """IN_FORCE, this test and the three sentences change together, after the operator's yes; a passed review alone changes none of them."""
     assert permissions.IN_FORCE is False
-    assert all("**Until `tools/permissions.py` exists and has passed its reviews, no permission counts.**" in text for text in (FLAT, SHORT_RULES))
-    assert "**No permission counts yet:** until `tools/permissions.py` exists and has passed its reviews" in " ".join(TEAM.split())
+    said = ("**No permission counts while `IN_FORCE` in `tools/permissions.py` is off.** Passing a review does not switch it on; "
+            "only a change of its own does, and only after the operator's yes.")
+    assert all(said in text for text in (FLAT, SHORT_RULES, " ".join(TEAM.split())))
 
 
 def test_the_permit_list_is_read_again_and_an_older_one_keeps_counting():
