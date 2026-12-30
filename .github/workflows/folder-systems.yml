@@ -1,0 +1,64 @@
+# The board in a local folder on real Windows and macOS (docs/parallel-tests.md, "The folder on Windows and Mac"): its tests, and the
+# service started as the README says. All other tests run on Linux only. It never counts in a release: tools/release_check.py accepts a run of tests.yml only.
+# This repository is public, and so is everything a run prints: no secret may ever be used here.
+name: Folder on Windows and Mac
+
+on:
+  push:
+    branches: ["test/folder*"]        # tests.yml leaves these out
+  workflow_dispatch:             # by hand; works once this file is on the default branch
+  # Never pull_request or pull_request_target (see tests.yml).
+
+permissions:
+  contents: read                 # everything that is not named is "none"
+
+concurrency:
+  group: folder-systems-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash                  # on Windows the one that comes with git
+
+jobs:
+  windows:
+    name: folder on Windows, not for a release
+    runs-on: windows-2025        # a standard machine: free for a public repository. The larger ones cost money
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13.17"          # 3.13.18, which tests.yml has, is not made for Windows and Mac
+      - name: The packages of the service, by their hashes, as in the README
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/Scripts/python" -m pip install --quiet --no-cache-dir --only-binary :all: --require-hashes -r requirements.lock
+      # On Windows pytest also asks for colorama, for colours in a terminal. It is not in the lock, and nothing enters without its hash: so
+      # exactly what the lock names is installed, and pytest does without it.
+      - name: The packages of the tests, by their hashes
+        run: '"$RUNNER_TEMP/venv/Scripts/python" -m pip install --quiet --no-cache-dir --only-binary :all: --require-hashes --no-deps -r requirements-dev.lock'
+      - name: The folder's tests, and the service on a folder
+        run: '"$RUNNER_TEMP/venv/Scripts/python" -m pytest -v -rs --tb=short -p no:cacheprovider tests/test_folder.py tests/test_folder_systems.py'
+
+  mac:
+    name: folder on a Mac, not for a release
+    runs-on: macos-15            # a standard machine: free for a public repository. Never macos-15-large or -xlarge, those cost money
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13.17"
+      - name: The packages of the service, by their hashes, as in the README
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet --no-cache-dir --only-binary :all: --require-hashes -r requirements.lock
+      - name: The packages of the tests, by their hashes
+        run: '"$RUNNER_TEMP/venv/bin/python" -m pip install --quiet --no-cache-dir --only-binary :all: --require-hashes -r requirements-dev.lock'
+      - name: The folder's tests, and the service on a folder
+        run: '"$RUNNER_TEMP/venv/bin/python" -m pytest -v -rs --tb=short -p no:cacheprovider tests/test_folder.py tests/test_folder_systems.py'
