@@ -291,8 +291,8 @@ For page tests: the script exposes one read-only handle, `window.__office`, with
 | `office_not_shown_one` | 1 employee is not shown in the office | עובד אחד לא מוצג במשרד |
 | `office_no_sign` | Departments with no sign in the office: {names} | מחלקות בלי שלט במשרד: {names} |
 | `office_no_sign_one` | Department with no sign in the office: {names} | מחלקה בלי שלט במשרד: {names} |
-| `office_more_break` | and {n} more on a break | ועוד {n} בהפסקה |
-| `office_more_break_one` | and 1 more on a break | ועוד אחד בהפסקה |
+| `office_more_break` | {n} more on a break | עוד {n} בהפסקה |
+| `office_more_break_one` | 1 more on a break | עוד אחד בהפסקה |
 | `office_wall_more` | and {n} more | ועוד {n} |
 | `office_wall_more_one` | and 1 more | ועוד אחד |
 | `office_room_count` | {room} · {n} | {room} · {n} |
