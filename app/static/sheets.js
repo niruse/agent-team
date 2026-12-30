@@ -15,11 +15,12 @@
     if (sheet.scrollTop > 2) { more.push("above"); }
     set(sheet, "data-more", more.join(" "));
     // A head that would leave too little of the sheet to read does not stick.
-    // Its buttons do, on their own (sheets.css). It is measured whole, and only when something that decides about it changed.
-    var now = [sheet.clientWidth, view, root.getAttribute("data-text"), root.hasAttribute("data-spacing"), head.textContent].join("|");
+    // Its buttons do, on their own (sheets.css). It is measured whole, and only when something that decides about it changed
+    // (not when the sheet's own height did: the answer changes that, and it would be asked for ever).
+    var now = [sheet.clientWidth, window.innerHeight, sheet.getAttribute("data-size"), root.getAttribute("data-text"), root.hasAttribute("data-spacing"), head.textContent].join("|");
     if (measured.get(sheet) !== now) {
       measured.set(sheet, now); sheet.removeAttribute("data-loose");
-      if (head.offsetHeight > 0.4 * view) { set(sheet, "data-loose", ""); }
+      if (head.offsetHeight > 0.4 * sheet.clientHeight) { set(sheet, "data-loose", ""); }
     }
     size(sheet, "--sheet-head", (sheet.hasAttribute("data-loose") ? sheet.querySelector(".sheet__buttons") : head).offsetHeight); size(sheet, "--sheet-rest", rest.offsetHeight);
     if (!button) { return; }
