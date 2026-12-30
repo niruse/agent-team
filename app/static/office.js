@@ -411,7 +411,7 @@ function drawPanel(nowMs) {
   const more = $("#panel-more");
   setText(more, off.length && !showOff ? countText("office_more_off", off.length) : ""); show(more, off.length && !showOff);
   const note = $(".panel__note");
-  const notes = [plan.notShown ? countText(plan.notShownFree ? "office_more_break" : "office_not_shown", plan.notShown) : "", plan.unsigned.length ? fill(t("office_no_sign"), "names", plan.unsigned.join(", ")) : ""].filter(Boolean);
+  const notes = [plan.notShown ? countText(plan.notShownFree ? "office_more_break" : "office_not_shown", plan.notShown) : "", plan.unsigned.length ? fill(t(plan.unsigned.length === 1 ? "office_no_sign_one" : "office_no_sign"), "names", plan.unsigned.map(isolated).join(", ")) : ""].filter(Boolean);
   setText(note, notes.join(" · ")); show(note, notes.length);
   show($("#panel-empty"), !model.people.length);
 }

@@ -308,9 +308,14 @@ def test_journey_making_it_readable(lang):
 
 NOTICES = {"agents": [office_tests.UNREADABLE, office_tests.FAULTY, *whole_team()["agents"]], "tasks": whole_team()["tasks"]}
 # Every control of the office that cannot be brought into the window: scrolled to, as the keyboard does, it must be whole.
-UNREACHED = """(() => [...document.querySelectorAll('.hud .btn, #notices summary')].filter((e) => e.checkVisibility()).filter((e) => {
-  e.focus(); const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-  return r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1 || !(at && (at === e || e.contains(at))); }).map((e) => e.id || e.textContent.trim()))()"""
+# (WebKit scrolls to what has the focus a moment later and not at once, so each is looked at after a moment.)
+UNREACHED = """(async () => { const out = [];
+  for (const e of [...document.querySelectorAll('.hud .btn, #notices summary')].filter((one) => one.checkVisibility())) {
+    e.focus(); await new Promise((done) => setTimeout(done, 300));
+    const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1 || !(at && (at === e || e.contains(at)))) { out.push(e.id || e.textContent.trim()); }
+  }
+  return out; })()"""
 
 
 @pytest.mark.parametrize("choices", ['{"text": 200}', STRONGEST % "light"], ids=["200%", "everything"])
@@ -397,11 +402,14 @@ def test_the_words_about_the_keyboard_are_only_there_where_there_may_be_one(lang
         assert touch and mouse.startswith(touch) and "Alt" not in touch
 
 
-def test_departments_without_a_sign_are_named_in_the_list():
+@pytest.mark.parametrize("count", [10, 11])
+def test_departments_without_a_sign_are_named_in_the_list(count):
     """With more than nine departments the last ones have no block and no sign, and nothing said so."""
-    people = [office_tests.agent_file(name=f"p{i:02d}", role=f"תפקיד {i}", dept=f"מחלקה {i + 10}", state="working", task=None, doing="", updated=office_tests.iso(-60)) for i in range(11)]
+    people = [office_tests.agent_file(name=f"p{i:02d}", role=f"תפקיד {i}", dept=f"מחלקה {i + 10}", state="working", task=None, doing="", updated=office_tests.iso(-60)) for i in range(count)]
     with Office(agents=people, tasks=[]) as office:
         result = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 900, "snap": "list"}])
     signs = {sign["name"] for sign in result["snaps"]["list"]["signs"]}
-    missing = [f"מחלקה {i + 10}" for i in range(11) if f"מחלקה {i + 10}" not in signs]
-    assert len(missing) == 2 and result["snaps"]["list"]["panel"]["note"] == say("office_no_sign").replace("{names}", ", ".join(missing))
+    missing = [f"מחלקה {i + 10}" for i in range(count) if f"מחלקה {i + 10}" not in signs]
+    assert len(missing) == count - 9
+    said = say("office_no_sign" if count == 11 else "office_no_sign_one").replace("{names}", ", ".join(f"\u2067{name}\u2069" for name in missing))
+    assert result["snaps"]["list"]["panel"]["note"] == said            # each name keeps its own direction, so the commas stay between them

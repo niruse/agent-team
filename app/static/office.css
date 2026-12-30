@@ -56,7 +56,7 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 #a11y-open { padding-inline: 0; margin-inline-end: auto; display: inline-grid; place-items: center; }
 #a11y-open:has(+ #notices:not([hidden])) { margin-inline-end: 0; }
 /* The last resort, for a window at 400% zoom with the largest text: the buttons scroll, so that each can be reached (review E1). */
-.huds[data-scroll] { overflow-y: auto; justify-content: flex-start; pointer-events: auto; overscroll-behavior: contain; }
+.huds[data-scroll] { overflow-y: auto; justify-content: flex-start; pointer-events: auto; overscroll-behavior: contain; scroll-padding-block: 8px; }
 .huds[data-scroll] > * { flex: none; }
 /* Zooming, moving the plan and turning, one press at a time: in the corner of the looking joystick, in every language. */
 .view { align-self: flex-end; display: grid; grid-template-columns: repeat(3, var(--target)); gap: 4px; pointer-events: none; direction: ltr; }
