@@ -91,6 +91,15 @@ The values above are made up.
 3. **On finish:** card to `status: review` with `finished` and `actual_min`; agent file to
    `state: idle` and `task: null`.
 
+**The manager holds this for everybody it starts:**
+
+- It writes an agent's state **in the same step as starting or ending it**: `working`, with `task` and `doing`, or `idle`.
+  The agent keeps it up to date in between. An agent that ended without writing is set right at once.
+- A new person's file gets its state **together with its creation**. A file without it is shown as unreadable, even if only
+  for some seconds.
+- **Before it tells the operator anything about the board, it opens the board as the operator sees it,** and compares:
+  is everybody who works shown as working, and nobody else?
+
 The **reviewer** sets `status: done` when the work passes. A reviewer that returns work sets
 `status: doing` and says in `doing` what failed.
 

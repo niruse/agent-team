@@ -57,6 +57,7 @@ Three things hold the rest together:
 | `toolbox.md` | The optional outside tools, each with its check result, its limit and how it is switched on. |
 | `lessons.md` | What the operator rejected or corrected, why, and what the team does now. |
 | `roles/<id>.md` | One file per role. |
+| `skills/<name>/SKILL.md` | How to do one kind of work well, in every project (see "Skills"). |
 
 ## Roles
 
@@ -76,6 +77,24 @@ have a veto, and so does the translator, on language.
 | Knowledge | `librarian` |
 | Business | `business-analyst`, `finance-officer`, `sales`, `marketing`, `advertising-specialist`, `video-maker` (dormant) |
 
+## Skills
+
+A skill is one page about one kind of work: what to do, why, and how to check it. It holds what the operator corrected
+once, so that every later project is built the same way from the start. It is plain Markdown with a short head (`name`,
+and `description`, which says when to use it), so any AI can read it, and a person too. To use the skills in another
+project, take the folder `skills/` along.
+
+| Skill | For |
+|---|---|
+| `screens-and-controls` | Phone screens, and every screen with a picture, a 3D scene or a game |
+| `privacy-in-texts` | Sentences about what is kept, sent or logged, and choices nobody outside should see |
+| `tests-that-hold-anywhere` | Writing and reviewing tests |
+
+- A role reads the skills named under "Reads before starting" in its file, when its task is of that kind.
+- How a skill gets a new line, or a new skill is made: "How a correction becomes standing" in `lessons.md`.
+- A skill stays short, at most 800 words. It refers to the rules and the design rules and does not repeat them. Where a skill
+  and a rule disagree, the rule counts.
+
 ## Models
 
 | Role | Model | Example with Claude |
@@ -92,7 +111,7 @@ have a veto, and so does the translator, on language.
 
 Read, in this order: `rules.md`, your role file under `roles/`, `board-format.md`, then your card.
 **Every role also reads the lines of its field in `lessons.md` before starting**, in addition to what
-its role file lists.
+its role file lists, the skills included.
 
 Every role file says that the role never touches a board file that is not its own agent file or its
 own card. Read that line together with the one exception in `board-format.md`: a role may also write

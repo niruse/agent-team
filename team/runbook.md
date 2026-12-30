@@ -38,10 +38,11 @@ report through the board.
    building: **no code is written until the architecture recommendation is accepted** (see
    `roles/architect.md`). A small change that does not touch structure skips this.
 5. **Brief each agent.** The brief names its card, tells it to read `rules.md`, its role file
-   and its field's lines in `lessons.md`, and says exactly how to report to the board (which two
+   its field's lines in `lessons.md` and the skills its role file names, and says exactly how to report to the board (which two
    files it may write, and when). It also lists what the agent must not touch, and names each tool that
    is on for the task, with its exact version and its limit; any other tool is off. Open each agent on
-   the model that "Models" in `README.md` gives its role.
+   the model that "Models" in `README.md` gives its role, and write its state on the board in the same step
+   ("When to write" in `board-format.md`); the same when it ends.
 6. **Record the numbers when each agent finishes.** Write its `tokens`, `actions` and `returns` to
    its agent file, and its `lessons`. Compare its estimate with the actual time, and use the
    difference when giving the next estimate in that field.
@@ -107,7 +108,7 @@ report through the board.
 11. **Report at the end:** what was done, what was not checked, and what is still open. In a project that runs
    "on its own", also what the team decided, why, and how to change it. Say plainly
    what was not run. When the operator rejects or corrects a result, add a line to `lessons.md`
-   the same day.
+   the same day, and make it standing: "How a correction becomes standing" in that file.
 
 ## Lessons from the first project
 

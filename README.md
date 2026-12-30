@@ -578,6 +578,12 @@ checking role runs in its own field. The steps are in
 **Lessons.** What the operator rejected, why, and what the team does now is in
 [team/lessons.md](team/lessons.md); every role reads the lines of its field before starting.
 
+**Skills.** What holds beyond one project becomes a short skill in [team/skills](team/README.md#skills): plain
+Markdown that any AI, or a person, can read. The first ones are
+[screens and controls](team/skills/screens-and-controls/SKILL.md),
+[privacy in texts](team/skills/privacy-in-texts/SKILL.md) and
+[tests that hold anywhere](team/skills/tests-that-hold-anywhere/SKILL.md).
+
 **Models.** All roles run on the default model and the expert advisor on a stronger one; the operator can
 replace either, with another vendor's model too ([the table](team/README.md#models)).
 
