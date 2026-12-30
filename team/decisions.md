@@ -59,8 +59,8 @@ model than the other roles: see "Models" in `README.md`.
 - The manager records the question, the winner and the reason on the board.
 - A large feature proposed by the business analyst goes to the arena and is then settled as "Who decides"
   in the main `README.md` says; the arena's answer is a recommendation, not an approval.
-- The Arena skill is an external component. It must pass rule 9 before it is used (see
-  `runbook.md`).
+- The arena is planned, not built; a ready-made skill for it would be an outside tool, so it first needs its own check and
+  a row in `toolbox.md` (rules 9 and 22).
 
 ## Consulting the expert advisor
 

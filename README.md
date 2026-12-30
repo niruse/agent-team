@@ -238,7 +238,7 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `CACHE_SECONDS` | `10` | How long a snapshot is kept before the source is read again. Minimum 5, maximum 3600. |
 | `ALLOWED_HOSTS` | any host | Comma-separated host names the service answers to. |
 | `OPEN_BOARD` | `off` | `on`: a real board without a `VIEW_TOKEN` may be read by anyone who has the address. |
-| `PROXY_SECRET` | none | For a service that stands behind a proxy of your own (see "Behind a proxy of your own"): every request except `/healthz` must carry it, or is refused with 403. At least 32 random characters, and not the same as `VIEW_TOKEN` (the start of the log warns of that, and says `proxy_secret=on` or `off`). |
+| `PROXY_SECRET` | none | For a service that stands behind a proxy of your own (see "Behind a proxy of your own"): every request except `/healthz` must carry it, or is refused with 403 (429 when there are too many of them). At least 32 random characters, and not the same as `VIEW_TOKEN` (the start of the log warns of that, and says `proxy_secret=on` or `off`). |
 | `CLIENT_IP_HEADER` | none (peer address) | The request header that carries the visitor's address when the service is behind a proxy. Without it, behind a proxy, all visitors share one address and therefore one rate limit and one wrong-token count; the server logs a warning at start when `VIEW_TOKEN` is set and this is not. Of `X-Forwarded-For` the last address counts. Any other header must hold one address: with more, the visitor is unknown, and all unknown visitors share one count. |
 | `RATE_LIMIT_PER_MINUTE` | `60` | Page and API requests one client may make in a minute (10 to 6000), refused ones included. Static files: 300. Over the limit: 429 with `Retry-After`, and one log line per client per minute. At most 20,000 clients are remembered at a time; beyond that, new clients share one counter. **Known limit:** someone who sends requests from 20,000 or more addresses within a minute fills the table, and every new visitor then shares that one counter and can be refused for up to a minute. Clients already in the table are not affected. |
 | `FEATURE_AGENTS` | `on` | Feature flag. `off`: the team section is not rendered and that part of the source is not read. |
@@ -261,7 +261,7 @@ its value). Secrets live only in environment variables; none is in the code or i
 
 When a proxy that you run signs people in before they reach the service, the service's own address still
 answers whoever knows it. `PROXY_SECRET` closes that way: the proxy adds the header `X-Proxy-Secret` with the
-same value to every request, and a request without it is refused before anything else is looked at (compared in
+same value to every request, and a request without it is counted in the rate limit and refused, with 403 or, over the limit, 429, before anything else is looked at (compared in
 constant time; one line in the log each quarter of an hour, without the value).
 
 - The proxy must **remove** any `X-Proxy-Secret` and `X-Proxy-Client` that a visitor sends.

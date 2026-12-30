@@ -49,7 +49,17 @@ tests that compare requests fail. The complete run on GitHub is still to come; i
 - high contrast on a real Windows computer
 - a private board, from inside
 
-The operator's decision to release without these was about the last release. For this one it has to be asked again (rule 16).
+The operator decided on 2026-12-30 at 15:21, as a standing decision: a version of this project may be released without a check
+on a real iPhone, with a real screen reader, in real Windows high contrast, and of a private board from inside; the operator
+checks on a phone after the release. It covers only these four, until the operator says otherwise. Anything else that was
+not checked still waits for the operator (rule 16).
+
+**The operator's decisions that this release rests on**
+
+- The public demo has no accessibility statement and no contact yet (S1), and no privacy page (S2): decided on 2026-12-30 at
+  07:54 and 09:17 for the demo until 2027-01-10. They cover this release too, up to that date.
+- Three additions to what the team always asks about or relies on, on 2026-12-30: legal commitments (15:21); giving access or making
+  something private public (15:25); and a row of the permit list counts only after it is confirmed in the operator's own chat (15:25).
 
 **Still open from the last release**
 
@@ -57,3 +67,14 @@ The operator's decision to release without these was about the last release. For
 - The search for a free place for a tag (`placeBubbles` in `app/static/office.js`) goes over a grid for each tag that
   would lie under a button, in every frame that is drawn.
 - The accessibility statement, the contact and the privacy page of the public demo, by 2027-01-10.
+
+**Corrected after the first reading (02e49cf).** Six roles read it and passed it with lows; what they found and what is
+corrected since:
+
+- `tools/lock.py` took a hash from the index without looking at it, took OSV's error for a clean answer, let in a version with
+  another advisory, and allowed an exception where an older version was free of the fault as well.
+- `tools/toolbox.py` read what stands on a card as its own options, and a yes was good for any task.
+- Rows in comments and blocks of code counted in both tables, and an urgent row could have a date that does not exist.
+- The gate asked nobody when only the toolbox, the packages document or the rules changed. The vulnerability researcher is
+  asked now, in a small fix too.
+- Words: the licences of served packages, what private data is, the rejected tools, the refusals past the proxy.
