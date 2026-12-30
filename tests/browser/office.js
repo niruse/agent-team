@@ -175,6 +175,20 @@ async function snapshot(page, requests) {
       }
       await page.waitForTimeout(150);
     }
+    if (step.pull) {       // the head of a sheet (or what `on` names) pulled up or down by `by` px in `ms`, held for `rest` ms, and let go: by a real finger (Chromium only) or by the mouse
+      const { on, by, ms = 120, rest = 0, mouse, cancel, second, probe } = step.pull, box = await page.locator(on).boundingBox(), parts = 6;
+      const x = await page.evaluate(() => document.dir === 'rtl') ? box.x + box.width - 24 : box.x + 24, y = step.pull.y === undefined ? box.y + Math.min(box.height / 2, 24) : box.y + step.pull.y;       // (where the words begin: the buttons are at the other end)
+      const cdp = mouse ? null : await context.newCDPSession(page), points = (dy) => [{ x, y: y + dy, id: 0 }];
+      const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+      if (mouse) { await page.mouse.move(x, y); await page.mouse.down(); } else { await send('touchStart', points(0)); }
+      for (let i = 1; i <= parts; i++) { if (ms) { await page.waitForTimeout(ms / parts); } if (mouse) { await page.mouse.move(x, y + by * i / parts); } else { await send('touchMove', points(by * i / parts)); } }
+      if (second) { await send('touchStart', [...points(by), { x: x > 200 ? x - 60 : x + 60, y: y + by, id: 1 }]); }
+      if (rest) { await page.waitForTimeout(rest); }
+      if (probe) { out.probes = (out.probes || []).concat([await page.evaluate(probe)]); }
+      if (mouse) { await page.mouse.up(); } else { await send(cancel ? 'touchCancel' : 'touchEnd', []); await cdp.detach(); }
+      if (step.pull.after) { out.probes = (out.probes || []).concat([await page.evaluate(step.pull.after)]); }
+      await page.waitForTimeout(400);
+    }
     if (step.touchDrag || step.pinch) {
       // Chromium: real touch events through the browser's own input pipeline (its protocol), so that
       // what the browser itself does after a drag (a fling, a swallowed click) is part of the test.

@@ -1218,7 +1218,7 @@ First everything with the menu untouched. Then:
 
 ## 21. Sheets on a phone (T-050)
 
-**State: built in two steps.** Step 1 is built: the signs, the foot, the button and the slide of the picture. Step 2, the finger drag of 21.5, is **planned, not built**. **Nothing of it has been seen in a browser yet**; the tests are written and wait. It holds for both looks. Where it differs from sections 5, 15 and 20.2 on a sheet's height, head or foot, this section holds. What was built differently is in 21.12. The numbers were worked out from the code and from one photograph of a phone.
+**State: built in two steps.** Step 1 is built: the signs, the foot, the button and the slide of the picture. Step 2, the drag on the head of 21.5, is built. Both are tested in Chromium and WebKit; a real finger only in Chromium, and **no real phone has shown the drag yet** (21.11). It holds for both looks. Where it differs from sections 5, 15 and 20.2 on a sheet's height, head or foot, this section holds. What was built differently is in 21.12. The numbers were worked out from the code and from one photograph of a phone.
 
 It covers the four sheets: the employee card `#card`, the list `#panel`, the movement settings `#settings`, the accessibility menu `#a11y` (also on the list page and the message pages).
 
@@ -1283,13 +1283,14 @@ Only for a sheet that comes from the bottom (narrower than 900 px and at least 4
 | Up from half, with more to show | the sheet grows with the finger; let go past a third of the way, or with a flick, and it goes tall, otherwise back |
 | Up, with nothing more to show | it follows the finger for at most 24 px and comes back: the answer to "is there more?" is no |
 | Down from tall | the same rule, to half |
-| Down from half | the sheet goes down with the finger; past 30% of its height, or with a flick, it closes, otherwise back |
+| Down from half, or from tall when there is no lower height to go to | the sheet goes down with the finger; past 30% of its height, or with a flick, it closes, otherwise back |
 
 One drag moves one step: a long pull down from tall ends at half and does not close.
 
-- **Told from scrolling by where it starts, never by guessing.** The head has `touch-action: none` and moves the sheet. The content has `touch-action: pan-y` and only scrolls, also when it is at its top and pulled down.
-- A drag starts after 8 px. Less is a press and does nothing on the head. A second finger is ignored. When the system takes the touch away the sheet returns to the height it had.
-- A flick is faster than 0.5 px per ms at the moment of letting go.
+- **Told from scrolling by where it starts, never by guessing.** The head has `touch-action: pinch-zoom` and moves the sheet; its text cannot be selected there. The content only scrolls, also when it is at its top and pulled down. Two fingers zoom the page on either, for whoever needs it larger.
+- **A title that scrolls with the content** (the 40% rule) is content: it does not move the sheet, and the mark is not shown. The buttons do the same there.
+- A drag starts after 8 px. Less is a press and does nothing on the head. When a second finger comes, or the system takes the touch away, the sheet returns to the height it had.
+- A flick is faster than 0.5 px per ms over the last 100 ms before letting go. A flick the other way takes the drag back.
 - The quiet time after opening (section 15) holds for the drag as well: a finger that was down before it ended moves nothing. A drag that ends outside the sheet is not a tap outside.
 - The mouse drags the head the same way. In the script the height is set through the style object, which the content policy allows; there is no inline style in the HTML.
 - **Motion:** 0.2 s to settle. With motion stopped, by the menu or by the system, the sheet still follows the finger, and settles at once.
@@ -1319,7 +1320,7 @@ One drag moves one step: a long pull down from tall ends at half and does not cl
 
 - **Sideways** (lower than 460 px): the column, full height, as today. No mark, no taller button, no drag. It has the sticking head, the foot and the signs of 21.3. The head sticks only if it takes at most 40% of the height.
 - **Desktop** (900 px and wider): place, width and height as they are. The signs appear there too when the content is longer than the column. No mark, no button, no drag, no slide.
-- **320 px:** the title may take several lines and flows round the two buttons, which stay in the corner.
+- **320 px:** the title may take several lines and flows round the two buttons, which stay in the corner. When its longest word does not fit beside them, the whole title begins on the line below; a word is broken only when a whole line is too short for it.
 - **200% text:** nothing has a fixed height except the mark; the foot grows with its words.
 - **Right to left:** the title at the right, the two buttons at the left; the arrows point up and down and are not mirrored. Only logical properties.
 
