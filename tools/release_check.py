@@ -48,8 +48,8 @@ INPUT = ("app/main.py", "app/security.py", "app/config.py", "app/language.py", "
 CODE = ("app/*", "tests/*", "tools/*", ".github/*", "render.yaml", "requirements*")
 DOCS = ("*.md", "docs/*")
 PACKAGES = ("tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md")      # what decides which packages and outside tools are let in
-GATE = ("team/rules.md", "tools/release_check.py", "tools/hooks/*")       # what the team may do alone, and what stops a release
-BINDING = ("team/rules.md", "team/toolbox.md", "docs/packages.md")       # documents that permit or forbid: a change in one is never "documentation only"
+GATE = ("team/rules.md", "team/board-format.md", "tools/permissions.py", "tools/release_check.py", "tools/hooks/*")       # what the team may do alone, and what stops a release
+BINDING = ("team/rules.md", "team/board-format.md", "team/toolbox.md", "docs/packages.md")       # documents that permit or forbid: a change in one is never "documentation only"
 RECORDS = ("docs/checks/*", "docs/review*.md")       # what the checkers themselves write: it never calls for a check
 
 # A small fix: what it touches, the role that must also check it, and the files that say so.

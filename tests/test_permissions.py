@@ -101,6 +101,7 @@ def test_the_permit_list_is_read_again_and_an_older_one_keeps_counting():
     text = " ".join(RULES.split("### The permit list\n")[1].split("\n## ")[0].split())
     assert "**Before each push and each deploy the endings are read again.** `all` ends these rows too." in text
     assert "that was confirmed before keeps counting** until the operator has moved it" in text and "A missing folder of endings does not end it" in text
+    assert "If the operator says stop while the list has the older form, the folder is made at once and gets `E-001-all`. The table does not count after that." in text
     for role in ("devops", "manager"):
         assert "without reading the endings again right before" in (ROOT / "team" / "roles" / f"{role}.md").read_text(encoding="utf-8")
 

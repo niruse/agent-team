@@ -176,7 +176,8 @@ Three more settings say how a project runs. A row is one line in the same place 
 - **Before each push and each deploy the endings are read again.** `all` ends these rows too.
 - **A list in the older form (a table) that was confirmed before keeps counting** until the operator has moved it into such lines, or says
   "stop". A missing folder of endings does not end it: that folder belongs to the numbered lines. When it is moved, the folder is made with
-  the first line, and the table no longer counts.
+  the first line, and the table no longer counts. If the operator says stop while the list has the older form, the folder is made at once
+  and gets `E-001-all`. The table does not count after that.
 - A permit covers the way of running and pushing, deploying or both, exactly as its rows say, and nothing else.
   "On its own" alone does not permit pushing or deploying.
 - Only the operator adds, changes or removes rows.
