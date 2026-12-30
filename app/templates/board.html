@@ -94,7 +94,8 @@
 <div class="fact fact--estimate"><dt>{{ s.label_estimate }}</dt><dd>{{ task.estimate }}</dd></div>
 <div class="fact fact--actual"{% if not task.done %} hidden{% endif %}><dt>{{ s.label_actual }}</dt><dd><span class="actual__value">{{ task.actual }}</span> <span class="actual__over"{% if not task.over %} hidden{% endif %}>{{ s.task_over_estimate }}</span></dd></div>
 </dl>
-{{ fault(task.fault) }}
+{% if features.new_look %}<p class="card__meta card__finish"{% if not task.finish %} hidden{% endif %}>{{ task.finish }}</p>
+{% endif %}{{ fault(task.fault) }}
 </li>
 {% endfor %}
 </ul>

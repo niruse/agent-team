@@ -533,7 +533,7 @@ function drawCard(nowMs) {
     if (current) { lines.push(current); }
     p.lateTasks.forEach((task) => { if (task !== current && lines.length < 3) { lines.push(task); } });
   }
-  if (built) { lines.forEach((task, i) => { lines[i] = { ...task, finish: finishText(task, nowMs) || (task.overdue ? t("wall_finish_unknown") : "") }; }); }
+  if (features.new_look) { lines.forEach((task, i) => { lines[i] = { ...task, finish: finishText(task, nowMs) || (task.overdue ? t("wall_finish_unknown") : "") }; }); }
   const tasks = $(".card__tasks", card), key = JSON.stringify(lines.map((task) => [task.id, task.title, task.deadline, task.overdue, task.late_min, task.finish]));
   if (tasks.getAttribute("data-text") !== key) {
     tasks.setAttribute("data-text", key);
@@ -945,6 +945,7 @@ function clearView() {
   if (hidden) { show(pads, false); show(viewBox, false); }       // tapping, dragging and the keys go on
   show(alertButton, viewNow.alert === "box");
   if (!pads.hidden) { placeSticks(); }       // (now that it is known whether the alert is there)
+  placeDemo();
   const waiting = stick.on && Boolean(world) && viewNow.step === clearRule.LAST;       // chosen, and there is no room for them: said where they are chosen, and once aloud
   if (waiting && $("#no-stick-room").hidden) { tell(t("stick_no_room")); }
   show($("#no-stick-room"), waiting);
@@ -983,6 +984,16 @@ function placeSticks(mover) {       // `mover`: the one in somebody's hand; it g
     if (at) { PADS[name].style.setProperty("translate", (at.left - home[name].left) + "px " + (at.top - home[name].top) + "px"); done[name] = PADS[name].getBoundingClientRect(); }
   });
   if (placing.open) { shown.forEach((name) => { const handle = $('[data-stick="' + name + '"]', placing); handle.style.setProperty("translate", done[name].left + "px " + done[name].top + "px"); handle.style.setProperty("--stick", done[name].width + "px"); }); }
+}
+// The word "Demo" beside whatever stands in its place, measured, for the letters may be wide: to a side, else over it, else not at all.
+function placeDemo() {
+  const word = $("#demo-sign"), stage = stageBox(), gap = clearRule.PLACE.gap;
+  ["translate", "visibility"].forEach((name) => word.style.removeProperty(name));
+  if (!word.getClientRects().length) { return; }
+  const at = word.getBoundingClientRect(), others = controlBoxes(), on = (x, y) => (box) => at.left + x < box.right + gap && at.right + x > box.left - gap && at.top + y < box.bottom + gap && at.bottom + y > box.top - gap;
+  const under = others.filter(on(0, 0)), sides = under.flatMap((box) => [box.right + gap - at.left, box.left - gap - at.right]).sort((a, b) => Math.abs(a) - Math.abs(b));
+  const to = [[0, 0], ...sides.map((x) => [x, 0]), [0, Math.min(...under.map((box) => box.top)) - gap - at.bottom]].find(([x, y]) => at.left + x >= stage.left && at.right + x <= stage.right && at.top + y >= 0 && !others.some(on(x, y)));
+  if (to) { word.style.setProperty("translate", to[0] + "px " + to[1] + "px"); } else { word.style.setProperty("visibility", "hidden"); }
 }
 // Where a joystick is now, as it is kept: how far from the left edge and from the bottom, each a share of its way.
 function shareOf(name) {
