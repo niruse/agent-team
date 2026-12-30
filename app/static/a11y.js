@@ -34,7 +34,7 @@
     var name = pressed.getAttribute("data-option"), value = pressed.getAttribute("data-value"), step = pressed.getAttribute("data-step");
     if (step) {
       var next = size(Number(step));
-      change(pressed, function () { ways.choose("text", next); }, sheet.getAttribute("data-size").replace("{n}", String(next)));
+      change(pressed, function () { ways.choose("text", next); }, sheet.getAttribute("data-size-now").replace("{n}", String(next)));
     } else if (name && value !== null) {
       change(pressed, function () { ways.choose(name, value); }, pressed.getAttribute("data-says"));
     } else if (name) {
