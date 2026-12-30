@@ -10,7 +10,7 @@ import pytest
 
 from app import security, strings
 from app.config import Settings, load_settings
-from tests.conftest import FakeDrive, live_settings
+from tests.conftest import FakeDrive, live_settings, said
 from tests.test_app import make_client
 
 ADDRESSES = ("/", "/office", "/api/board", "/lang?to=en", "/static/board.css", "/nothing", "/?token=x")
@@ -144,6 +144,21 @@ def test_the_title_of_a_page_that_says_no_says_what_happened(lang):
         said, _, name = titles[status].partition(" · ")
         assert strings.t(key, lang).startswith(said) and len(said) > 5 and name == strings.t("app_title", lang)
     assert "link" not in strings.t("error_unauthorized", lang) and "link" not in strings.t("banner_auth", "en") and "קישור" not in strings.t("banner_auth", "he")
+
+
+@pytest.mark.parametrize("lang", ["en", "he"])
+def test_a_page_that_says_no_says_what_to_do_next(lang):
+    """403 and 404 only said what happened (accessibility review). From a page that is not there one press leads to the list."""
+    guarded = make_client(live_settings(view_token="t" * 32, default_lang=lang), FakeDrive()).get("/?token=" + "x" * 32)
+    missing = make_client(Settings(default_lang=lang)).get("/nothing")
+    for page, status in ((guarded, 403), (missing, 404)):
+        first, _, rest = said(page).partition(". ")
+        assert page.status_code == status and len(first) > 5 and len(rest) > 20
+    main = re.search("<main.*?</main>", missing.text, flags=re.S)[0]
+    assert 'href="/"' in main and strings.t("nav_list", lang) in main and {"en": "list view", "he": "לתצוגת הרשימה"}[lang] in said(missing)
+    assert "<a " not in re.search("<main.*?</main>", guarded.text, flags=re.S)[0]
+    here = make_client(Settings(default_lang="en")).get("/nothing?lang=he").text
+    assert 'href="/?lang=he"' in re.search("<main.*?</main>", here, flags=re.S)[0]                      # the language goes along
 
 
 def test_the_log_says_why_the_board_is_closed(caplog):

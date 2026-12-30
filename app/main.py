@@ -97,7 +97,7 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
              settings.cache_seconds, len(settings.allowed_hosts) or "any")
 
     def refuse(request: Request, status: int, headers: dict | None = None, extra: str = "") -> Response:
-        """Says what happened and nothing else, in the visitor's language: a small page with the
+        """Says what happened and what to do about it, in the visitor's language: a small page with the
         language switch for a person, a line of text for the API and the static files."""
         lang = language.of_page(request, settings)
         message = strings.t(STATUS_STRINGS.get(status, "error_bad_request") if status != 500 else "error_server", lang) + extra
@@ -106,6 +106,7 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
             return PlainTextResponse(message, status_code=status, headers=headers)
         context = {"s": strings.lang_strings(lang), "lang": lang, "direction": strings.DIRECTION[lang], "message": message,
                    "state": message.split(". ")[0].rstrip("."),       # for the tab: what happened, without what to do about it
+                   "home": "/" + language.carried(request, settings) if status == 404 and path != "/" else "",
                    "languages": language.options(lang, settings, path if path in PAGES else "/")}
         return templates.TemplateResponse(request, "error.html", context, status_code=status, headers=headers)
 
