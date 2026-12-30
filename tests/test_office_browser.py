@@ -141,7 +141,7 @@ def test_the_scene_draws_and_everyone_is_where_the_data_says():
     assert developer["place"] == "seat" and developer["sitting"] and near(developer["x"], 4) and near(developer["z"], 9.45)
     assert tester["place"] == "approach" and not tester["sitting"] and near(tester["x"], 12) and near(tester["z"], 8.9)
     assert designer["place"] == "break" and near(designer["x"], break_place(0)[0]) and near(designer["z"], break_place(0)[1])        # spot number 0
-    assert manager["place"] == "meeting" and near(manager["x"], by_look(11.5, 17.45)) and near(manager["z"], by_look(1.6, 3))       # spot number 2
+    assert manager["place"] == "meeting" and near(manager["x"], by_look(11.5, 16)) and near(manager["z"], by_look(1.6, 4.45))       # spot number 2; round the tables the first chair that is free
     assert all(f["phase"] == "still" for f in start["figures"])                # nobody walks in on the first load
     # the developer owns a late task and the tester is blocked: both show their strip from across the office
     assert developer["text"]["strip"] == "באיחור של 10 דקות" and developer["text"]["late"] is True
@@ -253,7 +253,7 @@ def test_the_keyboard_alone_reaches_the_panel_a_card_and_back():
             {"hold": ["ArrowLeft", 500], "snap": "turned"},
             {"press": ["Shift+Tab"] * 5, "snap": "on_button"},
             {"press": "Enter", "wait": 900, "snap": "panel"},
-            {"press": ["Tab", "Tab"], "snap": "on_row"},
+            {"press": ["Tab"] * 3, "snap": "on_row"},                                # past the sheet's height and "Close" (section 21.5)
             {"press": "Enter", "wait": 900, "snap": "card"},
             {"press": "Escape", "snap": "back"},
             {"focus": "#scene"}, {"press": "KeyQ", "snap": "facing"},

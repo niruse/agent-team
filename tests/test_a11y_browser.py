@@ -142,7 +142,7 @@ def test_every_option_alone_on_the_list_the_messages_and_the_sheets(lang, option
 @pytest.mark.parametrize("contrast", ["light", "dark"])
 def test_everything_at_its_strongest_cuts_and_covers_nothing(lang, contrast, viewport):
     with Office(**board()) as office:
-        result = office.run([{"goto": "/office"}, keep(STRONGEST % contrast), {"goto": "/office"}, {"probe": CONTROLS}, {"probe": CUT_WORDS}, {"click": "#view-toggle"}, {"probe": CONTROLS}, {"click": "#ceo-go"}, *office_tests.open_the_list(False), {"probe": TEXTS}, {"press": "Escape"},
+        result = office.run([{"goto": "/office"}, keep(STRONGEST % contrast), {"goto": "/office"}, {"probe": CONTROLS}, {"probe": CUT_WORDS}, {"click": "#view-toggle", "wait": 500}, {"probe": CONTROLS}, {"click": "#ceo-go", "wait": 300}, *office_tests.open_the_list(False), {"probe": TEXTS}, {"press": "Escape"},
                              {"click": "#a11y-open"}, {"probe": TEXTS}, LIST, {"probe": TEXTS}], viewport=viewport)
     _, above, words, eye, people, menu, _, listed = result["probes"]
     assert words == [] and clean(result) == []

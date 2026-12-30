@@ -25,8 +25,15 @@ const snapshot = (page) => page.evaluate(() => {
     focus: document.activeElement ? { lang: document.activeElement.lang, classes: document.activeElement.className, outline: getComputedStyle(document.activeElement).outlineStyle } : null,
     overflow: doc.scrollWidth - doc.clientWidth, width: innerWidth, height: innerHeight,
     first: first ? box(first) : null,
-    sheet: document.querySelector('dialog[open]') ? box(document.querySelector('dialog[open]')) : null,
-    buttons: all('.hud .btn').filter(visible).map((el) => ({ text: el.textContent.trim(), cut: el.scrollWidth > el.clientWidth + 1, box: box(el) })),
+    sheet: document.querySelector('dialog[open]:not([data-beside])') ? box(document.querySelector('dialog[open]:not([data-beside])')) : null,
+    // (the number of notices is a badge on the corner of its button, not a part of its words; the way to the list is seen only with the focus)
+    buttons: all('.hud .btn').filter((el) => visible(el) && !el.matches('.to-list:not(:focus)')).map((el) => {
+      const count = el.querySelector('.menu__count'), shown = count && count.style.display;
+      if (count) { count.style.display = 'none'; }
+      const cut = el.scrollWidth > el.clientWidth + 1;
+      if (count) { count.style.display = shown; }
+      return { text: el.textContent.trim(), cut, box: box(el) };
+    }),
     pads: all('.pad').filter(visible).map(box),
     wall: office ? office.wall() : null, visitor: office ? office.visitor() : null, bubbles: office ? office.figures().filter((f) => f.box).length : 0,
   };
@@ -47,9 +54,16 @@ const snapshot = (page) => page.evaluate(() => {
     if (await page.$('#scene')) { await page.waitForFunction(() => window.__office && !document.querySelector('#scene').hidden, null, { timeout: 60000 }); }
     await page.waitForTimeout(300);
   };
-  const middle = async (selector) => { const b = await page.locator(selector).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  // What stands in the office's menu is reached as a visitor reaches it: the menu first, then down to it.
+  const reach = async (selector) => {
+    const it = page.locator(selector).first();
+    if (!(await it.isVisible()) && await page.locator('#menu-open').isVisible()) { const b = await page.locator('#menu-open').boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(800); }
+    await it.scrollIntoViewIfNeeded(); await page.waitForTimeout(100);
+  };
+  const middle = async (selector) => { await reach(selector); const b = await page.locator(selector).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
   for (const step of steps) {
     if (step.goto !== undefined) { await page.goto(base + step.goto); await settle(); }
+    if (step.reach) { await reach(step.reach); }
     if (step.reload) { await page.reload(); await settle(); }
     if (step.back) { await page.goBack(); await settle(); }
     if (step.mouse) { await page.mouse.click(...await middle(step.mouse)); await page.waitForTimeout(600); await settle(); }
