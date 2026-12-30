@@ -1555,7 +1555,7 @@ What it comes to, with the medium joystick (calculated):
 - When the tag of somebody late or stuck stands further from them than its own height, a thin line leads to them.
 - From above a press on a figure, seated or standing, is that person's, also at a sign's edge and up to 12 px beside them. A sign looks for a place on nobody first.
 - From above a sign stands over its own room or department, or it waits. The rooms' signs hang at their doors at eye level only.
-- **The person of an open card** keeps the bubble over the head, also in front of somebody late or stuck who is more than 3 m further away: a small tag beside the head read as another's. Where the whole bubble has no room, over a card on a short phone or beside the buttons, it is the name alone with how late, so that the face stays in sight.
+- **The person of an open card** keeps the bubble over the head, also in front of somebody late or stuck who is more than 3 m further away: a small tag beside the head read as another's. Beside the buttons it moves aside and stays over the head, and where that is not enough its words get smaller. Where the whole bubble has no room over a card on a short phone, it is the name alone with how late, so that the face stays in sight.
 - The bubble of the person ahead is written at 13 px or larger; a longer sentence ends in "…", and the card has it whole.
 - A name moves at most 24 px to find a free place; the person ahead and late or stuck people up to 96 px. Otherwise it is not shown. No name covers a face.
 - **The setting "Names":** *Automatic* is the above. *Few* is half of the numbers. *All* drops the numbers and the share but not the overlaps. *Late and stuck only* also shows the person ahead. Who has no name can be tapped and is in "All employees".

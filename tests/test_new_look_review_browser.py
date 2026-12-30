@@ -70,12 +70,13 @@ def test_the_quick_button_steps_back_also_after_a_finger_left_the_focus_on_it():
     assert focus == "quick" and walked == [1, 0, 1]
 
 
+@pytest.mark.parametrize("letters", ["", "DejaVu Sans"], ids=["these letters", "wide letters"])
 @pytest.mark.parametrize("viewport, whole", [("375x600", 2), ("320x568", 1)])
-def test_on_a_small_phone_the_filters_take_one_line_and_people_are_seen(lang, viewport, whole):
+def test_on_a_small_phone_the_filters_take_one_line_and_people_are_seen(lang, viewport, whole, letters):
     boxes = """(() => { const box = (e) => { const r = e.getBoundingClientRect(); return [r.top, r.bottom, r.width]; };
       return { rows: [...document.querySelectorAll('#panel .row')].map(box), foot: box(document.querySelector('#panel .sheet__rest'))[0], show: [...document.querySelectorAll('.show label')].map(box) }; })()"""
     with Office(feature_new_look=True, **whole_team()) as office:
-        one = seen(office.run([{"goto": "/office"}, {"touchEl": "#everyone"}, {"probe": boxes}], viewport=viewport, TOUCH="1"))[-1]
+        one = seen(office.run([{"goto": "/office"}, {"touchEl": "#everyone"}, {"probe": boxes}], viewport=viewport, TOUCH="1", LETTERS=letters))[-1]
     assert len({round(top) for top, _, _ in one["show"]}) == 1 and all(bottom - top >= 43.5 and wide >= 43.5 for top, bottom, wide in one["show"])
     assert sum(bottom <= one["foot"] + 2 for _, bottom, _ in one["rows"]) >= whole
 
@@ -185,18 +186,17 @@ VISITS = """(async () => { const pause = (ms) => new Promise((done) => setTimeou
   return out; })()"""
 
 
+@pytest.mark.parametrize("letters", ["", "DejaVu Sans"], ids=["these letters", "wide letters"])
 @pytest.mark.parametrize("viewport", ["667x331", "750x295", "1280x800"])
-def test_the_person_of_the_card_keeps_the_bubble_whoever_is_far_behind(lang, viewport):
+def test_the_person_of_the_card_keeps_the_bubble_whoever_is_far_behind(lang, viewport, letters):
     """Its place was refused for the head of somebody late at the other end of the office, and the small tag beside it read as another's."""
     with Office(feature_new_look=True, **whole_team()) as office:
         who = seen(office.run([{"goto": "/office"}, {"probe": "window.__office.figures().map((f) => f.id)"}], viewport=viewport))[-1][:14]
-        found = seen(office.run([{"goto": "/office"}, {"probe": VISITS % json.dumps(who)}], viewport=viewport, TOUCH="1"))[-1]
+        found = seen(office.run([{"goto": "/office"}, {"probe": VISITS % json.dumps(who)}], viewport=viewport, TOUCH="1", LETTERS=letters))[-1]
     assert len(found) == len(who) and all(one["name"] for one in found)
-    small = [one for one in found if one["away"] >= 1.2 and not one["name"]["full"]]
-    assert len(small) <= (2 if viewport == "667x331" else 0), [one["id"] for one in small]       # there two long names, whose bubbles would lie on the buttons at the top
-    for one in small:                                          # and then the tag is right over the head
-        name, face = one["name"], one["face"]
-        assert abs((name["left"] + name["right"]) / 2 - (face["left"] + face["right"]) / 2) <= 12 and 0 <= face["top"] - name["bottom"] <= 48, one       # (less than two tags high; it stood up to 96 px away)
+    assert [one["id"] for one in found if one["away"] >= 1.2 and not one["name"]["full"]] == []       # (beside the buttons it moves aside, and its words get smaller)
+    for one in found:                                          # and it is still over this head, not beside it
+        assert one["name"]["left"] <= (one["face"]["left"] + one["face"]["right"]) / 2 <= one["name"]["right"], one
 
 
 @pytest.mark.parametrize("viewport", ["375x600", "390x664", "320x568"])
@@ -210,17 +210,19 @@ def test_the_face_is_whole_over_the_card_and_the_name_over_the_face(lang, viewpo
         assert one["name"]["top"] >= -1 and one["name"]["bottom"] <= one["face"]["bottom"], (viewport, one)
 
 
-EYE = {"colours": [120, 70, 180, 120]}                     # a part of the picture without buttons, in both ways of holding the phone
+EYE = {"colours": [120, 70, 180, 120], "tries": 6}         # a part of the picture without buttons, in both ways of holding the phone
 
 
 @pytest.mark.parametrize("card", [False, True], ids=["above", "card"])
 def test_the_office_is_there_at_once_after_the_phone_was_turned(look, card):
-    """In WebKit it was empty for up to five seconds, until the next look at the board. Turned twice, then the browser's bar goes and comes."""
+    """In WebKit it was empty for up to five seconds, until the next look at the board, which is paused here: nothing else draws, and the old page
+    stays empty for good. Turned twice, then the browser's bar goes and comes. Looked at 0.15 s after each, and again until it is there: WebKit shows
+    the second picture and not the first, and on a slow machine without a graphics card each takes 0.2 s."""
     opened = [{"probe": "(() => { location.hash = '#a-developer'; })()", "wait": 1500}] if card else []
     sizes = [[600, 375], [375, 600], [600, 375], [375, 600], [375, 540], [375, 600]]
     with Office() as office:
         steps = [{"goto": "/office"}, {"probe": "(() => { localStorage.setItem('board-refresh-paused', '1'); })()"}, {"goto": "/office", "wait": 1500}, *opened, EYE]
-        for size in sizes:                                 # (looked at 0.15 s after the turn; the board is not asked, so nothing else draws)
+        for size in sizes:
             steps += [{"turn": size}, EYE]
         found = seen(office.run(steps, viewport="375x600", TOUCH="1", DPR="2"))
     assert len(found) == 1 + len(sizes) and all(colours > 12 for colours in found), found

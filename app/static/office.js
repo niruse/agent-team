@@ -1996,11 +1996,17 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       if (one.distance >= 1.2 && one.distance <= FULL_NEAR && bubbles < (most.kind === "low" ? 1 : (F >= 1.5 ? 3 : FULL_MOST)) && (first || most.kind !== "low")) {
         // (the person of an open card: where the whole bubble has no place, for the buttons or the picture's edge, the one with the name alone)
         // Asked once, when the picture has come to rest; it holds until the card is closed or the phone is turned.
-        const tries = carded === figure.id && !figure.brief && !sliding && !glide ? [false, true] : [Boolean(figure.brief)];
-        for (const brief of tries) {
-          figure.brief = brief;
-          drawBubble(figure, p, figure.id === focusId, first ? readable(depth, viewWidth).room : 464);
-          const [wide, tall] = bubbleSize(figure, depth, viewWidth, first), w = wide / (depth * viewWidth), h = tall / (depth * viewHeight), x = side(at.x, w);
+        const mine = carded === figure.id, tries = mine && !figure.brief && !sliding && !glide ? [[false, 0], [true, 0], [true, "fit"]] : [[Boolean(figure.brief), figure.narrow || 0]];
+        // How far to the sides it is free at this height, round the head: beside the buttons the bubble moves aside, and at the last its words are smaller.
+        const span = (h) => placed.filter((r) => Math.abs(r.y - at.y - h) < r.halfHeight + h).reduce(([from, to], r) => (r.x < at.x ? [Math.max(from, r.x + r.halfWidth), to] : [from, Math.min(to, r.x - r.halfWidth)]), [-0.98, 0.98]);
+        let units = 1, high = 0;
+        for (const [brief, narrow] of tries) {
+          figure.brief = brief; figure.narrow = narrow === "fit" ? Math.floor((span(high)[1] - span(high)[0]) / 2 / units) - 52 : narrow;
+          if (narrow === "fit" && figure.narrow < 120) { figure.narrow = 0; }
+          drawBubble(figure, p, figure.id === focusId, figure.narrow || (first ? readable(depth, viewWidth).room : 464));
+          const [wide, tall] = bubbleSize(figure, depth, viewWidth, first), w = wide / (depth * viewWidth), h = tall / (depth * viewHeight), [from, to] = mine ? span(h) : [-1, 1];
+          const x = to - from >= 2 * w ? Math.max(from + w, Math.min(to - w, side(at.x, w))) : side(at.x, w);
+          units = w / figure.bubble.w; high = h;
           if (room(w, h) && bubbleReadable(figure, w * W) && at.y + 2 * h <= topLimit && !hits(placed, x, at.y + h, w, h) && !hits(faces, x, at.y + h, w, h)) {
             bubbles += 1; count(w, h); figure.bubble.sprite.scale.set(wide, tall, 1); put(one, figure.bubble.sprite, x, at.y + h, w, h); figure.bubbleShown = true;
             return;
@@ -2280,7 +2286,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     let half = 0.3 * metre, high = 0, words = 0.2 * metre;       // `words`: half of what stands at the top, the head or the label over it
     const near = away >= 1.2 && away <= FULL_NEAR;
     const measured = (brief) => {
-      figure.brief = brief;
+      figure.brief = brief; figure.narrow = 0;
       drawBubble(figure, p, figure.id === focusId, clearRule ? readable(crown.depth, tallOfView * probe.aspect).room : 464);
       return bubbleSize(figure, crown.depth, tallOfView * probe.aspect, true);
     };
@@ -2304,7 +2310,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     return { x: back ? -back : 0, y: 0 };
   }
   const shapeOfView = () => [window.innerWidth, window.innerHeight > window.innerWidth, scale()].join();
-  function clearCard(id, time) { figures.forEach((figure) => { figure.brief = false; }); carded = id; cardedFor = shapeOfView(); slideTo(wayClear(id), time); }
+  function clearCard(id, time) { figures.forEach((figure) => { figure.brief = false; figure.narrow = 0; }); carded = id; cardedFor = shapeOfView(); slideTo(wayClear(id), time); }
   // The phone was turned or the text size changed. (Not when only the browser's bar came or went.)
   function clearAgain() { if (carded !== null && card.open && cardedFor !== shapeOfView()) { clearCard(carded, 0); } }
   function toScreen(x, y, z) {
@@ -3090,7 +3096,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   }
   const api = {
     besideCard(id) { clearCard(id, glide ? glide.time || 0.6 : SLIDE); },       // on the way to somebody the slide is a part of that movement
-    cardClosed() { figures.forEach((figure) => { figure.brief = false; }); carded = null; slideTo({ x: 0, y: 0 }, SLIDE); },
+    cardClosed() { figures.forEach((figure) => { figure.brief = false; figure.narrow = 0; }); carded = null; slideTo({ x: 0, y: 0 }, SLIDE); },
     replan() {       // the buttons or joysticks came, went or changed sides: the whole plan stands clear of them
       const now = aroundPlan();
       if (now === plannedFor) { return; }
