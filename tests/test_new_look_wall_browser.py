@@ -3,7 +3,7 @@ import pytest
 
 from tests.conftest import agent_file, task_file
 from tests.test_browser import FOUND_VERSION, PLAYWRIGHT_VERSION, USABLE, iso
-from tests.test_office_browser import LOOK, SPOKEN, Office, _spoken, both_languages, clean, journey, near, say  # noqa: F401
+from tests.test_office_browser import CLEAR, LOOK, SPOKEN, Office, _spoken, both_languages, clean, journey, near, say  # noqa: F401
 
 pytestmark = pytest.mark.skipif(not USABLE, reason=f"needs node and playwright {PLAYWRIGHT_VERSION} for Node (found: {FOUND_VERSION})")
 SCREEN = {"probe": "window.__office.screen_()"}
@@ -173,3 +173,61 @@ def test_the_button_brings_the_screen_and_the_list_has_its_own(_spoken):
     assert s["room"]["panel"] is None and s["room"]["viewButton"] == "" and s["room"]["ceo"] == say("office_ceo_back")
     assert s["list"]["panel"] and s["list"]["focus"] == "panel-h" and s["closed"]["panel"] is None and s["closed"]["focus"] == "everyone"
     assert s["back"]["visitor"]["inCeoRoom"] is False and s["back"]["viewButton"] != ""
+
+
+# ---- with one menu instead of the rows of buttons (section 22) ----
+
+# What is on the picture, each with its place, and the picture's own place: in a wide window the menu stands beside it.
+ON_PICTURE = """(() => { const box = (e) => { const r = e.getBoundingClientRect(); return { name: e.id || e.dataset.view, left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+  const parts = [...document.querySelectorAll('#a11y-open, #menu-open, #alert, #quick, #walk-hint, #stick, #look-stick, [data-view]')].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+  return { parts: parts.map(box), picture: box(document.querySelector('#scene')), sheet: Boolean(document.querySelector('dialog[open]:not([data-beside])')) }; })()"""
+
+
+@pytest.fixture
+def _one_menu(monkeypatch):
+    monkeypatch.setitem(CLEAR, "on", True)
+
+
+@pytest.mark.parametrize("move", ["tap", "stick"])
+@both_languages
+def test_with_one_menu_the_screen_is_whole_and_clear_on_arrival_at_every_size(_spoken, _one_menu, move):
+    """The table of 16.14 once more, from the menu's button and with the controls of section 22, and a phone that is turned."""
+    steps = [{"goto": "/office"}, {"probe": f"localStorage.setItem('office-move', '{move}')"}, {"goto": "/office", "wait": 300}, {"click": "#ceo-go", "wait": 1500}]
+    for size in SIZES:
+        steps += [{"size": size, "wait": 1500}, SCREEN, {"probe": ON_PICTURE}, {"snap": "x".join(map(str, size))}]
+    with Office(**team()) as office:
+        result = office.run(steps, TOUCH="1")
+    probes = result["probes"][1:]
+    for i, (width, height) in enumerate(SIZES):
+        screen, seen, snap = probes[2 * i], probes[2 * i + 1], result["snaps"][f"{width}x{height}"]
+        picture = seen["picture"]
+        whole = picture["right"] - picture["left"] >= 900 and height >= 460                  # there both parts are shown, else the first
+        corners = screen["corners"][4:] + [screen["corners"][0], screen["corners"][2]] if whole else screen["corners"][:4]
+        left, right, top, bottom = min(c["x"] for c in corners), max(c["x"] for c in corners), min(c["y"] for c in corners), max(c["y"] for c in corners)
+        assert snap["visitor"]["inCeoRoom"] and near(snap["visitor"]["yaw"], 0, 0.001) and not seen["sheet"], (width, height)
+        assert picture["left"] - 1 <= left and right <= picture["right"] + 1 and picture["top"] - 1 <= top and bottom <= picture["bottom"] + 1, (width, height, corners, picture)
+        names = {part["name"] for part in seen["parts"]}
+        assert {"a11y-open", "menu-open"} <= names and ("stick" in names) is (move == "stick"), (width, height, names)
+        for part in seen["parts"]:
+            assert part["right"] <= left + 1 or part["left"] >= right - 1 or part["bottom"] <= top + 1 or part["top"] >= bottom - 1, (width, height, part, corners)
+        assert (right - left) / (6 if whole else 3.2) >= 90, (width, height)
+        assert all(one["bottom"] - one["top"] >= 24 for one in screen["hits"] if one["kind"] == "filter"), (width, height)
+    assert clean(result) == []
+
+
+@both_languages
+def test_with_one_menu_the_list_opens_from_it_and_the_way_back_works_at_once(_spoken, _one_menu):
+    s = journey([{"goto": "/office"}, {"touchEl": "#ceo-go", "wait": 1500, "snap": "room"}, {"touchEl": "#everyone", "snap": "list"}, {"press": "Escape", "snap": "closed"}, {"touchEl": "#ceo-go", "wait": 1500, "snap": "back"}])
+    assert s["room"]["visitor"]["inCeoRoom"] and s["room"]["panel"] is None and not s["room"]["settings"] and s["room"]["ceo"] == say("office_ceo_back")
+    assert s["list"]["panel"] and s["closed"]["panel"] is None and s["closed"]["focus"] == "menu-open"
+    assert s["back"]["visitor"]["inCeoRoom"] is False and not s["back"]["settings"]
+
+
+@pytest.mark.parametrize("viewport", ["390x844", "844x390", "1280x800"])
+def test_with_one_menu_a_tap_on_the_screen_chooses_a_filter_and_opens_a_card(_one_menu, viewport):
+    there = [{"goto": "/office?show=all"}, {"click": "#ceo-go", "wait": 1500}]
+    with Office(**team()) as office:
+        start = office.run([*there, SCREEN], viewport=viewport, TOUCH="1")["probes"][0]
+        person = hit(start, "person")
+        result = office.run([*there, {"touch": middle(hit(start, "filter", "working"))}, SCREEN, {"touch": middle(hit(start, "filter", "all"))}, SCREEN, {"touch": middle(person), "wait": 700, "snap": "card"}], viewport=viewport, TOUCH="1")
+    assert [screen["showing"] for screen in result["probes"]] == ["working", "all"] and result["snaps"]["card"]["card"]["id"] == person["id"] and clean(result) == []
