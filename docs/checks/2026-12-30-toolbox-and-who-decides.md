@@ -45,14 +45,16 @@ tests that compare requests fail. The complete run on GitHub is still to come; i
 **Not checked**
 
 - a real screen reader
-- a real phone
+- a real iPhone
+- Android: neither a real phone nor an emulator
 - high contrast on a real Windows computer
 - a private board, from inside
 
 The operator decided on 2026-12-30 at 15:21, as a standing decision: a version of this project may be released without a check
 on a real iPhone, with a real screen reader, in real Windows high contrast, and of a private board from inside; the operator
 checks on a phone after the release. It covers only these four, until the operator says otherwise. Anything else that was
-not checked still waits for the operator (rule 16).
+not checked still waits for the operator (rule 16). On Android the operator decided at 16:10: versions may be released
+without it until the team's own check on an Android emulator is ready.
 
 **The operator's decisions that this release rests on**
 
@@ -78,3 +80,8 @@ corrected since:
 - The gate asked nobody when only the toolbox, the packages document or the rules changed. The vulnerability researcher is
   asked now, in a small fix too.
 - Words: the licences of served packages, what private data is, the rejected tools, the refusals past the proxy.
+
+**Blocked and corrected (2f8303d).** The accessibility and privacy reviewer blocked it: the README said that a visitor's address
+is logged once per client per minute, but each count writes its own line, and this version adds a third count. The README
+says so now, and that the bare page for somebody who comes past the proxy or by a strange host name has no menu. Only text
+changed.
