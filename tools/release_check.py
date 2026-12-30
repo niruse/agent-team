@@ -45,11 +45,12 @@ TEXTS = ("app/strings.py", "app/team.py", "app/sources.py", "app/templates/*", V
 DATA = ("app/board.py", "app/store.py", "app/drive.py", "app/folder.py")
 DEPENDENCIES = ("requirements*", "app/static/vendor/*")
 INPUT = ("app/main.py", "app/security.py", "app/config.py", "app/language.py", "app/board.py", "app/drive.py", "app/folder.py", VIEW, "render.yaml", ".github/*", *DEPENDENCIES)
-CODE = ("app/*", "tests/*", "tools/*", ".github/*", "render.yaml", "requirements*")
+CODE = ("app/*", "tests/*", "tools/*", ".github/*", "render.yaml", "requirements*", "pytest.ini")
 DOCS = ("*.md", "docs/*")
 PACKAGES = ("tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md",
             "tests/android/machine.env", "tests/android/terms.py", "tests/android/emulator.sh")      # what decides which packages and outside tools are let in
-GATE = ("team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "tools/permissions.py", "tools/worklog.py", "tools/release_check.py", "tools/hooks/*")       # what the team may do alone, and what stops a release
+GATE = ("team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "tools/permissions.py", "tools/worklog.py", "tools/release_check.py", "tools/hooks/*",
+        "tools/parts.py", "tests/conftest.py", "pytest.ini")       # what the team may do alone, and what stops a release; the last three decide which tests there are: one left out there is missing from the full run, and it is green
 BINDING = ("team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "team/toolbox.md", "docs/packages.md")       # documents that permit or forbid: a change in one is never "documentation only"
 RECORDS = ("docs/checks/*", "docs/review*.md")       # what the checkers themselves write: it never calls for a check
 

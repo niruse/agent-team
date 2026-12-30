@@ -94,7 +94,7 @@ cost money, the full run is made on a machine of our own. That is not built yet;
   the right number has to be tried. Beside other work it takes several times as long.
 - **What the gate would have to accept instead of GitHub's word:** the result files of all parts and the list of all tests, for this commit. It
   makes that list again itself, and stops when a test is missing, ran twice, was skipped without being allowed to, or failed. The run is started
-  by the QA tester, not by whoever built the version.
+  by the QA tester, on another machine than the one where the version was written. The result files are kept with the check file.
 - **What is weaker:** GitHub's answer cannot be edited by us, a file of our own can. So this is a new form of the check: the security defender reviews
   it, and the operator says yes to it before it counts.
 

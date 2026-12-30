@@ -126,6 +126,8 @@ report through the board.
    - **Before a second try of anything that acts outside,** look whether the first one happened, where its result lives. Cannot be
      seen: stop and tell the operator. Repeat freely only what gives the same state twice.
    For this project, GitHub itself refuses to delete `main` or rewrite its history (since 2026-12-30); a normal push after the gate is as before.
+   **An urgent security fix while GitHub does not answer:** first return the site to the last good version, then wait. Skipping the gate always
+   needs the operator's yes for that one release.
 11. **Report at the end:** what was done, what was not checked, and what is still open. In a project that runs
    "on its own", also what the team decided, why, and how to change it. Say plainly
    what was not run. When the operator rejects or corrects a result, add a line to `lessons.md`

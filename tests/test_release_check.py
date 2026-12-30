@@ -293,6 +293,23 @@ def test_the_table_is_the_one_in_the_runbook():
     assert {role for name, role in names.items() if re.search(rf"\b{re.escape(name)}\b", listed)} == {*gate.VERSION, "legal-advisor"}
 
 
+def test_no_entry_of_the_lists_gets_lost():
+    """Several branches add to these lists, and a merge that takes one side drops the other's. Whoever adds or removes one does it here too."""
+    assert set(gate.GATE) == {"team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "tools/permissions.py",
+                              "tools/worklog.py", "tools/release_check.py", "tools/hooks/*", "tools/parts.py", "tests/conftest.py", "pytest.ini"}
+    assert set(gate.BINDING) == {"team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "team/toolbox.md", "docs/packages.md"}
+    assert set(gate.PACKAGES) == {"tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md",
+                                  "tests/android/machine.env", "tests/android/terms.py", "tests/android/emulator.sh"}
+    assert set(gate.DATA) == {"app/board.py", "app/store.py", "app/drive.py", "app/folder.py"} and {"app/folder.py", ".github/*", "render.yaml"} < set(gate.INPUT)
+
+
+@pytest.mark.parametrize("name", ["tools/parts.py", "tests/conftest.py", "pytest.ini"])
+def test_what_decides_which_tests_there_are_belongs_to_the_defender(name):
+    """The security review of 4fdc318, C2-M1: a test taken out there is missing from the parts and from the list they are compared with."""
+    assert gate.required([name], "fix") == ["qa-tester", "security-defender"]
+    assert gate.matching([name], gate.ANSWERS_FOR["security-defender"]) and gate.matching([name], gate.ANSWERS_FOR["qa-tester"])
+
+
 def test_every_role_of_the_gate_exists():
     assert set(gate.ANSWERS_FOR) <= set(team.ROLES)
 
