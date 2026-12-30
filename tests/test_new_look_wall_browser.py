@@ -7,7 +7,7 @@ from tests.test_office_browser import CLEAR, LOOK, SPOKEN, Office, _spoken, both
 
 pytestmark = pytest.mark.skipif(not USABLE, reason=f"needs node and playwright {PLAYWRIGHT_VERSION} for Node (found: {FOUND_VERSION})")
 SCREEN = {"probe": "window.__office.screen_()"}
-LONG = {"he": "בודק תאימות של דפדפנים וטלפונים ותיקים", "en": "Older browsers and phones compatibility tester"}
+LONG = {"he": "בודק תאימות של דפדפנים וטלפונים ותיקים", "en": "Older browsers and phones compatibility"}
 
 
 @pytest.fixture(autouse=True)
@@ -25,7 +25,7 @@ def team(working=5, late=1, stuck=1, free=20, **task):
         agents.append(agent_file(name=f"{kind}{i:02d}", role=LONG[lang] if i % 4 == 0 else f"{word.split()[0]} {i}", dept=f"{'מחלקה' if lang == 'he' else 'Team'} {i % 6 + 1}",
                                  state={"late": "working", "stuck": "blocked"}.get(kind, kind), task=own, doing=word if own else "", updated=iso(-60)))
         if own:
-            tasks.append(task_file(name=f"{own} {word}", owner=agents[-1]["name"], status="blocked" if kind == "stuck" else "in_progress", deadline=iso(-600 if kind == "late" else 7200),
+            tasks.append(task_file(name=f"{own} {word}", owner=agents[-1]["name"], status="blocked" if kind == "stuck" else "doing", deadline=iso(-600 if kind == "late" else 7200),
                                    started=iso(-1200), estimate_min=60, updated=iso(-60), **task))
     return {"agents": agents, "tasks": tasks}
 
