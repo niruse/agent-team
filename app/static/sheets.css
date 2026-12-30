@@ -12,7 +12,7 @@
 /* A head that takes too much of the sheet scrolls away, all but its buttons: "Close" stays in reach (usability review, L4). */
 .sheet[data-loose] .sheet__head { display: contents; }
 .sheet[data-loose] .sheet__head h2 { margin-block-start: var(--s3); }
-.sheet[data-loose] .sheet__buttons { display: flex; position: sticky; inset-block: 0 var(--sheet-rest, 2rem); z-index: 2; inline-size: fit-content; margin-inline: auto calc(-1 * var(--s2)); padding: var(--s2); background: var(--surface); border-end-start-radius: var(--r-sm); }
+.sheet[data-loose] .sheet__buttons { display: flex; position: sticky; inset-block: 0 var(--sheet-rest, 2rem); z-index: 2; inline-size: fit-content; margin-block-start: 6px; margin-inline: auto calc(-1 * var(--s2)); padding: var(--s2); background: var(--surface); border-end-start-radius: var(--r-sm); }
 .sheet__buttons { display: inline-flex; flex: none; gap: var(--s2); margin-inline-start: auto; }
 .sheet__buttons [data-tall] { display: none; padding: 0; min-inline-size: var(--target); font-size: 1.25rem; line-height: 1; }
 .sheet__buttons [data-tall][aria-disabled="true"] { opacity: 0.55; cursor: default; }

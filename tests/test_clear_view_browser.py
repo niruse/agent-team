@@ -480,6 +480,24 @@ def test_a_change_of_language_leaves_the_visitor_where_they_stand():
     assert before[:3] == after[:3] and after[3] is False and again[3] is True
 
 
+@pytest.mark.parametrize("viewport", ["390x664", "390x844", "320x568"])
+@pytest.mark.parametrize("sticks", [True, False], ids=["joysticks", "tap"])
+def test_upright_from_above_no_control_lies_on_anybody(look, viewport, sticks):
+    """The buttons, and then the joystick, lay on the people in the coffee corner (usability review, L3)."""
+    with Office(**whole_team()) as office:
+        seen = office.run([{"goto": "/office"}, *(BY_STICK if sticks else []), {"wait": 500}, {"probe": VIEW}, {"probe": "window.__office.planCorners()"}], viewport=viewport, TOUCH="1")["probes"]
+    view, corners = seen[-2:]
+    assert view["people"] and [(c["name"], p["id"]) for c in view["own"] for p in view["people"] if over(c, p["face"]) or over(c, p["chest"])] == []
+    assert max(abs(one["x"]) for one in corners) <= 1 and (max(one["x"] for one in corners) - min(one["x"] for one in corners)) / 2 >= 0.8       # and the plan still fills the width (0.85 on the smallest phone with joysticks, 0.97 elsewhere)
+
+
+def test_the_hint_how_to_walk_does_not_lie_on_the_ceos_wall(look):
+    with Office(**whole_team()) as office:
+        there, outside = office.run([{"goto": "/office"}, {"touchEl": "#ceo-go", "wait": 1400}, {"press": "Escape", "wait": 700}, {"probe": "[window.__office.visitor().inCeoRoom, document.querySelector('#walk-hint').hidden]"}, {"probe": "(() => { window.__office.put(15, 20, 0); })()", "wait": 400},
+                                     {"probe": "document.querySelector('#walk-hint').hidden"}], viewport="750x295", TOUCH="1")["probes"][::2]
+    assert there == [True, True] and outside is False
+
+
 def test_no_name_is_cut_by_the_menu_once_it_is_open(look):
     """Seen on a picture: the names stayed where they were until something else moved."""
     with Office(**whole_team()) as office:

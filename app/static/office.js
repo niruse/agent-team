@@ -933,6 +933,7 @@ function clearView() {
   if (had && had !== body && [quickButton, alertButton, ...(viewBox ? viewBox.children : [])].includes(had) && !had.getClientRects().length) { moveButton.focus({ preventScroll: true }); }
   if (pads.hidden && !before) { letGo(); }
   if (!pads.hidden) { walkStick.draw(); lookStick.draw(); }
+  if (world && before !== pads.hidden) { world.replan(); }
   if (world) { world.wake(); }
 }
 // ---- what the visitor sets, and the menu beside the picture ----
@@ -2298,7 +2299,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   const zoomAbove = (factor) => { Object.assign(visitor, zoomed(visitor, factor)); glide = null; invalidate(); };
   // The whole plan's place for this size of the view, worked out once for each size.
   let wholeFor = "", wholeAt = null;
-  function wholePose() { const size = camera.aspect + "/" + (canvas.clientHeight || window.innerHeight); if (!wholeAt || wholeFor !== size) { wholeFor = size; wholeAt = overviewPose(); } return wholeAt; }
+  function wholePose() { const size = [camera.aspect, canvas.clientHeight || window.innerHeight, stick.on].join("/"); if (!wholeAt || wholeFor !== size) { wholeFor = size; wholeAt = overviewPose(); } return wholeAt; }
 
   // ---- one press, one step (section 20.7): the buttons in the corner, and the same by keys ----
   const RAD = Math.PI / 180, PITCH = [-35 * RAD, 20 * RAD];
@@ -2473,7 +2474,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       } else if (everyoneButton && built) { show(viewButton, !inCeoRoom()); show(everyoneButton, inCeoRoom()); }
       if (clearRule) {
         const walking = !above() && (Boolean(walkTo) || (stick.on && Boolean(stick.x || stick.y)));
-        walks(walking, dt); walkHint(!above() && !(built && inCeoRoom()));       // (it would lie on the CEO's screen; it is said on the first way out)
+        walks(walking, dt); walkHint(!above() && !inCeoRoom());       // (it would lie on the CEO's wall, on whoever is late; it is said on the first way out)
         if (walking) { hintDone(); }
       }
       askHowToMove(!above() && !(built && inCeoRoom()));       // (in front of the new screen there is something to read first)
@@ -2516,24 +2517,28 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     // A phone held sideways with one menu: no rows of buttons to keep clear of, and height is what there is least of. So the plan
     // may take nearly all of it, and in the new look it stands straight: turned, it is a third smaller (section 22.6).
     const low = Boolean(clearRule) && !upright && (canvas.clientHeight || window.innerHeight) < clearRule.LOW;
-    const roof = low ? 0.84 : (upright ? 0.8 : 0.74), ground = low ? -0.94 : (upright ? -0.78 : -0.8);
+    // Upright, the plan stands between the buttons at the top and what stands in the lower corners: nobody is under a joystick (L3).
+    const H = canvas.clientHeight || window.innerHeight, foot = stick.on ? clearRule && Math.max(...controlBoxes().filter((box) => box.name === "walk").map((box) => H - box.top), 60) : 60;
+    const band = Boolean(clearRule) && upright, roof = low ? 0.84 : (band ? 1 - 2 * 96 / H : (upright ? 0.8 : 0.74)), ground = low ? -0.94 : (band ? 2 * (foot + 4) / H - 1 : (upright ? -0.78 : -0.8));
     const yaws = low ? [0] : lens ? lens.yaws : (upright ? [Math.PI / 2, 0] : [0, Math.PI / 2]);       // PI/2: from the east side, looking west
     const probe = camera.clone(); probe.clearViewOffset();
     if (lens) { probe.fov = lens.fov; probe.updateProjectionMatrix(); }
     let best = null;
-    yaws.forEach((yaw) => {
+    // (`nearer`: how far in front of the plan's middle the camera looks, which lifts the plan on the screen)
+    (band ? [0, 1, 2, 3, 4, 5, 6] : [0]).forEach((nearer) => yaws.forEach((yaw) => {
+      const middle = centre.clone().add(new THREE.Vector3(Math.sin(yaw) * nearer, 0, Math.cos(yaw) * nearer));
       const forward = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
       let near = 3, far = 120;
       for (let i = 0; i < 24; i++) {
         const distance = (near + far) / 2;
-        probe.position.copy(centre).addScaledVector(forward, -distance); probe.rotation.set(pitch, yaw, 0); probe.updateMatrixWorld();
+        probe.position.copy(middle).addScaledVector(forward, -distance); probe.rotation.set(pitch, yaw, 0); probe.updateMatrixWorld();
         probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
         const fits = corners.every((corner) => { const v = corner.clone().project(probe); return Math.abs(v.x) < 0.97 && v.y < roof && v.y > ground && v.z < 1; });
         if (fits) { far = distance; } else { near = distance; }
       }
-      const position = centre.clone().addScaledVector(forward, -far);
+      const position = middle.clone().addScaledVector(forward, -far);
       if (!best || far < best.distance - 0.5) { best = { distance: far, x: position.x, y: position.y, z: position.z, yaw, pitch }; }
-    });
+    }));
     return { x: best.x, y: Math.max(best.y, EYE + 1), z: best.z, yaw: best.yaw, pitch: best.pitch };
   }
   function toOverview(instant) {
@@ -2747,6 +2752,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   const api = {
     besideCard(id) { clearCard(id, glide ? glide.time || 0.6 : SLIDE); },       // on the way to somebody the slide is a part of that movement
     cardClosed() { carded = null; slideTo({ x: 0, y: 0 }, SLIDE); },
+    replan() { if (startedAbove && unmoved() && frameOf.name === "above") { toOverview(true); } },       // the joysticks came or went: the whole plan stands clear of them
     sync, settle, restyle, refit, press, viewMode, inCeoRoom, wake: invalidate, stop() { walkTo = null; },
     goToCeoRoom() {
       if (!inCeoRoom()) { remembered = unmoved() && frameOf.name === "above" ? { whole: true } : { ...visitor }; }
