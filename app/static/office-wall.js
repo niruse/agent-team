@@ -11,7 +11,7 @@ export const working = (p) => !p.invalid && (p.state === "working" || p.state ==
 export const chosen = { all: () => true, late: needs, working, resting: (p) => !working(p) };
 
 // `say`: the words of office.js (t, fill, countText, lateText, stateWord, clock, number); `pen`: its ways to write on a canvas (setFont, measure, wrap, drawLine).
-export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, scale, highlight, say, pen }) {
+export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, looksOf, moodOf, scale, highlight, say, pen }) {
   const S = ctx.canvas.width / WIDE, k = Math.min(1.5, scale), large = scale >= 1.3, hits = [], c = (name) => colors[name].css;
   const at = (u, w) => (rtl ? WIDE - u - w : u) * S;
   const block = (u, v, w, h, fill, edge, thick = 0.008, radius = 0.045) => {
@@ -44,9 +44,21 @@ export function drawWall(ctx, { people, tasks, filter, now, rtl, colors, look, s
     ctx.save(); ctx.beginPath(); ctx.roundRect(at(u, size), y, size * S, size * S, size * S * 0.2); ctx.clip();
     ctx.fillStyle = c("w-ground"); ctx.fillRect(at(u, size), y, size * S, size * S);
     ctx.fillStyle = c("dept-" + ((look[p.id] || {}).dept || 0)); ctx.beginPath(); ctx.ellipse(x, y + r * 1.05, r * 0.42, r * 0.34, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = c("hairc-" + p.spot * 7 % 6); ctx.beginPath(); ctx.arc(x, y + r * 0.42, r * 0.3, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = c("skin-" + p.spot % 5); ctx.beginPath(); ctx.arc(x, y + r * 0.47, r * 0.25, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#1F2327"; [-1, 1].forEach((side) => { ctx.beginPath(); ctx.arc(x + side * r * 0.09, y + r * 0.46, r * 0.032, 0, Math.PI * 2); ctx.fill(); });
+    // the same skin, hair, head and mood as in the room: they come from one place (office-look.js, looksOf and moodOf)
+    const { skin, hair, head } = looksOf(p.spot), dot = (dx, dy, radius, tall = 1) => { ctx.beginPath(); ctx.ellipse(x + dx * r, y + dy * r, radius * r, radius * r * tall, 0, 0, Math.PI * 2); ctx.fill(); };
+    if (head !== "bald") { ctx.fillStyle = c(hair); }
+    if (head === "long") { ctx.beginPath(); ctx.roundRect(x - r * 0.29, y + r * 0.42, r * 0.58, r * 0.36, r * 0.08); ctx.fill(); }
+    if (head === "bun") { dot(0, 0.14, 0.1); }
+    if (head === "curly") { [-0.2, -0.07, 0.07, 0.2].forEach((dx) => dot(dx, 0.26 + dx * dx * 2, 0.13)); dot(-0.24, 0.42, 0.1); dot(0.24, 0.42, 0.1); }
+    ctx.fillStyle = c(skin); dot(0, 0.47, 0.25, 1.06);
+    if (head !== "bald") {       // the hair ends in a line over the forehead: level, or parted to one side
+      ctx.save(); ctx.beginPath(); ctx.moveTo(x - r * 0.4, y + r * (head === "parted" ? 0.46 : 0.42)); ctx.quadraticCurveTo(x - r * (head === "parted" ? 0.02 : 0), y + r * (head === "parted" ? 0.38 : 0.3), x + r * (head === "parted" ? 0.12 : 0.4), y + r * (head === "parted" ? 0.24 : 0.42));
+      ctx.lineTo(x + r * 0.4, y + r * (head === "parted" ? 0.42 : 0.42)); ctx.lineTo(x + r * 0.4, y); ctx.lineTo(x - r * 0.4, y); ctx.closePath(); ctx.clip();
+      ctx.fillStyle = c(hair); dot(0, 0.46, 0.285, 1.06); ctx.restore();
+    }
+    ctx.fillStyle = "#1F2327"; [-1, 1].forEach((side) => dot(side * 0.09, 0.48, 0.028, 1.3));
+    const bend = { smile: 0.05, calm: 0, worried: -0.05 }[moodOf(p)];
+    ctx.strokeStyle = "#1F2327"; ctx.lineWidth = r * 0.025; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x - r * 0.07, y + r * (0.59 - bend / 2)); ctx.quadraticCurveTo(x, y + r * (0.59 + bend), x + r * 0.07, y + r * (0.59 - bend / 2)); ctx.stroke();
     ctx.restore();
   };
   const doing = (p) => p.doing || say.stateWord(p);

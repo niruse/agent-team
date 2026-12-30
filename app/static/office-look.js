@@ -68,6 +68,13 @@ const GREEN = [[0.6, 23.4, 1.05, 23.4], [29.4, 23.4, 28.95, 23.4], [35.4, 23.4, 
 const WINDOWS = [2, 4, 10.5, 15.5, 20.5].flatMap((z) => [["west", 0.11, z], ["east", 35.89, z]]).concat([5, 10, 20, 25, 33].map((x) => ["south", x, 23.89]));
 const UP = 0.99;       // a face that looks up
 
+// How somebody looks, from the number of their spot, for the room and for the CEO's screen alike: the names of two colours and
+// of a head. It means nothing. Eleven in a row, a number that shares no factor with the colours, and one of them is bald.
+const HEADS = ["short", "long", "parted", "curly", "bun", "short", "parted", "long", "short", "bald", "bun"];
+export const looksOf = (spot) => ({ skin: "skin-" + spot % 5, hair: "hairc-" + spot * 7 % 6, head: HEADS[spot % HEADS.length] });
+// The mouth follows the state, and says nothing that the words do not: a smile only when all is well.
+export const moodOf = (p) => (p.late >= 0 || p.state === "blocked" ? "worried" : (p.state === "working" ? "calm" : "smile"));
+
 export function makeLook(THREE, colors, tools) {
   const { box, canvasTexture, EMBLEMS, dark } = tools;
   const lambert = (more) => new THREE.MeshLambertMaterial({ flatShading: true, ...more });
@@ -166,10 +173,40 @@ export function makeLook(THREE, colors, tools) {
     mesh.setMatrixAt(mesh.count, dummy.matrix); mesh.count += 1;
   }
 
+  // The outer walls are as high as a room's when somebody stands inside, with windows all along; from above they are waist-high,
+  // so that the plan is seen. In between they grow. One mesh for the walls and one for the panes, besides the low walls.
+  const HIGH = 3;
+  let upper = [];
+  function outer() {
+    const { width, depth } = tools, paint = wallPaint(), cap = colors["o-wall-top"].three, frame = colors["o-wood"].three, solid = [], panes = [];
+    // Only what is seen from inside: faces that look into the room, and the dark edge on top.
+    const run = (from, to, at, along, inward) => {       // `along`: the wall runs in x; `inward`: 1 or -1, where the room is
+      const turn = along ? (inward > 0 ? 0 : Math.PI) : inward * Math.PI / 2;
+      const face = (list, a, b, y0, y1, out, tint) => { const mid = (a + b) / 2, off = at + inward * out; list.push([new THREE.PlaneGeometry(b - a, y1 - y0).rotateY(turn).translate(along ? mid : off, (y0 + y1) / 2, along ? off : mid), tint]); };
+      const count = Math.max(1, Math.round((to - from) / 4)), step = (to - from) / count;
+      face(solid, from, to, 1.2, 1.45, 0.1, paint); face(solid, from, to, 2.6, HIGH, 0.1, paint); face(solid, from, to, 1.41, 1.46, 0.12, cap);
+      solid.push([new THREE.PlaneGeometry(along ? to - from : 0.2, along ? 0.2 : to - from).rotateX(-Math.PI / 2).translate(along ? (from + to) / 2 : at, HIGH, along ? at : (from + to) / 2), cap]);
+      for (let i = 0; i <= count; i++) { const mid = from + i * step; face(solid, Math.max(from, mid - 0.45), Math.min(to, mid + 0.45), 1.45, 2.6, 0.1, paint); }
+      for (let i = 0; i < count; i++) {
+        const mid = from + (i + 0.5) * step, half = step / 2 - 0.45;
+        face(panes, mid - half, mid + half, 1.45, 2.6, 0, colors["o-window"].three); face(solid, mid - 0.025, mid + 0.025, 1.45, 2.6, 0.03, frame);
+      }
+    };
+    run(8, width, 0, true, 1); run(0, 14.2, depth, true, -1); run(15.8, width, depth, true, -1); run(0, depth, 0, false, 1); run(0, depth, width, false, -1);
+    solid.push([box(14.2, 15.8, 2.3, HIGH, depth - 0.1, depth + 0.1), paint, cap], [box(0, 8, 2.6, HIGH, -0.1, 0.1), paint, cap]);
+    upper = [new THREE.Mesh(merge(solid), lambert({ vertexColors: true })), new THREE.Mesh(merge(panes), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))];
+    upper.forEach((mesh) => { mesh.geometry.translate(0, -1.2, 0); mesh.position.y = 1.2; });
+    return upper;
+  }
+  function raise(over) {       // `over`: how far the eye is above somebody who stands
+    const part = Math.min(1, Math.max(0, 1 - over / 5));
+    upper.forEach((mesh) => { mesh.visible = part > 0; mesh.scale.y = Math.max(0.001, part); });
+  }
+
   function ground() {
     const { width, depth } = tools;
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(width, depth).rotateX(-Math.PI / 2).translate(width / 2, 0, depth / 2), new THREE.MeshLambertMaterial({ map: planks().texture }));
-    return [floor, ...lights()];
+    return [floor, ...outer(), ...lights()];
   }
 
   // Everything that stands and does not move (16.3). What is solid is drawn, and what is drawn is solid: `rects` and
@@ -303,10 +340,37 @@ export function makeLook(THREE, colors, tools) {
       return out;
     };
     const HEAD = 1.54, open = 70 * Math.PI / 180;
-    // The hair clears the head also in the middle of its flat faces, and is tilted back: the forehead is free above the eyes, the nape is covered.
+    // Near, the hair is the head's own faces, lifted: they follow the skull, and end in an uneven line. `line`: from which height
+    // on (1: the crown) a face is hair, by where it looks; `lift`: how far it stands off. What is hair is no skin, so nothing shows through.
+    const ball = (picked, lift) => {
+      const shape = new THREE.IcosahedronGeometry(1, 1), at = shape.attributes.position, position = [], normal = [];
+      for (let i = 0; i < at.count; i += 3) {
+        const middle = (axis) => (at[axis](i) + at[axis](i + 1) + at[axis](i + 2)) / 3;
+        if (!picked(middle("getX"), middle("getY"), middle("getZ"))) { continue; }
+        for (let k = i; k < i + 3; k++) {
+          const x = at.getX(k), y = at.getY(k), z = at.getZ(k), far = 0.17 * lift(x, y, z);
+          position.push(x * far, HEAD + y * far, z * far); normal.push(x, y, z);
+        }
+      }
+      const out = new THREE.BufferGeometry();
+      out.setAttribute("position", new THREE.Float32BufferAttribute(position, 3)); out.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
+      return out;
+    };
+    const line = (z) => 0.32 + (z > 0 ? 0.42 : 0.85) * z, soft = (x, y) => 1.05 + 0.09 * Math.max(0, y);
+    const STYLES = {
+      short: [(x, y, z) => y > line(z), soft],
+      long: [(x, y, z) => y > line(z) - (z < 0.35 && Math.abs(x) > 0.5 ? 0.7 : 0), soft],
+      parted: [(x, y, z) => y > line(z) + 0.35 * x * (z > 0 ? 1 : 0), (x, y) => 1.05 + Math.max(0, 0.1 * y - 0.09 * x)],
+      curly: [(x, y, z) => y > line(z) - 0.05, (x, y, z) => 1.2 + 0.06 * Math.sin(9 * x + 5 * z + 7 * y)],
+      bun: [(x, y, z) => y > line(z) + 0.05, () => 1.05],
+      bald: [() => false, soft],
+    };
     const TILT = 0.35, cap = (radius, sides, rows, parted = 0) => new THREE.SphereGeometry(radius, sides, rows, 0, Math.PI * 2, 0, Math.PI / 2).rotateZ(parted).rotateX(-TILT).translate(0, HEAD, 0);
-    const hair = (radius, sides, rows) => [[[cap(radius, sides, rows), WHITE]], [[cap(radius, sides, rows), WHITE], [back(), WHITE]], [[cap(radius, sides, rows, 0.3), WHITE]]];
-    const back = () => without(new THREE.BoxGeometry(0.3, 0.22, 0.07).translate(0, HEAD - 0.07, -0.15), (face) => face.up > 0.9);
+    const back = () => without(new THREE.CylinderGeometry(0.15, 0.13, 0.26, 6, 1, true, Math.PI * 0.62, Math.PI * 0.76).translate(0, HEAD - 0.11, -0.02), () => false);
+    const knot = (detail) => new THREE.IcosahedronGeometry(0.07, detail).translate(0, HEAD + 0.13, -0.15);
+    const MORE = { long: back, bun: () => knot(0) };       // what a style has besides the skull's own hair
+    const near3 = (style) => [[ball(...STYLES[style]), WHITE], ...(MORE[style] ? [[MORE[style](), WHITE]] : [])];
+    const far3 = (style) => [[cap(style === "curly" ? 0.215 : 0.2, 8, 2, style === "parted" ? 0.3 : 0), WHITE], ...(MORE[style] ? [[MORE[style](), WHITE]] : [])];
     const shoe = (x, y, z) => [without(new THREE.BoxGeometry(0.1, 0.07, 0.2).translate(x, y + 0.035, z + 0.04), (face) => face.up < -0.9), fixed("o-shoe")];
     const leg = (sides) => [...tube(0.075, sides, 0, -0.8, { top: true, tint: fixed("o-trousers") }), shoe(0, -0.8, 0)];
     const lap = (sides) => [0.09, -0.09].flatMap((x) => {
@@ -317,23 +381,31 @@ export function makeLook(THREE, colors, tools) {
     const jacket = (sides) => [[new THREE.CylinderGeometry(0.225, 0.225, 0.56, sides, 1, true, open / 2, Math.PI * 2 - open).translate(0, 1.05, 0), WHITE],
       [without(new THREE.BoxGeometry(0.48, 0.05, 0.3).translate(0, 1.33, -0.01), (face) => face.up < -0.9), WHITE]];
     const lapel = (side) => [without(new THREE.BoxGeometry(0.06, 0.3, 0.03).rotateZ(-0.3 * side).translate(0.115 * side, 1.17, 0.19), (face) => face.front < -0.9), fixed("emblem")];
-    const eye = (x) => [without(new THREE.BoxGeometry(0.035, 0.035, 0.02).translate(x, HEAD + 0.005, 0.153), (face) => face.front < -0.9), fixed("o-monitor")];
-    // A mouth of two short strokes that rise a little to the sides; its ends and its back are never seen.
-    const mouth = (side) => [without(new THREE.BoxGeometry(0.036, 0.011, 0.03).rotateZ(0.25 * side).translate(0.017 * side, HEAD - 0.068, 0.136), (face) => face.front < -0.9 || (Math.abs(face.up) < 0.5 && face.front < 0.9)), fixed("o-monitor")];
+    // Eyes: upright ovals that lie on the face, with a small light in them.
+    const eye = (side) => [[new THREE.CircleGeometry(0.017, 7).scale(1, 1.3, 1), "o-monitor", 0], [new THREE.CircleGeometry(0.0055, 4).translate(0.005, 0.008, 0), "emblem", 0.0015]]
+      .map(([shape, tint, off]) => [shape.translate(0, 0, 0.164 + off).rotateY(0.36 * side).translate(0, HEAD + 0.008, 0), fixed(tint)]);
+    // A mouth of two thin strokes that lie on the face: they rise a little to the sides, lie level, or fall.
+    const mouth = (rise) => [1, -1].map((side) => [new THREE.PlaneGeometry(0.032, 0.0085).rotateZ(rise * side).rotateY(0.2 * side).translate(0.0145 * side, HEAD - 0.068, 0.1555), fixed("o-monitor")]);
+    // The trunk is a little wider than deep and slopes to the neck; an arm begins inside it and ends in a rounded shoulder.
+    const wide = (pieces) => pieces.map(([shape, tint]) => [shape.scale(1.1, 1, 1), tint]);
+    const trunk = (sides) => wide([...tube(0.19, sides, 1.27, 0.8), [new THREE.CylinderGeometry(0.06, 0.19, 0.075, sides, 1, true).rotateY(Math.PI / sides).translate(0, 1.3075, 0), WHITE]]);
+    const arm = (sides) => [...tube(0.055, sides, 0, -0.43), [new THREE.ConeGeometry(0.055, 0.03, sides, 1, true).rotateY(Math.PI / sides).translate(0, 0.015, 0), WHITE]];
     const neck = (sides) => tube(0.065, sides, 1.42, 1.31);
     const covered = (face) => face.y > HEAD + 0.06 + face.z * Math.tan(TILT);       // the part of a head that is under the hair, whatever its shape
-    const near3 = hair(0.192, 10, 3), far3 = hair(0.2, 8, 2);
     const shapes = {
-      head: [[without(new THREE.IcosahedronGeometry(0.17, 1).translate(0, HEAD, 0), covered), WHITE], ...neck(6)], bald: [[new THREE.IcosahedronGeometry(0.17, 1).translate(0, HEAD, 0), WHITE], ...neck(6)], face: [eye(0.06), eye(-0.06), mouth(1), mouth(-1)],
-      hair0: near3[0], hair1: near3[1], hair2: near3[2],
-      torso: tube(0.19, 8, 1.32, 0.8, { top: true }), jacket: jacket(8), lapels: [lapel(1), lapel(-1)],
-      arm: tube(0.055, 6, 0, -0.43, { top: true }), hand: tube(0.052, 6, -0.43, -0.52, { low: true }), leg: leg(6), lap: lap(6),
+      face: [...eye(1), ...eye(-1)], smile: mouth(0.3), calm: mouth(0), worried: mouth(-0.22),
+      torso: trunk(8), jacket: jacket(8), lapels: [lapel(1), lapel(-1)],
+      arm: arm(6), hand: tube(0.052, 6, -0.43, -0.52, { low: true }), leg: leg(6), lap: lap(6),
       // the same with fewer sides, for whoever is far away: no eyes and mouth, no emblem, no lapels
       farHead: [[without(new THREE.SphereGeometry(0.17, 6, 4).translate(0, HEAD, 0), covered), WHITE], ...neck(4)], farBald: [[new THREE.SphereGeometry(0.17, 6, 4).translate(0, HEAD, 0), WHITE], ...neck(4)],
-      farHair0: far3[0], farHair1: far3[1], farHair2: far3[2],
-      farTorso: tube(0.19, 6, 1.32, 0.8, { top: true }), farJacket: jacket(6), farArm: tube(0.055, 4, 0, -0.43, { top: true }), farHand: tube(0.052, 4, -0.43, -0.52, { low: true }), farLeg: leg(4), farLap: lap(4),
+      farTorso: trunk(6), farJacket: jacket(6), farArm: arm(4), farHand: tube(0.052, 4, -0.43, -0.52, { low: true }), farLeg: leg(4), farLap: lap(4),
       cup: tube(0.04, 6, 0.045, -0.045, { top: true }),
     };
+    Object.keys(STYLES).forEach((style) => {
+      const [picked] = STYLES[style];
+      shapes["head-" + style] = [[ball((x, y, z) => !picked(x, y, z), () => 1), WHITE], ...neck(6)];
+      if (style !== "bald") { shapes["hair-" + style] = near3(style); shapes["farHair-" + style] = far3(style); }
+    });
     EMBLEMS.forEach((emblem, n) => { shapes["emblem" + n] = emblem().map((piece) => [piece.translate(0, 1.15, 0.179), WHITE]); });
     const twice = ["arm", "hand", "leg", "farArm", "farHand", "farLeg"], parts = {};
     Object.entries(shapes).forEach(([name, pieces]) => {
@@ -350,13 +422,13 @@ export function makeLook(THREE, colors, tools) {
       write(figures) {
         drawn.forEach((mesh) => { mesh.count = 0; });
         figures.forEach((figure) => {
-          const [hair, { dept, manager }] = JSON.parse(figure.look), far = !figure.whole3d, name = (one) => (far ? "far" + one[0].toUpperCase() + one.slice(1) : one);
-          const skin = "skin-" + figure.spot % 5, shirt = "dept-" + dept, sleeve = manager ? "jacket" : shirt;
+          const [, { dept, manager }] = JSON.parse(figure.look), far = !figure.whole3d, name = (one) => (far ? "far" + one[0].toUpperCase() + one.slice(1) : one);
+          const { skin, hair, head } = looksOf(figure.spot), hairy = head !== "bald", shirt = "dept-" + dept, sleeve = manager ? "jacket" : shirt;
           figure.group.updateMatrixWorld(true);
-          put(name(hair < 3 ? "head" : "bald"), figure.upper, skin); put(name("torso"), figure.upper, shirt);
-          if (hair < 3) { put(name("hair" + hair), figure.upper, "hairc-" + figure.spot * 7 % 6); }
+          put(far ? (hairy ? "farHead" : "farBald") : "head-" + head, figure.head, skin); put(name("torso"), figure.upper, shirt);
+          if (hairy) { put(name("hair-" + head), figure.head, hair); }
           if (manager) { put(name("jacket"), figure.upper, "jacket"); }
-          if (!far) { put("face", figure.upper); put("emblem" + dept, figure.upper, "emblem"); if (manager) { put("lapels", figure.upper); } }
+          if (!far) { put("face", figure.head); put(figure.mood || "calm", figure.head); put("emblem" + dept, figure.upper, "emblem"); if (manager) { put("lapels", figure.upper); } }
           [figure.armL, figure.armR].forEach((arm) => { put(name("arm"), arm, sleeve); put(name("hand"), arm, skin); });
           if (figure.sitting.visible) { put(name("lap"), figure.group); } else { put(name("leg"), figure.legL); put(name("leg"), figure.legR); }
           if (figure.cup) {       // upright, whatever the arm does
@@ -373,7 +445,7 @@ export function makeLook(THREE, colors, tools) {
   }
 
   return {
-    ground, furniture, people,
+    ground, raise, furniture, people,
     signs: { back: "o-sign", ink: "o-sign-text", corner: 18 },
     // The view from above (16.8): a longer lens from further away, a lower angle, and on a wide screen turned 20 degrees off the plan's axis.
     above: (upright) => ({ fov: 30, pitch: (upright ? -58 : -45) * Math.PI / 180, yaws: upright ? [Math.PI / 2, 0] : [-20 * Math.PI / 180] }),

@@ -582,22 +582,23 @@ Standing height 1.73. Chunkier than today so a figure reads from above: bigger h
 |---|---|---|
 | Head | icosahedron detail 1, radius 0.17, centre `y 1.54` | `--skin-N` |
 | Neck | cyl 6 (simple figure: 4), radius 0.065, `y 1.31..1.42`, drawn with the head | `--skin-N` |
-| Hair | the cap shapes of section 4, radius 0.192 with 10 sides (simple figure: 0.2 with 8), tilted back 0.35 so the forehead is free and the nape covered; no skin may show through it from any side | `--hairc-N` |
-| Eyes | two boxes 0.035 x 0.035, below the hairline, standing out of the face by less than 0.02 | `--o-monitor` |
-| Mouth | two short strokes 0.036 x 0.011 that rise a little to the sides, 0.07 below the middle of the head; drawn with the eyes, the same on everybody and in every state | `--o-monitor` |
-| Torso | cyl 8, radius 0.19, `y 0.80..1.32` | `--dept-N` |
-| Arm | cyl 6, radius 0.055, length 0.52; the lowest 0.09 is the hand | sleeve `--dept-N` (a manager: `--jacket`); hand `--skin-N` |
+| Hair | six heads: short, long, parted, curly, with a bun, bald. The hair is the head's own faces above an uneven line, lifted 5 to 25% off the skull: it follows the head and is no helmet. The forehead is free, the nape covered; what is hair is no skin, so none shows through. The simple figure has a tilted cap (radius 0.2, 8 sides) in its place | `--hairc-N` |
+| Eyes | two upright ovals, 0.034 x 0.044, that lie on the face below the hairline, each with a small light | `--o-monitor`, `--emblem` |
+| Mouth | two thin strokes that lie on the face, 0.07 below the middle of the head. It follows the state: a smile when all is well (free, in a meeting), level at work, falling a little when late or stuck. It says nothing that the words do not | `--o-monitor` |
+| Torso | cyl 8, 0.19 deep and 0.21 wide, `y 0.80..1.27`, then sloping to the neck | `--dept-N` |
+| Arm | cyl 6, radius 0.055, length 0.52, with a rounded shoulder; it begins inside the torso, so that no gap shows; the lowest 0.09 is the hand | sleeve `--dept-N` (a manager: `--jacket`); hand `--skin-N` |
 | Leg | cyl 6, radius 0.075, length 0.80, with a shoe box 0.1 x 0.07 x 0.2 at the foot | `--o-trousers`, `--o-shoe` |
 | Sitting legs | as section 4, with the shoes | `--o-trousers`, `--o-shoe` |
 | Manager's jacket | the open shell, lapels and square shoulders of section 4 | `--jacket`, lapels `--emblem` |
 | Chest emblem | the nine shapes of section 4 | `--emblem` |
 
-- **Skin and hair** are picked from the agent's spot number: skin = spot number modulo 5, hair colour = (spot number x 7) modulo 6, hair shape as today. They carry no meaning and nothing depends on them.
+- **Skin, hair and head** are picked from the agent's spot number: skin = spot number modulo 5, hair colour = (spot number x 7) modulo 6, head = the spot number's place in a row of eleven, of which one is bald. They carry no meaning and nothing depends on them. **They come from one place**, `looksOf` in `office-look.js`, for the room and for the CEO's screen; so does the mood, `moodOf`.
+- **In the evening** trousers and shoes are darker than the shirts and than most faces: the face is what is seen first.
 - **Who is who** is unchanged: the label's first line says the role; the department is the zone, its sign, the shirt colour and the emblem shape; a manager is the jacket and the words on the card.
 - **Poses.** Standing, walking and sitting as section 4 (the sitting drop is 0.33; hands forward on the keyboard). **Holding a cup:** a figure in the break corner has its right arm bent 70 degrees forward with a cup (cyl 6, 0.09 high, `--o-key`) at the hand; the cup appears when the figure arrives and goes when it leaves. All cups are one instanced mesh.
 - **Late or blocked, seen from above.** As well as the label with its word, the figure's soft shadow is replaced by a flat ring on the floor (12 sides, inner radius 0.42, outer 0.55; `--late`, or `--block` for blocked; late wins). The ring never appears without the label, does not move or pulse, and is the only place those two colours appear in the scene itself. No shirt, chair or object uses them: the department palette above keeps away from both.
 - **Triangles:** about 290 for a whole figure. Arms and legs have six sides, and faces that can never be seen are left out: the ends of a part that sit inside another part, the head under the hair, the soles. A part that is uncovered in some pose keeps its face there (the hip end of a leg, the shoulder end of an arm): no hole may show in any pose, walking included.
-- **The simple figure**, at most 198 triangles (the whole one: 351), for people far away:
+- **The simple figure**, about 200 triangles (the whole one: about 350), for people far away:
 
   | | Whole figure | Simple figure |
   |---|---|---|
@@ -654,7 +655,10 @@ If a phone still misses 33 ms after the pixel-ratio steps of section 9: first dr
 ### 16.8 The opening view, and eye level
 
 - **From above.** Pitch 45 degrees down on a wide screen and 58 on an upright one (it was 52 and 64). The field of view narrows to 30 degrees with the camera moved back to keep the same framing, which flattens the perspective toward the concept's isometric feel. On a wide screen the camera is also turned 20 degrees clockwise off the plan's axis, so two wall faces show; on an upright phone it stays on the axis, because the plan must fill the width. The framing rule (the whole plan in view, now 36 x 24), the map-like drag and the zoom of section 15 are unchanged. Signs and tags are placed as today, with the crowded-room rule of 16.6. The added 6 m lie along an upright phone's long side, in what is empty screen today, so the plan is not drawn smaller there; on a wide screen it is about 6% smaller.
-- **At eye level** nothing changes in height, speed, field of view or controls. What is different to the eye: the plank floor runs to the walls; walls are waist-high with the dark cap, so the visitor still sees across the office; the VP room and the meeting hall are seen through glass; windows show sky or dusk; beyond the walls is `--bg`. Screens and lamps are the bright things in the evening scheme.
+- **At eye level, the angle.** On an upright window the view looks 15 degrees down (8 on a wide one): it shows far more above the walls than it needs, and a third of the picture was empty.
+- **The outer walls** are 3 m high at eye level, with windows from 1.45 to 2.6; from above they stay waist-high, so that the plan is seen, and in between they grow with the way down. Two meshes, 190 triangles; only what is seen from inside is drawn.
+- **Visiting somebody at a desk** ends beside them and not in front, where the back of a monitor hid them: where one can stand, 1.2 to 2.4 m away, up to 100 degrees from where they look, with nobody and no monitor on the line. The nearest to 60 degrees and 1.6 m is taken. The picture has the face, the hands and room above for the words, and the person turns the head to the visitor (70 degrees at most) until the visitor goes. Everywhere else, and where there is no such spot, a visit is as before.
+- **At eye level** nothing else changes in height, speed, field of view or controls. What is different to the eye: the plank floor runs to the walls; the inner walls are waist-high with the dark cap, so the visitor still sees across the office; the VP room and the meeting hall are seen through glass; windows show sky or dusk; beyond the walls is `--bg`. Screens and lamps are the bright things in the evening scheme.
 
 ### 16.9 Build order
 
@@ -690,7 +694,7 @@ The operator has already reported places he could not pass. The rule for everyth
 
 ### 16.11 Not in this look
 
-No ceiling, ceiling lamps or roof; no rugs, pictures, clocks, whiteboard writing or logos; no real shadows, reflections, bloom or fog; no day-and-night clock (the scheme follows the device's light or dark setting only); no animated doors, steam, screens with moving content or swaying plants; no faces beyond the eyes and one simple mouth; no per-person looks beyond the picks above; no terrace or second break room (one larger break corner holds everyone, 16.12).
+No ceiling, ceiling lamps or roof; no rugs, pictures, clocks, whiteboard writing or logos; no real shadows, reflections, bloom or fog; no day-and-night clock (the scheme follows the device's light or dark setting only); no animated doors, steam, screens with moving content or swaying plants; no faces beyond the eyes and one simple mouth that follows the state; no per-person looks beyond the picks above; no terrace or second break room (one larger break corner holds everyone, 16.12).
 
 ### 16.12 The plan for up to 60 people: the VP room and the break corner
 

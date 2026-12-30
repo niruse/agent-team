@@ -32,7 +32,7 @@ body.look-new {
   body.look-new {
     --o-floor: #4E3722; --o-plank: #3A2816; --o-wall: #CFC4B0; --o-wall-top: #2A221B;
     --o-desk: #D9BD90; --o-leg: #15181B; --o-wood: #A87A48; --o-monitor: #101214; --o-screen: #CFEAFF; --o-screen-off: #2A2F34;
-    --o-frame: #A9B1AB; --o-glass: #9CC3CC; --o-window: #2B3A55; --o-trousers: #AEB6C2; --o-shoe: #E4E2DC; --o-key: #B9B6AE; --o-leaf: #6FB56F; --o-pot: #D08A62; --o-shade: #FFD9A0; --o-pool: #FFC98A38;       /* 22% */
+    --o-frame: #A9B1AB; --o-glass: #9CC3CC; --o-window: #2B3A55; --o-trousers: #6E7889; --o-shoe: #9A9B97; --o-key: #B9B6AE; --o-leaf: #6FB56F; --o-pot: #D08A62; --o-shade: #FFD9A0; --o-pool: #FFC98A38;       /* 22% */
     --o-shadow: #00000066;       /* 40% */
     --o-sky: #FFE2B8; --o-ground: #4E3722; --o-sun: #FFC98A;
     --o-sign: #F4EEE2; --o-sign-text: #1F2421; --jacket: #8D9AB3;
