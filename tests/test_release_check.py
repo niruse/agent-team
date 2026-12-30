@@ -149,7 +149,7 @@ def test_what_lets_a_package_or_a_tool_in_is_the_vulnerability_researchers(repo,
     assert code == 1 and f"vulnerability-researcher: checked {first[:7]}, and since then changed: {name}" in said and said.count("MISSING") == 1
 
 
-@pytest.mark.parametrize("name", ["team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "tools/permissions.py", "tools/release_check.py", "tools/hooks/pre-push"])
+@pytest.mark.parametrize("name", ["team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "tools/permissions.py", "tools/worklog.py", "tools/release_check.py", "tools/hooks/pre-push", "tools/hooks/claude-code.json"])
 def test_the_rules_and_the_gate_itself_are_the_security_defenders(repo, name):
     """T5 of the review of 2f8303d: a small fix there asked only the QA tester, and an older verdict of the defender stayed valid."""
     first = repo.change({name: "a", "app/main.py": "b"})           # both of the defender's lines at once: asked once
