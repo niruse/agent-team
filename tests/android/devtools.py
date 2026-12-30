@@ -15,11 +15,10 @@ TEXT, CONTINUED, CLOSE, PING, PONG = 1, 0, 8, 9, 10
 
 
 class WebSocket:
-    def __init__(self, address: str, timeout: float = 60) -> None:
-        where = urlsplit(address)
-        self.socket = socket.create_connection((where.hostname, where.port), timeout=timeout)
+    def __init__(self, port: int, path: str, timeout: float = 60) -> None:
+        self.socket = socket.create_connection(("127.0.0.1", port), timeout=timeout)
         self.rest = b""
-        self.socket.sendall((f"GET {where.path} HTTP/1.1\r\nHost: {where.netloc}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+        self.socket.sendall((f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                              f"Sec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
         while b"\r\n\r\n" not in self.rest:
             self._more()
@@ -88,7 +87,7 @@ class Page:
             if time.monotonic() > until:
                 raise ConnectionError(f"no page to look into on port {port}: {problem}")
             time.sleep(1)
-        self.socket = WebSocket(pages[0]["webSocketDebuggerUrl"])
+        self.socket = WebSocket(port, urlsplit(pages[0]["webSocketDebuggerUrl"]).path)          # of what the browser names only the path counts
         for domain in ("Page", "Runtime", "Log"):
             self.send(f"{domain}.enable")
 

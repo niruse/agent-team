@@ -279,7 +279,7 @@ def plain(name: str) -> str:
 
 
 def packages(tool: dict) -> list[str]:
-    return re.findall(r"(?:npm|PyPI) `([^`]+)`", tool["Result"])
+    return re.findall(r"(?:npm|PyPI|Google) `([^`]+)`", tool["Result"])
 
 
 def used_wrongly(tools: dict, pins: str, vendored: list[str], document: str) -> list[str]:

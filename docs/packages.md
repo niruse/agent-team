@@ -161,18 +161,18 @@ The workflow (`.github/workflows/tests.yml`) uses four actions. All are GitHub's
 ## The Android emulator (`docs/android.md`), not in use yet
 
 Two files that GitHub's machine would download for a run and delete with it. The operator accepted the terms on 2026-12-30, for this
-use only; the vulnerability researcher's check (rule 9) is open, and the first run waits for it. Their names and checksums stand in `tests/android/machine.env` only.
+use only; the vulnerability researcher's check (rule 9) is in `team/toolbox.md`, under `android-emulator`. Their names and checksums stand in `tests/android/machine.env` only.
 
-| What | Source | Licence |
-|---|---|---|
-| Android Emulator 37.3.10, the stable release | Google, https://dl.google.com/android/repository/ | Android SDK licence (`android-sdk-license`) |
-| Android 16 with the Play mark, revision 7, with Google Chrome in it | the same | the same; Chrome and Google's apps have Google's own terms |
+| What | Published | Source | Licence |
+|---|---|---|---|
+| Android Emulator 37.3.10, the stable release | 2026-11-19 | Google, https://dl.google.com/android/repository/ | Android SDK licence (`android-sdk-license`) |
+| Android 16 with the Play mark, revision 7, with Google Chrome in it | 2025-08-05 | the same | the same; Chrome and Google's apps have Google's own terms |
 
-- Both are compared with the SHA-1 in Google's own index, the only one it gives. The run prints their SHA-256: after the first run those
+- Both are compared with the size and the SHA-1 in Google's own index, the only checksum it gives. The run prints their SHA-256: after the first run those
   can be pinned instead.
 - No outside action and no `sdkmanager`: that would install the newest version, whatever it is, and accept licences by a switch.
 - `adb` is on GitHub's machine already. The code that speaks to it and to Chrome is ours and uses the standard library only.
-- Not known yet: when these files were published (`PACKAGE_WAIT_DAYS`). The index has no dates.
+- The index has no dates; the vulnerability researcher found the two above. Both had been out for longer than `PACKAGE_WAIT_DAYS`.
 
 ## Checks done by the developer (2026-12-29), to be repeated by the reviewer
 

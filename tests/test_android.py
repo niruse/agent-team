@@ -26,13 +26,13 @@ TODAY = date(2030, 3, 10)
 # ---- the terms ----
 
 TEXT = "The terms\n\nApril 28, 2026\n"
-YES = {"EMULATOR_FILE": "emulator-1.zip", "EMULATOR_SHA1": "a" * 40, "IMAGE_FILE": "sys-img/play/image-1.zip", "IMAGE_SHA1": "b" * 40, "LICENCE": "sdk-licence",
+YES = {"EMULATOR_FILE": "emulator-1.zip", "EMULATOR_SIZE": "1", "EMULATOR_SHA1": "a" * 40, "IMAGE_FILE": "sys-img/play/image-1.zip", "IMAGE_SIZE": "1", "IMAGE_SHA1": "b" * 40, "LICENCE": "sdk-licence",
        "TERMS_DATE": "2026-04-28", "TERMS_SHA1": terms.hashlib.sha1(TEXT.encode()).hexdigest(), "ACCEPTED": "2030-03-01"}
 
 
-def index(file: str, checksum: str, text: str = TEXT, licence: str = "sdk-licence", channel: str = "channel-0") -> str:
+def index(file: str, checksum: str, text: str = TEXT, licence: str = "sdk-licence", channel: str = "channel-0", size: int = 1) -> str:
     return (f'<x><license id="sdk-licence">{text}</license><license id="another">Other</license><remotePackage path="p"><uses-license ref="{licence}"/><channelRef ref="{channel}"/>'
-            f"<archives><archive><complete><size>1</size><checksum>{checksum}</checksum><url>{file}</url></complete></archive></archives></remotePackage></x>")
+            f"<archives><archive><complete><size>{size}</size><checksum>{checksum}</checksum><url>{file}</url></complete></archive></archives></remotePackage></x>")
 
 
 @pytest.fixture
@@ -64,6 +64,7 @@ def test_without_the_operators_yes_google_is_not_even_asked(monkeypatch, accepte
     (terms.FILES + "repository2-3.xml", index("emulator-1.zip", "a" * 40, licence="another"), "under another licence (another)"),
     (terms.FILES + "repository2-3.xml", index("emulator-1.zip", "c" * 40), "another checksum"),
     (terms.FILES + "repository2-3.xml", index("emulator-1.zip", "a" * 40, channel="channel-2"), "not a stable release"),
+    (terms.FILES + "repository2-3.xml", index("emulator-1.zip", "a" * 40, size=2), "another size"),
     (terms.FILES + "repository2-3.xml", "<x/>", "have changed"),
 ])
 def test_changed_terms_or_files_stop_it(google, place, page, why):
@@ -79,7 +80,7 @@ def test_when_google_does_not_answer_nothing_is_downloaded(monkeypatch, capsys):
 
 
 def test_the_machine_is_described_in_one_place_and_completely():
-    assert set(SAID) == {"EMULATOR_FILE", "EMULATOR_SHA1", "IMAGE_FILE", "IMAGE_SHA1", "IMAGE_PLACE", "BROWSER", "LICENCE", "TERMS_DATE", "TERMS_SHA1", "ACCEPTED"}
+    assert set(SAID) == {"EMULATOR_FILE", "EMULATOR_SIZE", "EMULATOR_SHA1", "IMAGE_FILE", "IMAGE_SIZE", "IMAGE_SHA1", "IMAGE_PLACE", "BROWSER", "LICENCE", "TERMS_DATE", "TERMS_SHA1", "ACCEPTED"}
     assert all(re.fullmatch("[0-9a-f]{40}", SAID[name]) for name in SAID if name.endswith("_SHA1"))
     assert SAID["LICENCE"] == "android-sdk-license" and "playstore" in SAID["IMAGE_FILE"] and SAID["IMAGE_PLACE"].split("/")[1] == SAID["IMAGE_FILE"].split("/")[1]
     for path in (*HERE.glob("*.py"), HERE / "emulator.sh", ROOT / ".github" / "workflows" / "android.yml"):
@@ -115,7 +116,8 @@ def test_off_is_the_default_and_then_nothing_happens(tmp_path, env):
 def test_the_terms_are_asked_about_before_anything_is_downloaded():
     text = (HERE / "emulator.sh").read_text(encoding="utf-8")
     assert "set -euo pipefail" in text and text.index("terms.py\"") < text.index("curl ") and text.count("curl ") == 1
-    assert text.index("curl ") < text.index("sha1sum --check --strict") < text.index("unzip -q")
+    assert text.index("curl ") < text.index("stat --format") < text.index("sha1sum --check --strict") < text.index("unzip -q")
+    assert "curl --proto '=https' --proto-redir '=https' " in text
     for word in ("sdkmanager", "--licenses", "yes |"):
         assert word not in re.sub(r"(?m)#.*$", "", text), word
     assert "-no-metrics" in text and "-no-window" in text
@@ -128,6 +130,26 @@ def test_without_the_operators_yes_the_switch_alone_downloads_nothing(tmp_path):
         (copy / name).write_text(re.sub(r"(?m)^ACCEPTED=.*$", "ACCEPTED=", (HERE / name).read_text(encoding="utf-8")), encoding="utf-8")
     done = script(tmp_path, copy, ANDROID_CHECKS="on")
     assert done.returncode == 1 and "has not accepted the terms" in done.stderr and not (tmp_path / "ran").exists() and not (tmp_path / "place").exists()
+
+
+def download(tmp_path, data: bytes, size: int) -> subprocess.CompletedProcess:
+    """The script's own `fetch`, with a curl that brings `data`, and an unpacker that only says that it ran."""
+    programs = tmp_path / "programs"
+    programs.mkdir()
+    (tmp_path / "data").write_bytes(data)
+    (programs / "curl").write_text(f'#!/bin/sh\nwhile [ "$1" != --output ]; do shift; done\ncp {tmp_path}/data "$2"\n')
+    (programs / "unzip").write_text("#!/bin/sh\necho unpacked\n")
+    for one in programs.iterdir():
+        one.chmod(0o755)
+    part = re.search(r"(?ms)^fetch\(\) \{.*?^\}", (HERE / "emulator.sh").read_text(encoding="utf-8"))[0]
+    checksum = terms.hashlib.sha1(b"the file").hexdigest()
+    return subprocess.run(["bash", "-c", f"set -euo pipefail\nplace={tmp_path}\n{part}\nfetch a.zip {size} {checksum} there"], capture_output=True, text=True, env={"PATH": f"{programs}:{os.environ['PATH']}"})
+
+
+@pytest.mark.parametrize("data, size, unpacked, why", [(b"the file", 8, True, ""), (b"the file and more", 8, False, "is not 8 bytes long"), (b"the fil", 8, False, "is not 8 bytes long"), (b"THE FILE", 8, False, "did NOT match")])
+def test_a_file_of_another_size_or_checksum_is_never_unpacked(tmp_path, data, size, unpacked, why):
+    done = download(tmp_path, data, size)
+    assert ("unpacked" in done.stdout) is unpacked and (done.returncode == 0) is unpacked and why in done.stderr
 
 
 # ---- the workflow ----
@@ -196,10 +218,10 @@ def hand(tmp_path):
 import json, sys
 args = sys.argv[1:]
 open({str(tmp_path / 'asked')!r}, "a").write(json.dumps(args) + "\\n")
-answers = {{"pm": "package:{SAID['BROWSER']}", "dumpsys": "    versionName=133.0.1 x", "getprop": "16", "wm": "Physical size: 720x1600\\nOverride size: 700x1500", "forward": "40123", "broken": ""}}
+answers = {{"pm": "package:{SAID['BROWSER']}", "dumpsys": "    versionName=133.0.1 x", "getprop": "16", "wm": "Physical size: 720x1600\\nOverride size: 700x1500", "forward": "40123", "connectivity": "NetworkProviders for:\\nActive default network: none\\n", "broken": ""}}
 words = [word for word in args if word in answers]
 if "broken" in words: sys.exit("error: device offline")
-print(answers[words[0]] if words else "")
+print(answers[words[-1]] if words else "")
 """)
     program.chmod(0o755)
     made = adb.Adb(str(program), "emulator-5554")
@@ -224,6 +246,14 @@ def test_the_phone_is_prepared_and_the_browser_started_without_statistics_or_an_
     assert not any("account" in one for one in written)
 
 
+def test_android_says_itself_whether_it_has_a_network(hand):
+    assert hand.network() == "none"
+    hand.shell = lambda *args: "Active default network: 101"
+    assert hand.network() == "101"
+    hand.shell = lambda *args: ""
+    assert hand.network() == "not said"                            # an Android that words it otherwise is no proof
+
+
 def test_what_adb_refuses_is_said(hand):
     with pytest.raises(RuntimeError, match="adb shell broken: error: device offline"):
         hand.shell("broken")
@@ -245,6 +275,8 @@ class Browser:
 
     def __init__(self) -> None:
         self.asked, self.pongs, self.answers = [], [], {}
+        self.named = "ws://127.0.0.1:1/page/1"           # a port where nobody is: what the browser names is not followed
+        self.paths = []
         self.server = socket.create_server(("127.0.0.1", 0))
         self.port = self.server.getsockname()[1]
         threading.Thread(target=self.serve, daemon=True).start()
@@ -257,10 +289,11 @@ class Browser:
                 return
             stream = connection.makefile("rb")
             path = stream.readline().split()[1]
+            self.paths.append(path.decode())
             while stream.readline().strip():
                 pass
             if path == b"/json/list":
-                body = json.dumps([{"type": "service_worker"}, {"type": "page", "webSocketDebuggerUrl": f"ws://127.0.0.1:{self.port}/page/1"}]).encode()
+                body = json.dumps([{"type": "service_worker"}, {"type": "page", "webSocketDebuggerUrl": self.named}]).encode()
                 connection.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(body) + body)
                 stream.close(), connection.close()
                 continue
@@ -310,6 +343,16 @@ def test_what_the_page_complains_about_is_kept_and_an_answer_is_still_found(brow
               ("Log.entryAdded", {"entry": {"level": "info", "text": "fine"}}), ("Runtime.consoleAPICalled", {"type": "error", "args": [{"value": "board:"}, {"value": 5}]}), ("Runtime.consoleAPICalled", {"type": "log", "args": []})]
     browser.answers["Runtime.evaluate"] = lambda number: b"".join(frame(json.dumps({"method": method, "params": params}).encode()) for method, params in events) + value(True)(number)
     assert page.js("true") is True and page.errors == ["exception: TypeError: x", "log: blocked", "console: board: 5"]
+
+
+@pytest.mark.parametrize("named", ["ws://203.0.113.9:80/page/1", "ws://somebody.example.com/page/1", "ws://127.0.0.1:1/page/1"])
+def test_only_this_machine_and_the_known_port_are_spoken_to_whatever_the_browser_names(browser, monkeypatch, named):
+    """The security defender's N2."""
+    called, real = [], socket.create_connection
+    monkeypatch.setattr(devtools.socket, "create_connection", lambda where, *args, **more: called.append(where) or real(("127.0.0.1", browser.port), *args, **more))
+    browser.named = named
+    devtools.Page(browser.port)
+    assert set(called) == {("127.0.0.1", browser.port)} and browser.paths == ["/json/list", "/page/1"]
 
 
 def test_errors_and_a_wait_that_ends(browser):
@@ -365,3 +408,43 @@ def test_a_touch_that_came_down_elsewhere_or_was_no_finger_is_said(down, right):
     else:
         with pytest.raises(AssertionError, match="came down"):
             held.tap(100, 50)
+
+
+# ---- alone, and only on our own pages ----
+
+class Alone(phone.Phone):
+    def __init__(self, network="none", outside="failed", history=()) -> None:
+        self.adb = type("Hand", (), {"network": lambda _: network})()
+        self.page = type("Said", (), {"errors": [], "js": lambda _, code: outside if phone.OUTSIDE in code else pytest.fail(code), "send": lambda _, method, **params: {"entries": [{"url": one} for one in history]}})()
+
+
+def test_the_run_stops_when_the_phone_still_reaches_the_network():
+    Alone().prove_alone(0)
+    for network in ("101", "not said"):
+        with pytest.raises(phone.NotAlone, match="still has a network"):
+            Alone(network=network).prove_alone(0)
+    for outside in ("answered", "neither answered nor failed"):
+        with pytest.raises(phone.NotAlone, match=outside):
+            Alone(outside=outside).prove_alone(0)
+    text = (HERE / "journeys.py").read_text(encoding="utf-8")
+    assert text.index("phone.prove_alone()") < text.index("pytest.exit(") < text.index("phone.measure(") and text.count("returncode=1") == 2
+
+
+@pytest.mark.parametrize("address", ["https://example.com/", "http://127.0.0.1.example.com:80/", "http://localhost:80/", "https://127.0.0.1:1/", "file:///sdcard/x", "chrome://version", "about:blank"])
+def test_the_journeys_can_open_nothing_but_our_own_pages(address):
+    with pytest.raises(phone.NotAlone, match="is not a page of ours"):
+        Alone().go(address)
+
+
+def test_nothing_goes_round_that():
+    code = {path.name: path.read_text(encoding="utf-8") for path in HERE.glob("*.py")}
+    assert {name: text.count("Page.navigate\"") for name, text in code.items() if "Page.navigate\"" in text} == {"phone.py": 2}      # go(), and leave() to an empty page
+    assert re.findall(r'"Page\.navigate", url=(\S+?)\)', code["phone.py"]) == ["address", '"about:blank"']
+    assert re.findall(r'"-d", ([^,]+),', code["adb.py"]) == ['"about:blank"']
+    assert set(re.findall(r"https?://[^/\s\"'{]+", code["journeys.py"])) == {"http://127.0.0.1:"} and "location.href =" not in code["journeys.py"]
+
+
+def test_a_page_that_led_elsewhere_stops_the_run():
+    Alone(history=["about:blank", "http://127.0.0.1:8000/office"]).stayed_at_home()
+    with pytest.raises(phone.NotAlone, match="it was on https://example.com/"):
+        Alone(history=["http://127.0.0.1:8000/", "https://example.com/"]).stayed_at_home()

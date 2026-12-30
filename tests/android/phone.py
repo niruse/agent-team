@@ -8,7 +8,13 @@ from tests.android.devtools import Page
 # In every page: where each finger really came down. It only listens.
 LISTEN = ("window.__downs = []; window.addEventListener('pointerdown', (e) => window.__downs.push({ x: e.clientX, y: e.clientY, kind: e.pointerType, real: e.isTrusted }), "
           "{ capture: true, passive: true });")
+OURS = "http://127.0.0.1:"        # the only pages this phone ever opens: its Android is old, and its known faults stay open
+OUTSIDE = "https://developer.android.com/"      # tried once, to see that it cannot be reached
 SWALLOW = "['touchend', 'click'].forEach((name) => window.addEventListener(name, (e) => { e.preventDefault(); e.stopImmediatePropagation(); }, { capture: true, passive: false })); true"
+
+
+class NotAlone(Exception):
+    """The phone still reaches the network, or was somewhere else than on our own pages. The run stops."""
 
 
 class Phone:
@@ -22,6 +28,25 @@ class Phone:
     def start(self) -> None:
         self.page = Page(self.adb.start_browser())
         self.page.send("Page.addScriptToEvaluateOnNewDocument", source=LISTEN)
+
+    def prove_alone(self, seconds: float = 30) -> None:
+        """Before the first page: Android says that it has no network, and a request to the outside really fails."""
+        until = time.monotonic() + seconds
+        while (network := self.adb.network()) != "none":            # switching it off takes a moment
+            if time.monotonic() > until:
+                raise NotAlone(f"Android still has a network ({network})")
+            time.sleep(1)
+        tried = self.page.js(f"Promise.race([fetch({OUTSIDE!r}, {{ mode: 'no-cors', cache: 'no-store' }}).then(() => 'answered', () => 'failed'), "
+                             "new Promise((done) => setTimeout(() => done('neither answered nor failed'), 20000))])")
+        if tried != "failed":
+            raise NotAlone(f"{OUTSIDE} {tried}")
+        self.page.errors.clear()
+
+    def stayed_at_home(self) -> None:
+        """Every page of this browser so far was ours."""
+        strange = [one["url"] for one in self.page.send("Page.getNavigationHistory")["entries"] if one["url"] != "about:blank" and not one["url"].startswith(OURS)]
+        if strange:
+            raise NotAlone(f"it was on {strange[0]}")
 
     def forget(self) -> None:
         """As on a first visit: no cookies, held upright. (What a page stores belongs to its port, and every test has its own.)"""
@@ -44,6 +69,8 @@ class Phone:
         self.page.errors.clear()
 
     def go(self, address: str) -> None:
+        if not address.startswith(OURS):
+            raise NotAlone(f"{address} is not a page of ours")
         self.page.send("Page.navigate", url=address)
         path = address.split("/", 3)[3].split("?")[0]
         self.page.wait(f"document.readyState === 'complete' && location.pathname === {('/' + path)!r} && Boolean(window.__downs)", 60)

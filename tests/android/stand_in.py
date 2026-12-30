@@ -26,6 +26,9 @@ class StandIn:
     def prepare(self) -> str:
         return "a stand-in, not a phone"
 
+    def network(self) -> str:
+        return "none"               # as far as its browser goes: see start_browser
+
     def start_browser(self) -> int:
         self.stop()
         self.folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
@@ -33,6 +36,8 @@ class StandIn:
                                          f"--user-data-dir={self.folder.name}", "about:blank"], stderr=subprocess.PIPE, text=True, start_new_session=True)
         port = next(int(found[1]) for line in self.browser.stderr if (found := re.search(r"ws://127\.0\.0\.1:(\d+)/", line)))
         self.hand = Page(port)
+        self.hand.send("Network.enable")
+        self.hand.send("Network.setBlockedURLs", urls=["https://*"])          # it is to be alone too; our own pages are http
         self.hand.send("Emulation.setTouchEmulationEnabled", enabled=True, maxTouchPoints=5)
         self.turn(False)
         return port

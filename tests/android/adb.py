@@ -45,6 +45,11 @@ class Adb:
         version = re.search(r"versionName=(\S+)", self.shell("dumpsys", "package", BROWSER))
         return f"Android {self.shell('getprop', 'ro.build.version.release')}, {BROWSER} {version[1] if version else '(version not said)'}"
 
+    def network(self) -> str:
+        """The network Android would use now, in its own words. "none" when it is alone."""
+        found = re.search(r"Active default network: (\S+)", self.shell("dumpsys", "connectivity"))
+        return found[1] if found else "not said"
+
     def start_browser(self) -> int:
         """Starts the browser anew. Returns the port here on which its DevTools answer."""
         self.shell("am", "force-stop", BROWSER)

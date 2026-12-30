@@ -11,7 +11,7 @@ from contextlib import contextmanager
 import pytest
 
 from tests.android.adb import Adb
-from tests.android.phone import Phone
+from tests.android.phone import NotAlone, Phone
 from tests.test_language_browser import Site
 from tests.test_office_browser import Office, big_board, lies_on
 
@@ -32,6 +32,11 @@ def _phone():
     else:
         phone = Phone(Adb())
     print(f"\n{phone.what}")
+    try:
+        phone.prove_alone()
+    except NotAlone as error:
+        phone.close()
+        pytest.exit(f"stopped before the first page: {error}", returncode=1)
     with Site() as site:
         phone.adb.reach(site.port)
         phone.measure(f"http://127.0.0.1:{site.port}/no-such-page")
@@ -47,6 +52,10 @@ def phone(_phone):
         _phone.start()
         _phone.forget()
     yield _phone
+    try:
+        _phone.stayed_at_home()
+    except NotAlone as error:
+        pytest.exit(f"stopped: {error}", returncode=1)
     assert _phone.page.errors == []
 
 

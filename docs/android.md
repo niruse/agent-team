@@ -23,6 +23,10 @@ Both are needed. Without either of them nothing is downloaded.
    |---|---|---|
    | 2026-12-30 | Android SDK licence: one agreement in two texts, on Google's page 2026-04-28 and with the packages 2019-01-16; and Google's terms for Chrome | Only checking this project's own website in Chrome, on an emulator, on GitHub's machines that are deleted after each run |
 
+   A second yes, 2026-12-30, to what it sends out: while Android starts, it sends Google the address of GitHub's machine and made-up
+   device numbers, nothing of the operator's and no account. Then its network is cut, and the run stops when it is not. In the
+   toolbox (rule 22) that is the entry `android-emulator approved 2026-12-30 for T-054`.
+
    Any other use, another package or another licence is a new question.
 
 2. **The switch is on**, in one of two ways:
@@ -71,15 +75,18 @@ For the vulnerability researcher (rules 9 and 22) and the security defender. Exa
 | What | From where | Runs as |
 |---|---|---|
 | Three texts, read first: the terms and two indexes | `developer.android.com`, `dl.google.com` | Read by our own `terms.py`; nothing of them runs |
-| The emulator, 333 MB | `dl.google.com`, compared with our SHA-1 before it is unpacked | A program on GitHub's machine, as that machine's ordinary user, who may use `sudo` there |
+| The emulator, 333 MB | `dl.google.com`, compared with our size and SHA-1 before it is unpacked, over https only | A program on GitHub's machine, as that machine's ordinary user, who may use `sudo` there |
 | Android with Chrome, 1.8 GB | the same | Inside the emulator, behind the processor's virtualization |
 | `adb`, and the platform files | Already on GitHub's machine; their version is GitHub's choice | The ordinary user |
 | Our code, and the Python packages of `requirements-dev.lock` | This repository; PyPI, by hash | The ordinary user |
 
 - `sudo` is used for one thing: a rule that lets that user use `/dev/kvm`, in GitHub's own words. The script that downloads has none.
 - The job has no secret. Its token may only read this public repository, and is not left in the working folder.
-- Between the start of Android and the first journey Android and Google's apps in it may speak to Google, as on any new phone. Then its
-  network is switched off; our page reaches it through `adb`.
+- Between the start of Android and the first journey Android and Google's apps in it speak to Google, as on any new phone (the operator's second yes, above). Then its
+  network is switched off; our page reaches it through `adb`. Before the first page the run looks whether that is so: Android has to say that it has no
+  network, and a request to an outside address has to fail. Otherwise it stops.
+- **The image is from August 2025 and lacks every security fix since.** So it opens our own pages and never another site: the journeys refuse any
+  address but this machine's own, and after each one they look where the browser has been. A test keeps it so.
 - Everything ends with the machine, after 45 minutes at the latest.
 - The scan for private data allows two more hosts, `dl.google.com` and `developer.android.com`: both are public addresses of Google
   that stand in this document and in `terms.py`. No others were added.

@@ -25,6 +25,8 @@ def machine(text: str | None = None) -> dict[str, str]:
 
 def fetch(address: str) -> str:
     with urllib.request.urlopen(address, timeout=60) as answer:
+        if not answer.geturl().startswith("https://"):
+            raise ValueError(f"{address} was sent on to an address without https")
         return answer.read().decode("utf-8")
 
 
@@ -57,6 +59,8 @@ def problems(said: dict[str, str], today: date) -> list[str]:
                         found.append(f"{file} is under another licence ({licence}): ask the operator")
                     if checksum != said[f"{kind}_SHA1"]:
                         found.append(f"{file}: Google's index has another checksum")
+                    if archive.findtext(".//size") != said[f"{kind}_SIZE"]:
+                        found.append(f"{file}: Google's index has another size")
                     if package.find("channelRef").get("ref") != "channel-0":
                         found.append(f"{file} is not a stable release")
     return found
