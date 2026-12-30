@@ -1299,7 +1299,7 @@ def test_z6_from_the_entrance_no_sign_hides_a_persons_head(board, viewport):
 
 # ---- the whole team in the office (T-026): the demo board, and the same board with nine more people ----
 
-PRESENT = [role for role in sources.DEMO_TEAM if team.COMPUTER.get(role) != "all"]       # a role that waits for a computer is off (rule 21)
+PRESENT = [role for role in sources.DEMO_TEAM if team.COMPUTER.get(role) != "all" and role != team.PARALLEL]       # a role that waits for a computer is off (rule 21), and so is the coordinator (PARALLEL_WORK)
 
 
 def whole_team(extra=0):

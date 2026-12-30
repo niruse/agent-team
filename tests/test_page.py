@@ -272,7 +272,7 @@ def test_demo_banner():
 def test_sorting_agents_and_tasks():
     p = page()
     states = [e["attrs"]["data-state"] for e in p.find("li", cls="agent")]
-    assert states == ["working"] * 8 + ["blocked"] + ["meeting"] * 3 + ["idle"] * (DEMO_AGENTS - 13) + ["off"]
+    assert states == ["working"] * 8 + ["blocked"] + ["meeting"] * 3 + ["idle"] * (DEMO_AGENTS - 14) + ["off"] * 2
     # overdue first, then blocked, doing, review, todo, done
     assert [e["attrs"]["data-id"] for e in p.find("li", cls="task")] == [
         "T-103", "T-104", "T-102", "T-109", "T-105", "T-110", "T-111", "T-106", "T-108", "T-107", "T-101"]
