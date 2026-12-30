@@ -245,8 +245,8 @@ def test_the_whole_team_on_a_phone_leaves_the_tasks_within_reach(monkeypatch, le
         result = server.run([{"goto": "/", "snap": "start"}, {"click": "#idle-more", "snap": "all"}, {"click": "#refresh-now", "wait": 800, "snap": "later"}])
     start, everybody, later = (result["snaps"][k] for k in ("start", "all", "later"))
     free = len(sources.DEMO_TEAM) - 14       # twelve at work, and two off (rule 21, PARALLEL_WORK)
-    assert len(start["agentsShown"]) == 12 + 3 + 1 and start["idleMore"] == f"עוד {free - 3} פנויים"
-    # About three screens of a phone, not eight. How many exactly depends on the letters, so also: 16 cards take not much more than their part of the 38
+    assert len(start["agentsShown"]) == 12 + 3 + 2 and start["idleMore"] == f"עוד {free - 3} פנויים"
+    # About three screens of a phone, not eight. How many exactly depends on the letters, so also: 17 cards take not much more than their part of the 38
     assert start["tasksTop"] < min(3.5 * 844, 0.6 * everybody["tasksTop"]) and start["sideways"] <= 0
     assert len(everybody["agentsShown"]) == len(sources.DEMO_TEAM) and everybody["idleMore"] == ""
     assert everybody["focusedAgent"] == everybody["agents"][15]                  # the keyboard goes on from the first new card

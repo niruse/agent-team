@@ -115,6 +115,7 @@ report through the board.
 10. **Stop for the operator** before anything in the table "Stop for the operator's approval" in `rules.md`,
    in both ways of running a project, unless a permission in force covers exactly this; then follow "Each use" there.
    The approval, or the use, is recorded on the card.
+   For this project, GitHub itself refuses to delete `main` or rewrite its history (since 2026-12-30); a normal push after the gate is as before.
 11. **Report at the end:** what was done, what was not checked, and what is still open. In a project that runs
    "on its own", also what the team decided, why, and how to change it. Say plainly
    what was not run. When the operator rejects or corrects a result, add a line to `lessons.md`
