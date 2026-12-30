@@ -84,6 +84,7 @@
 <p id="keys" class="sr-only">{{ s.office_keys }}</p>
 </div>
 {% if clear_view %}<div class="dock">
+<p class="demo" id="demo-sign"{% if not view.banners.demo.show %} hidden{% endif %}>{{ s.demo_sign }}</p>
 <div class="pads" dir="ltr" hidden>
 <div class="pad"><canvas id="stick" width="132" height="132" role="img" aria-label="{{ s.stick_walk }}"></canvas></div>
 <div class="pad"><canvas id="look-stick" width="132" height="132" role="img" aria-label="{{ s.stick_look }}"></canvas></div>

@@ -853,3 +853,98 @@ def test_no_fault_for_the_accessibility_checker_while_the_joysticks_are_moved(la
     with Office() as office:
         result = office.run([{"goto": "/office"}, *BY_STICK, ENTER, *MOVING, {"axe": "moving"}], viewport=viewport, TOUCH="1")
     assert faults(result) == {} and clean(result) == []
+
+
+# ---- what usability found on 89e2627 ----
+
+@pytest.mark.parametrize("viewport", ["390x664", "750x295", "1280x800"])
+def test_n1_the_menu_opens_at_its_top_and_the_message_is_in_sight(viewport):
+    """Read to its end, closed, and opened again: by the menu's button, and by "!" once the connection is lost."""
+    end = {"probe": "(() => { const m = document.querySelector('#menu'); m.scrollTop = m.scrollHeight; return m.scrollTop; })()"}
+    top = {"probe": "(() => { const m = document.querySelector('#menu'), box = m.getBoundingClientRect(), one = [...m.querySelectorAll('.banner[data-alert]')].find((b) => b.checkVisibility()), r = one && one.getBoundingClientRect(); return { open: m.open, at: m.scrollTop, message: r && r.height > 0 ? r.top >= box.top && r.bottom <= box.bottom : null }; })()"}
+    shut = {"click": "#menu [data-fold]" if viewport == "1280x800" else "#menu [data-close]", "wait": 400}
+    opened = [] if viewport == "1280x800" else [{"click": "#menu-open", "wait": 700}]
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, *opened, end, shut, {"click": "#menu-open", "wait": 700}, top, end, shut, {"control": "500"}, {"waitPoll": True}, {"wait": 400}, {"click": "#alert", "wait": 700}, top], viewport=viewport)
+    read, again, read_again, alert = result["probes"]
+    assert read > 30 and read_again > 30 and again["open"] and again["at"] == 0
+    assert alert["open"] and alert["at"] == 0 and alert["message"] is True
+
+
+@pytest.mark.parametrize("viewport", ["375x667", "390x844", "750x295"])
+@pytest.mark.parametrize("to", ["he", "en"])
+@pytest.mark.parametrize("sticks", [False, True], ids=["tap", "joysticks"])
+def test_n2_another_language_before_the_ceos_screen_is_as_on_arrival(monkeypatch, viewport, to, sticks):
+    """The same page, the same filter: the visitor stands where somebody stands who arrives in that language."""
+    monkeypatch.setitem(office_tests.LOOK, "new", True)
+    other = "en" if to == "he" else "he"
+    pose = {"probe": "(({ x, z, yaw, pitch }) => [x, z, yaw, pitch])(window.__office.visitor())"}
+    late = {"probe": "(() => { const s = window.__office.screen_(), one = s.hits.find((h) => h.kind === 'person'); return { showing: s.showing, id: one.id, left: one.left, right: one.right, top: one.top, bottom: one.bottom, wide: innerWidth, high: innerHeight }; })()"}
+    press = {"probe": f"(() => {{ document.querySelector('.lang__option[lang=\"{to}\"]').click(); }})()", "wait": 3000}
+    arrive = [{"click": "#ceo-go", "wait": 1500}]
+    with Office() as office:
+        result = office.run([{"goto": f"/office?lang={to}"}, *(BY_STICK if sticks else []), {"goto": f"/office?lang={to}&show=late"}, *arrive, pose, {"goto": f"/office?lang={other}&show=late"}, *arrive, press, pose, late], viewport=viewport, TOUCH="1")
+    arrived, _, changed, card = result["probes"][-4:]
+    assert all(near(a, b, 0.02) for a, b in zip(arrived, changed)), (arrived, changed)
+    assert card["showing"] == "late" and card["left"] >= 0 and card["right"] <= card["wide"] and card["top"] >= 0 and card["bottom"] <= card["high"]
+
+
+@pytest.mark.parametrize("viewport", ["667x331", "568x320", "750x295"])
+def test_n3_every_arrow_stands_on_its_own_side(lang, viewport):
+    with Office() as office:
+        seen = [one for one in office.run([{"goto": "/office"}, ENTER, {"probe": VIEW}], viewport=viewport, TOUCH="1")["probes"] if one][-1]
+    at = {c["name"]: ((c["left"] + c["right"]) / 2, (c["top"] + c["bottom"]) / 2) for c in seen["own"]}
+    assert at["left"][0] < at["up"][0] < at["right"][0] and near(at["up"][0], at["down"][0], 1) and at["up"][1] < at["down"][1] and near(at["left"][1], at["right"][1], 1)
+    assert wrong(seen) == []
+
+
+@pytest.mark.parametrize("how", ["pulled", "x", "key"])
+def test_n6_the_focus_comes_back_without_a_frame_for_a_finger_and_with_one_for_a_key(how):
+    ring = {"probe": "(() => { const e = document.activeElement, s = getComputedStyle(e); return [e.id, s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0]; })()"}
+    close = {"pulled": {"pull": {"on": "#card h2", "by": 220, "ms": 240, "rest": 250, "mouse": True}}, "x": {"touchEl": "#card [data-close]"}, "key": {"press": "Escape"}}[how]
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, {"touchFigure": "developer", "wait": 700}, {"probe": "document.querySelector('#card').open"}, close, {"wait": 500}, {"probe": "document.querySelector('#card').open"}, ring, {"press": "Tab"}, {"press": "Shift+Tab"}, ring], viewport="390x664", TOUCH="1")
+    opened, still_open, back, later = result["probes"]
+    assert opened and not still_open and back == ["scene", how == "key"] and later == ["scene", True]
+
+
+@pytest.mark.parametrize("hand", ["right", "left"])
+@pytest.mark.parametrize("viewport", ["390x664", "750x295"])
+def test_n7_a_tap_moves_the_joystick_of_its_own_half(viewport, hand):
+    """Also where the other one is nearer: first the joystick of a half is carried away from the place that is tapped."""
+    width, height = map(int, viewport.split("x"))
+    at_left, at_right = ("walk", "look") if hand == "right" else ("look", "walk")
+    kept = json.dumps({"hand": hand, "place": {turned: {at_left: [0, 0], at_right: [0.62, 0]} for turned in ("upright", "sideways")}})
+    spot = [width * 0.47, height * 0.72]                        # in the left half, and nearer to the joystick of the right half
+    before, after = placed({"probe": f"(() => {{ localStorage.setItem('office-display', {json.dumps(kept)}); }})()"}, {"goto": "/office"}, ENTER, *MOVING, {"probe": STICKS}, {"touch": spot}, {"probe": STICKS}, viewport=viewport)
+    middle = lambda box: (box["left"] + box["right"]) / 2
+    assert abs(middle(before[at_right]) - spot[0]) < abs(middle(before[at_left]) - spot[0])          # (so "the nearer one" would have moved the other)
+    assert middle(after[at_left]) > middle(before[at_left]) + 40 and near(after[at_right]["left"], before[at_right]["left"], 1)
+
+
+@pytest.mark.parametrize("switch", ["clear_view", "tall_sheets", "view_buttons"])
+@pytest.mark.parametrize("page", ["/office", "/"])
+def test_an_open_page_loads_again_when_a_switch_is_turned_off(page, switch):
+    """The page as it is open, and then an answer in which that one part is off: the page starts afresh, once."""
+    expected = page == "/office" or switch == "tall_sheets"       # the list page has neither of the other two: nothing to load again for
+    off = "(() => { window.__mark = 1; const real = window.fetch; window.fetch = (...all) => real(...all).then(async (r) => { const data = await r.json(); data.features['%s'] = false; return new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } }); }); })()" % switch
+    with Office() as office:
+        mark = office.run([{"goto": "/office"}, {"probe": f"(() => {{ location.href = '{page}'; }})()", "wait": 1500}, {"probe": off}, {"waitPoll": True}, {"wait": 2500}, {"probe": "window.__mark === undefined"}])["probes"][-1]
+    assert mark is expected
+
+
+@pytest.mark.parametrize("sticks", [False, True], ids=["tap", "joysticks"])
+@pytest.mark.parametrize("viewport, choice", [("320x568", "{}"), ("320x568", '{"text": 200, "spacing": true}'), ("390x844", "{}"), ("568x320", '{"text": 200}'), ("750x295", "{}"), ("1280x800", "{}")])
+def test_the_demo_says_so_on_the_picture_and_the_word_lies_on_nothing(lang, viewport, choice, sticks):
+    sign = "(() => { const e = document.querySelector('#demo-sign'), r = e.getBoundingClientRect(); return { seen: e.checkVisibility() && getComputedStyle(e).visibility !== 'hidden', text: e.textContent, press: getComputedStyle(e).pointerEvents, left: r.left, right: r.right, top: r.top, bottom: r.bottom }; })()"
+    hide = {"probe": "(() => { document.querySelector('#hide-all').click(); })()", "wait": 400}
+    with Office(**whole_team()) as office:
+        office.source.mode = "demo"
+        found = [one for one in office.run([{"goto": "/office"}, keep(choice), *(BY_STICK if sticks else [{"goto": "/office"}]), {"probe": sign}, {"probe": VIEW}, ENTER, {"probe": sign}, {"probe": VIEW}, hide, {"probe": sign}], viewport=viewport, TOUCH="1")["probes"] if one]
+        office.source.mode = "drive"
+        live = office.run([{"goto": "/office"}, {"probe": sign}], viewport=viewport)["probes"][-1]
+    above, view, eye, view_eye, hidden = found[-5:]
+    for one, seen in ((above, view), (eye, view_eye)):
+        assert one["seen"] and one["text"] == say("demo_sign") and one["press"] == "none" and one["left"] >= 0 and one["right"] <= seen["width"] and one["top"] >= 0 and one["bottom"] <= seen["height"]
+        assert [str(c.get("name") or c.get("id")) for c in seen["own"] + seen["names"] + seen["signs"] if over(one, c)] == []
+    assert not hidden["seen"] and not live["seen"]
