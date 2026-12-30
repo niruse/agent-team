@@ -118,6 +118,7 @@ async function snapshot(page, requests) {
     if (step.goto !== undefined) { await page.goto(base + step.goto, { waitUntil: 'load' }); await ready(); await page.waitForTimeout(500); }
     if (step.control) { const r = await context.request.get(base + '/__control?do=' + step.control); if (!r.ok()) throw new Error('control ' + step.control); }
     if (step.size) { await page.setViewportSize({ width: step.size[0], height: step.size[1] }); await page.waitForTimeout(400); }       // the phone is turned
+    if (step.turn) { await page.setViewportSize({ width: step.turn[0], height: step.turn[1] }); await page.waitForTimeout(150); }       // ... and looked at soon after
     if (step.waitPoll) { await page.waitForResponse((r) => new URL(r.url()).pathname === '/api/board', { timeout: 30000 }); await page.waitForTimeout(300); }
     if (step.force) { await page.click(step.force, { force: true }); await page.waitForTimeout(250); }       // also a button that says it can do no more
     if (step.click && await reach(step.click, (s) => page.click(s))) { await page.click(step.click); await page.waitForTimeout(250); }
@@ -289,6 +290,24 @@ async function snapshot(page, requests) {
     if (step.tab) {        // the same browser, another tab: open an address there, do something, close it
       const other = await context.newPage(); await other.goto(base + step.tab[0], { waitUntil: 'load' }); await other.waitForTimeout(400);
       await other.evaluate(step.tab[1]); await other.waitForTimeout(300); await other.close();
+    }
+    if (step.colours) {       // how many colours are on this part of the screen, as somebody sees it (what is read back from the canvas would draw it first); `tries`: looked at again so often, 0.1 s apart, until there is a picture
+      const [x, y, width, height] = step.colours;
+      if (!out.eye) { Object.defineProperty(out, 'eye', { value: await (await browser.newContext()).newPage(), enumerable: false }); }
+      let seen = 0;
+      for (let i = 0; i < (step.tries || 1) && seen <= 12; i++) {
+        if (i) { await page.waitForTimeout(100); }
+        const shot = await page.screenshot({ clip: { x, y, width, height } });
+        seen = await out.eye.evaluate(async (picture) => {
+          const image = new Image(); image.src = picture; await image.decode();
+          const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
+          const ctx = canvas.getContext('2d'); ctx.drawImage(image, 0, 0);
+          const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data, found = new Set();
+          for (let i = 0; i < data.length; i += 28) { found.add(data[i] >> 3 << 10 | data[i + 1] >> 3 << 5 | data[i + 2] >> 3); }
+          return found.size;
+        }, 'data:image/png;base64,' + shot.toString('base64'));
+      }
+      out.probes = (out.probes || []).concat([seen]);
     }
     if (step.shot) { await page.screenshot({ path: step.shot }); }
     if (step.snap) { out.snaps[step.snap] = await snapshot(page, requests); }

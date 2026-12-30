@@ -1996,11 +1996,17 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       if (one.distance >= 1.2 && one.distance <= FULL_NEAR && bubbles < (most.kind === "low" ? 1 : (F >= 1.5 ? 3 : FULL_MOST)) && (first || most.kind !== "low")) {
         // (the person of an open card: where the whole bubble has no place, for the buttons or the picture's edge, the one with the name alone)
         // Asked once, when the picture has come to rest; it holds until the card is closed or the phone is turned.
-        const tries = carded === figure.id && !figure.brief && !sliding && !glide ? [false, true] : [Boolean(figure.brief)];
-        for (const brief of tries) {
-          figure.brief = brief;
-          drawBubble(figure, p, figure.id === focusId, first ? readable(depth, viewWidth).room : 464);
-          const [wide, tall] = bubbleSize(figure, depth, viewWidth, first), w = wide / (depth * viewWidth), h = tall / (depth * viewHeight), x = side(at.x, w);
+        const mine = carded === figure.id, tries = mine && !figure.brief && !sliding && !glide ? [[false, 0], [true, 0], [true, "fit"]] : [[Boolean(figure.brief), figure.narrow || 0]];
+        // How far to the sides it is free at this height, round the head: beside the buttons the bubble moves aside, and at the last its words are smaller.
+        const span = (h) => placed.filter((r) => Math.abs(r.y - at.y - h) < r.halfHeight + h).reduce(([from, to], r) => (r.x < at.x ? [Math.max(from, r.x + r.halfWidth), to] : [from, Math.min(to, r.x - r.halfWidth)]), [-0.98, 0.98]);
+        let units = 1, high = 0;
+        for (const [brief, narrow] of tries) {
+          figure.brief = brief; figure.narrow = narrow === "fit" ? Math.floor((span(high)[1] - span(high)[0]) / 2 / units) - 52 : narrow;
+          if (narrow === "fit" && figure.narrow < 120) { figure.narrow = 0; }
+          drawBubble(figure, p, figure.id === focusId, figure.narrow || (first ? readable(depth, viewWidth).room : 464));
+          const [wide, tall] = bubbleSize(figure, depth, viewWidth, first), w = wide / (depth * viewWidth), h = tall / (depth * viewHeight), [from, to] = mine ? span(h) : [-1, 1];
+          const x = to - from >= 2 * w ? Math.max(from + w, Math.min(to - w, side(at.x, w))) : side(at.x, w);
+          units = w / figure.bubble.w; high = h;
           if (room(w, h) && bubbleReadable(figure, w * W) && at.y + 2 * h <= topLimit && !hits(placed, x, at.y + h, w, h) && !hits(faces, x, at.y + h, w, h)) {
             bubbles += 1; count(w, h); figure.bubble.sprite.scale.set(wide, tall, 1); put(one, figure.bubble.sprite, x, at.y + h, w, h); figure.bubbleShown = true;
             return;
@@ -2280,7 +2286,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     let half = 0.3 * metre, high = 0, words = 0.2 * metre;       // `words`: half of what stands at the top, the head or the label over it
     const near = away >= 1.2 && away <= FULL_NEAR;
     const measured = (brief) => {
-      figure.brief = brief;
+      figure.brief = brief; figure.narrow = 0;
       drawBubble(figure, p, figure.id === focusId, clearRule ? readable(crown.depth, tallOfView * probe.aspect).room : 464);
       return bubbleSize(figure, crown.depth, tallOfView * probe.aspect, true);
     };
@@ -2304,7 +2310,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     return { x: back ? -back : 0, y: 0 };
   }
   const shapeOfView = () => [window.innerWidth, window.innerHeight > window.innerWidth, scale()].join();
-  function clearCard(id, time) { figures.forEach((figure) => { figure.brief = false; }); carded = id; cardedFor = shapeOfView(); slideTo(wayClear(id), time); }
+  function clearCard(id, time) { figures.forEach((figure) => { figure.brief = false; figure.narrow = 0; }); carded = id; cardedFor = shapeOfView(); slideTo(wayClear(id), time); }
   // The phone was turned or the text size changed. (Not when only the browser's bar came or went.)
   function clearAgain() { if (carded !== null && card.open && cardedFor !== shapeOfView()) { clearCard(carded, 0); } }
   function toScreen(x, y, z) {
@@ -2685,9 +2691,17 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
 
   // ---- frames: drawn only when something changes ----
   function invalidate() { if (!frame && !document.hidden && !lost) { frame = window.requestAnimationFrame(draw); } }
+  // Another size empties the canvas, and WebKit does not show the first picture that is drawn on the new one: after the phone was
+  // turned the office stayed empty until the next look at the board (the mobile tester, 2026-12-30; like Z3 at the opening). So the
+  // size is set only when it is another one, and then more than one frame is drawn, and one more a little later for a phone that is slow to turn.
+  let sizeSet = "", freshFrames = 0, laterFrame = null;
+  function drawAfresh() {
+    freshFrames = 2; invalidate();
+    window.clearTimeout(laterFrame); laterFrame = window.setTimeout(() => { resize(); invalidate(); }, 250);
+  }
   function resize() {
-    const width = canvas.clientWidth || stageWide(), height = canvas.clientHeight || stageHigh();
-    renderer.setPixelRatio(pixelRatio); renderer.setSize(width, height, false);
+    const width = canvas.clientWidth || stageWide(), height = canvas.clientHeight || stageHigh(), size = [width, height, pixelRatio].join();
+    if (size !== sizeSet) { sizeSet = size; renderer.setPixelRatio(pixelRatio); renderer.setSize(width, height, false); drawAfresh(); }
     camera.aspect = width / height; camera.fov = eyeLens(); camera.updateProjectionMatrix();
     viewWidth = 2 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect;       // how wide the view is, per metre of distance
     if (look3d) { setLens(); }
@@ -2797,6 +2811,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         }
         invalidate();
       } else { lastTime = 0; }
+      if (freshFrames) { freshFrames -= 1; invalidate(); }
     } catch (error) { scriptFault("a frame failed", error); }
   }
   const inCeoRoom = () => !above() && visitor.x < 7.9 && visitor.z < 5.9;
@@ -2960,7 +2975,11 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   inTones = tones(); inLetters = letters();
   buildStatics(); buildGeometries(); buildPeople(); resize(); updateCamera();
   window.addEventListener("resize", () => { resize(); reframe(); clearAgain(); invalidate(); });
-  window.addEventListener("pageshow", () => { resize(); invalidate(); });
+  // Coming back from another app or by the browser's way back: what was on the canvas may be gone. And a phone may say that it was
+  // turned before the page has its new size.
+  window.addEventListener("pageshow", () => { resize(); drawAfresh(); });
+  window.addEventListener("orientationchange", drawAfresh);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { resize(); drawAfresh(); } });
   let lostTimer = null;
   // A phone drops the 3D context when the tab goes to the background. Coming back, the scene is
   // rebuilt in place; if the context does not return within 3 s the page says so and links to the list.
@@ -2969,7 +2988,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     lostTimer = window.setTimeout(() => { if (lost) { no3d("the 3D context was lost and did not come back"); } }, 3000);
   });
   canvas.addEventListener("webglcontextrestored", () => {
-    window.clearTimeout(lostTimer); lost = false; restored += 1;
+    window.clearTimeout(lostTimer); lost = false; restored += 1; sizeSet = "";
     // the library forgets everything it had uploaded and uploads it again on the next frame
     try { resize(); invalidate(); } catch (error) { scriptFault("the scene could not be drawn again", error); }
   });
@@ -3077,7 +3096,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   }
   const api = {
     besideCard(id) { clearCard(id, glide ? glide.time || 0.6 : SLIDE); },       // on the way to somebody the slide is a part of that movement
-    cardClosed() { figures.forEach((figure) => { figure.brief = false; }); carded = null; slideTo({ x: 0, y: 0 }, SLIDE); },
+    cardClosed() { figures.forEach((figure) => { figure.brief = false; figure.narrow = 0; }); carded = null; slideTo({ x: 0, y: 0 }, SLIDE); },
     replan() {       // the buttons or joysticks came, went or changed sides: the whole plan stands clear of them
       const now = aroundPlan();
       if (now === plannedFor) { return; }
