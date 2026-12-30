@@ -20,7 +20,8 @@ report through the board.
 2. **Ask before, not after.** When the result depends on something only the operator knows (a
    relationship, taste, the audience, the purpose), ask one short question first. In a project that runs
    "on its own", product questions are not asked: they are settled as "Who decides" in the main `README.md` says.
-   Never invent a personal fact, in either way: leave it out and say so in the report.
+   Never invent a personal fact, in either way. A personal text still waits for the answer; anywhere else, leave
+   the fact out and say so in the report.
 3. **Read the rules and the board.** `rules.md`, the operator's permit list (which way this project runs), `board-format.md`, every agent file and every open
    card. Read `lessons.md` and the lessons below.
 4. **Write the task as cards.** One card per piece of work, each with an owner, a reviewer who is

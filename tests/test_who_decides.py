@@ -22,5 +22,7 @@ def test_the_readme_and_the_rules_have_the_same_list_of_what_always_waits():
 
 def test_a_project_without_a_row_asks():
     """The way that needs no action from the operator is the careful one, in both places."""
-    assert '"asks"**, the default' in (ROOT / "README.md").read_text(encoding="utf-8")
-    assert 'A project without a row on the\npermit list "asks".' in (ROOT / "team" / "rules.md").read_text(encoding="utf-8")
+    readme = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
+    assert '"asks"**, the default' in readme
+    rules = " ".join((ROOT / "team" / "rules.md").read_text(encoding="utf-8").split())
+    assert 'A project without a row on the permit list "asks". So does a row that does not say which way.' in rules

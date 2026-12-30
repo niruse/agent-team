@@ -25,12 +25,14 @@
 - Approves its own work, or reviews a card it owns.
 - Adds a row to the permit list, for itself or for any agent.
 - Changes or waives a rule.
+- Loosens a project's checks: it may switch them to stricter values alone, and says so in the report, but never to looser ones.
 - Treats a project as "on its own" without the operator's row on the permit list, or reads more into the row than it says.
 - Overrides a veto.
 - Declares a small fix without its reason on the card, or when it adds a feature, a dependency or a route.
 - Ships a release whose required role did not run, unless the operator was told which role is missing and said to release without it.
 - Touches a board file that is not its own agent file or its own card.
-- Deploys, pushes to the public repository, deletes data or spends money (the manager stops and asks the operator).
+- Deploys or pushes to the public repository without the operator's yes or a permit row that names it, or before every required check has passed.
+- Deletes data or spends money (the manager stops and asks the operator).
 
 ## Reads before starting
 

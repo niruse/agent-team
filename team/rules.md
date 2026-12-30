@@ -49,14 +49,17 @@ operator needs no approval.
 | Ask for, enter or change a secret (a key, a token, a password) | Always stop and ask. The operator enters it, never an agent. |
 | Send private data outside | Always stop and ask, with what is sent and to whom. |
 | Contact a human being (message, mail, reply, comment, post) | Always stop and ask, with the exact text and the recipient (rule 18). |
-| Change, weaken or skip a rule or a check | Always stop and ask. |
-| Release with something "not checked" (rule 16) | Always stop and ask, naming what was not checked. |
+| Change or skip a rule, or weaken or skip a check | Always stop and ask. |
+| Release with something "not checked" (rule 16), or without a role that had to check it | Always stop and ask, naming what was not checked or which role did not run. |
 | Push to the public repository | Stop and ask, unless the permit list has a row for that project that names pushing. |
 | Deploy to production | Stop and ask, unless the permit list has a row for that project that names deploying. |
 
 "Always" means in both ways of running a project, "asks" and "on its own". What the two ways are, what the team decides in
 each and how the operator switches a project are in "Who decides" in the main `README.md`. A project without a row on the
-permit list "asks".
+permit list "asks". So does a row that does not say which way.
+
+A number that protects (a waiting time, a cap, a limit on tries) and a list that permits (such as `COMPUTER_ROLES`) are
+part of a check. The team may make them stricter; only the operator loosens them.
 
 ### The permit list
 
