@@ -225,7 +225,8 @@ An ending, `E-001-P-003`. For everything, `E-002-all`, with `"ends":"all"`:
 - A use of `ASK_LEGAL` also has the other party, the address, the date of the text, and a saved copy or its checksum.
 - Use no more personal details than needed; a role or initials are enough where the recipient is clear.
 - `ended` becomes `done`, `failed` or `unclear` after the action. Nothing else in a use is changed. Unclear counts as used.
-- An ending says when it was heard and by whom. `all` ends every permission and every row that was confirmed before that time.
+- An ending says when it was heard and by whom. `all` ends every permission, every row and every loosened protective setting
+  that was confirmed before that time, and the standing decision about checks in `decisions.md`.
 - The folder `permissions-ended` is made together with the first line in `permissions`. A permit list in the older form, a table,
   does not need it and keeps counting until the operator has moved it.
 - The numbers of the uses and of the endings have no gap. If one is missing, or a folder is missing or cannot be read, nothing in
