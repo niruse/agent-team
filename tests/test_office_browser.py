@@ -125,16 +125,22 @@ def near(a, b, tolerance=0.02):
     return abs(a - b) <= tolerance
 
 
+# How often the page asked for a frame in four seconds in which nothing happens. (Not whether one is waiting at one moment: the page
+# draws again 0.25 and 1 second after the first picture, and once after each look at the board, every 5 seconds.)
+FRAMES_AT_REST = "new Promise((done) => { const real = window.requestAnimationFrame.bind(window); let asked = 0; window.requestAnimationFrame = (draw) => { asked += 1; return real(draw); }; setTimeout(() => { window.requestAnimationFrame = real; done(asked); }, 4000); })"
+
+
 def test_the_scene_draws_and_everyone_is_where_the_data_says():
     with Office() as office:
-        result = office.run([{"goto": "/office", "waitStill": True, "snap": "start"}])       # it comes to rest by itself (the page draws once more a second after the first picture); a scene that never does fails here
+        result = office.run([{"goto": "/office", "snap": "start"}, {"wait": 1500}, {"probe": FRAMES_AT_REST}])
     start = result["snaps"]["start"]
     assert start["canvas"] and not start["skeleton"] and start["no3d"] == ""
     pixels = start["pixels"]
     assert pixels["colours"] >= 12 and pixels["width"] >= 390                  # a real picture, not one flat colour
     assert pixels["top"] == BG                                                 # the sky is exactly the page's --bg
     assert pixels["middle"] != pixels["top"]                                   # the floor plan, in the middle of the view
-    assert start["stats"]["triangles"] > 500 and start["stats"]["figures"] == 4 and start["stats"]["drawing"] is False
+    assert start["stats"]["triangles"] > 500 and start["stats"]["figures"] == 4
+    assert result["probes"] and result["probes"][-1] <= 2                      # at rest: at most the frame after a look at the board, and never one after another
     assert start["stats"]["zones"] == by_look(["ביקורת", "פיתוח", "הנהלה"], ["ביקורת", "פיתוח"]) and start["stats"]["desks"] == by_look(4, 3)      # the VP has a room in the new look
     # zone cells in order (1,0), (0,0), (2,0); within פיתוח (written "בנייה" on this old board), designer has slot 0 and developer slot 1
     developer, designer, tester, manager = (figure(start, n) for n in ("developer", "designer", "tester", "manager"))
@@ -1401,7 +1407,7 @@ def test_the_budget_holds_for_the_whole_team(extra):
     with Office(**whole_team(extra)) as office:
         result = office.run([{"goto": "/office", "frameTime": 60, "snap": "start"}])
     stats = result["snaps"]["start"]["stats"]
-    assert stats["figures"] == min(40, len(PRESENT) + extra)
+    assert stats["figures"] == min(by_look(40, 60), len(PRESENT) + extra)       # (the new look's lighter figures allow 60: section 16.5)
     assert stats["triangles"] <= 30000 and stats["calls"] <= 220, stats
     assert result["frameTime"] < 33, result["frameTime"]
     print(f"\nBUDGET whole team +{extra}: triangles={stats['triangles']} calls={stats['calls']} frame_ms={result['frameTime']:.2f}")
@@ -1412,7 +1418,7 @@ def test_z2_after_visiting_anybody_of_the_whole_team_the_visitor_can_walk_away(e
     with Office(**whole_team(extra)) as office:
         result = office.run([{"goto": "/office"}, {"probe": VISIT_ALL}], viewport="1280x800", REDUCED="1")
     visits = result["probes"][0]
-    assert len(visits) == min(40, len(PRESENT) + extra)
+    assert len(visits) == min(by_look(40, 60), len(PRESENT) + extra)
     assert [v for v in visits if v["moved"] <= 0.25] == []
     assert [v for v in visits if v["above"] or not 1.3 <= v["away"] <= 6] == []
 
