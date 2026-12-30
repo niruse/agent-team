@@ -1032,7 +1032,7 @@ if (clearRule) {
   $("#display-reset").addEventListener("click", () => {
     display = clearRule.clean({ beside: display.beside, walked: display.walked });
     try { [DISPLAY_KEY, MOVE_KEY].forEach((key) => window.localStorage.removeItem(key)); } catch (error) { /* nothing was kept */ }
-    keepDisplay(); setDisplay(); setMove("tap", false); fitMenu(); tell(t("a11y_was_reset"));
+    keepDisplay(); setDisplay(); setMove("tap", false); fitMenu(); tell(t("display_was_reset"));
   });
   $("#hide-all").addEventListener("click", () => hideAll(true));
   $("[data-fold]", settings).addEventListener("click", () => standOpen(false));

@@ -155,7 +155,7 @@ def test_a_page_that_says_no_says_what_to_do_next(lang):
         first, _, rest = said(page).partition(". ")
         assert page.status_code == status and len(first) > 5 and len(rest) > 20
     main = re.search("<main.*?</main>", missing.text, flags=re.S)[0]
-    assert 'href="/"' in main and strings.t("nav_list", lang) in main and {"en": "list view", "he": "לתצוגת הרשימה"}[lang] in said(missing)
+    assert 'href="/"' in main and strings.t("nav_list", lang) in main and strings.t("nav_list", lang).lower() in said(missing).lower()
     assert "<a " not in re.search("<main.*?</main>", guarded.text, flags=re.S)[0]
     here = make_client(Settings(default_lang="en")).get("/nothing?lang=he").text
     assert 'href="/?lang=he"' in re.search("<main.*?</main>", here, flags=re.S)[0]                      # the language goes along

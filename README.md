@@ -126,7 +126,7 @@ unreadable records; faulty fields; an empty board; a section switched off; auto 
 
 **What is stored in the browser**, all of it: in `localStorage` the refresh pause and, in the office,
 the way of moving, the drag direction and what the visitor set for the picture (`office-display`: hand, joystick size and
-strength, names, whether the menu stands open, whether the hint how to walk was shown), and the choices of the accessibility menu that are not at their first
+visibility, names, whether the menu stands open, whether the hint how to walk was shown), and the choices of the accessibility menu that are not at their first
 value (`office-a11y`); the cookie `board-lang`, which holds `en` or `he` and
 nothing else, set only when the visitor uses the language switch (HttpOnly, SameSite=Lax, Secure over
 HTTPS, one year); and the sign-in cookie when `VIEW_TOKEN` is set.
@@ -203,7 +203,7 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 - **One menu.** On the picture are only the accessibility button, the menu, one quick button (from above or down into
   the office) and what moves the visitor. A rule keeps them to 10 to 16% of the picture, by the window's size
   (`app/static/clear-view.js`). Everything else is in the menu: the places to go, how to move, the hand, the size and
-  the strength of the joysticks, how many names, "Hide everything", and the language. In a wide window it stands open beside the scene.
+  the visibility of the joysticks, how many names, "Hide everything", and the language. In a wide window it stands open beside the scene.
 - **The operator's room.** One button jumps to the CEO room, where a screen wall shows everyone and
   a panel lists every employee, the ones in trouble first. A row, a tap on a figure, or Enter on the
   canvas opens that employee's card: what they are doing, rank and department, their tasks, tokens,

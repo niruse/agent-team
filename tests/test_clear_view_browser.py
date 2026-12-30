@@ -198,13 +198,14 @@ def test_everything_in_a_menu_is_reached_by_finger(name, viewport, choice):
 @pytest.mark.parametrize("sticks", [False, True], ids=["tap", "joysticks"])
 def test_at_400_percent_zooming_and_turning_stand_in_the_menu(lang, sticks):
     """There is no room for their buttons on the picture then, and dragging must not be the only way (WCAG 2.5.7)."""
-    group = "[document.querySelector('#menu-turn').checkVisibility(), document.querySelector('#view-buttons').checkVisibility(), [...document.querySelectorAll('#menu-turn button')].filter((b) => b.checkVisibility()).map((b) => [b.dataset.turn, b.textContent, b.getAttribute('aria-disabled')])]"
+    group = """[document.querySelector('#menu-turn').checkVisibility(), document.querySelector('#view-buttons').checkVisibility(), [...document.querySelectorAll('#menu-turn button')].filter((b) => b.checkVisibility()).map((b) => [b.dataset.turn, b.textContent, b.getAttribute('aria-disabled')]), ((l, r) => l.checkVisibility() && l.getBoundingClientRect().left > r.getBoundingClientRect().left)(document.querySelector('[data-turn="left"]'), document.querySelector('[data-turn="right"]'))]"""
     at = "[window.__office.visitor().y, window.__office.visitor().yaw]"
     with Office() as office:
         result = office.run([{"goto": "/office"}, *(BY_STICK if sticks else []), {"touchEl": "#menu-open"}, {"probe": group}, {"probe": at}, {"touchEl": '[data-turn="in"]', "wait": 500}, {"probe": at}, {"probe": group}, {"press": "Escape", "wait": 300},
                              ENTER, {"probe": at}, {"touchEl": "#menu-open"}, {"probe": group}, {"touchEl": '[data-turn="left"]', "wait": 500}, {"probe": at}, {"size": [390, 664]}, {"wait": 500}, {"probe": group}], viewport="320x200", TOUCH="1")
     whole, before, closer, zoomed, there, eye, turned, larger = [one for one in result["probes"] if one is not None]
-    assert whole == [True, False, [["in", say("view_closer"), "false"], ["out", say("view_further"), "true"]]] and closer[0] < before[0] - 1
+    assert [one[3] for one in (zoomed, eye)] == [False, False]                      # "left" is not at the right of "right", in Hebrew either
+    assert whole[:3] == [True, False, [["in", say("view_closer"), "false"], ["out", say("view_further"), "true"]]] and closer[0] < before[0] - 1
     assert {way for way, *_ in zoomed[2]} == {"in", "out", "left", "right", "up", "down"}
     assert [(way, words) for way, words, _ in eye[2]] == [("left", say("view_turn_left")), ("right", say("view_turn_right")), ("up", say("view_look_up")), ("down", say("view_look_down"))]
     assert 0.4 < turned[1] - there[1] < 0.7 and larger[0] is False and clean(result) == []
@@ -288,12 +289,13 @@ def test_journey_making_it_mine(lang, look):
     with Office(**crowd(36)) as office:
         result = office.run([{"goto": "/office"}, *BY_STICK, ENTER, {"probe": PLACES}, {"touchEl": "#menu-open"}, *choose(hand="left", size="small", strength="full", names="few"), {"probe": KEPT}, {"touchEl": "#menu [data-close]"}, {"probe": PLACES},
                              {"goto": "/office"}, ENTER, {"probe": PLACES}, {"probe": "window.__office.view().names.length"}, {"probe": "[...document.querySelectorAll('#menu input:checked')].map((i) => i.value)"},
-                             {"touchEl": "#menu-open"}, {"touchEl": "#display-reset"}, {"probe": KEPT}, {"probe": "[...document.querySelectorAll('#menu input:checked')].map((i) => i.value)"}], TOUCH="1")
-    before, kept, after, again, names, chosen, cleared, first = [one for one in result["probes"] if one is not None]
+                             {"touchEl": "#menu-open"}, {"touchEl": "#display-reset"}, {"probe": KEPT}, {"probe": "[...document.querySelectorAll('#menu input:checked')].map((i) => i.value)"}, {"wait": 200}, {"probe": "document.querySelector('#menu .sheet__live').textContent"}], TOUCH="1")
+    before, kept, after, again, names, chosen, cleared, first, said = [one for one in result["probes"] if one is not None]
     assert before["walk"][0] < before["look"][0] and before["walk"][1] == 124                       # walking on the left, until somebody says otherwise
     assert after["walk"][0] > after["look"][0] and after["walk"][1] == after["look"][1] == 96 and again == after
     assert {name: kept[name] for name in ("hand", "size", "strength", "names")} == {"hand": "left", "size": "small", "strength": "full", "names": "few"} and 1 <= names <= 3
     assert chosen == ["stick", "left", "small", "full", "few"] and first == ["tap", "right", "medium", "outline", "auto"] and cleared["hand"] == "right" and clean(result) == []
+    assert said == say("display_was_reset")                                        # not "all options": the accessibility choices stay
 
 
 @pytest.mark.parametrize("how", ["stick", "tap"])

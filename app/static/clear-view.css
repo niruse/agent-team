@@ -66,6 +66,7 @@
 .menu__grid .btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; min-inline-size: 0; padding-inline: var(--s2); }
 .menu__last { margin-block-start: var(--s4); }
 .menu__part[hidden] { display: none; }
+#menu-turn { direction: ltr; }       /* "left" stands at the left in every language, like the buttons on the picture */
 #menu-turn .btn[aria-disabled="true"] { opacity: 0.55; cursor: default; }
 /* One of several: a radio that looks like a button. The chosen one has a mark, its weight and its ground. */
 .pick { position: relative; cursor: pointer; }

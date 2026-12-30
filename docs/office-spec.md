@@ -738,7 +738,7 @@ z=24 +--------------[entrance]--------+------+
 
 | id | English | Hebrew |
 |---|---|---|
-| `office_room_vp` | VP | סמנכ״ל |
+| `office_room_vp` | VP room | חדר הסמנכ״ל |
 | `office_room_count` | {room} · {n} | {room} · {n} |
 | `office_room_break` (exists, unchanged) | as today | פינת קפה |
 
@@ -906,13 +906,13 @@ Worked out for the first part (not measured in a browser):
 |---|---|---|
 | `wall_filter` (the group's name) | Show | הצגה |
 | `wall_all` | All | כולם |
-| `wall_needs` | Needs me | צריך אותי |
-| `wall_working` | Working | עובדים |
-| `wall_resting` | Not working | לא עובדים |
-| `wall_n_late` | {n} late | {n} באיחור |
+| `wall_needs` | Needs me | לטיפולי |
+| `wall_working` | Working | בעבודה |
+| `wall_resting` | Not working | לא בעבודה |
+| `wall_n_late` / `_one` | {n} late / 1 late | {n} באיחור / אחד באיחור |
 | `wall_n_stuck` / `_one` | {n} stuck | {n} תקועים / אחד תקוע |
-| `wall_n_working` / `_one` | {n} working | {n} עובדים / אחד עובד |
-| `wall_n_meeting` | {n} in a meeting | {n} בישיבה |
+| `wall_n_working` / `_one` | {n} working | {n} בעבודה / אחד בעבודה |
+| `wall_n_meeting` / `_one` | {n} in a meeting / 1 in a meeting | {n} בישיבה / אחד בישיבה |
 | `wall_n_free` / `_one` | {n} free | {n} פנויים / אחד פנוי |
 | `wall_n_off` / `_one` | {n} off | {n} לא פעילים / אחד לא פעיל |
 | `wall_n_unreadable` / `_one` | {n} unreadable | {n} לא קריאים / אחד לא קריא |
@@ -921,7 +921,7 @@ Worked out for the first part (not measured in a browser):
 | `wall_finish` | Expected finish {time} | סיום צפוי {time} |
 | `wall_finish_unknown` | Finish time not known | זמן הסיום לא ידוע |
 | `field_expected` | expected finish | סיום צפוי |
-| `wall_nobody` | Nobody is working now | אף אחד לא עובד עכשיו |
+| `wall_nobody` | Nobody is working now | אף אחד לא בעבודה עכשיו |
 | `wall_free` | Free · {n} | פנויים · {n} |
 
 Reused: `state_*`, `task_late`, `task_late_soon`, `label_deadline`, `office_wall_more`, `office_wall_more_one`, `office_everyone`, `office_dept_none`.
@@ -1152,7 +1152,7 @@ For the translator to check. Names of the options are what is read aloud.
 | `a11y_on` / `a11y_off` | {name}: on / {name}: off | הופעל: {name} / בוטל: {name} |
 | `a11y_size_now` | Text size {n}% | גודל הטקסט {n}% |
 | `a11y_was_reset` | All options were reset | כל ההתאמות אופסו |
-| `view_buttons` | View | תצוגה |
+| `view_buttons` | Zoom and turn | התקרבות וסיבוב |
 | `view_closer` / `view_further` | Zoom in / Zoom out | התקרבות / התרחקות |
 | `view_plan_left` / `_right` / `_up` / `_down` | Move the view left / right / up / down | הזזת התצוגה שמאלה / ימינה / למעלה / למטה |
 | `view_turn_left` / `view_turn_right` | Turn left / Turn right | סיבוב שמאלה / סיבוב ימינה |
@@ -1327,9 +1327,9 @@ One drag moves one step: a long pull down from tall ends at half and does not cl
 
 | id | English | Hebrew |
 |---|---|---|
-| `sheet_more` | More below ↓ | יש עוד למטה ↓ |
-| `sheet_taller` | Make the window taller | הגדלת החלון |
-| `sheet_smaller` | Make the window smaller | הקטנת החלון |
+| `sheet_more` | More below ↓ | עוד בהמשך ↓ |
+| `sheet_taller` | Make this panel taller | הגדלת החלונית |
+| `sheet_smaller` | Make this panel shorter | הקטנת החלונית |
 
 `panel_below` stays as it is in the list.
 
@@ -1439,22 +1439,22 @@ One sheet, `#menu`, built like the others and with the heights and signs of sect
 | Group | Items | After a press |
 |---|---|---|
 | Notices, only when there are any | each notice in full words | stays |
-| **View** | View from above / Enter the office · CEO room / Back to the office (the primary one) · All employees · List view | the menu closes and it happens |
-| **Movement** | Joysticks / Tap to walk · Hand: right / left · Joystick size: small, medium, large · Joystick strength: outline, half, full · Reverse the drag direction | stays, and shows at once |
+| **Go to** | View from above / Enter the office · CEO room / Back to the office (the primary one) · All employees · List view | the menu closes and it happens |
+| **Movement** | Joysticks / Tap to walk · Main hand: right / left · Joystick size: small, medium, large · Joystick visibility: outline, half, full · Invert the drag direction | stays, and shows at once |
 | **Names** | Automatic · All · Few · Late and stuck only | stays |
-| **Show** | Hide everything | the menu closes |
+| **Clear view** | Hide everything | the menu closes |
 | **Language** | the languages, each by its own name | the page loads |
 | last | Reset the display · Accessibility | stays · opens its sheet instead |
 
 - So the quick button is one press, and everything else two.
-- Sound comes later as a group between Names and Show (the spec of the sound; its button in the top row goes there). Until it exists there is no empty place for it.
+- Sound comes later as a group between Names and Clear view (the spec of the sound; its button in the top row goes there). Until it exists there is no empty place for it.
 - **On a window of 1200 px or more, at least 600 high,** the menu may stand open beside the picture: not modal, 300 px, and the scene is drawn in what is left, so it covers nothing. It is open the first time; the arrow in its head closes and opens it, and the choice is kept.
-- "Hand: left" puts walking on the right and looking on the left. Nothing else moves.
-- With tapping chosen, the hand decides the corner of the view buttons, and joystick size and strength are not shown.
+- "Main hand: left" puts walking on the right and looking on the left. Nothing else moves.
+- With tapping chosen, the hand decides the corner of the view buttons, and joystick size and visibility are not shown.
 
-**Hide everything.** Joysticks, names, signs, quick button and accessibility button go; the Menu button stays, as an outline with its name "Show the controls". One press on it, or any key, brings all back. Tapping and dragging go on working. An alert always shows. It is not kept: a reload shows everything again.
+**Hide everything.** Joysticks, names, signs, quick button and accessibility button go; the Menu button stays, as an outline with its name "Show everything". One press on it, or any key, brings all back. Tapping and dragging go on working. An alert always shows. It is not kept: a reload shows everything again.
 
-**Kept in this browser,** one entry `office-display` (hand, size, strength, names, menu open), inside try/catch; unknown values are ignored. "Reset the display" returns these and the way of moving to their first values. It does not touch the accessibility choices, the language or the paused refresh.
+**Kept in this browser,** one entry `office-display` (hand, size, strength, names, menu open), inside try/catch; unknown values are ignored. "Reset the display" returns these and the way of moving to their first values. It does not touch the accessibility choices, the language or the paused refresh, so it says "The display was reset", not "All options".
 
 ### 22.4 The joysticks
 
@@ -1600,21 +1600,23 @@ Second step: the same at every size, with `clearView()` and the whole check. Thi
 | `menu_n` / `menu_one` | Menu, {n} notices / Menu, 1 notice | תפריט, {n} הודעות / תפריט, הודעה אחת |
 | `menu_alert` | {alert}. Menu | {alert}. תפריט |
 | `menu_hide` (wide screen's arrow) | Close the menu | סגירת התפריט |
-| `walk_hint` | Tap the floor to walk. For joysticks, open the menu. | כדי ללכת נוגעים ברצפה. לג'ויסטיקים פותחים את התפריט. |
+| `walk_hint` | Tap the floor to walk. Joysticks are in the menu. | כדי ללכת נוגעים ברצפה. הג'ויסטיקים בתפריט. |
 | `menu_notices` | Notices | הודעות |
-| `menu_view` | View | תצוגה |
-| `hand` | Hand | יד |
+| `menu_view` | Go to | מעבר אל |
+| `hand` | Main hand | היד המובילה |
 | `hand_right` / `hand_left` | Right / Left | ימין / שמאל |
 | `stick_size` | Joystick size | גודל הג'ויסטיקים |
 | `size_small` / `size_medium` / `size_large` | Small / Medium / Large | קטן / בינוני / גדול |
-| `stick_strength` | Joystick strength | בולטות הג'ויסטיקים |
-| `strength_outline` / `strength_half` / `strength_full` | Outline / Half / Full | קו בלבד / חצי / מלאה |
+| `stick_strength` | Joystick visibility | בולטות הג'ויסטיקים |
+| `strength_outline` / `strength_half` / `strength_full` | Outline / Half / Full | קו בלבד / חלקית / מלאה |
 | `names` | Names | שמות |
-| `names_auto` / `names_all` / `names_few` / `names_trouble` | Automatic / All / Few / Late and stuck only | אוטומטי / כולם / מעט / רק באיחור ותקועים |
-| `menu_look` | Show | הצגה |
+| `names_auto` / `names_all` / `names_few` / `names_trouble` | Automatic / All / Few / Late and stuck only | אוטומטי / כולם / מעטים / באיחור ותקועים בלבד |
+| `menu_look` | Clear view | תצוגה נקייה |
 | `hide_all` | Hide everything | הסתרת הכול |
-| `show_controls` | Show the controls | הצגת הפקדים |
+| `show_controls` | Show everything | הצגת הכול |
 | `display_reset` | Reset the display | איפוס התצוגה |
+| `display_was_reset` | The display was reset | התצוגה אופסה |
+| `stick_no_room` | The joysticks do not fit in this window. Tap the floor to walk, drag to look. | הג'ויסטיקים לא נכנסים בחלון הזה. כדי ללכת נוגעים ברצפה, כדי להביט גוררים. |
 
 Used as they are: `move_setting`, `move_tap`, `move_stick`, `drag_invert`, `office_view_over`, `office_view_walk`, `office_ceo_go`, `office_ceo_back`, `office_everyone`, `nav_list`, `lang_label`, `a11y_title`, `card_close`, `stick_walk`, `stick_look`. No longer used: `move_ask`, `stick_walk_word`, `stick_look_word`.
 
@@ -1623,7 +1625,7 @@ Used as they are: `move_setting`, `move_tap`, `move_stick`, `drag_invert`, `offi
 - **Where the code is.** `app/static/clear-view.js` has every number and the rule, and knows nothing of the page: `office.js` measures the controls at each step and hands their boxes over (`clearView`, `controlBoxes`), and `clear-view.css` does the rest from `data-level`. The names are placed by `placeNames` in `office.js`. With the flag off, `fitButtons`, `fitSticks` and the old placing of names run as before; they go when the flag goes.
 - **From above with joysticks,** the view buttons stand in the place of the looking joystick. They do everything it does there, and zoom, which otherwise would need two fingers.
 - **Two columns, not one line:** in a low window the view buttons stand in two columns from step 2 on. In one line they would reach into the middle of the picture.
-- **At step 6** (a zoom of 400%) zooming, moving the plan and turning stand in the menu's group View, in words (`#menu-turn`): dragging must not be the only way (WCAG 2.5.7). The menu stays open, so that several presses in a row are possible.
+- **At step 6** (a zoom of 400%) zooming, moving the plan and turning stand in the menu's group "Go to", in words, as "Zoom and turn" (`#menu-turn`): dragging must not be the only way (WCAG 2.5.7). The menu stays open, so that several presses in a row are possible.
 - **From above in a low window** the plan takes nearly all of the height, since there are no rows of buttons to keep clear of. In the new look it stands straight there, not turned 20 degrees (16.8): turned, it was a third smaller. A window that is higher keeps the turn. Upright it stands between the row at the top and what is in the lower corners, so nobody is under a joystick.
 - **Whom the visitor comes to is in front.** In a full coffee corner there may be no free line from 2 m away. Then the visitor stands a step closer, from 1 m, and only if that is not free either, where there is most room on the line.
 - **The accessibility button and the menu's button are not asked where they lie.** They never go, and in a window of 320 x 200 they reach into the middle whatever is done.
@@ -1634,7 +1636,7 @@ Used as they are: `move_setting`, `move_tap`, `move_stick`, `drag_invert`, `offi
 - **A sign gives way to whoever is late or stuck,** from above too: it lay on them, right under their name, and a tap on them went to the room.
 - **A change of language** loads the page again. Whoever walks about at eye level stays where they are (`office-place` in the tab's `sessionStorage`, for that one loading).
 - **A mark "!"** is moved like a name. In a window so small that no place is free there is none.
-- **How a first-time visitor finds out how to walk.** Tapping is the way to start with. When somebody comes to eye level for the first time on a touch screen, one line stands under the menu's button: "Tap the floor to walk. For joysticks, open the menu." (`walk_hint`; in Hebrew "כדי ללכת נוגעים ברצפה. לג'ויסטיקים פותחים את התפריט."). It takes no press, so a tap on it goes to the floor; names keep clear of it. Under an open sheet it is not shown. It goes with the first walk or the first opening of the menu, does not come back, and is not on a timer. Whoever has chosen a way of moving before never sees it.
+- **How a first-time visitor finds out how to walk.** Tapping is the way to start with. When somebody comes to eye level for the first time on a touch screen, one line stands under the menu's button: "Tap the floor to walk. Joysticks are in the menu." (`walk_hint`; in Hebrew "כדי ללכת נוגעים ברצפה. הג'ויסטיקים בתפריט."). It takes no press, so a tap on it goes to the floor; names keep clear of it. Under an open sheet it is not shown. It goes with the first walk or the first opening of the menu, does not come back, and is not on a timer. Whoever has chosen a way of moving before never sees it.
 - **The menu beside the picture** has no button of its own on the picture: the menu's button opens and closes it, and the arrow in its head closes it. So `menu_show` is not used. It does not take the focus when the page opens. Its choice is kept with the others, and the reset leaves it as it is. While everything is hidden it is closed.
 - **Stepping back:** walking by the arrow keys does not count, since a keyboard asks for a steady picture anyway. After a touch at the top the quick button stays until the visitor has stopped once.
 - **"Hide everything":** Enter or Space on the outlined button only brings everything back; other keys also do what they always do. A press on an alert brings everything back and opens the menu.
