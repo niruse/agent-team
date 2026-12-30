@@ -1,0 +1,40 @@
+# The tests that need no browser, for a branch that changes no page (docs/parallel-tests.md, "A light run"): one machine for a
+# minute instead of 18. It never counts in a release: tools/release_check.py accepts a run of tests.yml only.
+# This repository is public, and so is everything a run prints: no secret may ever be used here.
+name: Light tests
+
+on:
+  push:
+    branches: ["test/light-*", "test/android*"]        # tests.yml leaves these out
+  # Never pull_request or pull_request_target (see tests.yml).
+
+permissions:
+  contents: read                 # everything that is not named is "none"
+
+concurrency:
+  group: tests-light-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  light:
+    name: light run, not for a release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2147483647          # the private-data test reads the history (see tests.yml)
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13.18"
+      - name: Python packages, by their hashes
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --quiet --no-cache-dir --only-binary :all: --require-hashes -r requirements-dev.lock
+      - name: The tests that need no browser
+        run: '"$RUNNER_TEMP/venv/bin/python" -m pytest -q -p no:cacheprovider -p tools.parts --part light'

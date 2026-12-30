@@ -334,7 +334,7 @@ The tests use no network: the source is a fake, and Drive's HTTP calls are a fak
 
 ### On several machines
 
-A push to a branch named `test/...` (except `test/light-...` and `test/android...`) runs all of this, except three tests that need something private, on
+A push to a branch named `test/...` (except `test/light-...`, `test/part-...` and `test/android...`) runs all of this, except three tests that need something private, on
 GitHub's free machines, in 17 jobs side by side, and a last job fails when any test was left out (`.github/workflows/tests.yml`, `tools/parts.py`). How to start it, how a run counts in
 a release, and what may appear in its public log: [docs/parallel-tests.md](docs/parallel-tests.md).
 

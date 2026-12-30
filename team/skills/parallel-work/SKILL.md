@@ -37,11 +37,11 @@ once, `4` by default. While the first is `off`, branches are worked on one after
 
 ## Tests
 
-1. **On the branch:** the tests without a browser, and the test files of the changed part in both engines. *Why:* most full runs that
-   fail do so in the files that were just changed.
+1. **On the branch:** the tests without a browser, and the test files of the changed part in both engines, on GitHub with a
+   `test/part-<name>` branch, not on a machine that several agents share. *Why:* most full runs that fail do so in these files.
 2. **On the integration branch, once:** the full run. Not on every branch: two at once do not fit on the free machines, and both wait
    (`docs/parallel-tests.md`).
-3. A branch that changes no page: a light run, `test/light-<name>`. It is for the branch's owner, and never counts in a release.
+3. A branch that changes no page: `test/light-<name>`. Neither small run ever counts in a release.
 
 **Nothing becomes smaller:** the released commit has a full run that passed and every required verdict (`team/runbook.md`, step 7).
 
