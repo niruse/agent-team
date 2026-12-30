@@ -63,10 +63,27 @@ def number(name: str, version: str) -> Version:
         raise SystemExit(f"{name}: {version} is not a version that can be compared. Nothing was written.") from error
 
 
-def resolve(requirements: Path, held: list[tuple[str, str]]) -> list[tuple[str, str]]:
-    """(name, version) of everything pip would install for this file without the versions held back, sorted by name."""
+def loosened(requirements: Path, free: Locked, name: str) -> str:
+    """The lines of a requirements file and of those it names, with the version of one package left open upwards."""
+    lines = []
+    for line in requirements.read_text(encoding="utf-8").splitlines():
+        if more := re.fullmatch(r"-r\s+(\S+)\s*", line):
+            lines.append(loosened(requirements.parent / more[1], free, name))
+        elif (pin := re.match(r"([A-Za-z0-9._-]+)(\[[^\]]*\])?==[^\s;#]+", line)) and package_wait.plain(pin[1]) == package_wait.plain(name):
+            lines.append(f"{pin[1]}{pin[2] or ''}>={free.version}{line[pin.end():]}")
+        else:
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def resolve(requirements: Path, held: list[tuple[str, str]], text: str | None = None) -> list[tuple[str, str]]:
+    """(name, version) of everything pip would install for this file (or for `text` in its place) without the versions
+    held back, sorted by name."""
     with tempfile.TemporaryDirectory() as tmp:
         report, without = Path(tmp) / "report.json", Path(tmp) / "held-back.txt"
+        if text is not None:
+            requirements = Path(tmp) / "requirements.txt"
+            requirements.write_text(text, encoding="utf-8")
         without.write_text("".join(f"{name}!={version}\n" for name, version in held), encoding="utf-8")
         subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--dry-run", "--ignore-installed",
                         "--only-binary=:all:",          # a source package is built to learn what it needs: its code would run before its age is known
@@ -135,11 +152,13 @@ def is_locked(name: str, version: str, locks: dict[str, Locked]) -> bool:
     return now is not None and number(name, version) == number(name, now.version)
 
 
-def old_enough(source: Path, releases: dict[Pair, Release], held: dict, early: dict, locks: dict[str, Locked], wait: int, here: datetime) -> list[Pair]:
-    """What to lock for this file. A version that is too new goes into `held`, and pip is asked again without it."""
+def old_enough(source: Path, releases: dict[Pair, Release], held: dict, early: dict, locks: dict[str, Locked], wait: int, here: datetime, free: str = "") -> list[Pair]:
+    """What to lock for this file. A version that is too new goes into `held`, and pip is asked again without it.
+    `free`: a package that is looked at as if the file did not name its version."""
+    text = loosened(source, locks[package_wait.plain(free)], free) if free else None
     while True:
         try:
-            pairs = resolve(source, list(held))
+            pairs = resolve(source, list(held), text)
         except subprocess.CalledProcessError as error:
             raise SystemExit(f"pip found no set of versions for {source.name}. Held back for being too new: {shown(held)}.") from error
         fresh = {}
@@ -151,10 +170,10 @@ def old_enough(source: Path, releases: dict[Pair, Release], held: dict, early: d
                 fresh[pair] = until
         if not fresh:
             for pair in pairs:
-                acceptable(*pair, releases[pair], held, locks)
+                acceptable(*pair, releases[pair], held, locks, free)
             return pairs
         for (name, version), until in fresh.items():
-            if named(name, version):
+            if named(name, version, free):
                 raise SystemExit(f"{name}=={version} is named in the requirements and is too new until {until:%Y-%m-%d %H:%M} UTC ({package_wait.NAME}={wait}). "
                                  "Name an older version, or use --urgent for a security fix.")
         if held.keys() & fresh.keys():
@@ -166,14 +185,14 @@ def shown(pairs) -> str:
     return ", ".join(f"{name} {version}" for name, version in pairs) or "none"
 
 
-def acceptable(name: str, version: str, found: Release, held: dict, locks: dict[str, Locked]) -> None:
+def acceptable(name: str, version: str, found: Release, held: dict, locks: dict[str, Locked], free: str = "") -> None:
     """Holding versions back must not end in something worse than what we have."""
-    if number(name, version).is_prerelease and not named(name, version):
+    if number(name, version).is_prerelease and not named(name, version, free):
         raise SystemExit(f"{name} {version} is a pre-release, and it is not named in the requirements. Held back for being too new: {shown(held)}. Nothing was written.")
     now = locks.get(package_wait.plain(name))
     if not now:
         return
-    if number(name, version) < number(name, now.version) and not named(name, version):
+    if number(name, version) < number(name, now.version) and not named(name, version, free):
         raise SystemExit(f"{name} would go down from {now.version}, which is locked, to {version}. Held back for being too new: {shown(held)}. "
                          "If that is meant, name the lower version in the requirements. Nothing was written.")
     if is_locked(name, version, locks) and not now.hashes <= found.files.keys():
@@ -191,7 +210,12 @@ def advisories(name: str, version: str) -> list[set[str]]:
                 answer = json.load(response)
             if not isinstance(answer, dict) or answer.keys() - {"vulns", "next_page_token"} or not isinstance(answer.get("vulns", []), list):
                 raise ValueError(f"it said {str(answer)[:200]}")          # an error in the place of an answer is not "nothing is listed"
-            found += [{one["id"], *(one.get("aliases") or [])} for one in answer.get("vulns", []) if not one.get("withdrawn")]
+            for one in answer.get("vulns", []):
+                numbers = [one["id"], *(one.get("aliases") or [])]
+                if isinstance(one.get("aliases"), str) or not all(isinstance(number, str) for number in numbers):
+                    raise ValueError(f"an advisory has a number that is not text: {str(numbers)[:200]}")
+                if not one.get("withdrawn"):
+                    found.append(set(numbers))
             page = answer.get("next_page_token")
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
             raise SystemExit(f"OSV gave no answer about {name} {version} ({error}). Nothing was written.") from error
@@ -225,19 +249,30 @@ def confirm(name: str, version: str, why: package_wait.Urgent, locks: dict[str, 
 
 
 def without(name: str, version: str, early: dict, releases: dict[Pair, Release], locks: dict[str, Locked], wait: int, here: datetime) -> set[str]:
-    """The versions of this package that would be taken if this exception were not there."""
+    """The versions of this package that would be taken if this exception were not there and the short files did not name
+    its version. When that cannot be found out, nothing is used early."""
     others = {key: why for key, why in early.items() if key != (package_wait.plain(name), version)}
     found = set()
     for source, _ in PAIRS:
         try:
-            found |= {at for one, at in old_enough(ROOT / source, releases, {}, others, locks, wait, here) if package_wait.plain(one) == package_wait.plain(name)}
+            found |= {at for one, at in old_enough(ROOT / source, releases, {}, others, locks, wait, here, name) if package_wait.plain(one) == package_wait.plain(name)}
         except SystemExit as error:
-            print(f"without the exception for {name} {version}: {str(error).removesuffix(' Nothing was written.')}")
+            raise SystemExit(f"Is {name} {version} needed before its time, or would an older version do? That could not be found out: {error}") from error
     return found
 
 
-def named(name: str, version: str) -> bool:
+def malicious(pairs) -> None:
+    """Also what has been out long enough, or is locked already, may have been found to be malicious since."""
+    for name, version in pairs:
+        if bad := sorted(number for one in advisories(name, version) for number in one if number.startswith("MAL-")):
+            raise SystemExit(f"OSV lists {name} {version} as malicious ({', '.join(bad)}). Nothing was written. "
+                             "If it is locked now, name another version in the requirements, or use --urgent for a newer one.")
+
+
+def named(name: str, version: str, free: str = "") -> bool:
     """Is this very version written in one of the two short files? Then no older one can be taken in silence."""
+    if free and package_wait.plain(name) == package_wait.plain(free):
+        return False
     pins = "\n".join((ROOT / source).read_text(encoding="utf-8") for source, _ in PAIRS)
     return any(package_wait.plain(pin) == package_wait.plain(name) and at == version
                for pin, at in re.findall(r"^([A-Za-z0-9._-]+)(?:\[[^\]]*\])?==([^\s;#]+)", pins, flags=re.MULTILINE))
@@ -301,11 +336,12 @@ def lock(args: list[str], here: datetime) -> None:
                 for other in sorted(without(*pair, early, releases, locks, wait, here)):
                     if not is_locked(pair[0], other, locks) and not worse(pair[0], other, why.instead_of, why.advisory, listed):
                         raise SystemExit(f"{shown([pair])} is not needed for {why.advisory}: {other} has been out long enough and is free of it. "
-                                         "Run without --urgent, and without its row in docs/packages.md. Nothing was written.")
+                                         "Run without --urgent and without its row in docs/packages.md, and name that version if the requirements name one. Nothing was written.")
             print(f"URGENT: {shown([pair])} is used before its waiting time is over, for {early[key, pair[1]].advisory}.")
         else:                       # locked with a lower number, or by hand: the header says how long it had really been out
             waited = min(waited, max(age, 0))
             print(f"kept: {shown([pair])} is locked, though it has been out for {max(age, 0)} days only.")
+    malicious(taken.values())
     if asked:                       # before the lock files: a version without its row must never stand there
         book.write_text(text, encoding="utf-8")
     for target, (source, pairs) in chosen.items():

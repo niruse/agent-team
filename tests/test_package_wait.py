@@ -71,7 +71,7 @@ class Index:
     def digest(self, name: str, version: str, number: int) -> str:
         return f"{list(name.encode() + version.encode())!r}{number}".encode().hex()[-64:].rjust(64, "0")
 
-    def resolve(self, source, held):
+    def resolve(self, source, held, text=None):
         newest = [version for name, version in self.ages if name == "In.direct" and (name, version) not in held]
         if not newest:
             raise subprocess.CalledProcessError(1, "pip")
@@ -168,7 +168,7 @@ def test_a_version_that_we_named_is_never_replaced_in_silence(index):
 
 
 def test_it_never_asks_pip_for_ever(index, monkeypatch):
-    monkeypatch.setattr(lock, "resolve", lambda source, held: [("In.direct", "2.2")])
+    monkeypatch.setattr(lock, "resolve", lambda source, held, text=None: [("In.direct", "2.2")])
     with pytest.raises(SystemExit, match="pip took a version that was held back: In.direct 2.2"):
         lock.main([], NOW)
 
@@ -370,7 +370,7 @@ def test_a_row_written_by_hand_is_asked_about_too_until_its_time_is_over(index):
     refused(index, [], "GHSA-made-made-made is not listed by OSV for In.direct 2.0", version="2.2")
     index.ages["In.direct", "2.2"], index.asked = [7], []
     lock.main([], NOW)
-    assert locked(index.folder) == "2.2" and index.asked == []
+    assert locked(index.folder) == "2.2" and index.asked == [("direct", "1.0"), ("in-direct", "2.2")]       # only whether they are malicious
 
 
 def test_a_package_that_we_do_not_have_yet_is_never_urgent(index):
@@ -424,6 +424,10 @@ def test_the_trace_does_not_go_away_by_running_again_with_the_default(index, mon
 
 
 # ---- the penetration test and the security review of 02e49cf ----
+
+# Ways to hide text from a reader, from the penetration tester's list. {} is what is hidden, lines and all.
+HIDDEN = ["<!--\n{}-->\n", "words <!-- a\n{} b -->\n", "<!-->\n{}\n", "<!-- never closed\n{}", "<?x\n{}?>\n", "<!X\n{}>\n", "<![CDATA[\n{}]]>\n", "<div hidden>\n{}</div>\n", "   <details>\n{}</details>\n",
+          "words\n\n    ```\n\n```\n{}```\n", "``` a`b\n{}```\n", "- a\n\n  ```\n{}  ```\n", "```\n    ```\n{}```\n", "```\nwords\n   ```\n{}", "```\n{}"]
 
 def spoil(index, change) -> None:
     """The index gives something odd about the package In.direct."""
@@ -516,7 +520,7 @@ def test_a_row_has_a_real_date_and_latin_digits(index, row):
     refused(index, [], "cannot be read|an advisory number is needed")
 
 
-@pytest.mark.parametrize("hidden", ["<!--\n{}\n-->", "```\n{}\n```", "~~~\n{}\n~~~", "words <!-- {} -->"])
+@pytest.mark.parametrize("hidden", ["```\n{}\n```", "~~~\n{}\n~~~", "~~~ words\n```\n{}\n~~~~", "~~~~\n~~~\n{}\n~~~~"])
 def test_a_row_that_no_reader_sees_permits_nothing(index, hidden):
     index.book("", hidden.format(f"| in-direct | 2.2 | 2.0 | {FIX} | 2030-03-10 |"))
     index.lock("2.0")
@@ -524,9 +528,76 @@ def test_a_row_that_no_reader_sees_permits_nothing(index, hidden):
     assert locked(index.folder) == "2.0"
 
 
+@pytest.mark.parametrize("hidden", HIDDEN)
+def test_a_document_that_could_hide_a_row_is_refused(index, hidden):
+    """The penetration test of 2f8303d (B): the program followed Markdown, and there was always one more way to hide a row."""
+    index.book("", hidden.format(f"| in-direct | 2.2 | 2.0 | {FIX} | 2030-03-10 |\n"))
+    refused(index, [], "docs/packages.md")
+
+
 def test_a_row_is_never_written_where_nobody_sees_it(index):
-    (index.folder / "docs" / "packages.md").write_text("<!--\n" + BOOK + "-->\n" + BOOK, encoding="utf-8")
+    (index.folder / "docs" / "packages.md").write_text("```\n" + BOOK + "```\n" + BOOK, encoding="utf-8")
     refused(index, URGENT, "would not be seen")
+
+
+# ---- the penetration test and the code review of 2f8303d ----
+
+def named(index, version):
+    (index.folder / "requirements.txt").write_text(f"direct==1.0\nIn.direct=={version}\n", encoding="utf-8")
+
+
+def test_naming_the_version_is_no_way_round_the_question_whether_it_is_needed(index):
+    index.ages["In.direct", "2.1"] = [30]
+    named(index, "2.2")
+    refused(index, URGENT, "is not needed for .*2.1 has been out long enough and is free of it")
+    index.book(f"| in-direct | 2.2 | 2.0 | {FIX} | 2030-03-10 |")
+    refused(index, [], "is not needed for .*2.1 has been out long enough and is free of it")
+    index.book()
+    index.known["in-direct", "2.1"] = index.known["in-direct", "2.0"]
+    index.lock("2.0")
+    lock.main(URGENT, NOW)                                                # named, and really needed
+    assert locked(index.folder) == "2.2"
+
+
+def test_when_it_cannot_be_found_out_whether_it_is_needed_it_stops(index, monkeypatch):
+    usual = index.resolve
+
+    def resolve(source, held, text=None):
+        if text is not None:
+            raise subprocess.CalledProcessError(1, "pip")
+        return usual(source, held)
+    monkeypatch.setattr(lock, "resolve", resolve)
+    refused(index, URGENT, "That could not be found out: pip found no set of versions")
+
+
+def test_only_the_packages_own_line_is_left_open(tmp_path, monkeypatch):
+    (tmp_path / "a.txt").write_text("other==1.0\nIn_Direct[fast]==2.2 ; python_version > '3'\nin-direct-more==2.2\n", encoding="utf-8")
+    (tmp_path / "b.txt").write_text("# words\n-r a.txt\nlast==3\n", encoding="utf-8")
+    text = lock.loosened(tmp_path / "b.txt", lock.Locked("2.0", frozenset()), "in.direct")
+    assert text.split("\n") == ["# words", "other==1.0", "In_Direct[fast]>=2.0 ; python_version > '3'", "in-direct-more==2.2", "last==3"]
+
+    def run(command, **_):
+        assert Path(command[command.index("-r") + 1]).read_text(encoding="utf-8") == text
+        Path(command[command.index("--report") + 1]).write_text('{"install": []}', encoding="utf-8")
+    monkeypatch.setattr(lock.subprocess, "run", run)
+    assert lock.resolve(tmp_path / "b.txt", [], text) == []
+
+
+@pytest.mark.parametrize("package, version", [("in-direct", "2.0"), ("direct", "1.0")])
+def test_an_ordinary_run_stops_at_a_version_that_is_malicious(index, package, version):
+    index.known[package, version] = [{"id": "GHSA-zzzz-zzzz-zzzz", "aliases": ["MAL-2030-9"]}]
+    refused(index, [], "as malicious .MAL-2030-9.")
+
+
+@pytest.mark.parametrize("listed", [{"id": 5}, {"id": None}, {"id": "A-1", "aliases": [5]}, {"id": "A-1", "aliases": "CVE-2030-1"}, {}, "x"])
+def test_an_odd_advisory_is_said_plainly(index, listed):
+    index.known["in-direct", "2.2"] = [listed]
+    refused(index, URGENT, "OSV gave no answer about In.direct 2.2")
+
+
+def test_the_message_about_a_missing_number_names_every_kind():
+    with pytest.raises(wait.Invalid, match="GHSA-.*CVE-.*PYSEC-.*RUSTSEC-.*MAL-"):
+        wait.entry("a", "1", "soon")
 
 
 def test_the_real_lock_files_waited_long_enough():

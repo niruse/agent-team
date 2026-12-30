@@ -54,26 +54,30 @@ def day(text: str) -> date | None:
         return None
 
 
-def shown_lines(document: str) -> list[str]:
-    """The lines of a Markdown document as a reader sees them: what stands in a comment or in a block of code is empty.
-    In doubt a line is left out: a row that nobody sees must never permit anything."""
-    lines, fence, comment = [], "", False
-    for line in document.split("\n"):              # not splitlines(): it also breaks a line where no reader sees a break
-        mark = re.match(r"\s*(`{3,}|~{3,})", line)
+def plain_lines(document: str, name: str) -> list[str]:
+    """The lines of a Markdown document, those in a block of code empty. Markdown has many ways to hide a line from a reader,
+    and a row that nobody sees must never permit anything. They are not followed here: a document that uses one is refused."""
+    lines, fence = [], ""
+    for number, line in enumerate(document.split("\n"), 1):              # not splitlines(): it also breaks a line where no reader sees a break
+        text = line.lstrip()
+        mark = re.match(r"`{3,}|~{3,}", text)
+        if mark and text != line:
+            raise Invalid(f"{name} line {number}: a block of code begins and ends at the start of its line.")
         if fence:
-            if mark and mark[1].startswith(fence) and not line.strip(fence[0] + " \t"):
+            if mark and mark[0].startswith(fence) and not line.strip(fence[0] + " \t"):
                 fence = ""
             lines.append("")
-        elif mark and not comment:
-            fence = mark[1]
+        elif mark:
+            if "`" in line[len(mark[0]):]:
+                raise Invalid(f"{name} line {number}: a backtick after the start of a block of code.")
+            fence = mark[0]
             lines.append("")
+        elif text.startswith("<") or "<!--" in line:
+            raise Invalid(f"{name} line {number}: HTML and comments can hide a row, so this document has none.")
         else:
-            seen = ""
-            while line:
-                before, found, line = line.partition("-->" if comment else "<!--")
-                seen += "" if comment else before
-                comment = comment != bool(found)
-            lines.append(seen)
+            lines.append(line)
+    if fence:
+        raise Invalid(f"{name}: a block of code never ends.")
     return lines
 
 
@@ -83,19 +87,20 @@ def plain(name: str) -> str:
 
 def entry(name: str, version: str, advisory: str) -> tuple[tuple[str, str], str]:
     if not ADVISORY.fullmatch(advisory):
-        raise Invalid(f"{name} {version}: an advisory number is needed, such as GHSA-xxxx-xxxx-xxxx, CVE-2030-12345, PYSEC-2030-1 or RUSTSEC-2030-0001.")
+        raise Invalid(f"{name} {version}: an advisory number is needed, such as GHSA-xxxx-xxxx-xxxx, CVE-2030-12345, PYSEC-2030-1, RUSTSEC-2030-0001 or MAL-2030-1.")
     return (plain(name), version), advisory
 
 
 def urgent(document: str) -> dict[tuple[str, str], Urgent]:
     """{(package, version): why, and instead of what} of the rows in docs/packages.md."""
-    found = {}
-    for line in "\n".join(shown_lines(document)).partition(SECTION)[2].split("\n## ")[0].split("\n"):
+    found, above = {}, ""
+    for line in "\n".join(plain_lines(document, "docs/packages.md")).partition(SECTION)[2].split("\n## ")[0].split("\n"):
+        before, above = above, line
         if "|" in line and line not in HEADING:
             row = ROW.fullmatch(line)
-            if not row or not day(row[5]):
+            if not row or not day(row[5]) or not before.startswith("|"):          # a row that is not below another is no part of the table
                 raise Invalid(f'docs/packages.md, "{SECTION[3:].strip()}": this row cannot be read: {line}. '
-                              "It has a package, its version, the version it replaces, an advisory number and a real date.")
+                              "It stands in the table and has a package, its version, the version it replaces, an advisory number and a real date.")
             key, advisory = entry(row[1], row[2], row[4])
             found[key] = Urgent(advisory, row[3])
     return found

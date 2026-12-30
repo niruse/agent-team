@@ -6,7 +6,9 @@ for one task or one project, by its id, and only when its row says `checked` (ru
 - **The switch is a guard against forgetting, not a lock.** It cannot stop an agent that installs something by itself.
 - Most tools here are not in use. Some are listed so that the team is ready for work it does not do yet.
 - What the project already uses is not here: that is in `docs/packages.md`.
-- `tools/toolbox.py` and `tests/test_toolbox.py` read the tables below as they stand. There is no second list.
+- `tools/toolbox.py` and `tests/test_toolbox.py` read the tables below as they stand. There is no second list. This file has
+  no HTML and no comments, and a block of code begins and ends at the start of a line: anything else could hide a row,
+  and the command refuses the file.
 
 ## How to switch a tool on
 
@@ -16,11 +18,11 @@ The manager does it (`runbook.md`, steps 4 and 5):
    command warns when there are two; it does not refuse them.
 2. Ask the command. It refuses everything if one entry is refused, and it installs nothing:
 
-   ```
-   python3 tools/toolbox.py --task T-007 -- markitdown "chrome-devtools-mcp approved 2030-03-04 for T-007"
-   python3 tools/toolbox.py --project ../a-game/toolbox.txt -- jolt-physics
-   python3 tools/toolbox.py --list games
-   ```
+```
+python3 tools/toolbox.py --task T-007 -- markitdown "chrome-devtools-mcp approved 2030-03-04 for T-007"
+python3 tools/toolbox.py --project ../a-game/toolbox.txt -- jolt-physics
+python3 tools/toolbox.py --list games
+```
 
    The date in the example is made up: a yes with a date in the future is refused. The entries stand after `--`, so that
    nothing on a card is read as an option of the command.
@@ -43,6 +45,7 @@ Who may switch on:
   check does not count; the card's `doing`, or a comment in the project's file, says what was approved. **A yes covers one
   task**, and the command refuses it on the card of another. Only when the operator gave it for a whole project does it go
   into that project's file, with the name of the folder the file is in: `... approved 2030-03-04 for a-game`.
+  A folder with a name like a task's number, or one that is reached by a link, is refused.
 - `waiting` or `rejected`: nobody. The operator can ask for a new check, not skip it.
 
 A tool that needs a computer also needs its role in `COMPUTER_ROLES` (rule 21). Those are two separate approvals.

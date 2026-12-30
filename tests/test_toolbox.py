@@ -7,6 +7,7 @@ import pytest
 
 from tests.conftest import FakeDrive, live_settings, task_file
 from tests.test_app import make_client
+from tests.test_package_wait import HIDDEN
 from tools import toolbox
 
 ROOT = Path(__file__).parent.parent
@@ -204,12 +205,39 @@ def test_an_option_that_is_unclear_is_refused(tmp_path, capsys, args):
     assert code in (1, 2) and capsys.readouterr().out == ""
 
 
-@pytest.mark.parametrize("hidden", ["<!--\n{}-->\n", "words <!-- a\n\n{} b --> words\n", "```\n{}```\n", "~~~~ text\n```\n{}~~~~\n", "   ```\n   words\n{}   ```\n", "<!-- never closed\n{}"])
-def test_a_table_that_no_reader_sees_switches_nothing_on(tmp_path, capsys, hidden):
-    code, _, err = run(tmp_path, capsys, "path-finder", table=hidden.format(TABLE))
-    assert code == 1 and "no tools found" in err
-    assert run(tmp_path, capsys, "path-finder", table=TABLE + "\n" + hidden.format(TABLE))[0] == 0          # and what a reader does see is there, once
-    assert run(tmp_path, capsys, "path-finder", table="<!-- one --> words <!-- two -->\n\n" + TABLE)[0] == 0
+def test_a_table_in_a_block_of_code_switches_nothing_on(tmp_path, capsys):
+    for block in ("```\n{}```\n", "~~~~ text\n```\n{}~~~~\n"):
+        code, _, err = run(tmp_path, capsys, "path-finder", table=block.format(TABLE))
+        assert code == 1 and "no tools found" in err
+        assert run(tmp_path, capsys, "path-finder", table=TABLE + "\n" + block.format(TABLE))[0] == 0          # and what a reader does see is there, once
+
+
+@pytest.mark.parametrize("hidden", HIDDEN)
+def test_a_table_that_could_hide_a_row_is_refused(tmp_path, capsys, hidden):
+    for table in (hidden.format(TABLE), TABLE + "\n" + hidden.format(BAD)):
+        code, out, err = run(tmp_path, capsys, "path-finder", table=table)
+        assert code == 1 and out == "" and "team/toolbox.md" in err
+
+
+def test_a_row_that_is_not_in_the_table_is_refused(tmp_path, capsys):
+    code, _, err = run(tmp_path, capsys, "path-finder", table=HEAD + READER + "\nwords\n" + GOOD)
+    assert code == 1 and "a row without the table's heading above it" in err
+
+
+def test_a_project_has_a_clear_name(tmp_path, capsys):
+    """The penetration test of 2f8303d: a folder named T-007, or a link to another project's file, borrowed a yes."""
+    yes = "page-reader approved 2030-03-05 for "
+    for name in ("a-game", "T-007", "t-8"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "toolbox.txt").write_text(yes + name + "\n", encoding="utf-8")
+    (tmp_path / "b-game").mkdir()
+    (tmp_path / "b-game" / "toolbox.txt").symlink_to(tmp_path / "a-game" / "toolbox.txt")
+    (tmp_path / "c-game").symlink_to(tmp_path / "a-game")
+    ask = lambda name: run(tmp_path, capsys, "--project", str(tmp_path / name / "toolbox.txt"))
+    assert ask("a-game")[0] == 0
+    for name, said in (("T-007", "like the number of a task"), ("t-8", "like the number of a task"), ("b-game", "reached by a link"), ("c-game", "reached by a link")):
+        code, out, err = ask(name)
+        assert code == 1 and out == "" and said in err, name
 
 
 def test_a_row_inside_another_line_is_none(tmp_path, capsys):
