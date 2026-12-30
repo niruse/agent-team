@@ -18,6 +18,7 @@
 - Records each agent's `tokens`, `actions`, `returns` and `lessons` on the board after each run.
 - Compares the estimate with the actual time for each field, and uses the difference in the next estimate.
 - Keeps `team/lessons.md`: adds a line the same day the operator rejects or corrects a result, and removes lines that no longer help.
+- Makes a correction standing, the same day ("How a correction becomes standing" in `team/lessons.md`): the skill of its field gets it too when it holds beyond this one screen, and a test where a test can hold it.
 - Stops for the operator's approval where `team/rules.md` says so, and reports at the end.
 - Checks rule 16: every "not checked" line on something the user touches is either checked, or released without it by the operator's explicit decision.
 

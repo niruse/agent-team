@@ -1,6 +1,6 @@
 # Lessons
 
-What the operator rejected or corrected, and what the team does differently since.
+What the operator rejected or corrected, what else went wrong and could come back, and what the team does differently since.
 
 ## How this file works
 
@@ -9,7 +9,22 @@ What the operator rejected or corrected, and what the team does differently sinc
 - A lesson that repeats twice becomes either a proposal to the operator for a mandatory rule, or a
   line in the role's file.
 - A lesson that no longer helps is removed. The table holds 30 lines at most.
+- A fault that a review or a test run found goes in as well, when it could come back in another project.
 - Generic wording only. Private details stay on the private board (rule 13).
+
+## How a correction becomes standing
+
+The operator should never have to say the same thing twice, in this project or in the next. On the day of the correction:
+
+1. **Always:** the manager adds a line to the table below.
+2. **When it holds for more than this one screen or text:** also a line in the skill of its field
+   (`skills/<name>/SKILL.md`), in general words, with its reason and how to check it. If no skill fits, a new one is
+   made, and every role it concerns names it under "Reads before starting". Somebody who works in that field writes
+   the line; somebody else reads it.
+3. **When a test can hold it:** the test too, seen to fail on the fault (rule 17).
+
+The report to the operator says where the correction now stands. A skill cannot change or loosen a rule; only the
+operator changes the rules.
 
 ## The lessons
 
@@ -21,3 +36,10 @@ What the operator rejected or corrected, and what the team does differently sinc
 | 2026-12-29 | Management | Work that started without a deadline. | The deadline was missing at the start. | No task starts without an estimate and a deadline, and the operator is told the deadline at the start. |
 | 2026-12-29 | All | Estimates that slipped. | Fix rounds were not counted. | Every estimate includes a fix round, and is compared with the actual time of earlier work in the same field. |
 | 2026-12-29 | All | A release that left text in the wrong language after the language was switched. | It was checked only on sample data, which had every text in both languages, and no role owned the language check. | A check on sample data proves the sample. Check also on made-up data shaped like a real board: one language only, missing fields, long texts, more people than the sample (rule 19). |
+| 2026-12-30 | Design | A 3D view on a phone held sideways where buttons, joysticks and name tags covered about a quarter of the picture. | Each control was added alone, and nobody counted them together. | Only what is needed now stays on the picture, and a test measures the covered part (`screens-and-controls`, 4 to 6). |
+| 2026-12-30 | Design | A window on a phone that did not show whether there was more to read. | It ended neatly at the edge, and nothing marked the end. | Cut content says so, and every list reaches its last line by finger (`screens-and-controls`, 7 and 8). |
+| 2026-12-30 | Design | Joysticks in a fixed place that did not suit the hand, a closing button that was hard to find, and a main action shown only by a sign. | The designer decided for every hand and every reader. | Controls at the thumbs that can be moved and reset; an X in one corner; a word on the main button (`screens-and-controls`, 1 to 3). |
+| 2026-12-30 | Frontend | A tap that opened the neighbour of the person tapped, and a drag that went the unexpected way. | Tried with a mouse, in a scene with few people. | Tests tap each one in the most crowded place; the drag direction can be inverted (`screens-and-controls`, 9 and 10). |
+| 2026-12-30 | Management | A limit written into the code, and product questions put to the operator in a project that runs on its own. | The first number was taken for final, and asking felt safer than deciding. | Numbers are settings from the start. The team decides, writes the reason and reports ("Who decides" in the main `README.md`). |
+| 2026-12-30 | Privacy | Choosing an accessibility option made one more request, so the choice could be seen from outside; and a text about the log was not exact. | The request was looked for in the page, not at the server, and the text came from memory. | Every page fetches the same, whatever is chosen; each sentence is checked against what runs (`privacy-in-texts`). |
+| 2026-12-30 | Testing | Fourteen tests that passed on one machine and failed on another, though the page was right on both. | They asked for measured numbers, and the other machine had wider letters. | Tests ask for what matters, also in wide letters (`tests-that-hold-anywhere`). |

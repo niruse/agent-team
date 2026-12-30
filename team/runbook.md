@@ -107,7 +107,7 @@ report through the board.
 11. **Report at the end:** what was done, what was not checked, and what is still open. In a project that runs
    "on its own", also what the team decided, why, and how to change it. Say plainly
    what was not run. When the operator rejects or corrects a result, add a line to `lessons.md`
-   the same day.
+   the same day, and make it standing: "How a correction becomes standing" in that file.
 
 ## Lessons from the first project
 

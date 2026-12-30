@@ -91,6 +91,7 @@ project, take the folder `skills/` along.
 | `tests-that-hold-anywhere` | Writing and reviewing tests |
 
 - A role reads the skills named under "Reads before starting" in its file, when its task is of that kind.
+- How a skill gets a new line, or a new skill is made: "How a correction becomes standing" in `lessons.md`.
 - A skill stays short, at most 800 words. It refers to the rules and the design rules and does not repeat them. Where a skill
   and a rule disagree, the rule counts.
 
