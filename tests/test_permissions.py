@@ -183,27 +183,33 @@ def test_the_standing_decision_keeps_counting():
     assert "**For this project only, the board in this repository; another project starts without it.**" in text and "ends with the first accepted run of the emulator check" in text
 
 
+def written_forms() -> list[tuple[str, str, str]]:
+    """(setting, what, limit) for every row of the table, and for every one of the four things that cannot be checked."""
+    part = SECTION.split("### How it is written\n")[1].split("\n## ")[0]
+    found = re.findall(r"^\| `(ASK_[A-Z_]+)`[^|]* \| ([^|]+) \| `([^`]+)` \|$", part, flags=re.MULTILINE)
+    return [(setting, what, limit) for setting, whats, limit in found for what in re.findall(r"`([^`]+)`", whats)]
+
+
 def test_every_written_form_is_one_that_the_tool_reads():
     """The forms in the document are tried on the tool, so the two cannot drift apart."""
-    limits, whats = (re.findall(r"^\| (`ASK_[^|]+) \| ([^|]+) \|", part, flags=re.MULTILINE) for part in SECTION.split("### How it is written\n")[1].split("\n## ")[0].split("Two kinds have a form"))
-    whats = [(re.search(r"ASK_[A-Z_]+", name)[0], what.strip("` ")) for name, what in whats]
-    plain = {**dict.fromkeys(permissions.DAYS, "one named thing"), "ASK_LEGAL": whats[0][1]}
-    tried = [(setting, plain[setting], limit) for names, said in limits for setting in re.findall(r"ASK_[A-Z_]+", names) for limit in re.findall(r"`([^`]+)`", said)]
-    tried += [(setting, what, "once") for setting, what in whats]
-    assert {setting for setting, _, _ in tried} == set(permissions.DAYS) and len(whats) == 5
-    for setting, what, limit in tried:
+    forms = written_forms()
+    assert {setting for setting, _, _ in forms} == set(permissions.DAYS) and len(forms) == 23
+    for setting, what, limit in forms:
         line = {"id": "P-009", "setting": setting, "what": what, "limit": limit, "project": MADE_UP, "until": "2030-04-01"}
         read, unreadable = permissions.read_line(json.dumps(line, ensure_ascii=False))
         assert read and not unreadable and permissions.terms(read)[1] == [], (setting, limit, what)
-    assert whats[0][1] == next(json.loads(line)["what"] for line in LINE.findall(SECTION) if "ASK_LEGAL" in line)
+    assert next(what for setting, what, _ in forms if setting == "ASK_LEGAL") == next(json.loads(line)["what"] for line in LINE.findall(SECTION) if "ASK_LEGAL" in line)
+    assert tuple(what for setting, what, _ in forms if setting == "ASK_NOT_CHECKED") == permissions.NOT_CHECKED
 
 
 def test_what_the_tool_settled_stands_in_the_document():
     for words in ("**A contract needs a date.**", "**The last day ends where it ends first on earth** (at UTC+14)", "At UTC+2 that is noon of the last day",
-                  "**One line in `permissions` that cannot be read stops every permission,**", "Then run `tools/permissions.py check` on that fresh copy, once for each use. Only \"allowed\" goes on"):
+                  "**One line in `permissions` that cannot be read stops every permission,**", "Then run `tools/permissions.py check` on that fresh copy, once for each use. Only \"allowed\" goes on",
+                  f"**No number of times or messages is higher than {permissions.MOST_TIMES}.**", "in a private folder outside the board", "While it is not written how a use ended, the same permission is `ask`"):
         assert words in FLAT, words
     assert "date or version" not in FLAT and permissions.FIRST_ZONE.utcoffset(None).total_seconds() == 14 * 3600
     board = (ROOT / "team" / "board-format.md").read_text(encoding="utf-8")
+    assert f"or up to {permissions.STOP_REACHES.seconds // 60} minutes after it" in board and "with the seconds" in board
     assert all(f"`{name}`" in board for name in (*permissions.KEPT, "copy", "checksum"))
 
 

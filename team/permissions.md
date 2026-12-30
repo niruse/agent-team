@@ -45,27 +45,36 @@ in the line ("Legal commitments", below). An account, a licence, a legal text or
 
 ### How it is written
 
-`tools/permissions.py` reads the line, and what it cannot read is `ask`. So a limit has one of these forms:
+`tools/permissions.py` reads the line, and what it cannot read is `ask`. So each setting has a fixed form. One line, one form, nothing added:
 
-| Setting | A limit, for example | More |
+| Setting | `what`, for example | `limit`, for example |
 |---|---|---|
-| `ASK_MONEY` | `50 USD in total, tax included` | A sum, and a currency in three capital letters |
-| `ASK_CONTACT` | `5 messages` | One use is one message |
-| `ASK_DELETE` | `3 times, can be restored from the trash` | Without "can be restored from", "by" or "with" something: one action, `once` |
-| `ASK_ACCESS` | `3 times, reading only` | Without "reading only": one action, `once` |
-| `ASK_PRIVATE_DATA` | `3 times, own data only` | Without "own data only" it is other people's data: one action, `once` |
-| `ASK_COMPUTER`, `ASK_NOT_CHECKED` | `once`, `3 times` | More words may follow after a comma |
-| `ASK_SECRETS`, `ASK_LEGAL`, `ASK_CHECKS` | `once` | Never more |
+| `ASK_MONEY` | `hosting at Example Hosting` | `50 USD in total, tax included` |
+| `ASK_DELETE`, can be restored | `delete old drafts of the shop texts` | `3 times, can be restored from the trash` |
+| `ASK_DELETE`, for good | `delete the folder Old Drafts` | `once` |
+| `ASK_COMPUTER`, a program | `page-reader version 1.2.3` | `once` |
+| `ASK_COMPUTER`, a use | `use the label printer` | `3 times` |
+| `ASK_SECRETS` | `MAIL_TOKEN in the settings of Example Hosting` | `once` |
+| `ASK_PRIVATE_DATA`, the operator's own | `opening hours and address, to Example Maps` | `3 times, own data only` |
+| `ASK_PRIVATE_DATA`, other people's | `of other people: name and town of the two customers Example A and Example B, to Example Delivery Ltd, because they asked for a delivery` | `once` |
+| `ASK_ACCESS`, reading | `the folder Plans, for Sam Example and Dana Example` | `3 times, reading only` |
+| `ASK_ACCESS`, writing | `the folder Plans, for Sam Example` | `once, writing` |
+| `ASK_ACCESS`, owning | `the folder Plans, for Sam Example` | `once, as owner` |
+| `ASK_ACCESS`, making public | `make the folder Plans public` | `once` |
+| `ASK_CONTACT` | `order dates, to Sam Example` | `5 messages` |
+| `ASK_LEGAL`, a contract or terms | `accept the Example Hosting Terms of Service of 2030-02-01, with Example Hosting Ltd, at example.com/terms, sha256 0536ae765e24403f539ad7cf4a21372b17f48f5e085e888cb2103eccf142ee77` | `once` |
+| `ASK_LEGAL`, an account | `open one account at Example Hosting` | `once` |
+| `ASK_LEGAL`, a licence | `use the licence MIT for garden-shop` | `once` |
+| `ASK_LEGAL`, a legal text or contact details | `publish word for word: Made by Example Ltd, in this place: the last line of the start page` | `once` |
+| `ASK_CHECKS`, a role | `release 7 without performance-tester` | `once` |
+| `ASK_CHECKS`, a rule | `change rule 9 to: a new version of a package waits 5 days` | `once` |
+| `ASK_NOT_CHECKED`, one of these four | `a real phone`, `a real screen reader`, `real Windows high contrast`, `the private board from inside` | `3 times` |
 
-Two kinds have a form for `what` too. Each line holds one of these, and one only:
-
-| Setting | `what` |
-|---|---|
-| `ASK_LEGAL`, a contract or terms | `accept the Example Hosting Terms of Service of 2030-02-01, with Example Hosting Ltd, at example.com/terms, sha256 0536ae765e24403f539ad7cf4a21372b17f48f5e085e888cb2103eccf142ee77` |
-| `ASK_LEGAL`, an account | `open one account at Example Hosting` |
-| `ASK_LEGAL`, a licence | `use the licence MIT for garden-shop` |
-| `ASK_LEGAL`, a legal text or contact details | `publish word for word: Made by Example Ltd, in this place: the last line of the start page` |
-| `ASK_PRIVATE_DATA`, other people's data | `of other people: name and town of the two customers Example A and Example B, to Example Delivery Ltd, because they asked for a delivery` |
+- **One payee, one receiver, one recipient,** by name: a word with a capital letter, a Hebrew name, or a mail address. The connecting words stay in English.
+- **One named action is one thing:** "and", a comma or a number of things there is `ask`.
+- **No number of times or messages is higher than 20.** What can be restored comes from the trash, a backup or the history.
+- **The search for private data and rule 13 are in no form,** and a role, a review or a test is never "not checked": that is `ASK_CHECKS`.
+- **"Reading only" is for named people.** The internet, a link or "open to" is making public.
 
 **A contract needs a date.** A text that shows only a version, or neither, cannot have a permission: the operator is asked.
 The checksum is that of the PDF as it came, or of the visible text of the page, never of the page's code. `tools/permissions.py checksum`
@@ -105,6 +114,8 @@ In this order:
 
 1. Read the permissions, the endings and the record of uses again (`board-format.md`, "Permissions"). Then run
    `tools/permissions.py check` on that fresh copy, once for each use. Only "allowed" goes on; everything else is `ask`.
+   It repeats the numbers it relied on: the manager keeps the last use, the last ending and the sum in a private folder outside the board.
+   While it is not written how a use ended, the same permission is `ask`.
 2. Write the use: the permission's number, the next number of the use, what, how much, the total with this one, the card, the time.
    A use of `ASK_LEGAL` also keeps the other party, the address, the date of the text, and a saved copy or its checksum.
 3. Act once.

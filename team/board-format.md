@@ -207,8 +207,8 @@ An ending, `E-001-P-003`. For everything, `E-002-all`, with `"ends":"all"`:
 - `amount` and `total` are for money (`7 USD`) and for contact (`1 message`); otherwise both are `null`.
 - Use no more personal details than needed; a role or initials are enough where the recipient is clear.
 - `ended` becomes `done`, `failed` or `unclear` after the action. Nothing else in a use is changed. Unclear counts as used.
-- An ending says when it was heard and by whom. `all` ends every permission, every row and every loosened protective setting
-  that was confirmed before that time, and the standing decision about checks in `decisions.md`.
+- An ending says when it was heard, with the seconds, and by whom. `all` ends every permission, every row and every loosened protective setting
+  that was confirmed before that time or up to 10 minutes after it (two clocks do not say which came first), and the standing decision about checks in `decisions.md`.
 - The folder `permissions-ended` is made together with the first line in `permissions`. A permit list in the older form, a table,
   does not need it and keeps counting until the operator has moved it.
 - The numbers of the uses and of the endings have no gap. If one is missing, or a folder is missing or cannot be read, nothing in

@@ -14,22 +14,29 @@ board. A time has its offset: 2030-03-04T10:15:00+02:00. --last-use and --last-e
 the operator, or 0. --amount belongs to money ("7 USD") and to contact ("1 message") only. --copy-minutes (1 to 5) makes the copy's
 greatest age shorter, never longer.
 
-How a limit is written, because a limit that this tool cannot read is "ask":
-    ASK_MONEY           50 USD in total, tax included
-    ASK_CONTACT         5 messages
-    the others          once, or 3 times; more words may follow after a comma
-    ASK_DELETE          3 times, can be restored from the trash        without "can be restored from ..." it is one action, once
-    ASK_ACCESS          3 times, reading only                          without "reading only" it is one action, once
-    ASK_PRIVATE_DATA    3 times, own data only                         without "own data only" it is one action, once, for 7 days at most
-Two kinds have a form for "what" too, and check asks for more:
-    ASK_LEGAL           accept <the text> of 2030-02-01, with <the other party>, at example.com/terms, sha256 <its checksum>
-                            and, fetched right before: --text <file> --text-date <the date that stands on it>
-                            --text-from <the address it came from in the end>. The checksum is worked out here.
-                        open one account at <the service>
-                        use the licence <its name> for <the project of the line>
-                        publish word for word: <the text>, in this place: <the place>
-    ASK_PRIVATE_DATA    of other people: <which fields> of <whose>, to <who receives them>, because <why we may send them>
-                            and --data own or --data others: whose data it is
+A line has a fixed form for each setting, and everything else is "ask" (team/permissions.md, "How it is written"). <...> is what you fill in:
+    setting             "what"                                                          "limit"
+    ASK_MONEY           <what> at <one payee>                                           50 USD in total, tax included
+    ASK_DELETE          delete <what>                                                   3 times, can be restored from the trash
+                        (or "backup", "history"); for good: delete <one thing by name>  once
+    ASK_COMPUTER        <one program> version <number>, or: use <one thing>             once, or 3 times
+    ASK_SECRETS         <the secret's NAME> in <one place>                              once
+    ASK_PRIVATE_DATA    <what>, to <one receiver>                                       3 times, own data only
+                        of other people: <which fields> of <whose, by name>, to <one receiver>, because <why we may send them>        once
+    ASK_ACCESS          <one thing>, for <names>                                        3 times, reading only
+                        <one thing>, for <one name>                                     once, writing        or: once, as owner
+                        make <one thing> public                                         once
+    ASK_CONTACT         <what>, to <one recipient>                                      5 messages
+    ASK_LEGAL           accept <one text> of 2030-02-01, with <the other party>, at example.com/terms, sha256 <its checksum>            once
+                        open one account at <one service>                               once
+                        use the licence <its name> for <the project of the line>        once
+                        publish word for word: <the text>, in this place: <one place>   once
+    ASK_CHECKS          release <version> without <one role id>                         once
+                        change rule <number, not 13> to: <the new words>                once
+    ASK_NOT_CHECKED     a real phone | a real screen reader | real Windows high contrast | the private board from inside        once, or 3 times
+No number of times or messages is higher than 20. A name has a capital letter, a Hebrew letter or an @.
+check asks for more in two kinds. A contract, fetched right before: --text <file> --text-date <the date that stands on it>
+--text-from <the address it came from in the end>; the checksum is worked out here. Private data: --data own or --data others.
 The file with a contract is the PDF itself, as it came, or the visible text of the page, as a reader sees it, in UTF-8. Of a PDF the
 checksum is taken as it is; of a text after every run of spaces and line ends became one space. The page's own code is refused: it can
 change on every visit while the text stays the same. The command "checksum" and check work it out in the same way.
@@ -54,6 +61,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import package_wait  # noqa: E402
+import release_check  # noqa: E402  (only its list of checking roles)
 
 # team/permissions.md: no permission counts until this tool has passed its reviews. True only in the change that takes that sentence away, in all its places.
 IN_FORCE = False
@@ -64,16 +72,30 @@ OTHER_PEOPLES_DATA = 7
 ROWS = {"WHO_DECIDES": ("asks", "on its own"), "PUSH_WITHOUT_ASKING": ("yes",), "DEPLOY_WITHOUT_ASKING": ("yes",)}
 PROTECTS = {"COMPUTER_ROLES": "", package_wait.NAME: str(package_wait.DEFAULT), "HIRING": "ask", "AUTO_HIRES": "2"}      # with their defaults
 ONCE = ("ASK_SECRETS", "ASK_LEGAL", "ASK_CHECKS")               # always one named action
-LIGHT = {"ASK_DELETE": r"can be restored (?:from|by|with) \S.*", "ASK_ACCESS": r"reading only", "ASK_PRIVATE_DATA": r"own data only"}       # else one named action
+LIGHT = {"ASK_DELETE": r"can be restored from (?:the |a )?(?:trash|backup|history)", "ASK_ACCESS": r"reading only", "ASK_PRIVATE_DATA": r"own data only"}       # else one named action
+HEAVY = {"ASK_ACCESS": ("writing", "as owner")}                # the only other words that may follow a number of times
+MOST_TIMES = 20
+NOT_CHECKED = ("a real phone", "a real screen reader", "real Windows high contrast", "the private board from inside")
+ROLES, RULES = tuple(release_check.ANSWERS_FOR), 22
 # The one line that may name an address, because the text it accepts stands there. No other kind of commitment may.
 ADDRESS = r"(?:https://)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:/[A-Za-z0-9._%/-]*)?"
 CONTRACT = re.compile(rf"accept (?P<name>[^,]*\w[^,]*) of (?P<date>[0-9-]+), with (?P<party>[^,]*\w[^,]*), at (?P<address>{ADDRESS}), sha256 (?P<checksum>[0-9a-f]{{64}})")
 ACCOUNT, LICENCE = re.compile(r"open one account at ([^,]*\w[^,]*)"), re.compile(r"use the licence ([^,]*\w[^,]*) for ([^,]+)")
 WORDS = re.compile(r"publish word for word: (.*\w.*), in this place: (.*\w.*)")
-TWO = re.compile(r"[,;&+]|\b(?:and|or|plus|also|with|both|two|accept|open|use|publish)\b|\bו?גם\b")
+PART = r"([^,;]*\w[^,;]*)"
+PAID, SENT = (re.compile(rf"((?:(?!{between}).)*\S){between}{PART}") for between in (" at ", ", to "))       # once only: a second one is a second payee
+GIVEN = re.compile(rf"{PART}, for (.*\w.*)")
+OF_OTHERS = re.compile(rf"of other people: {PART} of {PART}, to {PART}, because {PART}")           # which fields, whose, who receives them, why we may send them
+PROGRAM, USED = re.compile(rf"{PART} version v?[0-9]+(?:\.[0-9]+)*"), re.compile(rf"use {PART}")
+IN_PLACE, DELETED, PUBLIC = re.compile(rf"([A-Za-z][A-Za-z0-9_-]*) in {PART}"), re.compile(r"delete (.*\w.*)"), re.compile(rf"make {PART} public")
+SKIPPED, CHANGED = re.compile(r"release v?[0-9]+(?:\.[0-9]+)* without ([a-z-]+)"), re.compile(r"change rule ([1-9][0-9]?) to: (.*\w.*)")
+TWO = re.compile(r"[,;&+]|\b(?:and|or|plus|also|with|both|as well as|accept|open|use|publish|delete|send|two|three|four|five|six|seven|eight|nine|ten|several|many|few|multiple|various|couple|pair|dozens?)\b"
+                 r"|(?<![\d.])\d+ [a-z]+s\b|\bו?(?:גם|או|שני|שתי|שניים|שתיים|שלוש|שלושה|ארבע|ארבעה|חמש|חמישה|כמה|מספר)\b")
+VAGUE = re.compile(r"^(?:an?|some) |\b(?:some\w*|others?|people|customers|buyers|users|clients|friends|group|list|whoever)\b|מישהו|מישהי|אנשים|לקוחות|חברים|קבוצ|רשימ")
+OUTSIDE = re.compile(r"\binter.?net\b|\bworld\w*|\bweb\w*|\blinks?\b|\bopen to\b|\burl\b|\bshared by\b|\bonline\b|\banonym\w*|\bguests?\b|\bvisitors?\b|\bpublic\w*|אינטרנט|עולם|קישור|לינק|פתוח|ברשת|ציבור|פומבי|אורח|מבקר")
+THE_SEARCH = re.compile(r"\bpersonal names?\b|\bnames? of\b|(?:private|personal|sensitive).{0,3}(?:data|detail|information)|deny.?list|\brules? (?:number |no\.? ?)?(?:13|thirteen)\b|(?:מידע|נתונים|פרטים|פרטיות).{0,3}(?:פרטי|אישי)|פרטיות|רשימת מילים|כלל 13")
 USE_PARTS = {"what", "amount", "total", "card", "at", "ended"}
 KEPT = {"party", "address", "text_date"}            # what a use of ASK_LEGAL keeps, and "copy" or "checksum"
-OF_OTHERS = re.compile(r"\w.* of \w.*, to \w.*, because \w.*")           # which fields, whose, who receives them, why we may send them
 COPY_MINUTES = 5
 LONGEST, BIGGEST, MOST_FILES = 1000, 200_000, 5000
 BIGGEST_TEXT = 20_000_000
@@ -84,6 +106,7 @@ NUMBER = r"(?:[0-9]{3}|[1-9][0-9]{3,5})"
 ID = rf"P-{NUMBER}"
 USE = re.compile(rf"({ID})-([0-9]{{2}}|[1-9][0-9]{{2,4}})")
 ENDING = re.compile(rf"E-({NUMBER})-({ID}|all)")
+STOP_REACHES = timedelta(minutes=10)               # a stop and a yes in the same minutes: two clocks do not say which came first, so the stop counts
 TIME = re.compile(r"2[0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]{1,6})?)?(?:Z|[+-][0-9]{2}:[0-9]{2})")
 SUM = r"((?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,2})?)"
 MONEY, MESSAGES = re.compile(rf"{SUM} ([A-Z]{{3}})"), re.compile(r"([1-9][0-9]{0,2}) (message)s?")
@@ -101,9 +124,8 @@ ELSEWHERE = re.compile(
     r"|(?:described|listed|written|named|defined|agreed) (?:in|on|at|before|earlier)|(?:the|this|that) (?:card|ticket|link)"
     r"|(?:in|on|from|by) (?:the|this|that|a|my|our|its) (?:\w+ )?(?:card|file|page|message|document|chat|meeting|ticket|issue|thread|link|list|note|mail|board))\b"
     r"|\bו?(?:ראה|ראו|ראי|לפי|כאמור|לעיל|להלן|כמפורט|ה?מצור(?:ף|פת|פים)|כמו ב\w*|כפי ש\w*|בהתאם ל\w*|ב(?:קובץ|כרטיס|הודעה|מסמך|קישור))\b")
-BROAD = re.compile(r"\b(?:everything|anything|everyone|everybody|anyone|anybody|whatever|whichever|unlimited|any|every|all|etc|ה?כול|ה?כל|כולם|ללא הגבלה)\b")
-SUBSCRIBES = re.compile(r"\b(?:subscri\w*|trial|recurring|renew\w*|(?:month|week|dai|year|hour)ly|annual\w*|per (?:month|week|day|year)|מנוי\w*|ניסיון|חודשי\w*|שנתי\w*|מתחדש\w*)\b")
-REPEATS = re.compile(rf"{SUBSCRIBES.pattern}|\b(?:per|each|again|repeat\w*|more|at least|about|around|approximately|לפחות|בערך|יותר)\b")
+BROAD = re.compile(r"\b(?:everything|anything|everyone|everybody|anyone|anybody|whatever|whichever|unlimited|any|every|all|whole|entire|etc|ה?כול|ה?כל|כולם|ללא הגבלה)\b")
+SUBSCRIBES = re.compile(r"\b(?:subscri\w*|trial|recurring|auto|automatic\w*|billing|billed|standing order|renew\w*|(?:month|week|dai|year|hour)ly|annual\w*|per (?:month|week|day|year)|מנוי\w*|ניסיון|חודשי\w*|שנתי\w*|מתחדש\w*|\w{0,2}אוטומטי\w*|\w{0,2}הוראת קבע|חיוב חוזר)\b")
 UNCOVERED = re.compile(r"permission|permit list|\bendings?\b|record of uses|private.data (?:search|scan|check|test)|(?:search|scan|check|test)\w* (?:for|of) private.data|\brule 13\b|הרשא")
 FINAL = re.compile(r"\bpublic\w*|\bpublish\w*|\bwrit\w*|\bedit\w*|\bown\w*|\badmin\w*|cannot|can not|can't|\bpermanent\w*|for good|\bforever\b|\bpurg\w*|ציבורי|פומבי|לצמיתות|בעלות|עריכה|כתיבה")
 SECRET = re.compile(r"\b(?:gh[pousr]_|github_pat_|sk-|xox|AKIA|eyJ)\w|(?=[\w+=-]*[0-9])(?=[\w+=-]*[A-Za-z])[\w+=-]{20,}|(?i:password|passcode|token|key|secret|סיסמה|קוד)\s*(?:=|:|\bis\b)|(?:[0-9][ -]?){13,}")
@@ -114,7 +136,8 @@ CANNOT_KNOW = (
     "that the action is really what the line says, and needs no second permission of another kind",
     "that only one manager session runs, and that the copy is complete and as old as it says",
 )
-ALSO = {"ASK_MONEY": "that a cap is set at the provider too, and that it is no subscription",
+ALSO = {"ASK_CHECKS": "whether the new words of a rule loosen another rule too, above all the search for private data",
+        "ASK_MONEY": "that a cap is set at the provider too, and that it is no subscription",
         "ASK_LEGAL": "that the text was fetched right before from where it says and bears that date, and whether it names further terms that the line does not",
         "ASK_PRIVATE_DATA": "whose data it really is: whoever called said so",
         "ASK_CONTACT": "that the operator approved the first message to this recipient, that this one is the same text with changed facts, that it answers nobody, and that somebody who gets advertising agreed to it"}
@@ -325,11 +348,13 @@ def read_board(place: Path, now: datetime) -> Board:
             board.faults.append(f"a number is missing among the uses of {permission}")
     for name, says in folder(board, place / "permissions-ended", ENDING):
         at = moment(says.get("at")) if says is not None else None
+        if at and not re.search(r"T\d\d:\d\d:\d\d", says["at"]):
+            at = None                                  # without seconds nobody can say whether it came before the yes
         board.endings.append((int(name[1]), name[2], at))
         if says is None:
             continue
         if set(says) != {"ends", "heard_by", "at"} or at is None or at > now or not isinstance(says["heard_by"], str) or not says["heard_by"].strip():
-            board.faults.append(f"the ending {name[0]} does not say what it ends, when it was heard and by whom, or its time has not come yet")
+            board.faults.append(f"the ending {name[0]} does not say what it ends, when it was heard (with seconds) and by whom, or its time has not come yet")
         elif says["ends"] != name[2]:
             board.faults.append(f"the ending {name[0]} says something else than its name")
     if gaps({number for number, _, _ in board.endings}):
@@ -341,22 +366,68 @@ def read_board(place: Path, now: datetime) -> Board:
 
 def commitment(what: str, project: str) -> list[str]:
     """Is it one legal commitment, with everything that names it?"""
-    if WORDS.fullmatch(what):
-        return []
+    if match := WORDS.fullmatch(what):
+        return ["it names more than one place"] if TWO.search(fold(match[2])) else []
     if match := LICENCE.fullmatch(what):
-        return [] if match[2] == project and not TWO.search(fold(match[1])) else ["it does not name one licence, for the project of the line"]
+        return [] if match[2] == project and one(match[1]) else ["it does not name one licence, for the project of the line"]
     if match := ACCOUNT.fullmatch(what):
-        return [] if not TWO.search(fold(match[1])) else ["it does not name one account at one service"]
+        return [] if one(match[1]) else ["it does not name one account at one service"]
     if not what.startswith("accept "):
         return ["it is not one of the commitments this tool can read: accept a text, open one account, use a licence, or publish a text word for word"]
     if match := CONTRACT.fullmatch(what):
         if not day(match["date"]):
             return ["the date of the text is not a date"]
-        one = re.sub(r"\b(?:terms|conditions) and (?:terms|conditions)\b|\bterms of use\b", "terms", fold(match["name"]))
-        return ["it names more than one text or party"] if TWO.search(one) or TWO.search(fold(match["party"])) else []
+        title = re.sub(r"\b(?:terms|conditions) and (?:terms|conditions)\b|\bterms of use\b", "terms", fold(match["name"]))
+        return ["it names more than one text or party"] if TWO.search(title) or not one(match["party"]) else []
     lacks = [name for name, form in (("its name", r"accept (?!of |with |at )\w"), ("its date (\"of 2030-02-01\")", r" of [0-9]{4}-[0-9]{2}-[0-9]{2}\b"), ("the other party (\"with ...\")", r", with [^,]*\w"),
                                      ("its address (\"at example.com/terms\")", rf", at {ADDRESS}(?:,|$)"), ("its checksum (\"sha256 ...\")", r", sha256 [0-9a-f]{64}$")) if not re.search(form, what)]
     return [f"the text it accepts lacks {', '.join(lacks)}" if lacks else "the text, its date, the other party, the address and the checksum do not stand there once each, in that order"]
+
+
+def one(text: str) -> bool:
+    """One thing, not two and not a kind of thing."""
+    return not TWO.search(fold(text)) and not VAGUE.search(fold(text))
+
+
+def named(text: str) -> bool:
+    """One person, company or thing by its name."""
+    return one(text) and not re.search(r" (?:at|to|for|via|through) ", text) and bool(re.search(r"[A-ZÀ-ÖØ-Þא-ת@]", text))
+
+
+def form(line: dict, once: bool, tail: str) -> list[str]:
+    """Does "what" have the form of its setting? One reason, with the form."""
+    setting, what = line["setting"], line["what"]
+    if setting == "ASK_LEGAL":
+        return commitment(what, line["project"])
+    if setting == "ASK_MONEY":
+        good, wanted = (match := PAID.fullmatch(what)) and named(match[2]), "<what> at <one payee by name>"
+    elif setting == "ASK_CONTACT" or setting == "ASK_PRIVATE_DATA" and not once:
+        good, wanted = (match := SENT.fullmatch(what)) and named(match[2]) and not what.startswith("of other people"), "<what>, to <one name>"
+    elif setting == "ASK_PRIVATE_DATA":
+        good = (match := OF_OTHERS.fullmatch(what)) and re.search(r"[A-ZÀ-ÖØ-Þא-ת]", match[2]) and named(match[3]) and one(match[4])
+        wanted = "of other people: <which fields> of <whose, by name>, to <one name>, because <why we may send them>"
+    elif setting == "ASK_DELETE":
+        good, wanted = (match := DELETED.fullmatch(what)) and (not once or named(match[1])), "delete <one thing by name>" if once else "delete <what>"
+    elif setting == "ASK_COMPUTER":
+        program, used = PROGRAM.fullmatch(what), USED.fullmatch(what)
+        good = one(used[1]) and not re.search(r"\b(?:computer|pc|laptop|machine)\b|מחשב", fold(used[1])) if used else program and one(program[1])
+        wanted = "<one program> version <number>, or: use <one thing>"
+    elif setting == "ASK_SECRETS":
+        good = (match := IN_PLACE.fullmatch(what)) and re.search(r"[A-Z0-9_-]", match[1]) and not re.search(r"^(?:secret|key|token|password|credential)$|(?:secret|key|token|password|credential)s$", fold(match[1])) and one(match[2])
+        wanted = "<the secret's NAME> in <one place>"
+    elif setting == "ASK_ACCESS" and once and tail not in HEAVY[setting]:
+        good, wanted = (match := PUBLIC.fullmatch(what)) and one(match[1]) and not tail, "make <one thing> public, with the limit \"once\"; or <one thing>, for <one name>, with \"once, writing\" or \"once, as owner\""
+    elif setting == "ASK_ACCESS":
+        match = GIVEN.fullmatch(what)
+        people = re.split(r", | and | ו(?=[א-ת])", match[2]) if match and not once else [match[2]] if match else []
+        good, wanted = match and one(match[1]) and not OUTSIDE.search(fold(what)) and all(named(person) for person in people), f"<one thing>, for <{'one name' if once else 'names'}>, and nobody outside"
+    elif setting == "ASK_CHECKS":
+        skipped, changed = SKIPPED.fullmatch(what), CHANGED.fullmatch(what)
+        good = skipped and skipped[1] in ROLES or changed and int(changed[1]) <= RULES and changed[1] != "13"
+        wanted = "release <version> without <one role id>, or: change rule <number, not 13> to: <the new words>"
+    else:
+        good, wanted = what in NOT_CHECKED, " | ".join(NOT_CHECKED)
+    return [] if good else [f"what it covers is not written in the form of {setting}: {wanted}"]
 
 
 def terms(line: dict) -> tuple[Terms | None, list[str]]:
@@ -364,7 +435,6 @@ def terms(line: dict) -> tuple[Terms | None, list[str]]:
     setting, limit, faults = line["setting"], line["limit"], []
     said = {name: fold(line[name]) for name in ("what", "limit", "project")}
     if setting == "ASK_LEGAL":
-        faults += commitment(line["what"], line["project"])
         if CONTRACT.fullmatch(line["what"]):                    # only the address of the text itself, and only here
             said["what"] = fold(line["what"].rpartition(", at ")[0])
     if any(MARKUP.search(line[name]) for name in said):
@@ -373,13 +443,13 @@ def terms(line: dict) -> tuple[Terms | None, list[str]]:
         faults.append("it points somewhere else for its meaning (an address, a file, a card, or words such as \"see\")")
     if any(BROAD.search(text) for text in said.values()):
         faults.append("it is not limited: it has a word such as \"all\" or \"any\"")
-    if any(UNCOVERED.search(text) for text in said.values()):
+    if any(UNCOVERED.search(text) for text in said.values()) or setting == "ASK_CHECKS" and THE_SEARCH.search(said["what"]):
         faults.append("it touches what no permission covers: the permissions, the permit list, the endings, the record of uses, or the search for private data")
     if re.search(r"[,;&+]| and ", said["project"]):
         faults.append("it names more than one project")
     if not day(line["until"]):
         faults.append("its last day is not a date")
-    found, unreadable = None, f"its limit is not written in a way this tool can read ({setting})"
+    found, tail, unreadable = None, "", f"its limit is not written in a way this tool can read ({setting})"
     if setting == "ASK_MONEY":
         if SUBSCRIBES.search(said["what"]) or SUBSCRIBES.search(said["limit"]):
             faults.append("it sounds like a subscription or a trial, which no permission for money covers")
@@ -390,21 +460,23 @@ def terms(line: dict) -> tuple[Terms | None, list[str]]:
         else:
             faults.append(unreadable)
     elif setting == "ASK_CONTACT":
-        if match := MESSAGES.fullmatch(limit):
+        if (match := MESSAGES.fullmatch(limit)) and int(match[1]) <= MOST_TIMES:
             found = Terms("message", Decimal(match[1]), DAYS[setting])
         else:
             faults.append(unreadable)
-    elif (match := TIMES.fullmatch(limit)) and not REPEATS.search(said["limit"]):
-        most, light = int(match[1] or 1), LIGHT.get(setting)
-        plainly_light = light and re.fullmatch(light, match[2] or "") and (setting == "ASK_PRIVATE_DATA" or not FINAL.search(said["what"] + " " + said["limit"]))
-        once = setting in ONCE or bool(light) and not plainly_light
+    elif (match := TIMES.fullmatch(limit)) and int(match[1] or 1) <= MOST_TIMES and (
+            not (tail := match[2] or "") or setting in LIGHT and re.fullmatch(LIGHT[setting], tail) or tail in HEAVY.get(setting, ())):
+        most, light = int(match[1] or 1), setting in LIGHT and re.fullmatch(LIGHT[setting], tail)
+        plainly_light = light and (setting == "ASK_PRIVATE_DATA" or not FINAL.search(said["what"])) and not (
+            setting == "ASK_DELETE" and re.search(r"\btrash\b|\bbackups?\b|\bhistory\b|גיבוי|היסטורי", said["what"]))        # what it would be restored from is gone then
+        once = setting in ONCE or setting in LIGHT and not plainly_light
         if once and most > 1:
             faults.append("it is a kind of permission that covers one named action, once, and its limit says more")
-        if once and setting == "ASK_PRIVATE_DATA" and not OF_OTHERS.fullmatch(line["what"]):
-            faults.append("for other people's data it does not say which fields, whose (\"of ...\"), who receives them (\"to ...\") and why we may send them (\"because ...\")")
         found = Terms("use", Decimal(most), OTHER_PEOPLES_DATA if once and setting == "ASK_PRIVATE_DATA" else DAYS[setting], once)
     else:
         faults.append(unreadable)
+    if found or setting not in LIGHT:                # there the limit says which of its forms is meant
+        faults += form(line, setting in ONCE or bool(found and found.once), tail)
     return found, faults
 
 
@@ -456,9 +528,9 @@ def environment_faults(setting: str, board: Board, environ: Mapping[str, str]) -
 
 
 def ended(board: Board, permission: str, confirmed: datetime | None) -> list[str]:
-    """The endings that end it. `all` ends what was confirmed before it; without both times it ends everything."""
+    """The endings that end it. `all` ends what was confirmed before it and up to ten minutes after it; without both times it ends everything."""
     return [f"E-{number:03}-{what}" for number, what, at in board.endings
-            if what == permission or what == "all" and (at is None or confirmed is None or at >= confirmed)]
+            if what == permission or what == "all" and (at is None or confirmed is None or at + STOP_REACHES >= confirmed)]
 
 
 def said_about(line: dict, limit: Terms | None, options: argparse.Namespace) -> list[str]:
@@ -533,6 +605,8 @@ def check(options: argparse.Namespace, now: datetime, environ: Mapping[str, str]
     uses = board.uses.get(options.id, {})
     if max(uses, default=0) < last.get("last_use", 0):
         faults.append(f"there are fewer uses of {options.id} than were last reported")
+    if any(use.get("ended") is None for use in uses.values()):
+        faults.append(f"how a use of {options.id} ended is not written yet")
     if stops := ended(board, options.id, confirmed):
         faults.append(f"{options.id} has ended: {', '.join(stops)}")
     if confirmed and any((at := moment(use.get("at"))) and at < confirmed for use in uses.values()):
@@ -575,8 +649,8 @@ def check(options: argparse.Namespace, now: datetime, environ: Mapping[str, str]
     say = [f"Write the use {options.id}-{max(uses, default=0) + 1:02} first (total with this one: {used + (this or 0)}{unit} of {limit.most}{unit}). Then act once, and write how it ended."]
     if line["setting"] == "ASK_LEGAL":
         say.append("Not enough alone: a legal commitment also needs the operator's direct yes, typed right before, after the summary with the heavy points first. The use keeps the other party, the address, the date of the text, and a copy or its checksum.")
-    if still := [number for number, use in uses.items() if use.get("ended") is None]:
-        say.append(f"Note: how these uses ended is not written: {', '.join(f'{options.id}-{number:02}' for number in sorted(still))}. They count. If one of them is this use, do not write it again: ask.")
+    say.append(f"It relied on these numbers. Last reported: use {options.last_use}, ending {options.last_ending}. On the board: use {max(uses, default=0)}, ending {max((number for number, _, _ in board.endings), default=0)}, "
+               f"used so far {used}{unit}. Keep the new ones in a private folder outside the board, and compare them before the next use.")
     say.append("This tool cannot know:")
     say += [f"  - {what}" for what in (*CANNOT_KNOW, *([ALSO[line["setting"]]] if line["setting"] in ALSO else []))]
     return faults, say
