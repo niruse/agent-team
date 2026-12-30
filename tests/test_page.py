@@ -156,7 +156,7 @@ def test_c3_agent_state_is_plain_text_first_in_the_meta_line():
     assert states["tester"]["hidden"] and states["tester"]["text"] == ""      # blocked: the badge says it, once
     meta = p.find("p", cls="card__meta")[0]
     assert meta["text"].startswith(he("state_working"))
-    assert '.meta__state::after, .meta__computer::after, .meta__dept::after, .meta__task::after { content: " · "; font-weight: 400; }' in CSS
+    assert '.meta__state::after, .meta__computer::after, .meta__rank::after, .meta__dept::after, .meta__task::after { content: " · "; font-weight: 400; }' in CSS
 
 
 def test_c4_task_status_is_a_plain_first_fact_followed_by_the_deadline():
@@ -324,7 +324,7 @@ def test_unreadable_cards_are_last_and_counted_in_the_banner():
                                                       tasks=[broken_task, task_file()])).get("/")
     p = Page(response.text)
     assert banners(response.text) == ["problems"]
-    assert p.one("p", data_banner="problems")["text"] == "שים לב: 2 קבצים בלוח לא קריאים."
+    assert p.one("p", data_banner="problems")["text"] == "לתשומת לב: 2 קבצים בלוח לא קריאים."
     assert [a["attrs"]["data-id"] for a in p.find("li", cls="agent")] == ["developer", "tester"]
     assert [t["attrs"]["data-id"] for t in p.find("li", cls="task")] == ["T-002", "T-001"]
     assert [f["hidden"] for f in p.find("dl", cls="facts")] == [False, True]
@@ -446,4 +446,4 @@ def test_s4_the_faults_banner_says_its_point_once():
     for key in ("banner_faults", "banner_faults_one"):
         assert he(key).count("לא תקין") == 1
     p = live(agents=[], tasks=[task_file(doing="x" * 300), task_file(name="T-009 עוד", updated="?")])
-    assert p.one("p", data_banner="faults")["text"] == "שים לב: שדה לא תקין ב-2 קבצים."
+    assert p.one("p", data_banner="faults")["text"] == "לתשומת לב: שדה לא תקין ב-2 קבצים."

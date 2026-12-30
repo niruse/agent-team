@@ -124,16 +124,20 @@ h2, .card { scroll-margin-block-start: var(--s6); }
 .meta__state { color: var(--text); font-weight: 600; }
 /* The dots between the parts follow the page's direction: a text in another language stands in a <bdi> of its own
    inside the part, never on the element that draws the dot. */
-.meta__state::after, .meta__computer::after, .meta__dept::after, .meta__task::after { content: " · "; font-weight: 400; }
+.meta__state::after, .meta__computer::after, .meta__rank::after, .meta__dept::after, .meta__task::after { content: " · "; font-weight: 400; }
 .card[data-state="off"] .meta__state { color: inherit; }
 .meta__quiet::before { content: " · "; }
 .card__fault { margin-block-start: var(--s1); font-size: var(--fs-sm); color: var(--muted); overflow-wrap: anywhere; }
+.card__more summary { min-block-size: var(--target); display: inline-flex; align-items: center; cursor: pointer; color: var(--accent); font-size: var(--fs-sm); text-decoration: underline; margin-block: -10px; }       /* a line of text with a finger's height to press */
+.card__more .numbers { margin-block-start: var(--s3); }
+.more__h { margin: var(--s2) 0 0; font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
+.card__more .card__lessons { list-style: disc; padding-inline-start: var(--s5); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 #done-more, #idle-more { margin-block-start: var(--s2); }
 .card[data-state="off"], .card[data-status="done"] { color: var(--muted); }
 .card[data-status="done"] .actual__over { color: var(--text); }
 
 /* task facts */
-.facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s1) var(--s4); margin-block-start: var(--s2); }
+.facts, .numbers { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s1) var(--s4); margin-block-start: var(--s2); }
 .fact dt { font-size: var(--fs-xs); color: var(--muted); }
 .fact dd { font-size: var(--fs-base); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .fact--actual { grid-column: 1 / -1; }
@@ -158,7 +162,7 @@ h2, .card { scroll-margin-block-start: var(--s6); }
   .card__head .badges { max-inline-size: 60%; }
   body[data-sections="2"] section + section { margin-block-start: 0; }
   .agents { position: sticky; inset-block-start: var(--s4); }
-  .facts { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+  .facts, .numbers { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
   .fact--actual { grid-column: span 2; }
 }
 

@@ -253,7 +253,7 @@ Not checked and so not allowed: `--muted` on any `-bg` other than `--late-bg`; `
 | `updated_at` | Updated {rel} | עודכן {rel} |
 | `updated_unknown` (nothing read yet) | Updated at an unknown time | זמן העדכון לא ידוע |
 | `updated_stale` | Data from {time} | נתונים מ-{time} |
-| `refresh_off` | Auto refresh is off | רענון אוטומטי כבוי |
+| `refresh_off` | Auto-refresh is off | רענון אוטומטי כבוי |
 | `refresh_slow` | Too many requests from here, refreshing more slowly | יותר מדי בקשות מכאן, הרענון מואט |
 | `refresh_pause` | Pause refresh | השהיית רענון |
 | `refresh_resume` | Resume refresh | המשך רענון |
@@ -263,10 +263,10 @@ Not checked and so not allowed: `--muted` on any `-bg` other than `--late-bg`; `
 | `summary_late` | {n} tasks late | {n} משימות באיחור |
 | `summary_late_one` | 1 task late | משימה אחת באיחור |
 | `state_idle` | Free | פנוי |
-| `state_working` | Working | עובד |
+| `state_working` | Working | בעבודה |
 | `state_blocked` | Stuck | תקוע |
 | `state_off` | Off | לא פעיל |
-| `status_todo` | To do | ממתינה |
+| `status_todo` | To do | לביצוע |
 | `status_doing` | In progress | בעבודה |
 | `status_review` | In review | בבדיקה |
 | `status_done` | Done | הושלמה |
@@ -319,7 +319,7 @@ Not checked and so not allowed: `--muted` on any `-bg` other than `--late-bg`; `
 | `rel_days` | {n} days ago | לפני {n} ימים |
 | `rel_unknown` | at an unknown time | זמן לא ידוע |
 | `empty_board` | The board is empty | הלוח ריק |
-| `empty_agents` | No agents on the board. | אין סוכנים בלוח. |
+| `empty_agents` | No employees on the board. | אין עובדים בלוח. |
 | `empty_tasks` | No tasks on the board. | אין משימות בלוח. |
 | `empty_sections_off` | All parts of the board are switched off. | כל חלקי הלוח כבויים. |
 | `banner_demo` | Demo mode: the data here is sample data only, not from the real board. | מצב הדגמה: הנתונים כאן לדוגמה בלבד, לא מהלוח האמיתי. |
@@ -327,10 +327,10 @@ Not checked and so not allowed: `--muted` on any `-bg` other than `--late-bg`; `
 | `banner_stale_never` | Old data: no connection to the board source, and nothing has been read from it yet. | נתונים ישנים: אין חיבור למקור הלוח, ועדיין לא נקרא ממנו דבר. |
 | `banner_offline` | No connection to the server: showing the last state that was loaded. Trying again. | אין חיבור לשרת: מוצג המצב האחרון שנטען. מנסה שוב. |
 | `banner_auth` | No access: the page has to be opened again from the full link. | אין הרשאה: צריך לפתוח את הדף מחדש מהקישור המלא. |
-| `banner_problems` | Note: {n} files on the board are unreadable. | שים לב: {n} קבצים בלוח לא קריאים. |
-| `banner_problems_one` | Note: 1 file on the board is unreadable. | שים לב: קובץ אחד בלוח לא קריא. |
-| `banner_faults` | Note: an invalid field in {n} files. | שים לב: שדה לא תקין ב-{n} קבצים. |
-| `banner_faults_one` | Note: an invalid field in 1 file. | שים לב: שדה לא תקין בקובץ אחד. |
+| `banner_problems` | Note: {n} files on the board are unreadable. | לתשומת לב: {n} קבצים בלוח לא קריאים. |
+| `banner_problems_one` | Note: 1 file on the board is unreadable. | לתשומת לב: קובץ אחד בלוח לא קריא. |
+| `banner_faults` | Note: {n} files have an invalid field. | לתשומת לב: שדה לא תקין ב-{n} קבצים. |
+| `banner_faults_one` | Note: 1 file has an invalid field. | לתשומת לב: שדה לא תקין בקובץ אחד. |
 | `banner_script` | A fault in the page: the data was not shown properly. Details are in the browser console. | תקלה בדף: הנתונים לא הוצגו כמו שצריך. הפרטים במסוף הדפדפן. |
 | `live_task_status` | Task {id} is now: {status} | משימה {id} עברה למצב {status} |
 | `live_task_late` | Task {id} is late | משימה {id} באיחור |

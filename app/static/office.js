@@ -26,7 +26,8 @@ function summarise() {
   // One notice: its short label, whole. The two that share one general label say their own words instead.
   const generic = (banner) => ["problems", "faults"].includes(banner.getAttribute("data-banner")) || !banner.querySelector(".banner__label");
   const short = (banner) => (generic(banner) ? say(banner, ".banner__rest") : say(banner, ".banner__label").replace(/:$/, ""));
-  const text = open.length > 1 ? count.replace("{n}", String(open.length)) + " · " + say(open[0], ".banner__rest") : (open.length ? short(open[0]) : "");
+  const text = open.length > 1 ? count.replace("{n}", String(open.length)) + " · " + short(open[0])       // the first one says why (the translator, 2026-12-29)
+    : (open.length ? short(open[0]) : "");
   if (line.textContent !== text) { line.textContent = text; }
   show(box, open.length);
 }
@@ -110,7 +111,7 @@ const now = () => parse(board.generated_at) + (performance.now() - receivedAt);
 const partsFormat = new Intl.DateTimeFormat("en-GB", {       // digits only: how a date is written is in the strings
   timeZone: "Asia/Jerusalem", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
 });
-const numberFormat = new Intl.NumberFormat(document.documentElement.lang);
+const numberFormat = new Intl.NumberFormat("en-GB");
 // The page's direction. What is drawn on a canvas follows it like the page itself: a line starts at
 // the right in Hebrew and at the left in English. A text from the board keeps its own direction.
 const RTL = document.documentElement.dir === "rtl";
@@ -151,16 +152,18 @@ function rel(ms, nowMs) {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) { return fill(t("rel_hours"), "n", hours); }
   if (hours < 48) { return t("rel_yesterday"); }
-  return fill(t("rel_days"), "n", Math.floor(hours / 24));
+  return hours < 72 ? t("rel_day_two") : fill(t("rel_days"), "n", Math.floor(hours / 24));
 }
 function dur(minutes) {
   if (typeof minutes !== "number" || !isFinite(minutes)) { return t("value_missing"); }
   if (minutes === 1) { return t("dur_min_one"); }
   if (minutes < 120) { return fill(t("dur_min"), "n", minutes); }
   const hours = Math.floor(minutes / 60);
+  if (hours >= 48) { return hours < 72 ? t("dur_day_two") : fill(t("dur_days"), "n", Math.floor(hours / 24)); }
   return hours === 2 ? t("dur_hour_two") : fill(t("dur_hours"), "n", hours);
 }
 const countText = (name, n) => (n === 1 ? t(name + "_one") : fill(t(name), "n", n));
+const returnsText = (n) => (n < 3 ? t(["returns_none", "returns_one", "returns_two"][n]) : fill(t("returns_many"), "n", numberFormat.format(n)));
 const lateText = (minutes) => (minutes >= 1 ? fill(t("task_late"), "dur", dur(minutes)) : t("task_late_soon"));
 const byCode = (a, b) => (a < b ? -1 : (a > b ? 1 : 0));
 
@@ -358,7 +361,7 @@ function countBelow() {
   const strip = $(".sheet__rest", panel);
   if (!strip) { return; }
   const edge = strip.getBoundingClientRect().top, hidden = [...panel.querySelectorAll(".row")].filter((row) => row.getBoundingClientRect().bottom > edge + 1).length;
-  setText(strip, panel.open && hidden && strip.getBoundingClientRect().height > 0 ? t("panel_below").replace("{n}", String(hidden)) : "");
+  setText(strip, panel.open && hidden && strip.getBoundingClientRect().height > 0 ? countText("panel_below", hidden) : "");
 }
 panel.addEventListener("scroll", countBelow, { passive: true });
 window.addEventListener("resize", countBelow);
@@ -447,7 +450,7 @@ function drawCard(nowMs) {
   if (!p.invalid) {
     if (number(p.tokens)) { facts.push(["tokens", t("label_tokens"), numberFormat.format(p.tokens), true]); }
     if (number(p.actions)) { facts.push(["actions", t("label_actions"), numberFormat.format(p.actions), true]); }
-    if (number(p.returns)) { facts.push(["returns", t("label_returns"), p.returns === 0 ? t("returns_none") : (p.returns === 1 ? t("returns_one") : fill(t("returns_many"), "n", numberFormat.format(p.returns))), false]); }
+    if (number(p.returns)) { facts.push(["returns", t("label_returns"), returnsText(p.returns), false]); }
   }
   const dl = $(".facts", card), factsKey = JSON.stringify(facts);
   if (dl.getAttribute("data-text") !== factsKey) {

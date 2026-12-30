@@ -215,7 +215,7 @@ Order, top to bottom:
 
 1. Head: `<h2 id="card-h" tabindex="-1">` the role; the badges (late, blocked, unreadable); the close button `card_close`.
 2. The `doing` sentence in full (its `dir` by the majority of its letters), omitted when empty.
-3. The meta line: "עובד · דרג עובד · פיתוח · לפני 2 דקות" (state word, the rank in words: `rank_manager` or `rank_worker`, department, relative update time; `agent_quiet` when it applies).
+3. The meta line: "בעבודה · צוות · פיתוח · לפני 2 דקות" (state word, the rank in words: `rank_manager` or `rank_worker`, department, relative update time; `agent_quiet` when it applies).
 4. `<h3>` `h_tasks` ("משימות") and a list: the agent's current task first, then its other late tasks, at most 3 lines. Each line: `<bdi dir="ltr">T-003</bdi>` title · "דדליין" clock time · the late badge when that task is overdue. Omitted when there is nothing to list.
 5. `<dl class="facts">`, three facts. A fact whose value is `null` or absent is left out; if all three are, the `dl` is left out.
 
@@ -314,14 +314,14 @@ For page tests: the script exposes one read-only handle, `window.__office`, with
 | `field_returns` | returns | החזרות |
 | `field_lessons` | to improve | לשיפור |
 | `field_rank` | rank | דרג |
-| `rank_manager` | Manager rank | דרג מנהל |
-| `rank_worker` | Worker rank | דרג עובד |
+| `rank_manager` | Manager | ניהול |
+| `rank_worker` | Team member | צוות |
 | `move_setting` | Movement | תנועה |
-| `move_tap` | Tap to walk | נגיעה במקום |
+| `move_tap` | Tap to walk | הליכה בנגיעה |
 | `move_stick` | Joysticks | ג'ויסטיקים |
 | `move_ask` | How to move? | איך לזוז? |
-| `stick_walk` | Walking joystick | ג'ויסטיק הליכה |
-| `stick_look` | Looking joystick | ג'ויסטיק מבט |
+| `stick_walk` | Walk joystick | ג'ויסטיק הליכה |
+| `stick_look` | Look joystick | ג'ויסטיק מבט |
 | `stick_walk_word` | Walk | הליכה |
 | `stick_look_word` | Look | מבט |
 | `drag_invert` | Invert the drag direction | להפוך את כיוון הגרירה |
@@ -375,7 +375,7 @@ Lessons about 3D walk-throughs with walking figures and phone controls, in gener
 - **Names of rooms and departments are on upright signs** (O3) that always face the visitor, above the zone or the room's door, never smaller on the screen than 18 px high. Nothing is written flat on the floor. In the view from above a sign is drawn over the walls; at eye level a wall or a figure in front hides it. A sign gives way: where it would cover a name tag or a nearer sign it moves down, and under a full bubble, or if there is still no room, it is not shown.
 - **The CEO room view** (O4). With a bottom sheet the visitor stands near the wall's first tiles (top right: the late and blocked ones) and looks so that they sit above the sheet, which is at most 58% of the height. With the side column the visitor turns until the whole wall is clear of the column.
 - **Notices are one compact line** (O5): the bold first words of each notice in a `<details id="notices">` at the top; the full text opens on demand.
-- **The movement setting is on the scene** (O8): a button at the top shows the current choice ("תנועה: נגיעה במקום") and opens a small sheet with the two options. It is no longer inside the "all employees" sheet.
+- **The movement setting is on the scene** (O8): a button at the top shows the current choice ("תנועה: הליכה בנגיעה") and opens a small sheet with the two options. It is no longer inside the "all employees" sheet.
 - **On the scene now:** top row: the notices line (only when there is one), the movement button, the list link. Bottom row: the view button and the CEO room button. The joystick, when chosen.
 - **Tones of the room** (O10): floor, walls, desks and chairs have their own tokens (`--scene-floor`, `--scene-wall`, `--scene-desk`, `--scene-chair`), clearly apart in both colour schemes.
 - **Limits** (O7): `tokens` at most 10^12, `actions` at most 10^7, `returns` at most 10^4; a larger value is `null` and a fault.

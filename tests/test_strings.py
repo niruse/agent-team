@@ -73,3 +73,15 @@ def test_no_hebrew_outside_the_strings_module():
 
 def test_unknown_key_does_not_raise():
     assert strings.t("no_such_key") == "no_such_key"
+
+
+def test_two_days_and_two_returns_have_words_of_their_own():
+    """The translator, 2026-12-29: "לפני 2 ימים", "הוחזר 2 פעמים", "50 hours late"."""
+    from datetime import timedelta
+
+    from app import view
+    from tests.conftest import NOW
+    for lang, (ago, late, days, back) in {"he": ("לפני יומיים", "באיחור של יומיים", "3 ימים", "הוחזר פעמיים"), "en": ("2 days ago", "2 days late", "3 days", "Returned twice")}.items():
+        s = strings.lang_strings(lang)
+        assert view.rel(s, NOW - timedelta(hours=50), NOW) == ago and view.late_text(s, 50 * 60) == late and view.dur(s, 75 * 60) == days
+        assert view.returns_text(s, 2) == back and "1,204" in view.returns_text(s, 1204)
