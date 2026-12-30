@@ -73,20 +73,11 @@ something private does get out: delete the run and the branch, and treat it as p
 
 ## How long it takes
 
-The first run, on commit `5f3e756` (2026-12-30, 1,860 tests), took **13 minutes** from the push to the last job:
+About a quarter of an hour, with the jobs side by side. One after another on a shared machine the browser tests alone took
+about two and a half hours, when there were fewer of them.
 
-| | All its tests, one after another | Side by side |
-|---|---|---|
-| Chromium, 601 tests | 75 minutes | 8 to 11 minutes in each of 8 parts |
-| WebKit, 601 tests | 81 minutes | 9 to 11 minutes in each of 8 parts |
-| The light tests, 658 | half a minute | the same |
-| Setting up a machine | - | about 1 minute |
-| The last job | - | under 1 minute |
-| **Together** | **about 2 hours 40 minutes** | **13 minutes** |
+The slowest part decides. Each browser part takes about 9 to 13 minutes, set-up not counted, the light tests less than a
+minute, and the last job less than half a minute. An example: run 52718351798 (2026-12-30), 1906 tests, 14 minutes from start to end.
 
-The middle column is the sum of what the parts measured. On the shared machine the same tests take about as long, and
-everybody else waits meanwhile. Nine parts for each engine is the most that fits in 20
-jobs, so there is little more to gain.
-
-All the tests ran, and none of those in the table of time above failed. Four tests failed, each in both engines and with the same numbers. The
-most likely cause is the letters: DejaVu Sans there, which is wider, and Inter on the shared machine.
+The last job prints the numbers of its own run: how many tests, how long each part took, and the slowest tests. Look there
+for today's numbers, not here.
