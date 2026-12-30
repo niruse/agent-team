@@ -228,6 +228,13 @@ def test_auto_refresh_off_and_the_done_cap_in_chromium():
     assert result["console"] == [] and result["failed"] == []
 
 
+def test_letters_that_are_not_on_the_machine_stop_the_test(monkeypatch):
+    """Without this a machine that lacks them ran the tests of the wide letters in others, and they passed."""
+    monkeypatch.setenv("LETTERS", "No Such Letters")
+    with Server() as server, pytest.raises(AssertionError, match='the letters "No Such Letters" are not on this machine'):
+        server.run([{"goto": "/", "snap": "start"}])
+
+
 @pytest.mark.parametrize("letters", ["", "DejaVu Sans"], ids=["these letters", "wide letters"])
 def test_the_whole_team_on_a_phone_leaves_the_tasks_within_reach(monkeypatch, letters):
     """The list page with the demo board: everybody who does something, three of those who are free, a button for the rest."""

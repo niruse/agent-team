@@ -48,12 +48,12 @@ def pick(option: str, value: str | None = None) -> dict:
 
 
 class Counted(Office):
-    """The app, and every request that reached it, in order. The step {"control": "mark"} starts a new part of the list.
-    The regular question for the board (every few seconds, whatever is chosen) is kept apart: how many fall in a part is chance."""
+    """The app, and every request that reached it, in order, each as one text: the method, the address and all its headers.
+    The step {"control": "mark"} starts a new part of the list."""
 
     def __init__(self, *args, **settings) -> None:
         super().__init__(*args, **settings)
-        self.parts, self.polls = [[]], set()
+        self.parts = [[]]
 
     def control(self, what: str) -> None:
         if what == "mark":
@@ -63,16 +63,20 @@ class Counted(Office):
 
     async def asgi(self, scope, receive, send):
         if scope["type"] == "http" and scope["path"] != "/__control":
-            address = scope["path"] + "?" + scope["query_string"].decode() + "".join(f" {k.decode()}: {v.decode()}" for k, v in scope["headers"] if k == b"cookie")
-            if scope["path"] == "/api/board":
-                self.polls.add(address)
-            else:
-                self.parts[-1].append(address)
+            headers = sorted(f"{name.decode()}: {value.decode()}" for name, value in scope["headers"])
+            asked = f"{scope['method']} {scope['path']}?{scope['query_string'].decode()} | {' | '.join(headers)}"
+            self.parts[-1].append(asked.replace(f":{self.port}", ":port"))       # the port is another one in every run
         await super().asgi(scope, receive, send)
 
 
 MARK = {"control": "mark"}
+KEEP = "Object.entries(%s).forEach(([key, value]) => localStorage.setItem(key, value))"
 PAGES = pytest.mark.parametrize("page", ["/", "/office", "/nothing"], ids=["list", "office", "message"])
+
+
+def board_questions(asked: list) -> list:
+    """The regular question for the board. It comes every few seconds, so how many fall in a part is chance."""
+    return [one for one in asked if one.startswith("GET /api/board?")]
 
 
 def cursors(asked: list) -> int:
@@ -113,7 +117,7 @@ def test_every_change_is_said_once_kept_in_this_browser_only_and_undone_by_reset
     assert on == s("a11y_on").replace("{name}", s("a11y_links")) and off == s("a11y_off").replace("{name}", s("a11y_links")) and said == s("a11y_was_reset")
     assert stored == [{"text": 115, "contrast": "dark", "font": True, "cursor": True}, "", "/office"] and attributes == ["115", "dark", "", None]
     chosen = {name for name, pressed in now.items() if pressed}
-    assert chosen == {name for name, pressed in there.items() if pressed} == {"contrast:dark", "font", "cursor"} and office.parts[1] == []       # no request while choosing
+    assert chosen == {name for name, pressed in there.items() if pressed} == {"contrast:dark", "font", "cursor"} and [one for one in office.parts[1] if one not in board_questions(office.parts[1])] == []       # no request while choosing
     assert {name for name, pressed in after.items() if pressed} == {"contrast:"} and cleared == [None, ["data-a11y", "dir", "lang"]] and clean(result) == []
 
 
@@ -121,27 +125,38 @@ def test_every_change_is_said_once_kept_in_this_browser_only_and_undone_by_reset
 def test_choosing_an_option_causes_no_request(page):
     """Accessibility review, M9: the large cursor's picture was fetched when it was chosen, so the server could tell who chose it."""
     every = [pick("spacing"), pick("font"), pick("still"), pick("links"), pick("cursor"), {"click": '[data-step="1"]'}, {"click": '[data-step="-1"]'}, pick("contrast", "light"), pick("contrast", "dark"), pick("contrast", "")]
+    paused = [{"goto": "/healthz"}, {"probe": KEEP % '{"board-refresh-paused": "1"}'}, MARK]       # so that not even the regular question falls between the choices
     with Counted(**board()) as office:
-        result = office.run([{"goto": page, "wait": 500}, MARK, {"click": "#a11y-open"}, *[{**step, "wait": 300} for step in every], {"probe": "getComputedStyle(document.body).cursor.includes('cursor.png')"},
+        result = office.run([*paused, {"goto": page, "wait": 500}, MARK, {"click": "#a11y-open"}, *[{**step, "wait": 300} for step in every], {"probe": "getComputedStyle(document.body).cursor.includes('cursor.png')"},
                              {"click": "#a11y [data-reset]", "wait": 300}, {**pick("cursor"), "wait": 300}, {"press": "Escape", "wait": 300}], viewport="1280x800")
-    opened, choosing = office.parts
+    _, opened, choosing = office.parts
     assert cursors(opened) == 1, opened                                        # asked for with nothing chosen
-    assert result["probes"] == [True] and choosing == [] and len(office.polls) <= 1, (choosing, office.polls)
+    assert result["probes"][1:] == [True] and choosing == [], choosing
+
+
+def opened_with(kept: dict, page: str, last: dict) -> list:
+    """What a page asks for in a new browser, so with an empty cache, when these choices are kept in it already."""
+    with Counted(**board()) as office:
+        result = office.run([{"goto": "/healthz"}, {"probe": KEEP % json.dumps(kept)}, MARK, {"goto": page, **last}, {"probe": "Object.keys(localStorage).sort()"}], viewport="1280x800")
+    assert result["probes"][-1] == sorted(kept)
+    return office.parts[1]
 
 
 @PAGES
 def test_a_page_asks_for_the_same_whatever_was_chosen_before(page):
-    """With an empty cache: every run is a new browser. The way of moving, the drag and the paused refresh are kept in the browser too."""
+    """The way of moving and the drag are kept in the browser too. The refresh is paused, so that every request can be compared."""
+    paused = {"board-refresh-paused": "1"}
     kept = {"nothing": {}, "cursor": {"office-a11y": '{"cursor": true}'}, "light": {"office-a11y": STRONGEST % "light"}, "dark": {"office-a11y": STRONGEST % "dark"},
-            "joysticks": {"office-move": "stick", "office-drag": "invert"}, "tap": {"office-move": "tap"}, "paused": {"board-refresh-paused": "1"}}
-    asked, polls = {}, {}
-    for name, entries in kept.items():
-        with Counted(**board()) as office:
-            result = office.run([{"goto": "/healthz"}, {"probe": f"Object.entries({json.dumps(entries)}).forEach(([key, value]) => localStorage.setItem(key, value))"}, MARK, {"goto": page, "wait": 700}, {"probe": "Object.keys(localStorage).sort()"}], viewport="1280x800")
-        assert result["probes"][-1] == sorted(entries), name
-        asked[name], polls[name] = sorted(office.parts[1]), office.polls
+            "joysticks": {"office-move": "stick", "office-drag": "invert"}, "tap": {"office-move": "tap"}}
+    asked = {name: sorted(opened_with({**paused, **choices}, page, {"wait": 700})) for name, choices in kept.items()}
     assert cursors(asked["nothing"]) == 1 and [name for name in kept if asked[name] != asked["nothing"]] == [], asked
-    assert len(set().union(*polls.values())) <= 1, polls                       # the question for the board carries no choice either
+
+
+@pytest.mark.parametrize("page", ["/", "/office"], ids=["list", "office"])
+def test_the_regular_question_for_the_board_carries_no_choice(page):
+    everything = {"office-a11y": STRONGEST % "dark", "office-move": "stick", "office-drag": "invert"}
+    plain, chosen = (opened_with(kept, page, {"waitPoll": True}) for kept in ({}, everything))
+    assert len(set(board_questions(plain))) == 1 and set(plain) == set(chosen), (plain, chosen)
 
 
 def test_with_the_menu_switched_off_the_cursors_picture_is_never_fetched():

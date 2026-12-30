@@ -8,7 +8,7 @@ deploys nothing.
 
 1. Before anything is pushed: `tests/test_no_private_data.py` with `PRIVATE_DENY_LIST` set, on the exact commit. A
    branch is public the moment it is pushed.
-2. Push the commit to a branch named `test/<something>`. The run starts by itself. (By hand: Actions > Tests > Run
+2. A push needs the operator's yes or a row on the permit list, to a test branch too (`team/rules.md`). Push the commit to a branch named `test/<something>`. The run starts by itself. (By hand: Actions > Tests > Run
    workflow; that button exists once the file is on `main`.)
 3. The run is good when its last job, **every test ran once**, is green.
 
@@ -67,19 +67,21 @@ accepted either; start a new run. These may fail on a slow machine without a fau
 | `test_z3_...` | The first picture, about a second after opening |
 
 Layout tests do not depend on time but on the **letters installed on the machine**. Each browser job prints which ones
-the pages get; compare that first when such a test fails only there.
+the pages get; compare that first when such a test fails only there. Some layout tests also run in DejaVu Sans, which is
+wider; where it is not installed they fail and say so.
 
 ## What may appear in a run
 
 Logs and uploaded files are public, and stay up to 90 days (the uploaded results 7). Allowed: names of tests, how each
 ended, how long it took, versions, and the made-up data that the tests themselves contain. Never: a secret, the list of
 private words, a real board, a name of a person or of another project, a picture of a page. That holds because the jobs
-are given nothing private; do not add any. The private-data test prints what it finds, so step 1 above comes first. If
+are given nothing private; do not add any. GitHub itself also shows the account that started the run. The private-data test prints what it finds, so step 1 above comes first. If
 something private does get out: delete the run and the branch, and treat it as published.
 
 ## How long it takes
 
-About a quarter of an hour, with the jobs side by side. One after another on a shared machine the browser tests alone took
+About a quarter of an hour when all goes well, with the jobs side by side; it can be 40 minutes, when a machine is slow to
+download its browser. One after another on a shared machine the browser tests alone took
 about two and a half hours, when there were fewer of them.
 
 The slowest part decides. Each browser part takes about 9 to 13 minutes, set-up not counted, the light tests less than a

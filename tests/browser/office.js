@@ -89,12 +89,7 @@ async function snapshot(page, requests) {
   page.on('requestfailed', (r) => out.failed.push(r.url()));
   page.on('request', (r) => { if (new URL(r.url()).pathname === '/api/board') requests.count += 1; });
   await page.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => console.error('CSP violation: ' + e.violatedDirective)));
-  if (process.env.LETTERS) {       // the page in other letters than this machine's, for example wider ones: a visitor may have any
-    await page.addInitScript((name) => {
-      const put = () => { const root = document.documentElement; if (root && !root.style.getPropertyValue('--font')) { root.style.setProperty('--font', '"' + name + '"'); } return Boolean(root); };
-      if (!put()) { new MutationObserver((_, watch) => { if (put()) { watch.disconnect(); } }).observe(document, { childList: true }); }
-    }, process.env.LETTERS);
-  }
+  await require('./letters.js')(page);
   if (process.env.NOWEBGL === '1') {
     await page.addInitScript(() => {
       const real = HTMLCanvasElement.prototype.getContext;

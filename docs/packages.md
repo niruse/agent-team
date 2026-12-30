@@ -28,10 +28,45 @@ opentelemetry-api, typing-extensions, typing-inspection, annotated-types, annota
 pinned, with the sha256 of every file, in `requirements.lock`, which is what the build installs
 (`pip install --require-hashes -r requirements.lock`). None of them reaches the browser; what does is below.
 
-**Held back:** `annotated-types` stays at 0.8.0 (2026-07-23). 0.9.0 was published on 2026-12-28, too recently for a
-package of the running service; pydantic asks for 0.6.0 or newer. `tools/lock.py` takes the newest version of
-everything that is not named in the two short files, so until 0.9.0 is accepted run it with a constraint file:
-`PIP_CONSTRAINT=<file with annotated-types==0.8.0> python tools/lock.py`, and read the difference before it is committed.
+## The waiting time
+
+A version is not used until it has been out for a while, because a harmful release is often found in its first days. How long
+is the setting `PACKAGE_WAIT_DAYS`, a whole number of days from 0 to 90, **7 by default** (decided by the operator on
+2026-12-30). `tools/lock.py` and `tools/toolbox.py` both follow it. **The team may raise the number; only the operator lowers it.**
+Below 7 both print a warning. The third line of each lock file says how many days everything in it had been out, and a
+test fails when that is less than 7.
+
+- `tools/lock.py` takes the newest version that is old enough, and says which one it held back, until when, and what it
+  took instead. The age is that of the newest file of the release on PyPI, by PyPI's own clock; when this computer's
+  clock is more than a day away from it, the tool stops.
+- What is locked stays locked, with the same hashes. A file that was added to it later is left out until it is old enough.
+  The tool stops rather than go below a locked version, when a locked file is gone from PyPI, and when only a
+  pre-release is left; a version named in one of the two short files is taken as named.
+- Only ready-made packages (wheels) are looked at: a source package would run its own code to say what it needs.
+- A version that is named in one of the two short files and is too new stops it: no older one is taken in silence.
+- **Held back now:** `annotated-types` stays at 0.8.0 (2026-07-23). 0.9.0 was published on 2026-12-28 and waits until
+  2027-01-04. `anyio` stays at 4.16.0; 4.17.0 waits until 2027-01-05.
+
+**An urgent security fix** may be used sooner, one version of one package at a time:
+`python tools/lock.py --urgent some-package==1.2.3 GHSA-xxxx-xxxx-xxxx`.
+
+- It is an exception inside rule 9: the vulnerability researcher confirms it, and it is named in the report to the operator.
+- The tool asks OSV (osv.dev), at every run until the waiting time is over. The number has to be listed for the version
+  that was locked before, which the row keeps under "Instead of", and not for the new one. When OSV lists anything else
+  for the new one that the old one does not have, or lists it as malicious, the tool stops. Without a clear answer it stops too.
+- When a version that has been out long enough is free of the advisory as well, there is no exception: that one is taken.
+- It is printed each time and written in the table below. A row that cannot be read stops the tool: it has both versions,
+  the advisory number and a real date. A row in a comment or a block of code does not count.
+- For a tool of `team/toolbox.md` the row is written by hand, with the tool's id. That command works offline, so there only
+  the researcher confirms the number.
+- There is no switch that turns the waiting off for everything, other than the number itself.
+
+## Used before the waiting time was over
+
+Only security fixes, each with its advisory. An empty table means none.
+
+| Package | Version | Instead of | Advisory | Written on |
+|---|---|---|---|---|
 
 ## Vendored for the browser (`app/static/vendor/`)
 
@@ -91,14 +126,14 @@ already on the machine (`tests/browser/run.js`), and are skipped where it is mis
 
 | Tool | Version | Why it is needed | Source |
 |---|---|---|---|
-| Playwright for Node | 1.63.0 (pinned in `tests/test_browser.py`) | Drives the browsers in the browser tests. | npm `playwright` (github.com/microsoft/playwright) |
+| Playwright for Node | 1.63.0 (pinned in `tests/test_browser.py`) | Drives the browsers in the browser tests. | npm `playwright` (github.com/microsoft/playwright), licence Apache-2.0 |
 | Chromium (Playwright's build) | build 1243, the one that Playwright 1.63.0 installs | First engine of the browser tests. | Playwright's own download host, by `npx playwright install chromium` |
 | WebKit (Playwright's build) | build 2359, the one that Playwright 1.63.0 installs | Second engine of the browser tests: WebKit is the engine of every browser on an iPhone, and the office was first tried by its operator on one (rule 14). Approved by the operator and installed by the manager on 2026-12-29. | Playwright's own download host, by `npx playwright install webkit` |
 
 The machine that runs the tests today does not have all of this as it was published. Marker files there say that its
 provider modified, for use on that machine only: `chrome-headless-shell` and the full Chromium's `chrome`, each with its
 `libvk_swiftshader.so`; `libswscale` or the program that contains it, in Playwright's `ffmpeg` folder; and, in the
-`playwright-core` package, `coreBundle.js` and `utilsBundle.js` (the copy that belongs to Playwright for Python also has a
+`playwright-core` package, `index.js`, `coreBundle.js` and `utilsBundle.js` (the copy that belongs to Playwright for Python also has a
 modified `node`; the tests do not use that copy). WebKit's folder has no such marker. So a result there is evidence about
 those builds; `npx playwright install chromium` on another machine gives the published one.
 
@@ -111,16 +146,17 @@ not Safari and not iOS, so it is evidence about the engine, not about a particul
 There Playwright is not installed by a package manager: its two npm packages are
 downloaded and compared with `tests/browser/playwright.sha512`, whose values equal the registry's own, and they have no
 install scripts. Playwright then downloads the browsers itself, by build number and not by hash, and installs the system
-libraries and letters they need from Ubuntu's own packages.
+libraries and letters they need from Ubuntu's own packages. Python is fixed by its version, not by hash:
+`actions/setup-python` takes it from GitHub's own builds.
 
 The workflow (`.github/workflows/tests.yml`) uses four actions. All are GitHub's own, pinned to the full commit id of the version. None of them is given a secret of ours; they get GitHub's own token for the job, which may only read this public repository.
 
-| Action | Version | Why it is needed |
-|---|---|---|
-| `actions/checkout` | 7.0.1 | Takes the commit from the repository. |
-| `actions/setup-python` | 7.1.0 | Installs the Python the tests run on. |
-| `actions/upload-artifact` | 7.0.2 | Hands each job's results to the last one. |
-| `actions/download-artifact` | 8.0.2 | Collects them there. |
+| Action | Version | Licence | Why it is needed |
+|---|---|---|---|
+| `actions/checkout` | 7.0.1 | MIT | Takes the commit from the repository. |
+| `actions/setup-python` | 7.1.0 | MIT | Installs the Python the tests run on. |
+| `actions/upload-artifact` | 7.0.2 | MIT | Hands each job's results to the last one. |
+| `actions/download-artifact` | 8.0.2 | MIT | Collects them there. |
 
 ## Checks done by the developer (2026-12-29), to be repeated by the reviewer
 

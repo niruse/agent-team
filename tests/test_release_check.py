@@ -117,6 +117,45 @@ def test_a_fix_that_adds_something_is_a_version(repo, grown, why):
     assert code == 1 and why in said and "code-reviewers: did not check it" in said
 
 
+def test_the_whole_name_of_a_new_feature_is_said(repo):
+    """It stopped at a digit: FEATURE_A11Y_MENU was "FEATURE_A"."""
+    repo.change({"app/config.py": 'x = "FEATURE_A11Y_MENU"'})
+    repo.record({}, FIX)
+    assert "a feature (FEATURE_A11Y_MENU)" in repo.gate()[1]
+
+
+@pytest.mark.parametrize("name", ["tests/browser/vendor/axe.min.js", "tests/browser/playwright.sha512"])
+def test_other_projects_files_in_the_tests_are_the_vulnerability_researchers(repo, name):
+    first = repo.change({"tests/test_x.py": "b"})
+    second = repo.change({name: "b"})
+    repo.record({**{role: (second, "pass") for role in gate.VERSION}, "vulnerability-researcher": (first, "pass")})
+    code, said = repo.gate()
+    assert code == 1 and "vulnerability-researcher: checked" in said and said.count("MISSING") == 1
+
+
+PACKAGES = ["tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md"]
+
+
+@pytest.mark.parametrize("name", PACKAGES)
+def test_what_lets_a_package_or_a_tool_in_is_the_vulnerability_researchers(repo, name):
+    """The reviews of 02e49cf: a change to one of these asked nobody, or only the QA tester, and left the researcher's verdict standing."""
+    first = repo.change({name: "a"})
+    repo.record({}, FIX)
+    code, said = repo.gate()
+    assert code == 1 and set(re.findall(r"MISSING  ([a-z-]+):", said)) == {"qa-tester", "vulnerability-researcher"}
+    second = repo.change({name: "b"})
+    repo.record({**{role: (second, "pass") for role in (*gate.VERSION, "legal-advisor")}, "vulnerability-researcher": (first, "pass")})
+    code, said = repo.gate()
+    assert code == 1 and f"vulnerability-researcher: checked {first[:7]}, and since then changed: {name}" in said and said.count("MISSING") == 1
+
+
+@pytest.mark.parametrize("name", ["team/rules.md", "team/toolbox.md", "docs/packages.md"])
+def test_a_document_that_permits_or_forbids_is_not_documentation_only(repo, name):
+    repo.change({name: "b", "README.md": "b"})
+    code, said = repo.gate()
+    assert code == 1 and "documentation only" not in said and "qa-tester: did not check it" in said
+
+
 def test_a_fix_without_a_reason_is_a_version(repo):
     commit = repo.change({"app/strings.py": "b"})
     repo.record({role: (commit, "pass") for role in ("qa-tester", "translator")}, "- Kind: fix")
@@ -125,7 +164,7 @@ def test_a_fix_without_a_reason_is_a_version(repo):
 
 
 def test_documentation_only_needs_no_role(repo):
-    repo.change({"README.md": "b", "docs/office-spec.md": "b", "team/rules.md": "b"})
+    repo.change({"README.md": "b", "docs/office-spec.md": "b", "team/design-rules.md": "b"})
     code, said = repo.gate()
     assert code == 0 and "documentation only" in said and "test_no_private_data" in said
 

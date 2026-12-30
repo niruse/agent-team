@@ -10,7 +10,7 @@ commit, plus commit authors and messages. What fails the test:
 - text hidden in an image (metadata chunks);
 - any word of the private deny list. The list itself is private, so it is not in the repository:
   it comes from the PRIVATE_DENY_LIST environment variable (comma separated: personal names,
-  places, other projects' and services' names). Set REQUIRE_DENY_LIST=1 in CI so a missing list
+  places, other projects' and services' names). Set REQUIRE_DENY_LIST=1 so that a missing list
   fails instead of skipping.
 """
 import hashlib

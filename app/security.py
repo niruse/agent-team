@@ -53,16 +53,16 @@ def visitor_address(headers: Mapping[str, str], peer: str | None, trusted_header
     Without a trusted header it is the address the connection came from. With one (set by the
     host's proxy, never by the visitor) the header wins. A forwarding chain is read from its end:
     the last entry is the one our own proxy wrote, anything before it was supplied by the caller. It may
-    come in several lines, read as one. Any other header has one line; with more, nobody can say which
-    is the proxy's, and the address is unknown.
+    come in several lines, read as one. Any other header has one line with one address; with
+    more, nobody can say which is the proxy's, and the address is unknown.
     """
     if trusted_header:
         lines = headers.getlist(trusted_header) if hasattr(headers, "getlist") else [headers.get(trusted_header, "")]
-        if len(lines) > 1 and trusted_header != "x-forwarded-for":
-            return UNKNOWN
         chain = [entry for entry in (piece.strip() for piece in ",".join(lines).split(",")) if entry]
+        if trusted_header != "x-forwarded-for" and max(len(lines), len(chain)) > 1:
+            return UNKNOWN
         if chain:
-            return chain[-1] if trusted_header == "x-forwarded-for" else chain[0]
+            return chain[-1]
     return peer or ""
 
 
