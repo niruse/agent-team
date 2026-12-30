@@ -1,8 +1,11 @@
 """A phone in the hand: touches are given in the page's own pixels and go through Android, and the page says where they came down."""
 from __future__ import annotations
 
+import os
 import time
 
+from tests.android import alone
+from tests.android.alone import NotAlone
 from tests.android.devtools import Page
 
 # In every page: where each finger really came down. It only listens.
@@ -13,10 +16,6 @@ OUTSIDE = "https://developer.android.com/"      # tried once, to see that it can
 SWALLOW = "['touchend', 'click'].forEach((name) => window.addEventListener(name, (e) => { e.preventDefault(); e.stopImmediatePropagation(); }, { capture: true, passive: false })); true"
 
 
-class NotAlone(Exception):
-    """The phone still reaches the network, or was somewhere else than on our own pages. The run stops."""
-
-
 class Phone:
     def __init__(self, adb) -> None:
         self.adb = adb
@@ -25,6 +24,9 @@ class Phone:
         self.sideways, self.edges = False, {}
         self.page: Page
         self.no_network()
+        if os.environ.get("ANDROID_CONTROL") == alone.SUCCEEDED:          # emulator.sh asked, before it switched the network off
+            alone.prove(adb)
+            adb.proof = lambda: alone.prove(adb)
         self.adb.calm_down()
         self.start()
         self.nothing_answers()

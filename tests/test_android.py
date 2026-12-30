@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.android import adb, devtools, phone, terms
+from tests.android import adb, alone, devtools, phone, terms
 
 ROOT = Path(__file__).parent.parent
 HERE = ROOT / "tests" / "android"
@@ -346,6 +346,7 @@ def test_a_browser_that_crashes_is_started_in_the_next_way_and_each_way_is_one_l
 
 def test_when_every_way_crashes_the_log_has_a_line_for_each_and_the_run_stops(monkeypatch, capsys):
     held = Phonelike(monkeypatch, lambda self, seconds: "gone" if seconds > 3 else "up")
+    held.proof = lambda: None
     with pytest.raises(RuntimeError, match="did not come up in any way"):
         held.start_browser()
     said = capsys.readouterr().out.splitlines()
@@ -355,6 +356,7 @@ def test_when_every_way_crashes_the_log_has_a_line_for_each_and_the_run_stops(mo
 
 def test_a_way_without_what_keeps_statistics_off_is_never_used_for_the_journeys(monkeypatch, capsys):
     held = Phonelike(monkeypatch, lambda self, seconds: "open" if self.flags in [way[1] for way in adb.LADDER if not way[3]] else "gone")
+    held.proof = lambda: None
     with pytest.raises(RuntimeError, match="in any way that the journeys may use"):
         held.start_browser()
     said = capsys.readouterr().out
@@ -364,6 +366,7 @@ def test_a_way_without_what_keeps_statistics_off_is_never_used_for_the_journeys(
 @pytest.mark.parametrize("state, why", [("up", "it did not open its DevTools in 24\\d seconds"), ("first", "it did not open its DevTools in 6\\d seconds more; in front: .*FirstRunActivity"), ("late", "it died \\d+ seconds later")])
 def test_a_browser_that_lives_but_cannot_be_used_is_said(monkeypatch, capsys, state, why):
     held = Phonelike(monkeypatch, lambda self, seconds: ("gone" if seconds > 40 else "up") if state == "late" else state)
+    held.proof = lambda: None
     with pytest.raises(RuntimeError, match="did not come up"):
         held.start_browser()
     assert len(re.findall(f"  but {why}", capsys.readouterr().out)) == 3 and held.now < 1200
@@ -371,6 +374,7 @@ def test_a_browser_that_lives_but_cannot_be_used_is_said(monkeypatch, capsys, st
 
 def test_a_browser_that_cannot_be_started_is_said(monkeypatch, capsys):
     held = Phonelike(monkeypatch, lambda self, seconds: "up")
+    held.proof = lambda: None
     real = held.shell
     held.shell = lambda *args: "Error: Activity class\ndoes not exist." if "start" in args else real(*args)
     with pytest.raises(RuntimeError, match="did not come up"):
@@ -572,6 +576,145 @@ def test_a_touch_that_came_down_elsewhere_or_was_no_finger_is_said(down, right):
     else:
         with pytest.raises(AssertionError, match="came down"):
             held.tap(100, 50)
+
+
+# ---- no network, proved without the browser ----
+
+CUT = {"word": "none", "nc": "nc: connect: Network is unreachable\nended 1", "way": "RTNETLINK answers: Network is unreachable"}
+
+
+class Wire:
+    """A phone's shell whose `nc` really connects to the listener while `on`, and otherwise says what it is told."""
+
+    def __init__(self, on=False, **said) -> None:
+        self.on, self.said, self.asked = on, {**CUT, **said}, []
+
+    def network(self) -> str:
+        return "101" if self.on else self.said["word"]
+
+    def cut_off(self) -> None:
+        self.asked.append("cut off")
+        self.on = False
+
+    def shell(self, *args) -> str:
+        said = " ".join(args)
+        self.asked.append(said.split()[0])
+        if said.startswith("nc "):
+            assert f" {alone.HERE} {alone.PORT} " in said
+            if self.on:
+                with alone.socket.create_connection(("127.0.0.1", alone.PORT), timeout=5) as connection:
+                    return connection.makefile().read() + "ended 0"
+            return self.said["nc"]
+        assert said.startswith(f"ip route get {alone.OUTSIDE} ")
+        return f"{alone.OUTSIDE} via 10.0.2.2 dev wlan0" if self.on else self.said["way"]
+
+
+@pytest.fixture(autouse=True)
+def _a_free_port(monkeypatch):
+    with socket.create_server(("127.0.0.1", 0)) as one:
+        port = one.getsockname()[1]
+    monkeypatch.setattr(alone, "PORT", port)
+    monkeypatch.delenv("ANDROID_CONTROL", raising=False)
+
+
+def test_the_control_succeeds_only_when_the_phone_heard_the_listeners_word():
+    assert alone.control(Wire(on=True), 0) == alone.SUCCEEDED
+    for said in (CUT["nc"], "sh: nc: inaccessible or not found\nended 127", "ended 0", "a word of somebody else's ended 0"):
+        assert alone.control(Wire(nc=said), 0).startswith("did not succeed: ")
+    with socket.create_server(("127.0.0.1", alone.PORT)):           # and when we cannot listen at all
+        assert alone.control(Wire(on=True), 0).startswith("did not succeed: OSError")
+
+
+def test_the_proof_needs_the_expected_answer_to_every_question(capsys):
+    alone.prove(Wire())
+    alone.prove(Wire(nc="nc: Timeout\nended 1"))
+    assert "Android says none; 10.0.2.2: nc: connect: Network is unreachable ended 1; 203.0.113.1: RTNETLINK answers: Network is unreachable" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("said, why", [
+    ({"word": "101"}, "has a network"), ({"word": "not said"}, "has a network"), ({"on": True}, "has a network"),
+    ({"nc": "ended 0"}, "no clear answer to whether"), ({"nc": ""}, "no clear answer to whether"), ({"nc": "sh: nc: inaccessible or not found\nended 127"}, "no clear answer to whether"),
+    ({"nc": "nc: connect: Connection refused\nended 1"}, "no clear answer to whether"), ({"nc": "Network is unreachable\nended 0"}, "no clear answer to whether"),
+    ({"way": "203.0.113.1 via 10.0.2.2 dev eth0 src 10.0.2.15"}, "no clear answer that"), ({"way": ""}, "no clear answer that"), ({"way": "Permission denied"}, "no clear answer that")])
+def test_any_other_answer_stops_the_run(said, why):
+    with pytest.raises(alone.NotAlone, match=why):
+        alone.prove(Wire(**said))
+
+
+def test_a_phone_that_reached_us_or_a_listener_that_is_deaf_proves_nothing(monkeypatch):
+    wire = Wire(on=True)
+    wire.network = lambda: "none"                                   # Android's word alone is not believed
+    with pytest.raises(alone.NotAlone, match="the phone reached 10.0.2.2"):
+        alone.prove(wire)
+    wire = Wire()
+    wire.shell = lambda *args: (_ for _ in ()).throw(RuntimeError("device offline"))
+    with pytest.raises(alone.NotAlone, match="no clear answer .*device offline"):
+        alone.prove(wire)
+    monkeypatch.setattr(alone.Listener, "answers", lambda self: False)
+    with pytest.raises(alone.NotAlone, match="nothing is proved"):
+        alone.prove(Wire())
+
+
+@pytest.mark.parametrize("on, result", [(True, "succeeded"), (False, "failed")])
+def test_after_the_control_the_network_goes_off_whatever_it_said(monkeypatch, tmp_path, on, result):
+    wire, real = Wire(on=on), alone.control
+    monkeypatch.setattr(alone, "Adb", lambda: wire)
+    monkeypatch.setattr(alone, "control", lambda hand: real(hand, 0))
+    monkeypatch.setenv("GITHUB_ENV", str(tmp_path / "env"))
+    alone.main()
+    assert wire.asked == ["nc", "cut off"] and (tmp_path / "env").read_text() == f"ANDROID_CONTROL={result}\n"
+
+
+def test_a_network_that_stays_on_ends_the_first_step():
+    wire = Wire(word="101")
+    with pytest.raises(alone.NotAlone, match="could not be switched off: 101"):
+        alone.cut_off(wire, 0)
+    text = (HERE / "emulator.sh").read_text(encoding="utf-8")
+    assert text.index("sys.boot_completed") < text.index("-m tests.android.alone") and "||" not in text[text.index("-m tests.android.alone"):]
+
+
+LOOKING = [way[0] for way in adb.LADDER if not way[3]]
+
+
+def test_the_proof_comes_before_each_start_that_looks_for_the_cause_and_after_the_last(monkeypatch, capsys):
+    held, seen = Phonelike(monkeypatch, lambda self, seconds: "gone" if seconds > 3 else "up"), []
+    held.proof = lambda: seen.append(len(held.starts))
+    with pytest.raises(RuntimeError, match="did not come up"):
+        held.start_browser()
+    assert len(LOOKING) == 5 and seen == [3, 4, 5, 6, 7, 8]
+
+
+def test_when_the_network_comes_back_between_two_starts_the_next_does_not_happen(monkeypatch):
+    held = Phonelike(monkeypatch, lambda self, seconds: "gone" if seconds > 3 else "up")
+    wire = Wire()
+
+    def proof() -> None:
+        wire.on = len(held.starts) == 5
+        alone.prove(wire)
+    held.proof = proof
+    with pytest.raises(alone.NotAlone, match="has a network"):
+        held.start_browser()
+    assert len(held.starts) == 5
+
+
+def test_without_the_control_only_the_starts_with_all_that_keeps_statistics_off_happen(monkeypatch, capsys):
+    held = Phonelike(monkeypatch, lambda self, seconds: "gone" if seconds > 3 else "up")
+    with pytest.raises(RuntimeError, match="did not come up"):
+        held.start_browser()
+    said = capsys.readouterr().out
+    assert len(held.starts) == 3 and [one for one in LOOKING if f"Start with {one}: left out, because it is not proved" in said] == LOOKING
+
+
+@pytest.mark.parametrize("control, proved", [("succeeded", 1), ("failed", 0), ("", 0)])
+def test_the_journeys_take_the_controls_word_and_prove_it_before_the_browser(monkeypatch, control, proved):
+    done = []
+    monkeypatch.setenv("ANDROID_CONTROL", control)
+    monkeypatch.setattr(alone, "prove", lambda hand: done.append("proof"))
+    monkeypatch.setattr(phone.Phone, "start", lambda self: done.append("browser"))
+    monkeypatch.setattr(phone.Phone, "nothing_answers", lambda self: None)
+    hand = type("Hand", (), {"proof": None, "prepare": lambda _: "a phone", "network": lambda _: "none", "calm_down": lambda _: None})()
+    phone.Phone(hand)
+    assert done == ["proof"] * proved + ["browser"] and bool(hand.proof) is bool(proved)
 
 
 # ---- alone, and only on our own pages ----

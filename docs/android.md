@@ -44,8 +44,8 @@ Both are needed. Without either of them nothing is downloaded.
 comes with the packages (`tests/android/terms.py`). When either is different the run stops, `ACCEPTED` is emptied, and the
 new text goes to the legal advisor and then to the operator. Only the licence `android-sdk-license` is meant: the preview releases have another one.
 
-What the use is held to: no Google account; made-up data only; the emulator and Chrome are told to send no usage statistics, and once
-Android has started its network is switched off; nothing of
+What the use is held to: no Google account; made-up data only; the emulator is told to send no usage statistics; Chrome sends no usage statistics, except in starts
+that look for the cause of the crash, and those run only after the network is proved off; as soon as Android has started its network is switched off; nothing of
 the SDK in this repository, in GitHub's cache or among uploaded files; no picture of the screen is kept.
 
 ## Level 1: how it runs
@@ -98,7 +98,7 @@ its graphics process began, twice, at the same place in its own code, with all o
 So `LADDER` in `tests/android/adb.py` starts Chrome in one way after the other, each a change of one thing, until one lives for 20 seconds and
 opens its DevTools. The log has one line for each: what was tried, whether it lived, the first line of the crash. The journeys go
 on with the way that worked. A start without the flags that keep Chrome's statistics and crash reports off is only to find the cause:
-the journeys never use it, and it happens on an empty page after Android has said that it has no network. "No flags" opens Chrome's
+the journeys never use it, it happens on an empty page, and only while the network is proved off ("with which rights", below); without that proof it is left out. "No flags" opens Chrome's
 first-run screen, so living there proves less than living with `--disable-fre`. When the cause is known the ladder goes.
 
 ### What runs, and with which rights
@@ -115,9 +115,14 @@ For the vulnerability researcher (rules 9 and 22) and the security defender. Exa
 
 - `sudo` is used for one thing: a rule that lets that user use `/dev/kvm`, in GitHub's own words. The script that downloads has none.
 - The job has no secret. Its token may only read this public repository, and is not left in the working folder.
-- Between the start of Android and the first journey Android and Google's apps in it speak to Google, as on any new phone (the operator's second yes, above). Then its
-  network is switched off; our page reaches it through `adb`. Before the first page the run looks whether that is so: Android has to say that it has no
+- While Android starts, it and Google's apps in it speak to Google, as on any new phone (the operator's second yes, above). At the end of
+  `emulator.sh`, as soon as Android has started, its network is switched off; our page reaches it through `adb`. Before the first page the run looks whether that is so: Android has to say that it has no
   network, and a request to an outside address has to fail. Otherwise it stops.
+- **The proof without Chrome** (`tests/android/alone.py`). Right before the network goes off, `nc` in the phone's own shell has to reach a small listener of
+  ours on GitHub's machine through the emulator's network (10.0.2.2; nothing leaves the machine): that is the control. After it the same connection has to fail
+  while the listener still answers the machine itself, `ip route get` for an outside address has to say that there is no way, and Android has to say "none". That is asked before
+  the first start, again right before each start that leaves out flags against statistics, and once after the last of them; any other answer, an unclear one too, stops the
+  run. When the control does not succeed (no `nc`, for example) those starts are left out, and the log says so.
 - **The image is from August 2025 and lacks every security fix since.** So it opens our own pages and never another site: the journeys refuse any
   address but this machine's own, and after each one they look where the browser has been. A test keeps it so.
 - The emulator program itself, outside the phone, may ask Google whether there is a newer version of it: with the machine's address, its own version and a

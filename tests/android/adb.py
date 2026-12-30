@@ -6,6 +6,7 @@ import re
 import subprocess
 import time
 from pathlib import Path
+from typing import Callable
 
 from tests.android.terms import machine
 
@@ -18,7 +19,8 @@ ALL = ("_ --disable-fre --no-first-run --no-default-browser-check --metrics-reco
 # In the third run Chrome's main process crashed some seconds after its start, with all of our flags and with few of them
 # (docs/android.md). So it is started in one way after the other, each a change of one thing, until one lives and can be used.
 # What it is, the flags (none: no file), whether Chrome is the "debug app", and whether the journeys may use it: those that
-# leave out what keeps Chrome's statistics off only look for the cause, on a phone without a network and on an empty page.
+# leave out what keeps Chrome's statistics off only look for the cause, on an empty page, and only while it is proved before each
+# of them that the phone has no network. Without that proof they are left out.
 LADDER = (("all of our flags", ALL, True, True),
           ("drawing without Vulkan", ALL.replace("=Translate", "=Translate,Vulkan"), True, True),
           ("drawing inside the main process", ALL + " --in-process-gpu", True, True),
@@ -36,6 +38,7 @@ class Adb:
         self.program = program or os.environ.get("ADB") or (str(Path(home) / "platform-tools" / "adb") if home else "adb")
         self.serial = serial or os.environ.get("ANDROID_SERIAL", "")
         self.ladder = LADDER
+        self.proof: Callable[[], None] | None = None         # that there is no network, asked without the browser (alone.py); None: there is none
 
     def run(self, *args: str, timeout: int = 60) -> str:
         done = subprocess.run([self.program, *(["-s", self.serial] if self.serial else []), *args], capture_output=True, text=True, timeout=timeout)
@@ -58,10 +61,15 @@ class Adb:
                         # it (AppErrors.java, handleShowAnrUi).
                         ("settings", "put", "global", "hide_error_dialogs", "0"),
                         ("settings", "put", "system", "accelerometer_rotation", "0"), ("settings", "put", "system", "user_rotation", "0"),
-                        ("cmd", "connectivity", "airplane-mode", "enable"), ("svc", "wifi", "disable"), ("svc", "data", "disable"),       # nothing on it talks to anybody: the page comes by the cable
                         ("settings", "put", "global", "adb_enabled", "1")):
             self.shell(*command)
+        self.cut_off()
         return f"Android {self.shell('getprop', 'ro.build.version.release')} ({self.shell('getprop', 'ro.build.type')}), {BROWSER} {self.version()}"
+
+    def cut_off(self) -> None:
+        """Nothing on it talks to anybody: the page comes by the cable."""
+        for command in (("cmd", "connectivity", "airplane-mode", "enable"), ("svc", "wifi", "disable"), ("svc", "data", "disable")):
+            self.shell(*command)
 
     def version(self) -> str:
         found = re.search(r"versionName=(\S+)", self.shell("dumpsys", "package", BROWSER))
@@ -105,7 +113,12 @@ class Adb:
         starting it: what was tried, whether it lived, and the first line of the crash. The way that worked is kept."""
         for way in self.ladder:
             what, flags, debug_app, useful = way
+            if not useful and not self.proof:
+                print(f"Start with {what}: left out, because it is not proved without the browser that the phone has no network")
+                continue
             self.as_new(flags, debug_app)
+            if not useful:
+                self.proof()
             before = len(self.crash_lines())
             browser, lived = self._lives()
             print(f"Start with {what}: {lived or 'lived 20 seconds'}{self._first_line(before, browser) if lived else ''}")
@@ -119,6 +132,8 @@ class Adb:
             print(f"The browser came up with {what}")
             self.ladder = (way,)
             return int(self.run("forward", "tcp:0", f"localabstract:{socket}"))
+        if self.proof and any(not way[3] for way in self.ladder):
+            self.proof()                    # and none came while the last of them ran
         raise RuntimeError("the browser did not come up in any way that the journeys may use; the lines above say what was tried")
 
     def main_process(self) -> str:

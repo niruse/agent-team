@@ -74,3 +74,7 @@ until [ "$("$adb" -s emulator-5554 shell getprop sys.boot_completed 2> /dev/null
   sleep 3
 done
 echo "Android $("$adb" -s emulator-5554 shell getprop ro.build.version.release | tr -d '\r') started in $((SECONDS - started)) seconds"
+# Its network goes off at once, before anything on it has much time to speak. Right before that comes the control for the later proofs: the
+# phone reaches a listener of ours on this machine. When the network cannot be switched off, this script fails.
+PYTHONPATH="$here/../.." ANDROID_SERIAL=emulator-5554 ADB="$adb" "${PYTHON:-python3}" -m tests.android.alone
+echo "$((SECONDS - started)) seconds after the emulator was started"
