@@ -1,0 +1,119 @@
+"""What the release review of the new look found on cf88dc0, each with the test that would have caught it."""
+
+import pytest
+
+from tests.conftest import task_file
+from tests.test_axe_browser import lang  # noqa: F401  (`lang`: the page's language, a fixture)
+from tests.test_browser import FOUND_VERSION, PLAYWRIGHT_VERSION, USABLE, iso
+from tests.test_clear_view_browser import BY_STICK, ENTER, VIEW, WORD, _clear_view, look, over, push, wrong  # noqa: F401  (`_clear_view`, `look`: fixtures)
+from tests.test_office_browser import Office, clean, near, say, whole_team
+
+pytestmark = pytest.mark.skipif(not USABLE, reason=f"needs node and playwright {PLAYWRIGHT_VERSION} for Node (found: {FOUND_VERSION})")
+
+
+def seen(result) -> list:
+    return [one for one in result["probes"] if one is not None]
+
+
+def test_moving_the_joysticks_ends_when_the_window_becomes_too_low_for_them():
+    """There was nothing left to move, the bar stayed, and the next tap was a fault of the page."""
+    state = "[document.querySelector('#placing').open, document.querySelector('#stick').checkVisibility(), document.querySelector('#menu-open').checkVisibility()]"
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, *BY_STICK, ENTER, {"touchEl": "#place-sticks", "wait": 400}, {"probe": state}, {"size": [568, 230]}, {"touch": [150, 180]}, {"wait": 500}, {"probe": state},
+                             {"touchEl": "#menu-open"}, {"probe": "document.querySelector('#menu').open"}, {"touchEl": "#menu [data-close]"}, {"size": [568, 400]}, {"wait": 500}, {"probe": state}], viewport="568x320", TOUCH="1")
+    moving, low, menu, again = seen(result)
+    assert moving == [True, True, True] and low == [False, False, True] and menu is True and again == [False, True, True] and clean(result) == []
+
+
+@pytest.mark.parametrize("missing", ["no 3D", "office-look.js", "office-wall.js"])
+def test_the_filter_of_the_list_filters_or_is_not_there(lang, missing):
+    """It took the choice and showed everybody."""
+    env = {"NOWEBGL": "1"} if missing == "no 3D" else {"BLOCK": missing}
+    state = "({ rows: document.querySelectorAll('#panel .row').length, show: document.querySelector('#show').checkVisibility(), chosen: document.querySelector('input[name=show]:checked').value })"
+    pick = {"touchElIf": "#show label:has(input[value=late])"}       # (by a finger: a sheet takes no press that did not begin on it)
+    with Office(feature_new_look=True, **whole_team()) as office:
+        everybody, late, by_address = seen(office.run([{"goto": "/office"}, {"wait": 500}, {"touchEl": "#everyone"}, {"probe": state}, pick, {"probe": state}, {"goto": "/office?show=late", "wait": 500}, {"touchEl": "#everyone"}, {"probe": state}], TOUCH="1", **env))
+    assert everybody["rows"] > 5
+    if missing == "office-wall.js":
+        assert not everybody["show"] and late["rows"] == by_address["rows"] == everybody["rows"]
+    else:
+        assert everybody["show"] and late["chosen"] == by_address["chosen"] == "late" and 0 < late["rows"] == by_address["rows"] < everybody["rows"]
+
+
+@pytest.mark.parametrize("inside", [False, True], ids=["above", "inside"])
+def test_the_names_are_back_at_once_after_hide_everything(look, inside):
+    """In WebKit they came back only with the next movement."""
+    names = "window.__office.view().names.map((n) => n.id).sort()"
+    with Office(**whole_team()) as office:
+        before, bare, after = seen(office.run([{"goto": "/office"}, *BY_STICK, *([ENTER] if inside else []), {"probe": names}, {"touchEl": "#hide-all"}, {"probe": names}, {"touchEl": "#menu-open"}, {"probe": names}], TOUCH="1"))
+    assert before and bare == [] and after == before
+
+
+@pytest.mark.parametrize("sticks", [False, True], ids=["tap", "joysticks"])
+def test_turning_the_phone_from_above_sets_the_buttons_out_as_on_arrival(look, sticks):
+    """They kept the places of a plan that is zoomed in: minus and plus stood 48 px from their corner."""
+    where = "({ mode: document.querySelector('#view-buttons').dataset.mode, at: ['in', 'out'].map((w) => { const r = document.querySelector('[data-view=' + w + ']').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }) })"
+    start = [{"goto": "/office"}, *(BY_STICK if sticks else [])]
+    with Office() as office:
+        turned = seen(office.run([*start, {"size": [844, 390]}, {"wait": 700}, {"probe": where}], viewport="390x844", TOUCH="1"))[-1]
+        arrived = seen(office.run([*start, {"probe": where}], viewport="844x390", TOUCH="1"))[-1]
+    assert turned == arrived and turned["mode"] == "whole"
+
+
+def test_the_quick_button_steps_back_also_after_a_finger_left_the_focus_on_it():
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, *BY_STICK, {"touchEl": "#quick", "wait": 1300}, {"probe": "document.activeElement.id"}, push(900, "")], viewport="852x295", TOUCH="1")
+    focus, walked = seen(result)[-2:]
+    assert focus == "quick" and walked == [1, 0, 1]
+
+
+@pytest.mark.parametrize("viewport, whole", [("375x600", 2), ("320x568", 1)])
+def test_on_a_small_phone_the_filters_take_one_line_and_people_are_seen(lang, viewport, whole):
+    boxes = """(() => { const box = (e) => { const r = e.getBoundingClientRect(); return [r.top, r.bottom, r.width]; };
+      return { rows: [...document.querySelectorAll('#panel .row')].map(box), foot: box(document.querySelector('#panel .sheet__rest'))[0], show: [...document.querySelectorAll('.show label')].map(box) }; })()"""
+    with Office(feature_new_look=True, **whole_team()) as office:
+        one = seen(office.run([{"goto": "/office"}, {"touchEl": "#everyone"}, {"probe": boxes}], viewport=viewport, TOUCH="1"))[-1]
+    assert len({round(top) for top, _, _ in one["show"]}) == 1 and all(bottom - top >= 43.5 and wide >= 43.5 for top, bottom, wide in one["show"])
+    assert sum(bottom <= one["foot"] + 2 for _, bottom, _ in one["rows"]) >= whole
+
+
+HINT = "(() => { const e = document.querySelector('#walk-hint'), r = e.getBoundingClientRect(), line = parseFloat(getComputedStyle(e).lineHeight); return { seen: e.checkVisibility(), left: r.left, right: r.right, top: r.top, bottom: r.bottom, lines: Math.round((r.height - 10) / line), names: window.__office.view().names }; })()"
+
+
+@pytest.mark.parametrize("viewport", ["667x331", "390x844"])
+def test_no_name_stays_under_the_hint_when_it_appears(look, viewport):
+    """The names of that moment were placed before it was there, and nothing moved them until something else did."""
+    first = {"probe": "(async () => { document.querySelector('#view-toggle').click(); const hint = document.querySelector('#walk-hint'), frame = () => new Promise(requestAnimationFrame); for (let i = 0; i < 400 && hint.hidden; i++) { await frame(); } for (let i = 0; i < 40; i++) { await frame(); } })()", "wait": 900}
+    with Office(**whole_team()) as office:
+        one = seen(office.run([{"goto": "/office"}, first, {"probe": HINT}], viewport=viewport, TOUCH="1"))[-1]
+    assert one["seen"] and one["names"] and [n["id"] for n in one["names"] if over(one, n)] == []
+
+
+def test_the_hint_is_one_line_on_a_phone(lang):
+    with Office() as office:
+        assert seen(office.run([{"goto": "/office"}, ENTER, {"probe": HINT}], viewport="390x844", TOUCH="1"))[-1]["lines"] == 1
+
+
+def test_sideways_the_quick_button_has_its_word_with_joysticks_too_until_it_was_pressed(lang):
+    with Office() as office:
+        first, view, pressed = seen(office.run([{"goto": "/office"}, *BY_STICK, {"probe": WORD}, {"probe": VIEW}, {"touchEl": "#quick", "wait": 1300}, {"probe": WORD}], viewport="750x295", TOUCH="1"))
+    assert first["word"] == say("office_view_walk") and first["inside"] and wrong(view) == [] and pressed["word"] == ""
+    stick = next(c for c in view["own"] if c["name"] == "stick")
+    assert stick["right"] - stick["left"] >= 88
+
+
+def test_a_deadline_in_another_year_says_which_year(lang):
+    """On the card and on the list page, before and after the script wrote it again."""
+    far = iso(500 * 86400)
+    with Office(tasks=[task_file(name="T-001 Far away", owner="developer", deadline=far, updated=iso(-60))]) as office:
+        card, server = seen(office.run([{"goto": "/office"}, {"probe": "(() => { location.hash = '#a-developer'; })()", "wait": 900}, {"probe": "document.querySelector('#card .card__tasks time').textContent"},
+                                        {"probe": "(async () => new DOMParser().parseFromString(await (await fetch('/')).text(), 'text/html').querySelector('.section.tasks time, section.tasks time').textContent)()"}]))
+    assert far[:4] in card and far[:4] in server
+
+
+def test_todays_wall_after_a_change_of_language_is_seen_from_the_other_end():
+    """It is written from the other end, and the visitor was left before its empty side."""
+    pose = "(({ x, z, yaw }) => [x, z, yaw])(window.__office.visitor())"
+    with Office(feature_new_look=False) as office:
+        before, after = seen(office.run([{"goto": "/office?lang=he"}, {"click": "#ceo-go", "wait": 1500}, {"press": "Escape", "wait": 900}, {"probe": pose}, {"probe": "(() => { document.querySelector('.lang__option[lang=en]').click(); })()", "wait": 3000}, {"probe": pose}], viewport="390x844", TOUCH="1"))
+    assert near(after[0], 8 - before[0], 0.02) and near(after[1], before[1], 0.02) and near(after[2], -before[2], 0.02)

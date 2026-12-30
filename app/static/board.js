@@ -123,7 +123,7 @@
   function clock(ms, nowMs) { // HH:mm in Israel time, with the date in front when it is not today
     if (isNaN(ms)) { return ""; }
     var p = parts(ms), n = parts(nowMs), text = p.hour + ":" + p.minute;
-    return (p.day === n.day && p.month === n.month && p.year === n.year) ? text : day(t("date_short"), p) + " " + text;
+    return (p.day === n.day && p.month === n.month && p.year === n.year) ? text : day(t(p.year === n.year ? "date_short" : "date_full"), p) + " " + text;
   }
   function absolute(ms) {
     if (isNaN(ms)) { return ""; }

@@ -12,6 +12,7 @@ pytestmark = pytest.mark.skipif(not USABLE, reason=f"needs node and playwright {
 def kinds() -> dict:      # (made when the test runs: five seconds past a minute, so that "10 minutes late" stays so while both pages are read)
     return {
         "said": (dict(deadline=iso(7200), expected=iso(3600)), "wall_finish"), "said-tomorrow": (dict(deadline=iso(7200), expected=iso(90000)), "wall_finish"),
+        "said-another-year": (dict(deadline=iso(7200), expected=iso(400 * 86400)), "wall_finish"),
         "late-said": (dict(deadline=iso(-605), expected=iso(1800)), "wall_finish"), "late-past": (dict(deadline=iso(-605), expected=iso(-60)), "wall_finish_unknown"),
         "late-silent": (dict(deadline=iso(-605)), "wall_finish_unknown"), "estimated": (dict(deadline=iso(7200), started=iso(-605), estimate_min=60), "wall_finish"),
         "past-over-estimate": (dict(deadline=iso(7200), expected=iso(-60), started=iso(-605), estimate_min=60), ""), "silent": (dict(deadline=iso(7200)), ""), "done": (dict(deadline=iso(7200), expected=iso(3600), status="done", finished=iso(-60)), ""),
@@ -45,4 +46,5 @@ def test_a_task_says_the_same_on_the_list_page_and_on_the_office_card(lang, new,
             assert card[field] == one[field] == again[field], (kind, field)
         begins = say(says).split("{")[0] if says and new else ""
         assert (one["finish"].startswith(begins) and one["finish"]) if begins else one["finish"] == "", (kind, one)
+        assert kind != "said-another-year" or not new or iso(400 * 86400)[:4] in one["finish"]
         assert one["lines"] == again["lines"] == (1 if new else 0)                 # switched off, the list page has not even an empty line of it

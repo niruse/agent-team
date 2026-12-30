@@ -91,12 +91,12 @@ def day(s: dict, name: str, local: datetime) -> str:
 
 
 def clock(s: dict, then: datetime | None, now: datetime) -> str:
-    """HH:mm in Israel time; with the date in front when it is not today."""
+    """HH:mm in Israel time; with the date in front when it is not today, and with its year when it is another one."""
     if then is None:
         return ""
     local, today = then.astimezone(ZONE), now.astimezone(ZONE)
     text = local.strftime("%H:%M")
-    return text if local.date() == today.date() else day(s, "date_short", local) + " " + text
+    return text if local.date() == today.date() else day(s, "date_short" if local.year == today.year else "date_full", local) + " " + text
 
 
 def absolute(s: dict, then: datetime | None) -> str:
