@@ -956,6 +956,7 @@ function clearView() {
   if (!pads.hidden) { walkStick.draw(); lookStick.draw(); }
   if (world) { world.replan(); }
   if (world) { world.wake(); }
+  if (placing.open) { stickMoved(true); }       // (the phone was turned meanwhile: another place)
 }
 // ---- the joysticks where the visitor wants them (22.4). A tap or a drag moves one only while #placing is open. ----
 const placing = $("#placing"), PADS = { walk: stickPad.closest(".pad"), look: lookPad.closest(".pad") };
@@ -1992,7 +1993,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const placed = [];
     // With a clear view there are no rows: names and signs stay clear of each control where it really is, and of an open sheet.
     const pageBox = (keep) => { placed.push({ x: ((keep.left + keep.right) / 2 - box.left) / W * 2 - 1, y: 1 - ((keep.top + keep.bottom) / 2 - box.top) / H * 2, halfWidth: (keep.right - keep.left + 4) / W, halfHeight: (keep.bottom - keep.top + 4) / H, page: true }); };
-    if (clearRule) { controlBoxes(true).forEach(pageBox); if (!hint.hidden && getComputedStyle(hint).visibility !== "hidden") { pageBox(hint.getBoundingClientRect()); } SHEETS.filter(over).forEach((sheet) => pageBox(sheet.getBoundingClientRect())); }
+    if (clearRule) { controlBoxes(true).forEach(pageBox); if (!hint.hidden && getComputedStyle(hint).visibility !== "hidden") { pageBox(hint.getBoundingClientRect()); } if (placing.open) { pageBox($(".placing__bar").getBoundingClientRect()); } SHEETS.filter(over).forEach((sheet) => pageBox(sheet.getBoundingClientRect())); }
     if (!clearRule && viewBox && !viewBox.hidden && !bare) {       // the view buttons are the page's: nothing is written under them
       const keep = viewBox.getBoundingClientRect();
       placed.push({ x: (keep.left + keep.width / 2 - box.left) / W * 2 - 1, y: 1 - (keep.top + keep.height / 2 - box.top) / H * 2, halfWidth: (keep.width + 8) / W, halfHeight: (keep.height + 8) / H, page: true });

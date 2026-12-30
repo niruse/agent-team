@@ -829,6 +829,14 @@ def test_the_other_hand_changes_the_places_too():
     assert near(one["walk"]["top"], other["look"]["top"], 1) and near(one["walk"]["left"], other["look"]["left"], 1) and at_the_foot(other["walk"], 664) and other["kept"] == {"upright": {"look": [0, 0.5]}}
 
 
+def test_turning_the_phone_while_a_joystick_is_moved():
+    """The bar stays, the other place is shown, its buttons know it, and no tag lies under the bar."""
+    low = "document.querySelector('[data-place=lower]').getAttribute('aria-disabled')"
+    under = "(() => { const bar = document.querySelector('.placing__bar').getBoundingClientRect(); return window.__office.view().names.filter((n) => n.top < bar.bottom - 1).map((n) => n.id); })()"
+    up, may, turned, may_not, names = placed(*MOVING, {"touchEl": '[data-place="higher"]'}, {"probe": STICKS}, {"probe": low}, {"size": [844, 390]}, {"wait": 500}, {"probe": STICKS}, {"probe": low}, {"probe": under}, choice='{"text": 150}')
+    assert up["open"] and turned["open"] and may == "false" and may_not == "true" and at_the_foot(turned["walk"], 390) and list(turned["kept"]) == ["upright"] and names == []
+
+
 @pytest.mark.parametrize("viewport", ["390x844", "750x295"])
 def test_no_fault_for_the_accessibility_checker_while_the_joysticks_are_moved(lang, viewport):
     with Office() as office:
