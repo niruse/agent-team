@@ -137,12 +137,16 @@ something private does get out: delete the run and the branch, and treat it as p
 
 ## How long it takes
 
-About a quarter of an hour when all goes well, with the jobs side by side; it can be 40 minutes, when a machine is slow to
+About 35 minutes when all goes well, with the jobs side by side; it can be almost an hour, when a machine is slow to
 download its browser. One after another on a shared machine the browser tests alone took
 about two and a half hours, when there were fewer of them.
 
-The slowest part decides. Each browser part takes about 9 to 13 minutes, set-up not counted, the light tests less than a
-minute, and the last job less than half a minute. An example: run 52718351798 (2026-12-30), 1906 tests, 14 minutes from start to end.
+The slowest part decides. Since the new look, with twice as many tests, each browser part takes about 24 to 33 minutes, set-up not counted, the light
+tests about a minute, and the last job less than half a minute. Before it a part took 9 to 13.
+
+**A part is stopped after 75 minutes.** Installing a browser takes less than a minute, but the system packages that come with it are fetched from Ubuntu's own mirror, and
+twice that was very slow: 20 minutes in run 52812792636, 16 in run 52847474194 (23 MB at 25 kB a second). With the 45 minutes that were allowed then, both parts
+were stopped although nothing was wrong with them, and the whole run was lost. A stopped part is never counted as passed.
 
 The last job prints the numbers of its own run: how many tests, how long each part took, and the slowest tests. Look there
 for today's numbers, not here.

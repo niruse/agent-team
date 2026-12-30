@@ -99,6 +99,10 @@ No package of the service and no served library changed. New on GitHub's machine
   the page, and the sentence is shorter now. And once WebKit reported a request for the board that it had cut off itself, because the page was being left. Nobody sees that, and the tests
   now leave out exactly this one sentence, only while a page is left. A test of the folder was also skipped, which the last job does not allow; it is no longer asked where it does not apply.
 
+- 52847474194 on a187414: three tests failed, in both engines, all in English and in the wider letters of GitHub's machine. In a low window the list did not show two people whole; at 320 x 568 its filters
+  took more than one line; at 667 x 331 the person of an open card did not keep the bubble. The correction: … One part was stopped after 45 minutes with nothing wrong in it: the system packages of
+  its browser alone had taken 16. A part may take 75 now.
+
 **The board in a folder on Windows and on a Mac:** run 52833219430 on a69efd9, third attempt (the first two found no free Mac). Windows: 82 passed, 88 skipped, nearly all of them the same tests
 once more in a way of opening files that Windows does not have. Mac: 167 passed, 2 skipped, which count open files where the system shows them. After it, two files changed in how a
 number is recognised (`app/folder.py`, `tools/board_file.py`): only plain digits count.
