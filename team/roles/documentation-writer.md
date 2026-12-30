@@ -29,6 +29,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the change
 - the repository's `README.md` and `docs/`
+- `team/skills/privacy-in-texts/SKILL.md` (for a text about what is kept, sent or logged, or a choice the visitor makes)
 
 ## Review and hand-off
 

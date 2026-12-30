@@ -87,6 +87,8 @@ project, take the folder `skills/` along.
 | Skill | For |
 |---|---|
 | `screens-and-controls` | Phone screens, and every screen with a picture, a 3D scene or a game |
+| `privacy-in-texts` | Sentences about what is kept, sent or logged, and choices nobody outside should see |
+| `tests-that-hold-anywhere` | Writing and reviewing tests |
 
 - A role reads the skills named under "Reads before starting" in its file, when its task is of that kind.
 - A skill stays short, at most 800 words. It refers to the rules and the design rules and does not repeat them. Where a skill
