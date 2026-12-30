@@ -30,6 +30,13 @@ from tests.test_office_browser import (  # noqa: F401  (collected here again, wi
     test_names_stay_readable_with_a_crowd_on_a_break, test_somebody_on_a_break_is_named_when_the_visitor_comes_to_them,
     test_the_budget_holds_for_the_whole_team, test_z2_after_visiting_anybody_of_the_whole_team_the_visitor_can_walk_away,
 )
+from tests.test_axe_browser import lang, test_no_fault_with_every_option_at_its_strongest  # noqa: F401
+from tests.test_a11y_browser import (  # noqa: F401  (the menu and the view buttons, in the new look)
+    test_after_many_turns_to_the_left_the_person_in_front_is_still_found, test_e1_at_four_times_zoom_every_button_can_be_reached, test_e7_no_tag_is_half_under_a_button,
+    test_everything_at_its_strongest_cuts_and_covers_nothing, test_joysticks_chosen_in_the_first_question_are_there_at_once, test_late_and_stuck_people_always_have_a_tag,
+    test_stop_motion_means_no_frame_in_between, test_tags_and_signs_grow_with_the_text_and_cover_nothing, test_the_view_buttons_lie_on_nothing_and_nothing_is_written_under_them,
+    test_when_the_question_appears_the_buttons_are_fitted_again,
+)
 
 pytestmark = pytest.mark.skipif(not USABLE, reason=f"needs node and playwright {PLAYWRIGHT_VERSION} for Node (found: {FOUND_VERSION})")
 

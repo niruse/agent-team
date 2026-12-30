@@ -137,23 +137,27 @@ def test_the_finish_is_said_honestly_on_the_wall_and_on_the_card(expected, card_
 
 @pytest.mark.parametrize("kind", [dict(working=0, late=0, stuck=0, free=4), dict(working=1, late=0, stuck=0, free=35), dict(working=4, late=1, stuck=0, free=31), dict(working=11, late=1, stuck=3, free=30)],
                          ids=["nobody at work", "one", "five", "twelve and four in need"])
+@pytest.mark.parametrize("choices", ["{}", '{"text": 200, "spacing": true, "font": true}'], ids=["usual", "large"])
 @both_languages
-def test_no_word_runs_out_of_the_screen_or_over_another(_spoken, kind):
-    steps = [{"goto": "/office"}, {"click": "#ceo-go", "wait": 1300}, SCREEN]
+def test_no_word_runs_out_of_the_screen_or_over_another(_spoken, choices, kind):
+    """Also with the menu's largest text (section 20.4: on the screen at most 1.5 times larger) and its spacing."""
+    steps = [{"goto": "/office"}, {"probe": f"(() => {{ localStorage.setItem('office-a11y', '{choices}'); }})()"}, {"goto": "/office"}, {"click": "#ceo-go", "wait": 1300}, SCREEN]
     for name in ("late", "working", "resting"):
         steps += [{"goto": f"/office?show={name}"}, {"click": "#ceo-go", "wait": 1300}, SCREEN]
     with Office(**team(**kind)) as office:
         result = office.run(steps, viewport="1280x800")
     rtl = SPOKEN["lang"] == "he"
-    for screen in result["probes"]:
+    screens = result["probes"][1:]
+    for screen in screens:
         rows = [(text, start - wide if rtl else start, start if rtl else start + wide, y) for text, start, y, wide in screen["words"]]
         assert rows and all(left >= -1 and right <= 2049 and 0 < y < 683 for _, left, right, y in rows), screen["showing"]
         for i, (text, left, right, y) in enumerate(rows):
             for other, left2, right2, y2 in rows[i + 1:]:
                 assert abs(y - y2) >= 24 or right <= left2 + 2 or right2 <= left + 2, (screen["showing"], text, other)
-    first = words(result["probes"][0])
+    first = words(screens[0])
     assert (say("wall_calm").split()[0] in " ".join(first)) is (kind["late"] + kind["stuck"] == 0)
-    assert (say("wall_nobody").split()[-1] in " ".join(first)) is (kind["working"] + kind["late"] == 0)
+    if choices == "{}":                                                    # (with large text the card of what needs me has the whole width)
+        assert (say("wall_nobody").split()[-1] in " ".join(first)) is (kind["working"] + kind["late"] == 0)
 
 
 def test_the_picture_is_drawn_again_only_when_a_word_on_it_changes():
@@ -164,7 +168,7 @@ def test_the_picture_is_drawn_again_only_when_a_word_on_it_changes():
 
 @both_languages
 def test_the_button_brings_the_screen_and_the_list_has_its_own(_spoken):
-    s = journey([{"goto": "/office"}, {"touchEl": "#ceo-go", "wait": 1300, "snap": "room"}, {"touchEl": "#everyone", "snap": "list"}, {"press": "Escape", "snap": "closed"}, {"wait": 600},
+    s = journey([{"goto": "/office"}, {"touchEl": "#ceo-go", "wait": 1300, "snap": "room"}, {"touchEl": "#everyone", "snap": "list"}, {"press": "Escape", "snap": "closed"},
                  {"touchEl": "#ceo-go", "wait": 1300, "snap": "back"}])
     assert s["room"]["panel"] is None and s["room"]["viewButton"] == "" and s["room"]["ceo"] == say("office_ceo_back")
     assert s["list"]["panel"] and s["list"]["focus"] == "panel-h" and s["closed"]["panel"] is None and s["closed"]["focus"] == "everyone"

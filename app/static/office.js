@@ -2322,7 +2322,11 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     if (!newWall || !frameOf || frameOf.name !== "ceo" || !unmoved()) { return; }
     const { metre, pose } = screenPose();
     if (metre < 90 && SHEETS.some((one) => one.open)) { return; }
+    // Nothing to do when it is the same place; and a move of the page's own never holds up the next press, as a journey does
+    // (after the list was closed "Back to the office" did nothing for a second).
+    if (["x", "y", "z", "yaw", "pitch"].every((name) => Math.abs(pose[name] - visitor[name]) < 1e-3)) { return; }
     jump(pose, null, "ceo");
+    if (glide) { glide.small = true; }
   }
   function ceoView(instant) {
     if (newWall) {
