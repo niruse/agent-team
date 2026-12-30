@@ -2,6 +2,7 @@
 import io
 import json
 import re
+import shutil
 import subprocess
 import sys
 from datetime import date, datetime, timedelta, timezone
@@ -20,8 +21,21 @@ BOOK = "# Packages\n\n" + wait.SECTION + "\nWords.\n\n" + "\n".join(wait.HEADING
 
 
 @pytest.fixture(autouse=True)
-def no_setting(monkeypatch):
+def no_setting(monkeypatch, tmp_path):
+    """No setting, and nothing real within reach: the tool writes files, and a fault in it must not change ours."""
     monkeypatch.delenv(wait.NAME, raising=False)
+    monkeypatch.setattr(lock, "ROOT", tmp_path / "nowhere")
+
+
+@pytest.fixture(autouse=True, scope="module")
+def our_own_files_stay_as_they_are():
+    files = [ROOT / name for name in ("requirements.lock", "requirements-dev.lock", "requirements.txt", "requirements-dev.txt", "docs/packages.md", "team/toolbox.md")]
+    before = [path.read_bytes() for path in files]
+    yield
+    changed = [path.name for path, was in zip(files, before) if path.read_bytes() != was]
+    for path, was in zip(files, before):
+        path.write_bytes(was)
+    assert changed == [], "a test of the package tools changed the real files"
 
 
 # ---- the setting ----
@@ -50,9 +64,11 @@ def test_the_setting_is_read_in_one_place_and_described():
     assert "`PACKAGE_WAIT_DAYS`" in next(line for line in (ROOT / "team" / "rules.md").read_text(encoding="utf-8").splitlines() if line.startswith("| 9 |"))
 
 
-def test_the_tools_start_as_commands():
+def test_the_tools_start_as_commands(tmp_path):
+    """A copy is started: a lock tool that does not stop at --help would write the lock files beside it."""
+    shutil.copytree(ROOT / "tools", tmp_path / "tools")
     for tool, said in (("lock.py", "--urgent"), ("toolbox.py", "--project")):
-        run = subprocess.run([sys.executable, "-I", "-B", str(ROOT / "tools" / tool), "--help"], capture_output=True, text=True, cwd="/")
+        run = subprocess.run([sys.executable, "-I", "-B", str(tmp_path / "tools" / tool), "--help"], capture_output=True, text=True, cwd=tmp_path)
         assert run.returncode == 0 and said in run.stdout, run.stderr
 
 
