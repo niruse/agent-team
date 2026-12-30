@@ -437,11 +437,16 @@ function badgesFor(p, late, state) {
 function taskOf(p) { return p.task ? model.tasks.find((task) => task.id === p.task && !task.invalid) : null; }
 
 // On a phone the list ends in a strip that stays in place. It says how many rows are below it (review Y1).
+let footFor = "", footHigh = 0;
 function countBelow() {
   const strip = $(".sheet__rest", panel);
   if (!strip) { return; }
   const edge = strip.getBoundingClientRect().top, hidden = [...panel.querySelectorAll(".row")].filter((row) => row.getBoundingClientRect().bottom > edge + 1).length;
-  setText(strip, panel.open && hidden && strip.getBoundingClientRect().height > 0 ? countText("panel_below", hidden) : "");
+  // The foot stays as high as its longest words made it (large text: two lines), so that nothing jumps when they go.
+  const words = panel.open && hidden && strip.getBoundingClientRect().height > 0 ? countText("panel_below", hidden) : "", size = panel.clientWidth + "/" + ways().text;
+  if (footFor !== size) { footFor = size; footHigh = 0; strip.style.removeProperty("min-block-size"); }
+  setText(strip, words);
+  if (words && strip.offsetHeight > footHigh) { footHigh = strip.offsetHeight; strip.style.setProperty("min-block-size", footHigh + "px"); }
 }
 panel.addEventListener("scroll", countBelow, { passive: true });
 window.addEventListener("resize", countBelow);
@@ -885,7 +890,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { let
 // ones that wait, and a tap walks meanwhile: they never lie on a button or on a notice (accessibility review, F2).
 // The buttons for zooming, moving the plan and turning are in the same flow: where there is little room they stand in
 // one line, and in a window too low even for that they wait too (the keys and a tap do the same).
-const viewBox = $("#view-buttons");
+const viewBox = $("#view-buttons"), viewInMenu = $("#menu-turn");       // the second: the same buttons in the menu, while the first wait for want of room
 const quickButton = $("#quick"), alertButton = $("#alert"), CONTROLS = { a11y: "#a11y-open", menu: "#menu-open", alert: "#alert", quick: "#quick", walk: "#stick", look: "#look-stick" };
 let viewNow = null;       // what the rule said last
 // Every control on the picture with its place. `seen`: only what is not hidden under an open sheet.
@@ -926,6 +931,7 @@ function clearView() {
   const waiting = stick.on && Boolean(world) && viewNow.step === clearRule.LAST;       // chosen, and there is no room for them: said where they are chosen, and once aloud
   if (waiting && $("#no-stick-room").hidden) { tell(t("stick_no_room")); }
   show($("#no-stick-room"), waiting);
+  if (viewInMenu) { show(viewInMenu, Boolean(world) && viewNow.step === clearRule.LAST); }
   [$("#set-size"), $("#set-strength")].forEach((part) => show(part, stick.on));       // they are about the joysticks
   const carries = viewNow.alert === "menu", count = $(".menu__count"), named = noticed.count ? t(noticed.count === 1 ? "menu_one" : "menu_n").replace("{n}", String(noticed.count)) : t("menu");
   setText(count, carries ? "!" : String(noticed.count)); show(count, carries || noticed.count);
@@ -1125,6 +1131,7 @@ document.addEventListener("a11y:change", () => {
   if (world) { world.restyle(); }
 });
 if (viewBox) { viewBox.addEventListener("click", (event) => { const button = event.target.closest("[data-view]"); if (button && world && button.getAttribute("aria-disabled") !== "true") { world.press(button.getAttribute("data-view")); } }); }
+if (viewInMenu) { viewInMenu.addEventListener("click", (event) => { const button = event.target.closest("[data-turn]"); if (button && world && button.getAttribute("aria-disabled") !== "true") { world.press(button.getAttribute("data-turn")); } }); }
 
 // ---- the scene ------------------------------------------------------------------------------------
 function no3d(why, error) {
@@ -2339,6 +2346,12 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       if (had && had.hidden) { const next = viewBox.querySelector('[data-view="in"]:not([hidden]), [data-view="up"]:not([hidden])'); if (next) { next.focus(); } }
     }
     viewBox.querySelectorAll("[data-view]:not([hidden])").forEach((button) => setAttr(button, "aria-disabled", String(!far(v, stepTo(v, button.getAttribute("data-view"))))));
+    if (viewInMenu && !viewInMenu.hidden) {       // the same, in words
+      viewBox.querySelectorAll("[data-view]").forEach((one) => {
+        const button = $('[data-turn="' + one.getAttribute("data-view") + '"]', viewInMenu);
+        show(button, !one.hidden); setText(button, one.getAttribute("aria-label") || ""); setAttr(button, "aria-disabled", one.getAttribute("aria-disabled") || "false");
+      });
+    }
   }
   // The browser's own answer to a finger on the scene (an iPhone's magnifier, a late click) is not
   // wanted. Taps and drags here are pointer events, which this does not stop.

@@ -20,6 +20,7 @@ from tests.test_office_browser import (  # noqa: F401  (these run once more here
     test_f3_a_sheet_that_opens_again_does_not_say_old_news,
 )
 from tests.test_a11y_browser import (  # noqa: F401
+    reached,
     test_another_tab_follows_and_bad_or_blocked_storage_harms_nothing, test_stop_motion_means_no_frame_in_between, test_the_size_buttons_stop_at_the_ends_and_stay_under_the_finger,
 )
 
@@ -170,6 +171,44 @@ def test_everything_is_two_presses_away(lang, look):
     assert entered == [False, False, "", "/office"] and menu[2] == "menu" and back == [True, False, "", "/office"]
     assert ceo[:2] == [False, True] and ceo[2] == ("" if look else "panel") and everyone[2] == "panel" and focus == "menu-open"
     assert a11y[2] == "a11y" and focus2 == "a11y-open" and page == "/" and clean(result) == []
+
+
+@pytest.mark.parametrize("by", ["wheel", "finger"])
+@pytest.mark.parametrize("name", ["menu", "a11y"])
+@pytest.mark.parametrize("viewport, choice", [("320x200", "{}"), ("320x200", '{"text": 200}'), ("320x568", '{"text": 200}')])
+def test_everything_in_a_menu_is_reached_by_wheel_and_by_finger(name, viewport, choice, by):
+    """Not by focus, which scrolls also what nobody can scroll by hand."""
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, keep(choice), {"goto": "/office"}, {"click": f"#{'menu-open' if name == 'menu' else 'a11y-open'}", "wait": 800}, {"unreached": {"within": f"#{name}", "want": "button, a, input", "by": by}}],
+                            viewport=viewport, TOUCH="1" if by == "finger" else "")
+    assert reached(result["probes"][-1], 8), result["probes"][-1]
+
+
+@pytest.mark.parametrize("sticks", [False, True], ids=["tap", "joysticks"])
+def test_at_400_percent_zooming_and_turning_stand_in_the_menu(lang, sticks):
+    """There is no room for their buttons on the picture then, and dragging must not be the only way (WCAG 2.5.7)."""
+    group = "[document.querySelector('#menu-turn').checkVisibility(), document.querySelector('#view-buttons').checkVisibility(), [...document.querySelectorAll('#menu-turn button')].filter((b) => b.checkVisibility()).map((b) => [b.dataset.turn, b.textContent, b.getAttribute('aria-disabled')])]"
+    at = "[window.__office.visitor().y, window.__office.visitor().yaw]"
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, *(BY_STICK if sticks else []), {"touchEl": "#menu-open"}, {"probe": group}, {"probe": at}, {"touchEl": '[data-turn="in"]', "wait": 500}, {"probe": at}, {"probe": group}, {"press": "Escape", "wait": 300},
+                             ENTER, {"probe": at}, {"touchEl": "#menu-open"}, {"probe": group}, {"touchEl": '[data-turn="left"]', "wait": 500}, {"probe": at}, {"size": [390, 664]}, {"wait": 500}, {"probe": group}], viewport="320x200", TOUCH="1")
+    whole, before, closer, zoomed, there, eye, turned, larger = [one for one in result["probes"] if one is not None]
+    assert whole == [True, False, [["in", say("view_closer"), "false"], ["out", say("view_further"), "true"]]] and closer[0] < before[0] - 1
+    assert {way for way, *_ in zoomed[2]} == {"in", "out", "left", "right", "up", "down"}
+    assert [(way, words) for way, words, _ in eye[2]] == [("left", say("view_turn_left")), ("right", say("view_turn_right")), ("up", say("view_look_up")), ("down", say("view_look_down"))]
+    assert 0.4 < turned[1] - there[1] < 0.7 and larger[0] is False and clean(result) == []
+
+
+@pytest.mark.parametrize("sticks", [False, True], ids=["tap", "joysticks"])
+@pytest.mark.parametrize("viewport", ["844x340", "390x664"])
+def test_many_stuck_people_have_no_tag_on_another(look, viewport, sticks):
+    """On a crowded board at 844x340 their tags covered one another (accessibility review)."""
+    data = crowd(40, 4)
+    for n, one in enumerate(data["agents"]):
+        if n >= 4 and n % 5 < 3:
+            fields = json.loads(one["description"]); fields["state"] = "blocked"; one["description"] = json.dumps(fields, ensure_ascii=False)
+    faults_, found, _ = looked_at((BY_STICK if sticks else []) + STATES[:5], viewport, data)
+    assert faults_ == {} and len(found) == 3 and all(sum(p["stuck"] for p in one["people"]) >= 10 for one in found[:1])
 
 
 def test_the_language_is_changed_in_the_menu(lang):

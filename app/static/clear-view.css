@@ -65,6 +65,8 @@
 .menu__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--s2); }
 .menu__grid .btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; min-inline-size: 0; padding-inline: var(--s2); }
 .menu__last { margin-block-start: var(--s4); }
+.menu__part[hidden] { display: none; }
+#menu-turn .btn[aria-disabled="true"] { opacity: 0.55; cursor: default; }
 /* One of several: a radio that looks like a button. The chosen one has a mark, its weight and its ground. */
 .pick { position: relative; cursor: pointer; }
 .pick input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: pointer; }
