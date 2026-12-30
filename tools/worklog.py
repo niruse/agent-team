@@ -24,6 +24,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import stat
 import sys
 import time
@@ -35,6 +36,7 @@ from pathlib import Path
 from typing import Protocol
 
 ROOT = Path(__file__).resolve().parent.parent
+THIS = f"python3 {shlex.quote(str(Path(__file__).resolve()))}"       # not "tools/worklog.py": where the manager works, that may be an agent's branch
 SHORT_IDS = ("developer", "designer", "tester", "writer")       # as in app/team.py: ids without a file in team/roles/
 HELPERS = ("Explore", "Plan", "claude-code-guide", "statusline-setup")       # built in, they search or explain: no line
 RESULTS = ("done", "passed", "sent back")       # what a report may say; the tool itself adds the next two
@@ -53,8 +55,9 @@ RUN_NONE = re.compile(r"Run:[ \t]*none[ \t]*,[ \t]*(?P<did>\S.*)")
 RESULT = re.compile(r"\**Result:\**[ \t]*(done|passed|sent back)[ \t.]*\**[ \t]*", re.IGNORECASE)
 VERSION = re.compile(r"\**Version:\**[ \t]*`?([0-9a-f]{7,40})`?[ \t.]*\**[ \t]*")
 WOKEN = "The coordinator sent a message while you were working:"       # Claude Code puts this line before the message
-# What is not let into a line: addresses, paths, links, long numbers (also with spaces and dashes in them), keys.
-PRIVATE = re.compile(r"[@/\\]|\d(?:[\s().+-]*\d){6}|[^\W_]{20}")
+# What is not let into a line: addresses, paths, links, long numbers (also with spaces and dashes in them), keys and passwords.
+PRIVATE = re.compile(r"[@/\\]|\d(?:[\s().+-]*\d){6}|[^\W_]{20}"
+                     r"|(?:password|passwd|token|secret|key|סיסמ[האת]|סיסמאות|טוקן|אסימון|סוד|מפתח)s?[\s\"'`]*[:=]", re.IGNORECASE)
 # Control characters and those that change the direction of a text, as in app/board.py.
 STRANGE = re.compile("[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff\ud800-\udfff]")
 
@@ -523,7 +526,7 @@ class Log:
         for name, text in self.pending().items():
             self.data["shown"][name] = the_sum(text)
             parts.append(f"{'update' if name in self.data['delivered'] else 'create'} the file {name} in the folder runs, with this state:\n{text}\n"
-                         f"then: python3 tools/worklog.py delivered {name} {the_sum(text)}")
+                         f"then: {THIS} delivered {name} {the_sum(text)}")
         return "\n\n".join([DATA, *parts] if parts else [])
 
     def delivered(self, name: str, given: str) -> str:
@@ -570,7 +573,7 @@ def wrong_with(brief: str, env) -> str | None:
         return f"the brief does not begin with its Run: line, so nobody could say later what this run was for. {FORM}"
     if did == "…":
         return ("what the run is for goes to the board, so it holds no address, path or link (no @, / or \\), no number of seven or more "
-                f"digits, dates included, and no word of 20 or more letters and digits. Say it in other words. {FORM}")
+                f"digits, dates included, no word of 20 or more letters and digits, and nothing like \"password:\" or \"key=\". Say it in other words. {FORM}")
     if who and who not in known_ids(env):
         return f"{who} is neither a role in team/roles nor an agent of the board. {FORM}\n(An agent of your own board: name it in WORK_LOG_AGENTS.)"
     return None
@@ -611,7 +614,7 @@ def before_stop(call: dict, env) -> str | None:
             log.add(ClaudeCode(transcript).runs())
         except (UnknownForm, OSError) as exc:
             why = (f"Claude Code's record could not be read ({exc if isinstance(exc, UnknownForm) else type(exc).__name__}). "
-                   "Write the runs by hand: python3 tools/worklog.py start, and end")
+                   f"Write the runs by hand: {THIS} start, and end")
             if again or log.data["told"] == why:       # said once in a session is enough
                 return None
             log.data["told"] = why
@@ -620,7 +623,7 @@ def before_stop(call: dict, env) -> str | None:
         waiting = len(log.pending())
         if again or not waiting:
             return None
-        return f"{waiting} file(s) of the work log are not on the board yet. This prints them: python3 tools/worklog.py pending"
+        return f"{waiting} file(s) of the work log are not on the board yet. This prints them: {THIS} pending"
 
 
 def session_of(env, given: str | None) -> tuple[str, Path | None]:
@@ -682,7 +685,7 @@ def typed(asked, env, now: datetime) -> str:
         if written:
             news.append(f"written to the board's folder: {written} file(s)")
         if waiting := len(log.pending()):
-            news.append(f"{waiting} file(s) not on the board yet: python3 tools/worklog.py pending")
+            news.append(f"{waiting} file(s) not on the board yet: {THIS} pending")
         return "\n".join(news)
 
 

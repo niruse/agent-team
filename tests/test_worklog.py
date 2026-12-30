@@ -511,7 +511,7 @@ def test_a_turn_is_held_once_and_not_twice(place, capsys):
 
 def test_the_hook_prints_a_number_and_a_command_and_no_text_of_a_line(place, capsys):
     said = place.put(*many(40, "some words", True)).stop(capsys)[1]
-    assert re.fullmatch(r"work log: 4 file\(s\) of the work log are not on the board yet\. This prints them: python3 tools/worklog\.py pending\n", said)
+    assert said == f"work log: 4 file(s) of the work log are not on the board yet. This prints them: python3 {TOOL} pending\n"
 
 
 def test_an_unknown_form_holds_one_turn_of_the_session_and_never_a_start(place, capsys):
@@ -625,6 +625,7 @@ def test_the_words_of_a_worker_do_not_reach_the_manager(place, capsys, depth):
 @pytest.mark.parametrize("text", [
     "write to violet" + "@example.com", "read /srv/plan", "C:\\plans", "see https://example.com", "a/b", "call " + "1234567", "call 1-2-3 45 67", "call (123) 4.567",
     "since 2030-03-04", "key abcdefghij0123456789", "write to dana\uff20example", "a b\u200fc \uff0fsrv", "x" * 20, "ש" * 20,
+    "password: violet", "new Token=violet", "secrets : a b", 'the "api_key": violet', "KEY\uff1aviolet", "הסיסמה: סגול", "סיסמת=סגול", "טוקן : סגול", "הסוד: סגול", "מפתח: סגול",
 ])
 def test_private_text_is_refused_by_the_hook_and_left_out_by_the_scan(place, capsys, text):
     """W-M4"""
@@ -636,9 +637,18 @@ def test_private_text_is_refused_by_the_hook_and_left_out_by_the_scan(place, cap
     assert (line["task"], line["did"]) == ("T-007", "…")
 
 
-@pytest.mark.parametrize("text", ["Fix round 3 of T-055, 12 findings", "accessibility check, iPhone 17 and 390 px", "בדיקות לכפתור הייצוא", "123456 lines", "x" * 19])
+@pytest.mark.parametrize("text", ["Fix round 3 of T-055, 12 findings", "accessibility check, iPhone 17 and 390 px", "בדיקות לכפתור הייצוא", "123456 lines", "x" * 19, "the reset password page", "keyboard keys, tokens per run", "עמוד איפוס סיסמה"])
 def test_an_ordinary_text_passes(place, capsys, text):
     assert place.ask(capsys, "Agent", prompt=f"Run: T-007 developer: {text}") == (0, "")
+
+
+def test_every_command_that_is_printed_names_the_tool_that_is_running(place, capsys):
+    """The manager may stand in a clone where an agent's branch is checked out."""
+    place.put(Worker("a1").brief(0).hands_back(1))
+    said = place.stop(capsys)[1] + place.scan(capsys) + place.scan(capsys, "pending")
+    place.put(spoiled(lambda lines: lines[2].pop("timestamp")))
+    said += place.stop(capsys)[1]
+    assert said.count(f"python3 {TOOL} ") == 4 and "python3 tools/" not in said
 
 
 def test_only_claude_codes_own_notice_ends_a_run(place):
