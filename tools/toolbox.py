@@ -180,6 +180,8 @@ def main(args: list[str], today: date, table: Path = TABLE) -> int:
             return 0
         project = options.project.read_text(encoding="utf-8") if options.project else ""
         wait, urgent = package_wait.days(), package_wait.urgent(package_wait.DOCUMENT.read_text(encoding="utf-8"))
+        if low := package_wait.warning(wait):
+            print(low, file=sys.stderr)
         allowed = allow(entries(options.entry, project), tools, today, wait, urgent)
     except (Refused, package_wait.Invalid, OSError, UnicodeDecodeError) as error:
         print(*(error.args if isinstance(error, (Refused, package_wait.Invalid)) else [error]), "Nothing is switched on.", sep="\n", file=sys.stderr)
@@ -188,7 +190,8 @@ def main(args: list[str], today: date, table: Path = TABLE) -> int:
         may = "may be read. Install nothing, run nothing from it." if tool["Kind"] == "rules" else f"allowed. Kind: {tool['Kind']}."
         print(f"{tool['Id']}: {may} Version: {tool['Version']}. Limit: {tool['note']}. Roles: {', '.join(tool['roles'])}. {tool['Link']}")
         if advisory := early(tool, wait, urgent):
-            print(f"URGENT: {tool['Id']} {tool['Version']} is used before its waiting time is over, for {advisory}.")
+            print(f"URGENT: {tool['Id']} {tool['Version']} is used before its waiting time is over, for {advisory}. "
+                  "The vulnerability researcher confirmed that number; this command works offline and did not.")
     ways = [tool["Id"] for tool in allowed if tool["field"] == WORKING and tool["Kind"] == "rules"]
     if len(ways) > 1:
         print(f"Warning: more than one way of working is on: {', '.join(ways)}. They can contradict each other; choose one.", file=sys.stderr)

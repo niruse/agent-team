@@ -17,6 +17,9 @@ ADVISORY = re.compile(r"GHSA(?:-[0-9a-z]{4}){3}|CVE-\d{4}-\d{4,}|(?:PYSEC|RUSTSE
 ROW = re.compile(r"\| ([A-Za-z0-9][A-Za-z0-9._-]*) \| ([0-9][^\s|]*) \| (\S+) \| \d{4}-\d\d-\d\d \|")
 
 
+HEADER = "# Every version here had been out for {} days or more (PACKAGE_WAIT_DAYS), except the urgent ones in docs/packages.md."
+
+
 class Invalid(Exception):
     """The setting or a row cannot be read. Nothing is guessed."""
 
@@ -28,6 +31,12 @@ def days(env: Mapping[str, str] = os.environ) -> int:
     if not re.fullmatch(r"[0-9]{1,3}", raw) or int(raw) > MOST:
         raise Invalid(f"{NAME} must be a whole number from 0 to {MOST}.")
     return int(raw)
+
+
+def warning(wait: int) -> str | None:
+    if wait < DEFAULT:
+        return f"WARNING: the waiting time is {wait} days, less than the default {DEFAULT}. Only the operator may lower it."
+    return None
 
 
 def plain(name: str) -> str:
@@ -44,7 +53,7 @@ def urgent(document: str) -> dict[tuple[str, str], str]:
     """{(package, version): advisory} of the rows in docs/packages.md."""
     found = {}
     for line in document.partition(SECTION)[2].split("\n## ")[0].splitlines():
-        if line.startswith("|") and line not in HEADING:
+        if "|" in line and line not in HEADING:
             row = ROW.fullmatch(line)
             if not row:
                 raise Invalid(f'docs/packages.md, "{SECTION[3:].strip()}": this row cannot be read: {line}')

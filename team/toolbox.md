@@ -58,7 +58,8 @@ Where a tool's own instructions disagree with our rules, ours win.
 - **Published:** the day that version came out; needed for a `package` that is checked. A version that had been out for less
   than `PACKAGE_WAIT_DAYS` when it was checked (7 days, unless the setting says otherwise) is refused, and is checked
   again later. For an urgent security fix there is one way round it, for one version: a row with its advisory number
-  in `docs/packages.md`, under the tool's id. The command prints it.
+  in `docs/packages.md`, under the tool's id, after the vulnerability researcher confirmed the number (the command works offline and cannot). The
+  command prints it.
 - **Licence:** as the source states it. **Checked:** the date. After 90 days the command asks for a new check.
 
 Ids and descriptions are ours. Being listed here is no endorsement, in either direction.

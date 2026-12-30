@@ -1,8 +1,11 @@
 """Rule 9: a new version waits PACKAGE_WAIT_DAYS before it is used. No network: pip and the index are stand-ins."""
+import io
+import json
 import re
 import subprocess
 import sys
 from datetime import date, datetime, timedelta, timezone
+from email.utils import format_datetime
 from pathlib import Path
 
 import pytest
@@ -55,28 +58,78 @@ def test_the_tools_start_as_commands():
 
 # ---- tools/lock.py ----
 
-@pytest.fixture
-def index(tmp_path, monkeypatch):
-    """A made-up index and a made-up pip that takes the newest version it is not told to leave out."""
-    (tmp_path / "docs").mkdir()
-    (tmp_path / "docs" / "packages.md").write_text(BOOK, encoding="utf-8")
-    (tmp_path / "requirements.txt").write_text("direct==1.0\n", encoding="utf-8")
-    (tmp_path / "requirements-dev.txt").write_text("-r requirements.txt\n", encoding="utf-8")
-    ages = {("direct", "1.0"): [100], ("In.direct", "2.0"): [100], ("In.direct", "2.1"): [3], ("In.direct", "2.2"): [1]}
+class Index:
+    """A made-up PyPI, a made-up OSV, and a made-up pip that takes the newest version it is not told to leave out."""
 
-    def resolve(source, held):
-        newest = [version for name, version in ages if name == "In.direct" and (name, version) not in held]
+    def __init__(self, folder: Path) -> None:
+        self.folder, self.clock, self.answers, self.asked = folder, format_datetime(NOW), True, []
+        # {(package, version): how many days ago each of its files came}. In the order of the versions: pip takes the last
+        self.ages = {("direct", "1.0"): [100], ("In.direct", "2.0"): [100], ("In.direct", "2.1"): [3], ("In.direct", "2.2"): [1]}
+        self.withdrawn: set[str] = set()
+        self.known = {("in-direct", "2.0"): [{"id": "PYSEC-2030-7", "aliases": [FIX, "CVE-2030-11111"]}]}
+
+    def digest(self, name: str, version: str, number: int) -> str:
+        return f"{list(name.encode() + version.encode())!r}{number}".encode().hex()[-64:].rjust(64, "0")
+
+    def resolve(self, source, held):
+        newest = [version for name, version in self.ages if name == "In.direct" and (name, version) not in held]
         if not newest:
             raise subprocess.CalledProcessError(1, "pip")
         return [("direct", "1.0"), ("In.direct", newest[-1])]
 
-    def files(name, version):
-        return [{"digests": {"sha256": f"{number:064x}"}, "upload_time_iso_8601": (NOW - timedelta(days=age)).isoformat()} for number, age in enumerate(ages[name, version])]
+    def files(self, name, version) -> list[dict]:
+        return [{"filename": f"file-{number}", "digests": {"sha256": self.digest(name, version, number)}, "yanked": self.digest(name, version, number) in self.withdrawn,
+                 "upload_time_iso_8601": (NOW - timedelta(days=age)).isoformat() if isinstance(age, (int, float)) else age} for number, age in enumerate(self.ages[name, version])]
 
+    def open(self, request, timeout):
+        """Stands where urllib is, so that nothing here can reach the network."""
+        address = request if isinstance(request, str) else request.full_url
+        if address.startswith("https://pypi.org/pypi/"):
+            _, name, version, _ = address.removeprefix("https://pypi.org").strip("/").split("/")
+            answer = io.BytesIO(json.dumps({"urls": self.files(name, version)}).encode())
+            answer.headers = {"Date": self.clock} if self.clock else {}
+            return answer
+        assert address == "https://api.osv.dev/v1/query"
+        question = json.loads(request.data)
+        name, version = question["package"]["name"], question.get("version")
+        assert question["package"]["ecosystem"] == "PyPI"
+        self.asked.append((name, version))
+        if self.answers is not True:
+            raise self.answers
+        found = [one for (package, at), listed in self.known.items() if package == name and version in (None, at) for one in listed]
+        return io.BytesIO(json.dumps({"vulns": found} if found else {}).encode())
+
+    def lock(self, version: str, header: str = "") -> str:
+        """The two lock files as they are now, with this version in them. Returns their text."""
+        lines = [header] if header else []
+        for name, at in (("direct", "1.0"), ("In.direct", version)):
+            digests = [self.digest(name, at, number) for number in range(len(self.ages.get((name, at), [1])))]
+            lines += [f"{name}=={at} \\", *(f"    --hash=sha256:{one}" + (" \\" if one != digests[-1] else "") for one in digests)]
+        for target in ("requirements.lock", "requirements-dev.lock"):
+            (self.folder / target).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return self.text()
+
+    def text(self) -> str:
+        return (self.folder / "requirements.lock").read_text(encoding="utf-8")
+
+    def book(self, *rows: str) -> None:
+        (self.folder / "docs" / "packages.md").write_text(BOOK.replace(wait.HEADING[1] + "\n", "\n".join([wait.HEADING[1], *rows]) + "\n"), encoding="utf-8")
+
+    def __getitem__(self, place):
+        return (self.ages, self.folder)[place]
+
+
+@pytest.fixture
+def index(tmp_path, monkeypatch):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "requirements.txt").write_text("direct==1.0\n", encoding="utf-8")
+    (tmp_path / "requirements-dev.txt").write_text("-r requirements.txt\n", encoding="utf-8")
+    made = Index(tmp_path)
+    made.book()
     monkeypatch.setattr(lock, "ROOT", tmp_path)
-    monkeypatch.setattr(lock, "resolve", resolve)
-    monkeypatch.setattr(lock, "files", files)
-    return ages, tmp_path
+    monkeypatch.setattr(lock, "resolve", made.resolve)
+    monkeypatch.setattr(lock.urllib.request, "urlopen", made.open)
+    return made
 
 
 def locked(folder) -> str:
@@ -124,6 +177,7 @@ def test_pip_is_told_what_to_leave_out(monkeypatch, tmp_path):
     def run(command, **_):
         told = Path(command[command.index("-c") + 1]).read_text(encoding="utf-8")
         assert told == "In.direct!=2.2\nother!=1.0\n" and "--dry-run" in command
+        assert "--only-binary=:all:" in command                # or a source package's own code runs to say what it needs
         Path(command[command.index("--report") + 1]).write_text('{"install": [{"metadata": {"name": "x", "version": "1"}}]}', encoding="utf-8")
     monkeypatch.setattr(lock.subprocess, "run", run)
     assert lock.resolve(tmp_path / "requirements.txt", [("In.direct", "2.2"), ("other", "1.0")]) == [("x", "1")]
@@ -137,6 +191,7 @@ def test_when_nothing_old_enough_fits_it_says_what_was_held_back(index):
 
 
 def test_an_urgent_fix_is_taken_printed_and_written_and_later_runs_find_it(index, capsys):
+    index.lock("2.0")
     lock.main(["--urgent", "in-direct==2.2", FIX], NOW)
     book = (index[1] / "docs" / "packages.md").read_text(encoding="utf-8")
     assert locked(index[1]) == "2.2" and f"URGENT: In.direct 2.2 is used before its waiting time is over, for {FIX}." in capsys.readouterr().out
@@ -156,21 +211,208 @@ def test_an_urgent_fix_is_taken_printed_and_written_and_later_runs_find_it(index
     ("other==1.0", FIX, "would not be used"), ("in-direct==2.1", FIX, None), ("direct==1.0", FIX, "needs no exception"),
 ])
 def test_an_exception_names_one_version_and_its_advisory(index, pin, advisory, message):
+    before = index.lock("2.0")
     if message is None:                       # 2.2 is held back, and 2.1 is the one that was named
         lock.main(["--urgent", pin, advisory], NOW)
         assert locked(index[1]) == "2.1"
         return
     with pytest.raises(SystemExit, match=message):
         lock.main(["--urgent", pin, advisory], NOW)
-    assert not (index[1] / "requirements.lock").exists() and (index[1] / "docs" / "packages.md").read_text(encoding="utf-8") == BOOK
+    assert index.text() == before and (index[1] / "docs" / "packages.md").read_text(encoding="utf-8") == BOOK
 
 
-@pytest.mark.parametrize("row", ["| in-direct | 2.2 | soon | 2030-03-10 |", "| in-direct | | " + FIX + " | 2030-03-10 |", "| * | 2.2 | " + FIX + " | 2030-03-10 |", "| in-direct | 2.2 |"])
+@pytest.mark.parametrize("row", ["| in-direct | 2.2 | soon | 2030-03-10 |", "| in-direct | | " + FIX + " | 2030-03-10 |", "| * | 2.2 | " + FIX + " | 2030-03-10 |", "| in-direct | 2.2 |",
+                                 "in-direct | 2.2 | " + FIX + " | 2030-03-10 |", "  | in-direct | 2.2 | " + FIX + " | 2030-03-10 |"])
 def test_a_row_that_cannot_be_read_stops_the_tool(index, row):
     book = index[1] / "docs" / "packages.md"
     book.write_text(BOOK.replace(wait.HEADING[1] + "\n", wait.HEADING[1] + "\n" + row + "\n"), encoding="utf-8")
     with pytest.raises(SystemExit, match="cannot be read|an advisory number is needed"):
         lock.main([], NOW)
+
+
+# ---- what the reviewer sent back ----
+
+@pytest.mark.parametrize("version", ["2.1a1", "2.1b2", "2.1rc1", "2.1.dev3"])
+def test_no_pre_release_is_taken_because_the_stable_one_waits(index, version):
+    index.ages = {("direct", "1.0"): [100], ("In.direct", version): [50], ("In.direct", "2.2"): [1]}
+    with pytest.raises(SystemExit, match=re.escape(f"In.direct {version} is a pre-release") + ".*Held back for being too new: In.direct 2.2"):
+        lock.main([], NOW)
+    assert not (index.folder / "requirements.lock").exists()
+    (index.folder / "requirements-dev.txt").write_text(f"-r requirements.txt\nin_direct=={version}\n", encoding="utf-8")
+    lock.main([], NOW)
+    assert locked(index.folder) == version                               # named, exactly
+
+
+def test_a_file_added_to_a_locked_version_changes_nothing_until_it_is_old_enough(index, capsys):
+    index.ages = {("direct", "1.0"): [100], ("In.direct", "1.9"): [200], ("In.direct", "2.0"): [100]}
+    index.lock("2.0")
+    old, new = (index.digest("In.direct", "2.0", number) for number in (0, 1))
+    index.ages["In.direct", "2.0"] = [100, 2]
+    lock.main([], NOW)
+    assert locked(index.folder) == "2.0" and old in index.text() and new not in index.text()
+    assert "left out: 1 newer file(s) of In.direct 2.0, which is locked, until 2030-03-15 12:00 UTC." in capsys.readouterr().out
+    index.ages["In.direct", "2.0"] = [107, 9]
+    lock.main([], NOW)
+    assert old in index.text() and new in index.text()
+
+
+def test_a_raised_number_does_not_move_a_locked_version_down(index, monkeypatch):
+    index.ages = {("direct", "1.0"): [100], ("In.direct", "2.0"): [100], ("In.direct", "2.1"): [10], ("In.direct", "2.2"): [1]}
+    index.lock("2.1")
+    monkeypatch.setenv(wait.NAME, "14")
+    lock.main([], NOW)
+    assert locked(index.folder) == "2.1" and wait.HEADER.format(10) in index.text()        # what is true of it, not what is asked
+
+
+def test_it_stops_rather_than_go_below_the_locked_version(index):
+    before = index.lock("2.0.5")                                         # it is not on the index any more
+    with pytest.raises(SystemExit, match=r"In.direct would go down from 2.0.5, which is locked, to 2.0\. Held back for being too new: In.direct 2.2, In.direct 2.1"):
+        lock.main([], NOW)
+    assert index.text() == before
+    (index.folder / "requirements-dev.txt").write_text("-r requirements.txt\nIn.direct==2.0\n", encoding="utf-8")
+    lock.main([], NOW)
+    assert locked(index.folder) == "2.0"                                 # somebody decided it
+
+
+@pytest.mark.parametrize("how", ["gone", "withdrawn"])
+def test_a_locked_file_that_is_no_longer_there_stops_the_tool(index, how):
+    index.ages["In.direct", "2.0"] = [100, 100]
+    before = index.lock("2.0")
+    if how == "gone":
+        index.ages["In.direct", "2.0"] = [100]
+    else:
+        index.withdrawn = {index.digest("In.direct", "2.0", 1)}
+    with pytest.raises(SystemExit, match="In.direct 2.0: a file that is locked is no longer on the index"):
+        lock.main([], NOW)
+    assert index.text() == before
+
+
+def test_the_lock_files_have_to_be_readable_and_agree(index):
+    index.lock("2.0")
+    (index.folder / "requirements-dev.lock").write_text(index.text().replace("In.direct==2.0", "In.direct==2.1"), encoding="utf-8")
+    with pytest.raises(SystemExit, match="in-direct has no hashes, or is not the same in both"):
+        lock.main([], NOW)
+    index.lock("2.0", "In.direct>=2.0")
+    with pytest.raises(SystemExit, match="this line cannot be read: In.direct>=2.0"):
+        lock.main([], NOW)
+
+
+@pytest.mark.parametrize("ahead", [timedelta(days=30), timedelta(days=-30), timedelta(days=1, minutes=1)])
+def test_a_clock_that_is_wrong_lets_nothing_in(index, ahead):
+    with pytest.raises(SystemExit, match="more than a day apart"):
+        lock.main([], NOW + ahead)
+    assert not (index.folder / "requirements.lock").exists()
+
+
+def test_the_time_is_the_indexs_own(index):
+    index.ages["In.direct", "2.2"] = [6.5]
+    lock.main([], NOW + timedelta(hours=20))                             # by this computer's clock it would be old enough
+    assert locked(index.folder) == "2.0"
+
+
+@pytest.mark.parametrize("told", ["", "yesterday", "Sun, 10 Mar 2030 12:00:00 -0000"])
+def test_an_index_that_does_not_say_the_time_stops_the_tool(index, told):
+    index.clock = told
+    with pytest.raises(SystemExit, match="did not say what time it is"):
+        lock.main([], NOW)
+
+
+@pytest.mark.parametrize("date_of_a_file", ["", "soon", None, "2030-03-01T00:00:00"])
+def test_an_odd_date_is_reported_with_the_packages_name(index, date_of_a_file):
+    index.ages["In.direct", "2.2"] = [date_of_a_file]
+    with pytest.raises(SystemExit, match="In.direct 2.2: the index gives no readable date or hash for file-0"):
+        lock.main([], NOW)
+
+
+URGENT = ["--urgent", "in-direct==2.2", FIX]
+
+
+def refused(index, args, message, version="2.0") -> None:
+    before, book = index.lock(version), (index.folder / "docs" / "packages.md").read_text(encoding="utf-8")
+    with pytest.raises(SystemExit, match=message):
+        lock.main(args, NOW)
+    assert index.text() == before and (index.folder / "docs" / "packages.md").read_text(encoding="utf-8") == book
+
+
+def test_a_made_up_advisory_is_refused(index):
+    index.known = {}
+    refused(index, URGENT, f"{FIX} is not listed by OSV for In.direct 2.0")
+    assert index.asked == [("in-direct", "2.0")]
+
+
+def test_an_advisory_that_the_new_version_still_has_is_refused(index):
+    index.known["in-direct", "2.2"] = [{"id": "GHSA-zzzz-zzzz-zzzz", "aliases": ["CVE-2030-11111"]}]      # the same fault under another number
+    refused(index, URGENT, f"{FIX} is listed by OSV for In.direct 2.2 too")
+
+
+def test_a_withdrawn_advisory_is_no_reason(index):
+    index.known["in-direct", "2.0"][0]["withdrawn"] = "2030-03-09T00:00:00Z"
+    refused(index, URGENT, "is not listed by OSV")
+
+
+@pytest.mark.parametrize("answer", [OSError("down"), TimeoutError(), ValueError("not JSON")])
+def test_without_an_answer_from_osv_nothing_is_written(index, answer):
+    index.answers = answer
+    refused(index, URGENT, "OSV gave no answer about In.direct 2.0")
+
+
+@pytest.mark.parametrize("number", [FIX, "CVE-2030-11111", "PYSEC-2030-7"])
+def test_an_advisory_is_found_by_any_of_its_numbers(index, number):
+    index.lock("2.0")
+    lock.main(["--urgent", "in-direct==2.2", number], NOW)
+    assert locked(index.folder) == "2.2" and wait.HEADER.format(7) in index.text()
+
+
+def test_a_row_written_by_hand_is_asked_about_too_until_its_time_is_over(index):
+    row = "| in-direct | 2.2 | GHSA-made-made-made | 2030-03-10 |"
+    index.book(row)
+    refused(index, [], "GHSA-made-made-made is not listed by OSV for In.direct 2.0")
+    refused(index, [], r"GHSA-made-made-made is not listed by OSV for In.direct \(any version\)", version="2.2")
+    index.ages["In.direct", "2.2"], index.asked = [7], []
+    lock.main([], NOW)
+    assert locked(index.folder) == "2.2" and index.asked == []
+
+
+def test_a_package_that_we_do_not_have_yet_is_never_urgent(index):
+    with pytest.raises(SystemExit, match="In.direct 2.2: the package is not locked yet"):
+        lock.main(URGENT, NOW)
+
+
+WARNING = "WARNING: the waiting time is {} days, less than the default 7. Only the operator may lower it."
+
+
+@pytest.mark.parametrize("days", ["0", "6", "7", "8"])
+def test_a_lower_number_leaves_a_trace(index, tmp_path, monkeypatch, capsys, days):
+    index.ages = {("direct", "1.0"): [100], ("In.direct", "2.0"): [100]}
+    monkeypatch.setenv(wait.NAME, days)
+    lock.main([], NOW)
+    assert (WARNING.format(days) in capsys.readouterr().err) is (int(days) < 7)
+    assert index.text().splitlines()[2] == wait.HEADER.format(days) == (index.folder / "requirements-dev.lock").read_text(encoding="utf-8").splitlines()[2]
+    for published in ("2030-02-01", "2030-03-08"):                       # an answer of yes and one of no
+        _, _, err = ask(tmp_path, monkeypatch, capsys, published, days=days)
+        assert (WARNING.format(days) in err) is (int(days) < 7)
+
+
+def test_the_trace_does_not_go_away_by_running_again_with_the_default(index, monkeypatch, capsys):
+    monkeypatch.setenv(wait.NAME, "0")
+    lock.main([], NOW)
+    monkeypatch.delenv(wait.NAME)
+    lock.main([], NOW)
+    assert locked(index.folder) == "2.2" and wait.HEADER.format(1) in index.text()
+    assert "kept: In.direct 2.2 is locked, though it has been out for 1 days only." in capsys.readouterr().out
+
+
+def test_the_real_lock_files_waited_long_enough():
+    for _, target in lock.PAIRS:
+        text = (ROOT / target).read_text(encoding="utf-8")
+        found = re.findall("(?m)^" + re.escape(wait.HEADER).replace(r"\{\}", r"(\d+)") + "$", text)
+        assert len(found) == 1 and int(found[0]) >= wait.DEFAULT, target
+
+
+def test_who_may_change_the_number_is_written_everywhere():
+    for name in ("team/rules.md", "README.md", "docs/packages.md"):
+        text = re.sub(r"\s+", " ", (ROOT / name).read_text(encoding="utf-8"))
+        assert "The team may raise the number; only the operator lowers it." in text, name
 
 
 def test_the_real_document_has_the_table():
@@ -209,6 +451,7 @@ def test_a_tool_that_was_too_new_at_its_check_is_refused(tmp_path, monkeypatch, 
 def test_an_urgent_tool_is_let_in_by_its_own_row_only(tmp_path, monkeypatch, capsys):
     code, out, _ = ask(tmp_path, monkeypatch, capsys, "2030-03-07", rows=f"| new-tool | 1.2.3 | {FIX} | 2030-03-08 |\n")
     assert code == 0 and f"URGENT: new-tool 1.2.3 is used before its waiting time is over, for {FIX}." in out
+    assert "The vulnerability researcher confirmed that number; this command works offline and did not." in out
     for row in (f"| new-tool | 1.2.4 | {FIX} | 2030-03-08 |\n", f"| old-tool | 1.2.3 | {FIX} | 2030-03-08 |\n"):
         assert ask(tmp_path, monkeypatch, capsys, "2030-03-07", rows=row)[0] == 1
     code, _, err = ask(tmp_path, monkeypatch, capsys, "2030-03-07", rows="| new-tool | 1.2.3 | soon | 2030-03-08 |\n")

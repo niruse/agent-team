@@ -32,17 +32,26 @@ pinned, with the sha256 of every file, in `requirements.lock`, which is what the
 
 A version is not used until it has been out for a while, because a harmful release is often found in its first days. How long
 is the setting `PACKAGE_WAIT_DAYS`, a whole number of days from 0 to 90, **7 by default** (decided by the operator on
-2026-12-30). `tools/lock.py` and `tools/toolbox.py` both follow it.
+2026-12-30). `tools/lock.py` and `tools/toolbox.py` both follow it. **The team may raise the number; only the operator lowers it.**
+Below 7 both print a warning. The third line of each lock file says how many days everything in it had been out, and a
+test fails when that is less than 7.
 
 - `tools/lock.py` takes the newest version that is old enough, and says which one it held back, until when, and what it
-  took instead. The age is that of the newest file of the release on PyPI.
+  took instead. The age is that of the newest file of the release on PyPI, by PyPI's own clock; when this computer's
+  clock is more than a day away from it, the tool stops.
+- What is locked stays locked, with the same hashes. A file that was added to it later is left out until it is old enough.
+  The tool stops rather than go below a locked version, when a locked file is gone from PyPI, and when only a
+  pre-release is left; a version named in one of the two short files is taken as named.
+- Only ready-made packages (wheels) are looked at: a source package would run its own code to say what it needs.
 - A version that is named in one of the two short files and is too new stops it: no older one is taken in silence.
 - **Held back now:** `annotated-types` stays at 0.8.0 (2026-07-23). 0.9.0 was published on 2026-12-28 and waits until
-  2027-01-04.
+  2027-01-04. `anyio` stays at 4.16.0; 4.17.0 waits until 2027-01-05.
 - An urgent security fix may be used sooner, one version of one package at a time:
-  `python tools/lock.py --urgent some-package==1.2.3 GHSA-xxxx-xxxx-xxxx`. It is printed at every run and written in the
-  table below, where later runs find it. The vulnerability researcher confirms the advisory; the tool cannot. For a tool
-  of `team/toolbox.md` the row is written by hand, with the tool's id. There is no switch that turns the waiting off for
+  `python tools/lock.py --urgent some-package==1.2.3 GHSA-xxxx-xxxx-xxxx`. It is an exception inside
+  rule 9: the vulnerability researcher confirms it, and it is named in the report to the operator. The tool asks OSV
+  (osv.dev), at every run until the waiting time is over: the number has to be listed for the version we had, and not for the new one;
+  without an answer it stops. It is printed each time and written in the table below. For a tool of `team/toolbox.md` the
+  row is written by hand, with the tool's id; that command works offline, so there only the researcher confirms the number. There is no switch that turns the waiting off for
   everything, other than the number itself.
 
 ## Used before the waiting time was over
