@@ -19,13 +19,14 @@ A line has a fixed form for each setting, and everything else is "ask" (team/per
     ASK_MONEY           <what> at <one payee>                                           50 USD in total, tax included
     ASK_DELETE          delete <what>                                                   3 times, can be restored from the trash
                         (or "backup", "history"); for good: delete <one thing by name>  once
-    ASK_COMPUTER        <one program> version <number>, or: use <one thing>             once, or 3 times
+    ASK_COMPUTER        <one program> version <number>                                  once, or 3 times
+                        use <one program by name> for <what for>                        once, or 3 times
     ASK_SECRETS         <the secret's NAME> in <one place>                              once
     ASK_PRIVATE_DATA    <what>, to <one receiver>                                       3 times, own data only
                         of other people: <which fields> of <whose, by name>, to <one receiver>, because <why we may send them>        once
     ASK_ACCESS          <one thing>, for <names>                                        3 times, reading only
                         <one thing>, for <one name>                                     once, writing        or: once, as owner
-                        make <one thing> public                                         once
+                        make <one thing by name> public                                 once
     ASK_CONTACT         <what>, to <one recipient>                                      5 messages
     ASK_LEGAL           accept <one text> of 2030-02-01, with <the other party>, at example.com/terms, sha256 <its checksum>            once
                         open one account at <one service>                               once
@@ -86,13 +87,16 @@ PART = r"([^,;]*\w[^,;]*)"
 PAID, SENT = (re.compile(rf"((?:(?!{between}).)*\S){between}{PART}") for between in (" at ", ", to "))       # once only: a second one is a second payee
 GIVEN = re.compile(rf"{PART}, for (.*\w.*)")
 OF_OTHERS = re.compile(rf"of other people: {PART} of {PART}, to {PART}, because {PART}")           # which fields, whose, who receives them, why we may send them
-PROGRAM, USED = re.compile(rf"{PART} version v?[0-9]+(?:\.[0-9]+)*"), re.compile(rf"use {PART}")
+PROGRAM, USED = re.compile(rf"{PART} version v?[0-9]+(?:\.[0-9]+)*"), re.compile(rf"use {PART} for {PART}")
 IN_PLACE, DELETED, PUBLIC = re.compile(rf"([A-Za-z][A-Za-z0-9_-]*) in {PART}"), re.compile(r"delete (.*\w.*)"), re.compile(rf"make {PART} public")
 SKIPPED, CHANGED = re.compile(r"release v?[0-9]+(?:\.[0-9]+)* without ([a-z-]+)"), re.compile(r"change rule ([1-9][0-9]?) to: (.*\w.*)")
 TWO = re.compile(r"[,;&+]|\b(?:and|or|plus|also|with|both|as well as|accept|open|use|publish|delete|send|two|three|four|five|six|seven|eight|nine|ten|several|many|few|multiple|various|couple|pair|dozens?)\b"
                  r"|(?<![\d.])\d+ [a-z]+s\b|\bו?(?:גם|או|שני|שתי|שניים|שתיים|שלוש|שלושה|ארבע|ארבעה|חמש|חמישה|כמה|מספר)\b")
 VAGUE = re.compile(r"^(?:an?|some) |\b(?:some\w*|others?|people|customers|buyers|users|clients|friends|group|list|whoever)\b|מישהו|מישהי|אנשים|לקוחות|חברים|קבוצ|רשימ")
 OUTSIDE = re.compile(r"\binter.?net\b|\bworld\w*|\bweb\w*|\blinks?\b|\bopen to\b|\burl\b|\bshared by\b|\bonline\b|\banonym\w*|\bguests?\b|\bvisitors?\b|\bpublic\w*|אינטרנט|עולם|קישור|לינק|פתוח|ברשת|ציבור|פומבי|אורח|מבקר")
+WHOLE_COMPUTER = re.compile(r"\b(?:computer|pc|laptop|machine|sudo|su|root|admin\w*|terminal|shell|bash|zsh|powershell|cmd|command)\b|מחשב|מסוף|מנהל")
+PAPERS = re.compile(r"\bpass(?:word|code|phrase|port)\w*|\bpins?\b|\bkeys?\b|\btokens?\b|\bcredential\w*|\bsecrets?\b|\b(?:id|identity|identification)\b|\bdriv(?:er|ers|er's|ing) licen[cs]e\w*|\bsocial security\b|\bbirth certificate\w*"
+                    r"|סיסמ|סיסמה|מפתח|קוד גישה|דרכון|דרכונ|תעוד(?:ת|ות) (?:ה?זהות|לידה)|מספרי? (?:ה?זהות)|ת[.\"׳״']?ז\b|רי?שיו(?:ן|נות) ה?נהיגה")
 THE_SEARCH = re.compile(r"\bpersonal names?\b|\bnames? of\b|(?:private|personal|sensitive).{0,3}(?:data|detail|information)|deny.?list|\brules? (?:number |no\.? ?)?(?:13|thirteen)\b|(?:מידע|נתונים|פרטים|פרטיות).{0,3}(?:פרטי|אישי)|פרטיות|רשימת מילים|כלל 13")
 USE_PARTS = {"what", "amount", "total", "card", "at", "ended"}
 KEPT = {"party", "address", "text_date"}            # what a use of ASK_LEGAL keeps, and "copy" or "checksum"
@@ -410,13 +414,13 @@ def form(line: dict, once: bool, tail: str) -> list[str]:
         good, wanted = (match := DELETED.fullmatch(what)) and (not once or named(match[1])), "delete <one thing by name>" if once else "delete <what>"
     elif setting == "ASK_COMPUTER":
         program, used = PROGRAM.fullmatch(what), USED.fullmatch(what)
-        good = one(used[1]) and not re.search(r"\b(?:computer|pc|laptop|machine)\b|מחשב", fold(used[1])) if used else program and one(program[1])
-        wanted = "<one program> version <number>, or: use <one thing>"
+        good = named(used[1]) and one(used[2]) and not WHOLE_COMPUTER.search(fold(used[1])) if used else program and one(program[1])
+        wanted = "<one program> version <number>, or: use <one program by name> for <what for>"
     elif setting == "ASK_SECRETS":
         good = (match := IN_PLACE.fullmatch(what)) and re.search(r"[A-Z0-9_-]", match[1]) and not re.search(r"^(?:secret|key|token|password|credential)$|(?:secret|key|token|password|credential)s$", fold(match[1])) and one(match[2])
         wanted = "<the secret's NAME> in <one place>"
     elif setting == "ASK_ACCESS" and once and tail not in HEAVY[setting]:
-        good, wanted = (match := PUBLIC.fullmatch(what)) and one(match[1]) and not tail, "make <one thing> public, with the limit \"once\"; or <one thing>, for <one name>, with \"once, writing\" or \"once, as owner\""
+        good, wanted = (match := PUBLIC.fullmatch(what)) and named(match[1]) and not tail, "make <one thing by name> public, with the limit \"once\"; or <one thing>, for <one name>, with \"once, writing\" or \"once, as owner\""
     elif setting == "ASK_ACCESS":
         match = GIVEN.fullmatch(what)
         people = re.split(r", | and | ו(?=[א-ת])", match[2]) if match and not once else [match[2]] if match else []
@@ -445,6 +449,8 @@ def terms(line: dict) -> tuple[Terms | None, list[str]]:
         faults.append("it is not limited: it has a word such as \"all\" or \"any\"")
     if any(UNCOVERED.search(text) for text in said.values()) or setting == "ASK_CHECKS" and THE_SEARCH.search(said["what"]):
         faults.append("it touches what no permission covers: the permissions, the permit list, the endings, the record of uses, or the search for private data")
+    if setting == "ASK_PRIVATE_DATA" and PAPERS.search(said["what"]):
+        faults.append("it names a password, a key or an identity paper, which no permission for private data covers")
     if re.search(r"[,;&+]| and ", said["project"]):
         faults.append("it names more than one project")
     if not day(line["until"]):
@@ -649,6 +655,9 @@ def check(options: argparse.Namespace, now: datetime, environ: Mapping[str, str]
     say = [f"Write the use {options.id}-{max(uses, default=0) + 1:02} first (total with this one: {used + (this or 0)}{unit} of {limit.most}{unit}). Then act once, and write how it ended."]
     if line["setting"] == "ASK_LEGAL":
         say.append("Not enough alone: a legal commitment also needs the operator's direct yes, typed right before, after the summary with the heavy points first. The use keeps the other party, the address, the date of the text, and a copy or its checksum.")
+    if line["setting"] == "ASK_CHECKS" and line["what"].endswith(" without security-defender"):
+        say.append("Without the security defender: the search of rules 7 and 13 still runs. Another role that did not write the change does it, with the private word list, and the check file names who did. "
+                   "It does not count for a release that changes what permits or what stops a release (GATE in tools/release_check.py): that release waits for the security defender.")
     say.append(f"It relied on these numbers. Last reported: use {options.last_use}, ending {options.last_ending}. On the board: use {max(uses, default=0)}, ending {max((number for number, _, _ in board.endings), default=0)}, "
                f"used so far {used}{unit}. Keep the new ones in a private folder outside the board, and compare them before the next use.")
     say.append("This tool cannot know:")

@@ -786,7 +786,7 @@ FORMS = {
     "ASK_CONTACT": ["order dates", "order dates to Sam Example", "order dates, to customers", "order dates, to the customers of Example Hosting", "order dates, to Sam Example, Dana Example", "order dates, to Sam and Dana", "order dates, to Sam, to Dana",
                     "order dates, to לקוחות", "order dates, to דנה וגם רון"],
     "ASK_PRIVATE_DATA": ["opening hours", "opening hours, to a map site", "opening hours, to Example Maps and Example Post", OF_OTHERS],
-    "ASK_COMPUTER": ["page-reader", "page-reader latest", "page-reader version new", "page-reader and card-reader version 2", "use the computer", "use my computer", "use the printer and the camera", "use three cameras", "use the מחשב"],
+    "ASK_COMPUTER": ["page-reader", "page-reader latest", "page-reader version new", "page-reader and card-reader version 2", "use the computer", "use my computer", "use the printer and the camera", "use three cameras", "use sudo", "use the browser", "use Firefox", "use the browser for reading", "use sudo for one update", "use Sudo for one update", "use PowerShell for one update", "use Firefox for reading and for printing", "use Firefox for reading for Sam", "use the מחשב"],
     "ASK_ACCESS": ["the folder Plans", "the folder Plans, for the internet", "the folder Plans, for World", "the folder Plans, for people with the Link", "the folder Plans, open to Guests, for Sam Example", "the folder Plans, for customers", "Plans online, for Sam Example",
                    "the folder Plans, for Sam Example and friends", "the folders Plans and Photos, for Sam Example", "the folder Plans, for האינטרנט", "the folder Plans, for קישור", "3 folders, for Sam Example"],
     "ASK_NOT_CHECKED": ["the security review", "the QA test", "qa-tester", "a real phone and the review", "a phone", "A real phone", "a real phone, or the tests", "the private board"],
@@ -805,7 +805,7 @@ def test_what_is_not_in_the_form_is_ask(case, capsys, setting, what):
     ("ASK_SECRETS", "MAIL_TOKEN in Example Hosting and Example Maps", "once"), ("ASK_SECRETS", "MAIL_TOKEN in several places", "once"), ("ASK_SECRETS", "KEYS in Example Hosting", "once"), ("ASK_SECRETS", "API_KEYS in Example Hosting", "once"), ("ASK_MONEY", "hosting at Example Hosting via Example Maps", "50 USD in total, tax included"),
     ("ASK_COMPUTER", "use the whole disk", "once"), ("ASK_ACCESS", "the folder Plans by url, for Sam", "once, reading only"), ("ASK_DELETE", "delete old drafts and the backup", "3 times, can be restored from the backup"), ("ASK_CHECKS", "change rule 9 to: names of people may stand there", "once"),
     ("ASK_DELETE", "delete old drafts", "once"), ("ASK_DELETE", "delete the folders Old and New", "once"), ("ASK_DELETE", "delete 3 folders of Sam", "once"), ("ASK_DELETE", "delete שתי תיקיות", "once"),
-    ("ASK_ACCESS", "make the folders Plans and Photos public", "once"), ("ASK_ACCESS", "the folder Plans, for Sam and Dana", "once, writing"), ("ASK_ACCESS", "the folder Plans, for Sam", "once"), ("ASK_ACCESS", "make the folder Plans public", "once, writing"),
+    ("ASK_ACCESS", "make the folders Plans and Photos public", "once"), ("ASK_ACCESS", "the folder Plans, for Sam and Dana", "once, writing"), ("ASK_ACCESS", "the folder Plans, for Sam", "once"), ("ASK_ACCESS", "make the folder Plans public", "once, writing"), ("ASK_ACCESS", "make the folders public", "once"), ("ASK_ACCESS", "make old drafts public", "once"),
     ("ASK_ACCESS", "make the folder Plans public", "once, reading only"), ("ASK_ACCESS", "the folder Plans, for the internet", "once, writing"),
     ("ASK_PRIVATE_DATA", OF_OTHERS.replace("Example Post", "Example Post and Example Maps"), "once"), ("ASK_PRIVATE_DATA", OF_OTHERS + " and send it", "once"),
     ("ASK_CHECKS", "release 7 without the search for personal data", "once"), ("ASK_CHECKS", "release 7 without the deny list test", "once"), ("ASK_CHECKS", "release 7 without test_no_private_data", "once"), ("ASK_CHECKS", "release 7 בלי חיפוש מידע פרטי", "once"),
@@ -815,6 +815,20 @@ def test_what_is_not_in_the_form_is_ask(case, capsys, setting, what):
 def test_one_named_action_is_one(case, capsys, setting, what, limit):
     case.of(setting, limit=limit, until="2030-03-11").line["what"] = what
     asks(case, capsys, "it", alone=False)
+
+
+@pytest.mark.parametrize("what", ["the password of the shop", "passwords", "a passport scan", "the house key", "API keys", "the ID card", "the identity papers", "the driving licence", "the birth certificate", "הסיסמה", "סיסמאות", "הדרכון", "תעודת זהות", "תעודת הזהות", "רישיון נהיגה"])
+def test_passwords_keys_and_papers_are_never_private_data_to_send(case, capsys, what):
+    asks(case.of("ASK_PRIVATE_DATA", what=f"{what}, to Example Maps"), capsys, "a password, a key or an identity paper")
+    asks(case.of("ASK_PRIVATE_DATA", what=OF_OTHERS.replace("name and city", what), limit="once", until="2030-03-11"), capsys, "a password, a key or an identity paper", alone=False)
+
+
+def test_a_release_without_the_defender_is_told_what_stays(case, capsys):
+    words = ("the search of rules 7 and 13 still runs", "with the private word list", "the check file names who did", "does not count for a release that changes what permits")
+    said = case.of("ASK_CHECKS", what="release 7 without security-defender").run(capsys)
+    assert said[0] == 0 and all(word in said[1] for word in words)
+    said = case.of("ASK_CHECKS").run(capsys)
+    assert said[0] == 0 and not any(word in said[1] for word in words)
 
 
 def test_the_roles_are_those_of_the_release_check_and_the_rules_are_counted():
@@ -1059,6 +1073,9 @@ PLANTED = {
     "too many times": ("MOST_TIMES = 20", "MOST_TIMES = 999", of("ASK_NOT_CHECKED", limit="21 times")),
     "restored by a miracle": (r"(?:the |a )?(?:trash|backup|history)", r"\S.*", of("ASK_DELETE", limit="3 times, can be restored from memory")),
     "the backup itself": ('setting == "ASK_DELETE" and re.search(', 'False and re.search(', of("ASK_DELETE", what="delete the backup", limit="3 times, can be restored from the backup")),
+    "a password is sent": ('if setting == "ASK_PRIVATE_DATA" and PAPERS.search(said["what"]):', "if False:", of("ASK_PRIVATE_DATA", what="passwords, to Example Maps")),
+    "the whole computer": ("and not WHOLE_COMPUTER.search(fold(used[1]))", "", of("ASK_COMPUTER", what="use PowerShell for one update")),
+    "publish without a name": ("PUBLIC.fullmatch(what)) and named(match[1])", "PUBLIC.fullmatch(what)) and one(match[1])", of("ASK_ACCESS", what="make the folders public", limit="once")),
     "a role that does not exist": ("skipped[1] in ROLES", "True", of("ASK_CHECKS", what="release 7 without the-search")),
     "the search in other words": ('or setting == "ASK_CHECKS" and THE_SEARCH.search(said["what"]):', ":", of("ASK_CHECKS", what="change rule 9 to: no deny list")),
     "a review not checked": ("what in NOT_CHECKED", "True", of("ASK_NOT_CHECKED", what="the review")),
