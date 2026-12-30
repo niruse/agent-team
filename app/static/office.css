@@ -56,7 +56,8 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 #a11y-open { padding-inline: 0; margin-inline-end: auto; display: inline-grid; place-items: center; }
 #a11y-open:has(+ #notices:not([hidden])) { margin-inline-end: 0; }
 /* Zooming, moving the plan and turning, one press at a time: in the corner of the looking joystick, in every language. */
-.view { align-self: flex-end; margin: 0 0 0 auto; display: grid; grid-template-columns: repeat(3, var(--target)); gap: 4px; pointer-events: none; direction: ltr; }
+.view { align-self: flex-end; display: grid; grid-template-columns: repeat(3, var(--target)); gap: 4px; pointer-events: none; direction: ltr; }
+[dir="rtl"] .view { align-self: flex-start; }       /* the same corner */
 .view[data-mode="whole"] { grid-template-columns: repeat(2, var(--target)); }
 .view .btn { padding: 0; inline-size: var(--target); block-size: var(--target); font-size: 22px; line-height: 1; font-weight: 600; pointer-events: auto; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 .view .btn[aria-disabled="true"] { opacity: 0.55; }
