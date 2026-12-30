@@ -47,6 +47,8 @@ DEPENDENCIES = ("requirements*", "app/static/vendor/*")
 INPUT = ("app/main.py", "app/security.py", "app/config.py", "app/language.py", "app/board.py", "app/drive.py", VIEW, "render.yaml", ".github/*", *DEPENDENCIES)
 CODE = ("app/*", "tests/*", "tools/*", ".github/*", "render.yaml", "requirements*")
 DOCS = ("*.md", "docs/*")
+PACKAGES = ("tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md")      # what decides which packages and outside tools are let in
+BINDING = ("team/rules.md", "team/toolbox.md", "docs/packages.md")       # documents that permit or forbid: a change in one is never "documentation only"
 RECORDS = ("docs/checks/*", "docs/review*.md")       # what the checkers themselves write: it never calls for a check
 
 # A small fix: what it touches, the role that must also check it, and the files that say so.
@@ -56,12 +58,15 @@ FIX = {
     "Anything seen or used on a phone": ("mobile-tester", SCREENS),
     "Screens or personal data": ("accessibility-and-privacy", (*SCREENS, *DATA)),
     "Input, sign-in or secrets": ("security-defender", INPUT),
+    "What lets a package or an outside tool in": ("vulnerability-researcher", PACKAGES),
 }
+OF_THE_APP = {role for role, patterns in FIX.values() if any(pattern.startswith("app/") for pattern in patterns)}
 # A version: every checking role, with the files it answers for (a change there makes an older verdict too old).
 VERSION = {
     "qa-tester": CODE, "code-reviewers": CODE, "usability-tester": (*SCREENS, *TEXTS), "performance-tester": ("app/*",),
-    "penetration-tester": INPUT, "vulnerability-researcher": INPUT, "documentation-writer": DOCS,
+    "penetration-tester": INPUT, "documentation-writer": DOCS,
     **{role: files for role, files in FIX.values()},
+    "vulnerability-researcher": (*INPUT, *PACKAGES, "tests/browser/vendor/*", "tests/browser/playwright.sha512"),
 }
 LEGAL = ("legal-advisor", (*TEXTS, *DATA, *DEPENDENCIES, "LICENSE*", "docs/packages.md"))
 ANSWERS_FOR = {**VERSION, LEGAL[0]: LEGAL[1]}
@@ -100,24 +105,24 @@ def too_big_for_a_fix(base: str, commit: str) -> list[str]:
         lines = git("diff", "--unified=0", base, commit, "--", path).splitlines()
         plus, minus = ({m for line in lines if line.startswith(sign) for m in re.findall(pattern, line)} for sign in "+-")
         return plus - minus
-    flags, routes = added("app/config.py", r"FEATURE_[A-Z_]+"), added("app/main.py", r"@app\.[a-z_]+\(([^,)]+)")
+    flags, routes = added("app/config.py", r"FEATURE_[A-Z0-9_]+"), added("app/main.py", r"@app\.[a-z_]+\(([^,)]+)")
     packages = matching(changed(base, commit), DEPENDENCIES)
     return [f"a feature ({name})" for name in sorted(flags)] + [f"a route ({name})" for name in sorted(routes)] + [f"a dependency ({name})" for name in packages]
 
 
 def nobodys(files: list[str]) -> list[str]:
-    """Files of the app that no line of the table names. They call for every role of the table, and make its verdicts too old."""
+    """Files of the app that no line of the table names. They call for every role that answers for files of the app, and make its verdicts too old."""
     known = [pattern for _, patterns in FIX.values() for pattern in patterns]
     return [name for name in files if name.startswith("app/") and not matching([name], known)]
 
 
 def required(files: list[str], kind: str) -> list[str]:
-    if not [name for name in files if not matching([name], DOCS)]:
+    if not [name for name in files if matching([name], BINDING) or not matching([name], DOCS)]:
         return []                                                # documentation only
     if kind == "version":
         return [*VERSION, *([LEGAL[0]] if matching(files, LEGAL[1]) else [])]
     strange = nobodys(files)
-    return ["qa-tester", *(role for role, patterns in FIX.values() if strange or matching(files, patterns))]       # a file nobody placed: ask everybody
+    return ["qa-tester", *(role for role, patterns in FIX.values() if strange and role in OF_THE_APP or matching(files, patterns))]       # a file nobody placed: ask everybody
 
 
 def read_record(base: str, commit: str) -> tuple[str, dict[str, tuple[str, str]], list[str], str]:
@@ -201,7 +206,7 @@ def missing(role: str, row: tuple[str, str] | None, commit: str) -> str:
         return f"its commit ({given_on or 'none'}) is not part of this release"
     later = changed(given_on, commit)
     since = matching(later, ANSWERS_FOR.get(role, ("*",)))
-    if role in {asked for asked, _ in FIX.values()}:
+    if role in OF_THE_APP:
         since += nobodys(later)
     return f"checked {given_on[:7]}, and since then changed: {', '.join(since[:4])}{' ...' if len(since) > 4 else ''}" if since else ""
 

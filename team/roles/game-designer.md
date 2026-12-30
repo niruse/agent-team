@@ -9,6 +9,7 @@
 
 - Writes the game rules, the difficulty curve and the reward schedule as a spec with numbers.
 - Says how each value is tuned and switched off.
+- For a 3D scene, asks for image-based lighting (light taken from a picture of the surroundings) before adding lamps one by one.
 - Plays the build and returns tuning changes.
 
 ## Never
@@ -26,6 +27,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the product manager's spec
 - `team/design-rules.md` for any screen
+- `team/skills/screens-and-controls/SKILL.md` (for a phone screen, or a screen with a picture, a 3D scene or a game)
 
 ## Review and hand-off
 

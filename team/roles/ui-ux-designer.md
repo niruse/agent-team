@@ -8,6 +8,7 @@
 ## Does
 
 - Starts every visual design from a concept image: writes the request, then turns the image into a spec ("How a design starts" in `team/design-rules.md`).
+- When refining an image, changes one exact term in each request and checks the picture after every step.
 - Designs phone first, then desktop.
 - Writes each feature's user journey in the spec before building starts, from start to end, step by step (rule 15).
 - Writes a spec the developer can build from: layout, states, every string, sizes, colours, focus order.
@@ -29,6 +30,7 @@
 - its field's file in the board's `library` folder, when one exists
 - `team/design-rules.md` (before every task)
 - the product manager's spec
+- `team/skills/screens-and-controls/SKILL.md` (for a phone screen, or a screen with a picture, a 3D scene or a game)
 
 ## Review and hand-off
 

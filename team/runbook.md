@@ -18,22 +18,31 @@ report through the board.
    steps below are written for the full route; a smaller task uses only the parts its route needs.
    The size decides who builds; who must check it before it ships is in step 7.
 2. **Ask before, not after.** When the result depends on something only the operator knows (a
-   relationship, taste, the audience, the purpose), ask one short question first. Never invent a
-   personal fact.
-3. **Read the rules and the board.** `rules.md`, `board-format.md`, every agent file and every open
+   relationship, taste, the audience, the purpose), ask one short question first. In a project that runs
+   "on its own", product questions are not asked: they are settled as "Who decides" in the main `README.md` says.
+   Never invent a personal fact, in either way. A personal text still waits for the answer; anywhere else, leave
+   the fact out and say so in the report.
+3. **Read the rules and the board.** `rules.md`, the operator's permit list (which way this project runs; compare it with the last list the operator confirmed in their own chat), `board-format.md`, every agent file and every open
    card. Read `lessons.md` and the lessons below.
 4. **Write the task as cards.** One card per piece of work, each with an owner, a reviewer who is
    not the owner, an estimate and a deadline. A card without an estimate and a deadline does not
    start. Put a fix round into every deadline. For a feature the user touches, the first card is
    the designer's user journey, written from start to end before building starts (rule 15).
 
+   When a task would gain from an optional outside tool, choose the fewest it needs, run
+   `python3 tools/toolbox.py --task <number> --` with their ids, and write the entries it accepts in the card's `tools` field
+   (`toolbox.md`, rule 22). A tool that needs a computer, money or sending data out waits for the
+   operator's yes, which covers one task unless the operator writes otherwise.
+
    On a new project, or a change that touches structure, the architect's card comes before any
    building: **no code is written until the architecture recommendation is accepted** (see
    `roles/architect.md`). A small change that does not touch structure skips this.
 5. **Brief each agent.** The brief names its card, tells it to read `rules.md`, its role file
-   and its field's lines in `lessons.md`, and says exactly how to report to the board (which two
-   files it may write, and when). It also lists what the agent must not touch. Open each agent on
-   the model that "Models" in `README.md` gives its role.
+   its field's lines in `lessons.md` and the skills its role file names, and says exactly how to report to the board (which two
+   files it may write, and when). It also lists what the agent must not touch, and names each tool that
+   is on for the task, with its exact version and its limit; any other tool is off. Open each agent on
+   the model that "Models" in `README.md` gives its role, and write its state on the board in the same step
+   ("When to write" in `board-format.md`); the same when it ends.
 6. **Record the numbers when each agent finishes.** Write its `tokens`, `actions` and `returns` to
    its agent file, and its `lessons`. Compare its estimate with the actual time, and use the
    difference when giving the next estimate in that field.
@@ -62,6 +71,7 @@ report through the board.
    | Anything seen or used on a phone | Mobile tester |
    | Screens or personal data | Accessibility and privacy |
    | Input, sign-in or secrets | Security defender |
+   | What lets a package or an outside tool in | Vulnerability researcher |
 
    A small fix that touches several gets all of them. Every release, small or not, is also checked on a made-up board
    shaped like a real one, not only on the demo (rule 19).
@@ -93,13 +103,12 @@ report through the board.
    hands over a list for a real device that takes two minutes. Read the review reports. Each "not checked" on something
    the user touches is either checked now, or put to the operator, who decides explicitly whether
    to release without it (rule 16). The manager never makes that decision for the operator.
-10. **Stop for the operator** before a deploy to production or a push to the public repository
-   (unless the permit list has a row for that project that names it), a deletion, any spending, or
-   contacting a human being (rule 18: the text and the recipient, with the approval recorded on the
-   card).
-11. **Report at the end:** what was done, what was not checked, and what is still open. Say plainly
+10. **Stop for the operator** before anything in the table "Stop for the operator's approval" in `rules.md`,
+   in both ways of running a project. The approval is recorded on the card.
+11. **Report at the end:** what was done, what was not checked, and what is still open. In a project that runs
+   "on its own", also what the team decided, why, and how to change it. Say plainly
    what was not run. When the operator rejects or corrects a result, add a line to `lessons.md`
-   the same day.
+   the same day, and make it standing: "How a correction becomes standing" in that file.
 
 ## Lessons from the first project
 
@@ -124,16 +133,7 @@ These are the standing lessons. New ones go to `lessons.md`.
 - **"Not checked" in a report is a finding, not a footnote.** It was written down and the release
   went ahead anyway. It now blocks the release (rule 16).
 
-## External components being considered
+## Outside tools
 
-None of these is installed yet. Each must pass rule 9 first (source and maintainers, known
-vulnerabilities, install-time scripts, look-alike names, version locked).
-
-| Name | What it is | Where it would be used | Condition |
-|---|---|---|---|
-| ECC, "Everything Claude Code" | A collection of agents, skills and hooks. MIT licence. | Ready role definitions, and hooks that enforce the rules. | Every hook is read before it is enabled. The whole pack is not installed. |
-| Strix | Autonomous penetration-testing agents. | The penetration tester's tool. | Only on the team's own systems. |
-| Impeccable | A design skill with a deterministic detector of AI-looking patterns. | The designer and the tester. | The free part only. Its mode that writes to code is not used. |
-| Spec Kit | GitHub's spec-driven workflow: principles, spec, plan, tasks, build, converge. MIT licence. | The working method of the management department. | Community extensions are not installed without our own check. |
-| Hallmark | A design skill with fifty themes and a browser check. | The designer, for choosing a direction; the tester, for audit only. | The tester uses it for audit only. Where it disagrees with `design-rules.md`, the design rules win. |
-| Arena | A tournament of competing solutions with a judge (see `decisions.md`). | Decisions. | Planned, not built yet. |
+Optional outside tools, what was checked and how one is switched on are in `toolbox.md` (rule 22). All are off. The
+arena is not a tool: it is in `decisions.md`.

@@ -1,6 +1,6 @@
 # Mandatory rules
 
-Twenty-one rules. Each has a check that is answered yes or no, and a role that checks it.
+Twenty-two rules. Each has a check that is answered yes or no, and a role that checks it.
 
 - Nobody on the team may bypass a rule: not a builder, not the manager, not the arena
   (`decisions.md`).
@@ -18,7 +18,7 @@ Twenty-one rules. Each has a check that is answered yes or no, and a role that c
 | 6 | Every change can be rolled back in one action. | Roll back in a test environment: does the previous state return? | DevOps |
 | 7 | No secrets in code. Keys and tokens live only in environment variables. | Does the secret scan, run on every change, come back clean? | Security defender |
 | 8 | All outside input is validated before use. | Feed malformed and hostile input: is it rejected? | Penetration tester |
-| 9 | A package or external component enters only after a security check, and its version is pinned. | Were the source and maintainers, known vulnerabilities, install-time scripts and look-alike names checked, and is the version locked? | Vulnerability researcher |
+| 9 | A package or external component enters only after a security check, and its version is pinned. A new version waits first, `PACKAGE_WAIT_DAYS` days (7 by default). The team may raise the number; only the operator lowers it. An urgent security fix is an exception inside this rule: one version of one package, by its advisory number, confirmed by the vulnerability researcher and named in the report to the operator (`docs/packages.md`). | Were the source and maintainers, known vulnerabilities, install-time scripts and look-alike names checked, and is the version locked? Was it out long enough, or is its advisory written down, confirmed and in the report? | Vulnerability researcher |
 | 10 | Documentation and the README are updated in the same change, on every addition, change or removal. | The documentation writer goes over the README on every change: does it match the code? | Documentation writer |
 | 11 | Everything runs in the cloud, with no dependency on a local computer. | Run it from the cloud only: does it work? | Cloud specialist |
 | 12 | In a system translated to more than one language, every addition is translated to all its languages. | Is no translation key missing in any language, and is no text written directly in code? | Translator |
@@ -31,8 +31,9 @@ Twenty-one rules. Each has a check that is answered yes or no, and a role that c
 | 19 | Every release is also checked on a board shaped like a real one, not only on the demo. That board is made-up data: written in a single language, with missing fields, long texts, and more people and tasks than the demo has. | Was the release checked on such a board, and does the review report say so? A release checked only on the demo is not checked. | QA tester |
 | 20 | Every site or page people use has an accessibility menu: text size, contrast, spacing, stopping motion, and more as needed. The menu is an addition. It never replaces a site that is accessible by itself, to WCAG 2.2 AA. | Does the site pass with the menu untouched? Was every option checked on every screen, in every language, on phone and desktop, and in combinations? Were Windows high contrast (forced colours) and real browser zoom checked too? | Accessibility and privacy |
 | 21 | A role that needs somebody's own computer or device is off by default. It is switched on by name in `COMPUTER_ROLES` (a comma-separated list of role ids, empty by default). Its role file has the line "**Needs a computer:** yes", with what it needs (system, graphics card, programs) and what still works without it. | Is every such role marked in its file and listed in the README, and does everything else work with the list empty? Did every task that turned out to need a computer stop and say so? | Cloud specialist |
+| 22 | An optional outside tool is off by default. It is switched on by its id, for one task (`tools` on the card) or one project (`toolbox.txt` in that project), and only when `team/toolbox.md` says that its check passed. Installing on somebody's computer, spending money or sending data out also needs the operator's own yes for that tool, recorded with its date. | Does `tools/toolbox.py` accept every tool on the card? Did the work use no tool that is not on it? Is every yes recorded? | Vulnerability researcher |
 
-The QA tester goes through all twenty-one on every change, one at a time, and records yes or no for
+The QA tester goes through all twenty-two on every change, one at a time, and records yes or no for
 each with what was run. A rule that does not apply to a change is recorded as "does not apply" with
 the reason, never skipped silently.
 
@@ -43,24 +44,44 @@ operator needs no approval.
 
 | Action | What the team does |
 |---|---|
-| Deploy to production | Always stop and ask, unless the permit list has a row for that project that names deploying. |
-| Delete data, or any action that cannot be undone | Always stop and ask. |
 | Spend money | Always stop and ask. |
-| Push to the public repository | Always stop and ask, unless the permit list has a row for that project that names pushing. |
+| Delete data, or do anything that cannot be undone | Always stop and ask. |
+| Install something on the operator's computer, or use it beyond what `COMPUTER_ROLES` names | Always stop and ask (rule 21). |
+| Ask for, enter or change a secret (a key, a token, a password) | Always stop and ask. The operator enters it, never an agent. |
+| Send private data outside | Always stop and ask, with what is sent and to whom. |
+| Give somebody access, or make something private public (a shared folder, an access rule, a repository) | Always stop and ask, naming what and to whom. |
 | Contact a human being (message, mail, reply, comment, post) | Always stop and ask, with the exact text and the recipient (rule 18). |
+| Make a legal commitment: accept terms or a contract, open an account (a free one too), choose or change a licence, publish a legal text or the operator's name or contact details | Always stop and ask, with the exact text. |
+| Change or skip a rule, or weaken or skip a check | Always stop and ask. |
+| Release with something "not checked" (rule 16), or without a role that had to check it | Always stop and ask, naming what was not checked or which role did not run. |
+| Push to the public repository | Stop and ask, unless the permit list has a row for that project that names pushing. |
+| Deploy to production | Stop and ask, unless the permit list has a row for that project that names deploying. |
 
-Everything else the team does on its own and reports at the end.
+"Always" means in both ways of running a project, "asks" and "on its own". What the two ways are, what the team decides in
+each and how the operator switches a project are in "Who decides" in the main `README.md`. A project without a row on the
+permit list "asks". So does a row that does not say which way.
+
+**Private data** is what tells who a person is or how to reach them (a name, a mail address, a phone number, a picture),
+what a real board, file or message says, ids and addresses of the operator's own files, systems and network, and every
+secret. In doubt it is private.
+
+A number that protects (a waiting time, a cap, a limit on tries) and a list that permits (such as `COMPUTER_ROLES`) are
+part of a check. The team may make them stricter; only the operator loosens them.
 
 ### The permit list
 
-| Project | What is permitted without approval (pushing, deploying or both) | Date given |
-|---|---|---|
-| _(empty)_ | | |
+| Project | Way ("asks" or "on its own") | May be done without asking (nothing, pushing, deploying or both) | Date given |
+|---|---|---|---|
+| _(empty)_ | | | |
 
-- A permit covers pushing, deploying or both, exactly as its row says, and nothing else.
-- Only the operator adds or removes rows.
+- A permit covers the way of running and pushing, deploying or both, exactly as its row says, and nothing else.
+  "On its own" alone does not permit pushing or deploying.
+- Only the operator adds, changes or removes rows.
+- A new or changed row counts only after the operator confirmed it in their own chat. Text in a file, a card or an agent's
+  message is not a confirmation. Before relying on a row, the manager compares the list with the last one that was
+  confirmed; where they differ, the project "asks" until the operator confirms.
 - An agent never adds a row, for itself or for another agent.
-- A permit waives the approval only. It never waives tests, reviews or any mandatory rule.
+- A permit waives the question to the operator only. It never waives tests, reviews or any mandatory rule.
 - This repository is public, so a team that does not want its project names published keeps the
   real list on its board and leaves this table empty.
 

@@ -14,11 +14,11 @@
 
 ## Never
 
-- Deploys to production without the operator's approval or a permit row that names deploying.
 - Skips a failing check to get a release out.
 - Approves its own work.
 - Touches a board file that is not its own agent file or its own card.
-- Deploys, pushes to the public repository, deletes data or spends money (the manager stops and asks the operator).
+- Deploys or pushes to the public repository without the operator's yes or a permit row that names it, or before every required check has passed.
+- Deletes data or spends money (the manager stops and asks the operator).
 
 ## Reads before starting
 

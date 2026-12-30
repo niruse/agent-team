@@ -912,15 +912,15 @@ const onStage = (box) => { const stage = stageBox(); return box && { ...box, lef
 // It is asked when one of those changes, never when its own answer moves something, so it cannot run in circles.
 function clearView() {
   const room = $(".huds"), dock = $(".dock"), pads = stickPad.closest(".pads"), before = pads.hidden, had = document.activeElement;
-  const mode = world ? world.viewMode() : "eye", sticks = stick.on && Boolean(world), buttons = Boolean(world) && !(sticks && mode === "eye");
+  const mode = world ? world.viewMode() : "eye", sticks = stick.on && Boolean(world), buttons = Boolean(world) && !(sticks && (mode === "eye" || placing.open));       // (both joysticks are there while they are being moved)
   setAttr(dock, "data-mode", mode); setAttr(viewBox, "data-mode", mode);
   const at = (step) => {
     setAttr(room, "data-level", step);       // (not "data-step": the accessibility menu's buttons have that)
     dock.style.setProperty("--stick", clearRule.stickAt(step, clearRule.SIZES[display.size]) + "px");
     show(quickButton, Boolean(world) && step < 5); show(pads, sticks && step < clearRule.LAST); show(viewBox, buttons && step < clearRule.LAST);
     setAttr(viewBox, "data-line", step >= 2 ? "" : null);
-    show(alertButton, false);
-    return controlBoxes().map(onStage);
+    show(alertButton, false); placeSticks();
+    return controlBoxes().map((box) => onStage({ ...box, moved: Boolean(movedTo(box.name)) }));
   };
   const alertAt = () => {
     if (!noticed.alert) { return null; }
@@ -941,11 +941,13 @@ function clearView() {
   }
   if (hidden) { show(pads, false); show(viewBox, false); }       // tapping, dragging and the keys go on
   show(alertButton, viewNow.alert === "box");
+  if (!pads.hidden) { placeSticks(); }       // (now that it is known whether the alert is there)
   const waiting = stick.on && Boolean(world) && viewNow.step === clearRule.LAST;       // chosen, and there is no room for them: said where they are chosen, and once aloud
   if (waiting && $("#no-stick-room").hidden) { tell(t("stick_no_room")); }
   show($("#no-stick-room"), waiting);
   if (viewInMenu) { show(viewInMenu, Boolean(world) && viewNow.step === clearRule.LAST); }
   [$("#set-size"), $("#set-strength")].forEach((part) => show(part, stick.on));       // they are about the joysticks
+  show($("#set-place"), stick.on && !waiting);
   const carries = viewNow.alert === "menu", count = $(".menu__count"), named = noticed.count ? t(noticed.count === 1 ? "menu_one" : "menu_n").replace("{n}", String(noticed.count)) : t("menu");
   setText(count, carries ? "!" : String(noticed.count)); show(count, carries || noticed.count);
   setAttr(moveButton, "data-alert", carries ? "" : null); setAttr(moveButton, "aria-label", hidden && !carries ? t("show_controls") : carries ? t("menu_alert").replace("{alert}", noticed.alert) : named);
@@ -954,6 +956,92 @@ function clearView() {
   if (!pads.hidden) { walkStick.draw(); lookStick.draw(); }
   if (world) { world.replan(); }
   if (world) { world.wake(); }
+}
+// ---- the joysticks where the visitor wants them (22.4). A tap or a drag moves one only while #placing is open. ----
+const placing = $("#placing"), PADS = { walk: stickPad.closest(".pad"), look: lookPad.closest(".pad") };
+const turned = () => { const stage = stageBox(); return stage.height > stage.width ? "upright" : "sideways"; };
+const movedTo = (name) => display && display.place[turned()] && display.place[turned()][name];
+let ways2go = {};       // for each joystick: the way it can go, in px of the window
+function placeSticks() {
+  const stage = stageBox(), edge = clearRule.PLACE.edge, names = Object.keys(PADS);
+  names.forEach((name) => PADS[name].style.removeProperty("translate"));
+  const shown = names.filter((name) => PADS[name].getClientRects().length), home = {};
+  shown.forEach((name) => { home[name] = PADS[name].getBoundingClientRect(); });
+  ways2go = {};
+  const others = controlBoxes().filter((box) => !(box.name in PADS)).concat(placing.open ? [$(".placing__bar").getBoundingClientRect()] : []), done = {};
+  shown.forEach((name) => {
+    const size = home[name].width, room = { left: stage.left + edge, right: stage.right - edge, top: edge, bottom: home[name].bottom }, to = movedTo(name);
+    ways2go[name] = { left: room.left, top: room.top, across: Math.max(1, room.right - size - room.left), up: Math.max(1, room.bottom - size - room.top) };
+    done[name] = home[name];
+    if (!to) { return; }
+    const other = shown.find((one) => one !== name), taken = others.concat(other && (done[other] || !movedTo(other)) ? [done[other] || home[other]] : []);
+    const at = clearRule.nearest(room.left + to[0] * ways2go[name].across, room.top + (1 - to[1]) * ways2go[name].up, size, room, taken);
+    if (at) { PADS[name].style.setProperty("translate", (at.left - home[name].left) + "px " + (at.top - home[name].top) + "px"); done[name] = PADS[name].getBoundingClientRect(); }
+  });
+  if (placing.open) { shown.forEach((name) => { const handle = $('[data-stick="' + name + '"]', placing); handle.style.setProperty("translate", done[name].left + "px " + done[name].top + "px"); handle.style.setProperty("--stick", done[name].width + "px"); }); }
+}
+// Where a joystick is now, as it is kept: how far from the left edge and from the bottom, each a share of its way.
+function shareOf(name) {
+  const box = PADS[name].getBoundingClientRect(), way = ways2go[name], share = (part) => Math.round(Math.max(0, Math.min(1, part)) * 1e4) / 1e4;
+  return [share((box.left - way.left) / way.across), share(1 - (box.top - way.top) / way.up)];
+}
+// To this corner of the window (px), or the nearest free place. What is kept is where it came to stand, not what was wished.
+function moveStick(name, left, top) {
+  const way = ways2go[name], here = turned(), kept = display.place[here] || (display.place[here] = {}), part = (one) => Math.max(0, Math.min(1, one));
+  if (!way) { return; }
+  kept[name] = [part((left - way.left) / way.across), part(1 - (top - way.top) / way.up)];
+  placeSticks(); kept[name] = shareOf(name);
+}
+function stickMoved(quiet, name) {
+  const [low, high] = ["lower", "higher"].map((way) => $('[data-place="' + way + '"]', placing)), shares = Object.keys(ways2go).map(shareOf);
+  setAttr(low, "aria-disabled", String(shares.every((share) => share[1] <= 0.001)));
+  if (!quiet) { keepDisplay(); setText($(".sheet__live", placing), t("place_height").replace("{n}", String(Math.round((name ? shareOf(name) : shares[0])[1] * 100)))); }
+  setAttr(high, "aria-disabled", String(shares.every((share) => share[1] >= 0.999)));
+  if (world) { world.wake(); }
+}
+function startPlacing() {
+  letGo(); closeSheets(); placing.showModal(); clearView(); stickMoved(true); $("#placing-h").focus();
+}
+if (clearRule) {
+  $("#place-sticks").addEventListener("click", startPlacing);
+  placing.addEventListener("close", () => {
+    setText($(".sheet__live", placing), ""); clearView();
+  });
+  let held = null;
+  placing.addEventListener("pointerdown", (event) => {
+    if (held || event.button || !event.isPrimary || event.target.closest(".placing__bar")) { return; }
+    const name = event.target.getAttribute("data-stick"), box = name && PADS[name].getBoundingClientRect();
+    held = { name, id: event.pointerId, x: event.clientX, y: event.clientY, dx: name ? event.clientX - box.left : 0, dy: name ? event.clientY - box.top : 0 };
+    if (name) { try { event.target.setPointerCapture(event.pointerId); } catch (error) { /* the finger is already gone */ } }
+  });
+  placing.addEventListener("pointermove", (event) => {
+    if (held && held.name && event.pointerId === held.id) { moveStick(held.name, event.clientX - held.dx, event.clientY - held.dy); if (world) { world.wake(); } }
+  });
+  placing.addEventListener("pointerup", (event) => {
+    if (!held || event.pointerId !== held.id) { return; }
+    // A press on a free place brings the nearer joystick there: the same as dragging, without a drag.
+    if (!held.name && Math.hypot(event.clientX - held.x, event.clientY - held.y) < 12) {
+      const [name, box] = Object.keys(ways2go).map((one) => [one, PADS[one].getBoundingClientRect()]).sort(([, a], [, b]) => far(a) - far(b))[0], size = box.width;
+      function far(r) { return Math.hypot(r.left + r.width / 2 - event.clientX, r.top + r.height / 2 - event.clientY); }
+      moveStick(name, event.clientX - size / 2, event.clientY - size / 2);
+    }
+    const moved = held.name; held = null; stickMoved(false, moved);
+  });
+  placing.addEventListener("pointercancel", () => { if (held) { held = null; stickMoved(); } });
+  placing.addEventListener("keydown", (event) => {
+    const name = event.target.getAttribute("data-stick"), by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+    if (!name || !by) { return; }
+    const box = PADS[name].getBoundingClientRect(), far = clearRule.PLACE.key;
+    event.preventDefault(); moveStick(name, box.left + by[0] * far, box.top + by[1] * far); stickMoved(false, name);
+  });
+  placing.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-place]"), what = button && button.getAttribute("data-place");
+    if (!button || button.getAttribute("aria-disabled") === "true") { return; }
+    if (what === "done") { placing.close(); return; }
+    if (what === "bottom") { delete display.place[turned()]; placeSticks(); }
+    else { Object.keys(ways2go).forEach((name) => { const box = PADS[name].getBoundingClientRect(); moveStick(name, box.left, box.top + (what === "higher" ? -1 : 1) * clearRule.PLACE.press * ways2go[name].up); }); }
+    stickMoved();
+  });
 }
 // ---- what the visitor sets, and the menu beside the picture ----
 function setDisplay() { Object.keys(display).forEach((name) => settings.querySelectorAll('input[type="radio"][name="' + name + '"]').forEach((input) => { input.checked = input.value === display[name]; })); }
@@ -1040,9 +1128,12 @@ fitButtons();
 if (clearRule) {
   noticesChanged = clearView; setDisplay(); fitMenu(); clearView();
   window.addEventListener("resize", fitMenu);
+  if (document.fonts && document.fonts.addEventListener) { document.fonts.addEventListener("loadingdone", clearView); }       // letters that came late are wider or narrower
   settings.addEventListener("change", (event) => {
     if (event.target.type !== "radio" || !(event.target.name in clearRule.clean({}))) { return; }
-    display[event.target.name] = event.target.value; keepDisplay(); clearView();
+    display[event.target.name] = event.target.value;
+    if (event.target.name === "hand") { Object.values(display.place).forEach((at) => { [at.walk, at.look] = [at.look, at.walk]; ["walk", "look"].forEach((name) => { if (!at[name]) { delete at[name]; } }); }); }       // the joysticks change places
+    keepDisplay(); clearView();
   });
   $("#display-reset").addEventListener("click", () => {
     display = clearRule.clean({ beside: display.beside, walked: display.walked, quick: display.quick });
@@ -2620,7 +2711,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       setText(viewButton, above() ? t("office_view_walk") : t("office_view_over"));
       if (clearRule) {
         const words = viewButton.textContent;
-        setAttr(quickButton, "data-now", above() ? "enter" : "over"); setAttr(quickButton, "aria-label", words); setText($(".hud__word", quickButton), words);
+        setAttr(quickButton, "data-now", above() ? "enter" : "over"); setAttr(quickButton, "aria-label", words);
+        if ($(".hud__word", quickButton).textContent !== words) { setText($(".hud__word", quickButton), words); clearView(); }       // (other words, another size: the rule is asked again)
       } else if (everyoneButton && built) { show(viewButton, !inCeoRoom()); show(everyoneButton, inCeoRoom()); }
       if (clearRule) {
         const walking = !above() && (Boolean(walkTo) || (stick.on && Boolean(stick.x || stick.y)));
@@ -2841,7 +2933,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const top = hudTop.getBoundingClientRect().bottom - area.top + spare, low = hudBottom.getBoundingClientRect().top - area.top - spare, sheet = SHEETS.map((one) => (over(one) ? seen(one) : null)).find(Boolean);
     let left = spare, right = W - spare, bottom = low;
     if (sheet) { if (sheet.width >= W - 1) { bottom = Math.min(bottom, sheet.top - area.top - spare); } else if (sheet.left <= area.left + 1) { left = sheet.right - area.left + spare; } else { right = sheet.left - area.left - spare; } }
-    const low1 = [stickPad, lookPad, viewBox].map(seen).filter(Boolean).map((r) => ({ left: r.left - area.left, right: r.right - area.left, top: r.top - area.top }));
+    const low1 = [clearRule && movedTo("walk") ? null : stickPad, clearRule && movedTo("look") ? null : lookPad, viewBox].map(seen).filter(Boolean).map((r) => ({ left: r.left - area.left, right: r.right - area.left, top: r.top - area.top }));
     const clear = [{ left, right, top, bottom: Math.min(bottom, ...low1.map((r) => r.top - spare)) }, { left: Math.max(left, ...low1.filter((r) => r.right < W / 2).map((r) => r.right + spare)), right: Math.min(right, ...low1.filter((r) => r.left > W / 2).map((r) => r.left - spare)), top, bottom }];
     const x0 = whole || !RTL ? 0.92 : 3.8, x1 = whole || RTL ? 7.08 : 4.2, tall = Math.tan(eyeLens() * Math.PI / 360), wide = tall * W / H;
     let best = null;

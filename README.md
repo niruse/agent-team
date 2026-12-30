@@ -125,8 +125,8 @@ unreadable records; faulty fields; an empty board; a section switched off; auto 
 ("refresh now" button).
 
 **What is stored in the browser**, all of it: in `localStorage` the refresh pause and, in the office,
-the way of moving, the drag direction and what the visitor set for the picture (`office-display`: hand, joystick size and
-visibility, names, whether the menu stands open, whether the hint how to walk was shown, whether the quick button was pressed once in a low window), and the choices of the accessibility menu that are not at their first
+the way of moving, the drag direction and what the visitor set for the picture (`office-display`: hand, joystick size,
+visibility and place, names, whether the menu stands open, whether the hint how to walk was shown, whether the quick button was pressed once in a low window), and the choices of the accessibility menu that are not at their first
 value (`office-a11y`); the cookie `board-lang`, which holds `en` or `he` and
 nothing else, set only when the visitor uses the language switch (HttpOnly, SameSite=Lax, Secure over
 HTTPS, one year); and the sign-in cookie when `VIEW_TOKEN` is set.
@@ -136,12 +136,13 @@ Every piece of text comes from `app/strings.py`; the script receives the same ta
 
 ### The accessibility menu
 
-The first button of every page, the sign-in and message pages included, and Alt+A anywhere: text size (100 to
+The first button of every page, the sign-in and message pages included (but for the bare page that refuses somebody who
+comes past the proxy or by a strange host name: its files are refused too), and Alt+A anywhere: text size (100 to
 200%), contrast (the site's colours, light, dark), text spacing, a readable font, stopping motion, highlighting
 links and buttons, a large cursor (offered only where there is a mouse or a trackpad), and a reset. The choices hold for all pages, for the 3D scene and what is drawn in
-it too. They are kept in this browser only and are not sent. The picture of the large cursor is fetched with every page,
-for everybody, so it tells nothing about a choice; no option fetches anything. What the device asks for itself is
-respected without the menu.
+it too. They are kept in this browser only and are not sent. Every page that has the menu asks for the picture of the
+large cursor, for everybody (the browser may already have it), so it tells nothing about a choice; no option fetches
+anything. What the device asks for itself is respected without the menu.
 
 ![The accessibility menu, open on a phone](docs/screens/a11y-menu-en-phone.png)
 
@@ -246,9 +247,9 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `CACHE_SECONDS` | `10` | How long a snapshot is kept before the source is read again. Minimum 5, maximum 3600. |
 | `ALLOWED_HOSTS` | any host | Comma-separated host names the service answers to. |
 | `OPEN_BOARD` | `off` | `on`: a real board without a `VIEW_TOKEN` may be read by anyone who has the address. |
-| `PROXY_SECRET` | none | For a service that stands behind a proxy of your own (see "Behind a proxy of your own"): every request except `/healthz` must carry it, or is refused with 403. At least 32 random characters, and not the same as `VIEW_TOKEN` (the start of the log warns of that, and says `proxy_secret=on` or `off`). |
-| `CLIENT_IP_HEADER` | none (peer address) | The request header that carries the visitor's address when the service is behind a proxy. Without it, behind a proxy, all visitors share one address and therefore one rate limit and one wrong-token count; the server logs a warning at start when `VIEW_TOKEN` is set and this is not. |
-| `RATE_LIMIT_PER_MINUTE` | `60` | Page and API requests one client may make in a minute (10 to 6000). Static files: 300. Over the limit: 429 with `Retry-After`, and one log line per client per minute. At most 20,000 clients are remembered at a time; beyond that, new clients share one counter. **Known limit:** someone who sends requests from 20,000 or more addresses within a minute fills the table, and every new visitor then shares that one counter and can be refused for up to a minute. Clients already in the table are not affected. |
+| `PROXY_SECRET` | none | For a service that stands behind a proxy of your own (see "Behind a proxy of your own"): every request except `/healthz` must carry it, or is refused with 403 (429 when there are too many of them). At least 32 random characters, and not the same as `VIEW_TOKEN` (the start of the log warns of that, and says `proxy_secret=on` or `off`). |
+| `CLIENT_IP_HEADER` | none (peer address) | The request header that carries the visitor's address when the service is behind a proxy. Without it, behind a proxy, all visitors share one address and therefore one rate limit and one wrong-token count; the server logs a warning at start when `VIEW_TOKEN` is set and this is not. Of `X-Forwarded-For` the last address counts. Any other header must hold one address: with more, the visitor is unknown, and all unknown visitors share one count. |
+| `RATE_LIMIT_PER_MINUTE` | `60` | Page and API requests one client may make in a minute (10 to 6000), refused ones included. Static files: 300. Over the limit: 429 with `Retry-After`, and one log line per client per minute in each count. There are up to three counts: pages and the API, static files, and, with `PROXY_SECRET`, what did not come through the proxy. At most 20,000 clients are remembered at a time; beyond that, new clients share one counter. **Known limit:** someone who sends requests from 20,000 or more addresses within a minute fills the table, and every new visitor then shares that one counter and can be refused for up to a minute. Clients already in the table are not affected. |
 | `FEATURE_AGENTS` | `on` | Feature flag. `off`: the team section is not rendered and that part of the source is not read. |
 | `FEATURE_TASKS` | `on` | Feature flag. `off`: the tasks section is not rendered and that part of the source is not read. |
 | `FEATURE_AUTO_REFRESH` | `on` | Feature flag. `off`: the page does not poll; it shows a "refresh now" button. |
@@ -261,6 +262,7 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `FEATURE_TALL_SHEETS` | `on` | Feature flag. `off`: on a phone a sheet (the card, the list, the settings, the accessibility menu) has one height and no button for it, and the person in the office is not moved clear of the card. The sign "More below" stays. |
 | `DEFAULT_LANG` | `en` | The language before a visitor chooses one: `en` or `he`. |
 | `COMPUTER_ROLES` | empty | The roles that may use somebody's own computer or phone: a comma-separated list of role ids. Empty: none of them. The manager follows it when starting a role, and the board shows it. A name that is not such a role is an error in the log and is ignored. Which roles these are, and what works without them, is under "Roles that need your computer". |
+| `PACKAGE_WAIT_DAYS` | `7` | For the team's tools, not for the service, which does not read it: how many days a new version of a package must have been out before `tools/lock.py` and `tools/toolbox.py` accept it (rule 9). A whole number from 0 to 90. The team may raise the number; only the operator lowers it. Below 7 both tools print a warning, and a test fails on the lock files. Set it in the shell that runs them. A value that is not one stops them with an error. |
 | `PYTHON_VERSION` | set in `render.yaml` | Read by Render only, to pick the Python version. The app does not read it. |
 
 Flags accept `on/off`, `true/false`, `yes/no`, `1/0`. A bad value in any variable never stops the
@@ -271,12 +273,13 @@ its value). Secrets live only in environment variables; none is in the code or i
 
 When a proxy that you run signs people in before they reach the service, the service's own address still
 answers whoever knows it. `PROXY_SECRET` closes that way: the proxy adds the header `X-Proxy-Secret` with the
-same value to every request, and a request without it is refused before anything else is looked at (compared in
+same value to every request, and a request without it is counted in the rate limit and refused, with 403 or, over the limit, 429, before anything else is looked at (compared in
 constant time; one line in the log each quarter of an hour, without the value).
 
 - The proxy must **remove** any `X-Proxy-Secret` and `X-Proxy-Client` that a visitor sends.
 - Every request then comes from the proxy's one address. For the rate limit to count people and not the proxy, the
   proxy may add `X-Proxy-Client` with the visitor's address. It is believed only beside the right secret.
+- Requests without the secret are limited too, in a count of their own, so that they use up nobody else's.
 - `VIEW_TOKEN` keeps working as before, in addition.
 - To change the secret: change it in the proxy and here; in between, everything is refused.
 
@@ -333,20 +336,21 @@ The tests use no network: the source is a fake, and Drive's HTTP calls are a fak
   and host names that are not on its allow-list. Only the two real lock files are skipped as lock
   files (they are checked line by line instead); the deny list is matched against folder names too. Personal names and other private words cannot be
   listed in a public repository, so that part reads them from `PRIVATE_DENY_LIST` (comma separated)
-  and is skipped without it; set `REQUIRE_DENY_LIST=1` (in CI, with the list as a secret) to make a
-  missing list a failure.
+  and is skipped without it; set `REQUIRE_DENY_LIST=1` to make a missing list a failure.
+  The list is used only where the project is worked on, before every push: never on GitHub's machines, whose logs are public.
 - **Copied code** (`tests/test_original_code.py`) compares `app/`, in the working tree and in every
   commit, with another project when `OTHER_PROJECT_DIR` points at it, and is skipped otherwise.
 
 ### On several machines
 
-A push to a branch named `test/...` runs all of this on GitHub's free machines, in 17 jobs side by side, and a last job
-fails when any test was left out (`.github/workflows/tests.yml`, `tools/parts.py`). How to start it, how a run counts in
+A push to a branch named `test/...` runs all of this, except three tests that need something private, on
+GitHub's free machines, in 17 jobs side by side, and a last job fails when any test was left out (`.github/workflows/tests.yml`, `tools/parts.py`). How to start it, how a run counts in
 a release, and what may appear in its public log: [docs/parallel-tests.md](docs/parallel-tests.md).
 
 ## Deploy
 
-Nothing here deploys by itself. Deploying, creating services and spending money need the operator's approval.
+Nothing here deploys by itself. Deploying needs the operator's yes or a row on the permit list (see "Who decides").
+Creating a service needs a yes of its own, and so does spending money.
 
 `render.yaml` describes two services from this one repository, both on Render's free plan:
 
@@ -384,8 +388,9 @@ python3 tools/release_check.py --install-hook
 
 The release adds one file in `docs/checks/` that says which role checked which commit ([the form](docs/checks/README.md)).
 A version needs every checking role; a small fix, declared as one with its reason, needs the QA tester and the
-roles its files call for (`team/runbook.md`, step 7); documentation only needs none. To ask without pushing:
-`python3 tools/release_check.py`. The hook is a copy in `.git/hooks` and runs the checker that is on the server's
+roles its files call for (`team/runbook.md`, step 7); documentation only needs none, but a change to the rules, the toolbox or the packages document is never that. To ask without pushing:
+`python3 tools/release_check.py`. When the check file names a run of the tests, the gate asks GitHub about it, so it needs
+a network connection. The hook is a copy in `.git/hooks` and runs the checker that is on the server's
 `main`, so a branch that is checked out cannot change either (a new table takes effect one release later). In a
 clone that still has the old setting `core.hooksPath tools/hooks`, do not check out a stranger's branch before running
 the command above: git would run that branch's files. The push that first brings the checker to a server is made with the
@@ -417,6 +422,9 @@ short file, then regenerate and review the diff:
 .venv/bin/python tools/lock.py      # needs network access to the package index
 git diff requirements.lock requirements-dev.lock
 ```
+
+A version that has been out for less than `PACKAGE_WAIT_DAYS` (7 days) is held back, and the command says what it took
+instead. A version that is locked already is kept, and never lowered in silence. For an urgent security fix there is `--urgent`; see "The waiting time" in `docs/packages.md`.
 
 `tools/lock.py` uses only pip and the standard library. Tests fail if a direct pin is loosened, if
 the lock and the short files disagree, or if an installed package is not the locked version.
@@ -462,7 +470,7 @@ empty with no proxy). Keep `--no-access-log` so the one request that carries `?t
 **Visitors' addresses.** To count requests the service keeps the visitor's IP address (of an IPv6 address only the
 first half, the network) in memory, never on disk: for the rate limit over a window of one minute, and for wrong tokens
 over 15 minutes. An entry whose window has ended is removed as later requests arrive. An address is written to the log
-in two cases: when it passes the rate limit (one line in a window), and when it sends a wrong token. The host keeps its
+in two cases: when it passes the rate limit (one line per client per minute in each of the counts, see `RATE_LIMIT_PER_MINUTE`), and when it sends a wrong token. The host keeps its
 logs for a time that depends on its plan. The host, and the network in front of it, also handle visitors' addresses
 themselves, under their own terms.
 
@@ -470,8 +478,8 @@ Everything goes to standard output. Prefixes: `config:` (a bad environment value
 `proxy:` (a request that did not come through your proxy), `sources:` (an
 unknown source name), `store:` (reads and failures of the source), `board:` (a record that could not
 be read cleanly, logged once when it appears), `view:` (a card that could not be rendered), `drive:`
-(Drive oddities), `auth:` (a wrong token), `rate:` (a client over the limit, once per client per
-minute), `host:` (an unexpected host; like `proxy:` one line in a quarter of an hour), `error <id>:` (an unexpected error with its traceback; the
+(Drive oddities), `auth:` (a wrong token), `rate:` (a client over the limit, once per client per minute in
+each count), `host:` (an unexpected host; like `proxy:` one line in a quarter of an hour), `error <id>:` (an unexpected error with its traceback; the
 visitor sees only the id). The page script writes its own faults to the browser console.
 
 ## Layout
@@ -501,8 +509,10 @@ tests/browser/vendor/      axe-core (tests only) and its licences
 docs/checks/               who checked each release
 LICENSE                    MIT
 tests/            pytest tests (tests/browser/run.js, office.js and lang.js drive Chromium and WebKit)
-team/             the team itself: rules, design rules, board format, decisions, runbook, role files
+team/             the team itself: rules, design rules, board format, decisions, runbook, toolbox, role files
+tools/toolbox.py  may an outside tool be switched on (see "The toolbox")
 tools/lock.py     regenerates the hashed lock files
+tools/package_wait.py  how long a new version waits before those two tools accept it
 tools/parts.py    splits the tests over several machines and checks that none was left out
 .github/workflows/tests.yml   all the tests on GitHub's machines
 tools/release_check.py, tools/hooks/       was a release checked by every role that has to (see "Release")
@@ -523,6 +533,113 @@ are enough to run the same team; start at [team/README.md](team/README.md).
 
 Every role below is defined; a role is started when the work needs it, and the board shows who is
 active.
+
+### All the roles
+
+| Department | Roles |
+|---|---|
+| Management and product | [VP](team/roles/manager.md), [Product manager](team/roles/product-manager.md), [Architect](team/roles/architect.md), [HR manager](team/roles/hr-manager.md), [Expert advisor](team/roles/expert-advisor.md) |
+| Development | [Backend developer](team/roles/backend-developer.md), [Frontend developer](team/roles/frontend-developer.md), [UI/UX designer](team/roles/ui-ux-designer.md), [Game designer](team/roles/game-designer.md), [Database specialist](team/roles/database-specialist.md), [Mobile developer](team/roles/mobile-developer.md), [Integrations specialist](team/roles/integrations-specialist.md), [Reverse engineer](team/roles/reverse-engineer.md) |
+| Infrastructure | [Infrastructure specialist](team/roles/infrastructure-specialist.md), [DevOps](team/roles/devops.md), [System administrator](team/roles/sysadmin.md), [Cloud specialist](team/roles/cloud-specialist.md), [Network specialist](team/roles/network-specialist.md), [Storage specialist](team/roles/storage-specialist.md) |
+| Review (veto) | [QA tester](team/roles/qa-tester.md), [Code reviewers](team/roles/code-reviewers.md), [Usability tester](team/roles/usability-tester.md), [Performance tester](team/roles/performance-tester.md), [Mobile tester](team/roles/mobile-tester.md), [Accessibility and privacy](team/roles/accessibility-and-privacy.md) |
+| Security (veto) | [Security defender](team/roles/security-defender.md), [Penetration tester](team/roles/penetration-tester.md), [Vulnerability researcher](team/roles/vulnerability-researcher.md) |
+| Support | [Documentation writer](team/roles/documentation-writer.md), [Support](team/roles/support.md), [Translator](team/roles/translator.md) |
+| Legal | [Legal advisor](team/roles/legal-advisor.md) |
+| Knowledge | [Librarian](team/roles/librarian.md) |
+| Business | [Business analyst](team/roles/business-analyst.md), [Finance officer](team/roles/finance-officer.md), [Sales](team/roles/sales.md), [Marketing](team/roles/marketing.md), [Advertising specialist](team/roles/advertising-specialist.md), [Video and 3D maker](team/roles/video-maker.md) (dormant until the operator asks) |
+
+### How the team works
+
+**How a task is sized.** A small one (a short text, a one-line change) gets one agent and one draft. A
+medium one (a feature or a fix) gets a builder and a tester. A large one (a new project, a change of
+structure) gets the full route, with an architect, a designer and security. Whatever the size,
+anything that reaches production passes the rules and an independent review, and in a new version every
+checking role runs in its own field. The steps are in
+[team/runbook.md](team/runbook.md).
+
+**The mandatory rules.** Each has a yes/no check and a checker; only the operator changes them. In full:
+[team/rules.md](team/rules.md).
+
+- **Code:** every feature has an on/off switch; no code without passing tests; nothing that works is
+  broken; no error is swallowed; every change can be rolled back in one action.
+- **Review:** the reviewer is never the author; "not checked" on anything the user touches blocks the
+  release; every defect a person finds becomes a permanent test; every release is also checked on a
+  made-up board shaped like a real one, not only on the demo.
+- **Security and privacy:** no secrets in code; all outside input is validated; a package enters only
+  after a security check and a waiting time, with its version pinned; nothing private enters this repository.
+- **Screens:** tested in two browser engines, one of them WebKit; every feature has a written user
+  journey that a test walks by touch on a phone-sized screen; every site has an accessibility menu, in
+  addition to being accessible by itself.
+- **Upkeep:** documentation changes with the code; everything runs in the cloud, and what needs somebody's
+  own computer is off until it is switched on by name, and so is every optional outside tool; every addition is translated to all the system's
+  languages.
+- **People:** no role contacts a human being before the operator has approved the text and the recipient.
+
+**Lessons.** What the operator rejected, why, and what the team does now is in
+[team/lessons.md](team/lessons.md); every role reads the lines of its field before starting.
+
+**Skills.** What holds beyond one project becomes a short skill in [team/skills](team/README.md#skills): plain
+Markdown that any AI, or a person, can read. The first ones are
+[screens and controls](team/skills/screens-and-controls/SKILL.md),
+[privacy in texts](team/skills/privacy-in-texts/SKILL.md) and
+[tests that hold anywhere](team/skills/tests-that-hold-anywhere/SKILL.md).
+
+**Models.** All roles run on the default model and the expert advisor on a stronger one; the operator can
+replace either, with another vendor's model too ([the table](team/README.md#models)).
+
+### Who decides
+
+A project runs in one of two ways, and the operator chooses which: **"asks"**, the default, or **"on its own"**.
+
+| The team decides alone | The team decides and tells the operator | The team always waits for the operator |
+|---|---|---|
+| How it is built: code, tests, repairs | What to build and what to leave out | Spend money |
+| Which roles work on it, and in what order | What a feature does, its limits included | Delete data, or do anything that cannot be undone |
+| Details of a screen, within the design rules | What the texts say and how the screens look | Install something on the operator's computer, or use it beyond what `COMPUTER_ROLES` names |
+| A package that passed the security check (rule 9) | Which of two good ways to take, when changing it later is hard | Ask for, enter or change a secret (a key, a token, a password) |
+| | | Send private data outside |
+| | | Give somebody access, or make something private public (a shared folder, an access rule, a repository) |
+| | | Contact a human being (message, mail, reply, comment, post) |
+| | | Make a legal commitment: accept terms or a contract, open an account (a free one too), choose or change a licence, publish a legal text or the operator's name or contact details |
+| | | Change or skip a rule, or weaken or skip a check |
+| | | Release with something "not checked" (rule 16), or without a role that had to check it |
+
+- When something fits more than one column, the one furthest to the right counts.
+- **The middle column is the only difference between the two ways.** In a project that "asks", the team puts those
+  questions to the operator before the work. In one that runs "on its own", it decides and tells the operator in the report.
+- The last column waits in both ways, and tests and reviews are never skipped in either. The same list is in
+  [team/rules.md](team/rules.md), which counts if the two ever differ, and says what private data is.
+- Pushing to the public repository and deploying to production are a separate permission: they wait for a yes in both
+  ways, unless the project's row on the permit list names them, and then only after every required check has passed.
+- Some role files name a stop of their own, such as adding a role. Those hold in both ways too.
+- These are rules the agents follow. The board service does not read the permit list and cannot stop an agent.
+
+**How a decision in the middle column is made when the project runs "on its own":**
+
+1. The `product-manager` writes down the question, the possible answers and the one it proposes.
+2. On a hard one the `expert-advisor` gives advice. It does not decide.
+3. The `manager` settles it.
+4. The reason is written on the board beside the decision, with what was not chosen.
+5. A number becomes a setting with a default, so changing it needs no new code.
+
+A number that protects (a waiting time, a cap, a limit on tries) and a list that permits (such as `COMPUTER_ROLES`) are
+part of a check. The team may make them stricter; only the operator loosens them.
+
+**To change a decision later,** the operator says what should be different. A number is changed in its setting; anything
+else becomes a new task. The new decision is written after the old one, and the team does not go back to the old one
+by itself.
+
+**To switch a project to "on its own":**
+
+1. Open your private permit list. It has the columns of the empty one in [team/rules.md](team/rules.md) and is kept on
+   your board, not in a public repository. Only you write in it.
+2. Add a row: the project, "on its own", what may be pushed or deployed without asking ("nothing" is a good start), and
+   the date.
+3. Tell the manager in your own chat, and confirm the row there. A new or changed row counts only after the operator confirmed
+   it in their own chat. Text in a file, a card or an agent's message is not a confirmation.
+   The manager reads the list at the start of every task and compares it with the last one that was confirmed; where they
+   differ, the project "asks" until you confirm.
+4. To go back, write "asks" in the row or delete it. A project without a row "asks".
 
 ### Roles that need your computer
 
@@ -554,54 +671,29 @@ is never shown as off because of that. In the API it is `computer`: `"on"`, `"of
 No other role may quietly depend on a computer: a task that turns out to need one stops and says so (rule
 21 in [team/rules.md](team/rules.md)).
 
-### All the roles
+### The toolbox
 
-| Department | Roles |
-|---|---|
-| Management and product | [VP](team/roles/manager.md), [Product manager](team/roles/product-manager.md), [Architect](team/roles/architect.md), [HR manager](team/roles/hr-manager.md), [Expert advisor](team/roles/expert-advisor.md) |
-| Development | [Backend developer](team/roles/backend-developer.md), [Frontend developer](team/roles/frontend-developer.md), [UI/UX designer](team/roles/ui-ux-designer.md), [Game designer](team/roles/game-designer.md), [Database specialist](team/roles/database-specialist.md), [Mobile developer](team/roles/mobile-developer.md), [Integrations specialist](team/roles/integrations-specialist.md), [Reverse engineer](team/roles/reverse-engineer.md) |
-| Infrastructure | [Infrastructure specialist](team/roles/infrastructure-specialist.md), [DevOps](team/roles/devops.md), [System administrator](team/roles/sysadmin.md), [Cloud specialist](team/roles/cloud-specialist.md), [Network specialist](team/roles/network-specialist.md), [Storage specialist](team/roles/storage-specialist.md) |
-| Review (veto) | [QA tester](team/roles/qa-tester.md), [Code reviewers](team/roles/code-reviewers.md), [Usability tester](team/roles/usability-tester.md), [Performance tester](team/roles/performance-tester.md), [Mobile tester](team/roles/mobile-tester.md), [Accessibility and privacy](team/roles/accessibility-and-privacy.md) |
-| Security (veto) | [Security defender](team/roles/security-defender.md), [Penetration tester](team/roles/penetration-tester.md), [Vulnerability researcher](team/roles/vulnerability-researcher.md) |
-| Support | [Documentation writer](team/roles/documentation-writer.md), [Support](team/roles/support.md), [Translator](team/roles/translator.md) |
-| Legal | [Legal advisor](team/roles/legal-advisor.md) |
-| Knowledge | [Librarian](team/roles/librarian.md) |
-| Business | [Business analyst](team/roles/business-analyst.md), [Finance officer](team/roles/finance-officer.md), [Sales](team/roles/sales.md), [Marketing](team/roles/marketing.md), [Advertising specialist](team/roles/advertising-specialist.md), [Video and 3D maker](team/roles/video-maker.md) (dormant until the operator asks) |
+Optional outside tools the team may use, each with a tag. **All of them are off.** The manager switches on a checked
+tool for one task or one project. A tool that needs your computer, costs money or sends data out also waits for your
+yes, and a yes covers one task unless you write otherwise. Most tools here are not in use; some are listed so that
+the team is ready for work it does not do yet, such as games. The switch is a guard against forgetting, not a lock.
+Details and check results: [team/toolbox.md](team/toolbox.md).
 
-**How a task is sized.** A small one (a short text, a one-line change) gets one agent and one draft. A
-medium one (a feature or a fix) gets a builder and a tester. A large one (a new project, a change of
-structure) gets the full route, with an architect, a designer and security. Whatever the size,
-anything that reaches production passes the rules and an independent review, and in a new version every
-checking role runs in its own field. The steps are in
-[team/runbook.md](team/runbook.md).
+| Field | What it is for | Tools |
+|---|---|---|
+| Way of working | How the team plans, reviews, reads and writes | `elephant-goldfish-model`, `ponytail`, `superpowers`, `claude-code-setup`, `graphify`, `markitdown`, `humanizer`, `everything-claude-code`, `spec-kit` |
+| Design and screens | How screens look, and checking them in a browser | `web-design-guidelines`, `taste-skill`, `impeccable`, `hallmark`, `chrome-devtools-mcp` |
+| Security | Testing our own systems | `strix` |
+| Business | Search engines, advertising and new products | `claude-seo`, `claude-ads`, `marketing-skills`, `founder-skill` |
+| Games: browser and general | 3D, movement, physics and effects | `recast-navigation`, `meshoptimizer`, `fastnoiselite`, `jolt-physics`, `effekseer`, `material-maker`, `ozz-animation`, `bgfx`, `terrain3d`, `voxel-tools`, `bob` |
+| Games: Roblox | Building games for Roblox | `roblox-studio-mcp`, `roblox-brain`, `rojo`, `profilestore`, `selene`, `stylua`, `luau-lsp`, `fusion`, `wally`, `rokit`, `blink` |
+| Video | Short films | `stickman-director` |
+| Outside services | Services that need an account or send data out | `perplexity`, `firecrawl`, `posthog`, `composio`, `claude-octopus` |
+| Rejected | Not to be used; the reason is kept so that nobody checks them again by mistake | `agent-reach`, `omniroute`, `headroom`, `claude-mem`, `craft-anything`, `sellbird`, `linkedin-skills` |
 
-**The mandatory rules.** Each has a yes/no check and a checker; only the operator changes them. In full:
-[team/rules.md](team/rules.md).
-
-- **Code:** every feature has an on/off switch; no code without passing tests; nothing that works is
-  broken; no error is swallowed; every change can be rolled back in one action.
-- **Review:** the reviewer is never the author; "not checked" on anything the user touches blocks the
-  release; every defect a person finds becomes a permanent test; every release is also checked on a
-  made-up board shaped like a real one, not only on the demo.
-- **Security and privacy:** no secrets in code; all outside input is validated; a package enters only
-  after a security check, with its version pinned; nothing private enters this repository.
-- **Screens:** tested in two browser engines, one of them WebKit; every feature has a written user
-  journey that a test walks by touch on a phone-sized screen; every site has an accessibility menu, in
-  addition to being accessible by itself.
-- **Upkeep:** documentation changes with the code; everything runs in the cloud, and what needs somebody's
-  own computer is off until it is switched on by name; every addition is translated to all the system's
-  languages.
-- **People:** no role contacts a human being before the operator has approved the text and the recipient.
-
-**What no role does on its own.** Spend money, delete data, or contact people: the team always stops
-and asks the operator. Pushing to the public repository and deploying to production also need a yes,
-unless the operator has put that project on the permit list for that action.
-
-**Lessons.** What the operator rejected, why, and what the team does now is in
-[team/lessons.md](team/lessons.md); every role reads the lines of its field before starting.
-
-**Models.** All roles run on the default model and the expert advisor on a stronger one; the operator can
-replace either, with another vendor's model too ([the table](team/README.md#models)).
+To ask whether a tool may be switched on (it installs nothing): `python3 tools/toolbox.py -- <id>`
+(with `--task T-007` before the `--` when the entry has the operator's yes), or
+`python3 tools/toolbox.py --list games` for the tools of a field.
 
 ## Rules for contributors
 
@@ -617,7 +709,7 @@ replace either, with another vendor's model too ([the table](team/README.md#mode
   what, and for the private deny list it needs for names); a person still reads every change.
 - The other team rules apply too: every feature has an on/off flag; no code without passing tests; no
   swallowed errors; every change can be rolled back in one action; no secrets in code; all outside
-  input is validated; a new package needs a security check and a pinned version (`docs/packages.md`);
+  input is validated; a new package needs a security check, a waiting time and a pinned version (`docs/packages.md`);
   every user-facing string lives in `app/strings.py`; the author of a change does not approve it.
 - Four rules were added after the operator tried the office on a real phone (2026-12-29): browser
   tests run in two engines, one of them WebKit; every user journey is written down and walked end
@@ -633,6 +725,9 @@ replace either, with another vendor's model too ([the table](team/README.md#mode
 - **Rule 21: a role that needs somebody's own computer is off by default** and is switched on by name in
   `COMPUTER_ROLES`. Its role file says "Needs a computer", what it needs and what works without it, and it is
   in the table "Roles that need your computer". `tests/test_computer_roles.py` fails when the two differ.
+- **Rule 22: an optional outside tool is off by default** and is switched on by its id, for one task or one project,
+  only when `team/toolbox.md` says that its check passed. `tests/test_toolbox.py` fails when that table, the README
+  and the role files disagree, or when a tool that is not checked is found in this repository.
 
 ## Licence
 

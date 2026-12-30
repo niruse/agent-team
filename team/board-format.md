@@ -12,7 +12,7 @@ Agents write to the board. The web service only reads it.
 |---|---|
 | `agents` | One file per agent. |
 | `tasks` | One file per task card. |
-| `rules` | The rules, as fixed files, plus a separate additions file. |
+| `rules` | The rules, as fixed files, plus a separate additions file, and the operator's private permit list (columns in `rules.md`). Only the operator writes the permit list, and a new or changed row counts only after they confirmed it in their own chat. |
 | `library` | Short dated summaries per field, written by the librarian and the vulnerability researcher, the finance officer's cost list, and the sales leads. |
 
 ## Where the state lives
@@ -64,6 +64,7 @@ File name = the id, a space, and the title, for example `T-007 Export button`. I
 | `started`, `finished` | When work began and when it was handed to review; `null` until then. |
 | `actual_min` | Minutes actually spent, recorded at the end beside the estimate. |
 | `doing` | One short sentence: where the card stands. |
+| `tools` | Optional. The outside tools that are on for this task, as a list of entries: `["markitdown"]`, or with the operator's yes, its date and the task it is for, `["chrome-devtools-mcp approved 2030-03-04 for T-007"]`. Without the field, none. Only the manager writes it, after `tools/toolbox.py` accepted every entry (`toolbox.md`); whoever rewrites the card keeps it as it is. The board does not show it. |
 | `updated` | When this JSON was written. |
 
 The values above are made up.
@@ -76,8 +77,8 @@ The values above are made up.
   sales leads, all in `library`).
 - A file kept in `library` is updated by **adding a new file with the date in its name**, because
   content cannot be changed in place. The newest date counts; older ones stay.
-- The **manager** creates the cards and sets `owner`, `reviewer` and `deadline`. The owner sets
-  `estimate_min` before starting and leaves `owner`, `reviewer` and `deadline` as they are.
+- The **manager** creates the cards and sets `owner`, `reviewer`, `deadline` and, when needed, `tools`. The owner sets
+  `estimate_min` before starting and leaves those as they are.
 - After each agent's run the manager records that agent's `tokens`, `actions` and `returns` and
   writes its `lessons`. An agent keeps the values it finds in these fields when it rewrites its file.
 
@@ -90,12 +91,22 @@ The values above are made up.
 3. **On finish:** card to `status: review` with `finished` and `actual_min`; agent file to
    `state: idle` and `task: null`.
 
+**The manager holds this for everybody it starts:**
+
+- It writes an agent's state **in the same step as starting or ending it**: `working`, with `task` and `doing`, or `idle`.
+  The agent keeps it up to date in between. An agent that ended without writing is set right at once.
+- A new person's file gets its state **together with its creation**. A file without it is shown as unreadable, even if only
+  for some seconds.
+- **Before it tells the operator anything about the board, it opens the board as the operator sees it,** and compares:
+  is everybody who works shown as working, and nobody else?
+
 The **reviewer** sets `status: done` when the work passes. A reviewer that returns work sets
 `status: doing` and says in `doing` what failed.
 
 ## How to write
 
-- **Rewrite the whole JSON each time**, on one line, with every field. A field left out is a fault.
+- **Rewrite the whole JSON each time**, on one line, with every field. A field left out is a fault, except the
+  ones marked optional.
 - **`updated` comes from the real clock** at the moment of writing. Never a guessed or remembered
   time.
 - **`doing` is written for the operator, in the operator's language**, short and concrete.

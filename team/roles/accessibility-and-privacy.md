@@ -32,6 +32,7 @@
 - its checklist, [`team/checklists/accessibility-and-privacy.md`](../checklists/accessibility-and-privacy.md)
 - the designer's spec
 - the product manager's spec
+- `team/skills/privacy-in-texts/SKILL.md` (for a text about what is kept, sent or logged, or a choice the visitor makes)
 
 ## Review and hand-off
 
