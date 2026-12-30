@@ -31,7 +31,7 @@ accessibility menu), `team/README.md` (the team).
 | `GET /office` | The 3D office: the same data as a model office you walk through (see "The 3D office"). 404 when `FEATURE_OFFICE` or `FEATURE_AGENTS` is off. |
 | `GET /api/board` | The board as JSON (below). `?lang=en` or `?lang=he`: the language of the service's own words in it (`problems[].message`) and of the sample board in demo mode. |
 | `GET /lang` | The language switch: `?to=en` or `?to=he` remembers the choice in a cookie and goes back to `next` (`/` or `/office`; anything else becomes `/`). Another language: 400. 404 when `FEATURE_LANG_SWITCH` is off. It needs no token, so the switch also works on the sign-in page. |
-| `GET /static/...` | The stylesheets and scripts (`board.*`, `office.*`, `a11y.css`, `a11y.js`, `a11y-first.js`), the large cursor (`cursor.png`) and the one vendored library (`vendor/three.module.min.js`, loaded by the office page only). |
+| `GET /static/...` | The stylesheets and scripts (`board.*`, `sheets.*`, `office.*`, `clear-view.*`, with the new look `office-look.js` and `office-wall.js`, `a11y.css`, `a11y.js`, `a11y-first.js`), the large cursor (`cursor.png`) and the one vendored library (`vendor/three.module.min.js`, loaded by the office page only). |
 
 The five routes also answer `HEAD`. Any other path or method answers with a short error in the
 visitor's language, a small page with the language switch (plain text for the API and static files)
@@ -48,7 +48,8 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
   "mode": "live",
   "stale": false,
   "snapshot_at": "2026-12-29T04:59:55+00:00",
-  "features": {"agents": true, "tasks": true, "auto_refresh": true, "office": true, "new_look": false, "a11y_menu": true, "view_buttons": true},
+  "features": {"agents": true, "tasks": true, "auto_refresh": true, "office": true, "new_look": false, "a11y_menu": true, "view_buttons": true,
+               "clear_view": true, "tall_sheets": true},
   "refresh_seconds": 10,
   "agents": [{"id": "developer", "role": "...", "dept": "...", "state": "working", "task": "T-002",
               "doing": "...", "updated": "2026-12-29T06:40:00+02:00", "rank": "worker", "tokens": 200507,
@@ -99,7 +100,7 @@ An agent's record is a name (the agent id) and a one-line JSON description. Fiel
 | `tokens`, `actions`, `returns` | whole numbers, 0 or more, or missing: tokens used (at most 10^12), actions taken (at most 10^7), and how many times the reviewer sent its work back (at most 10^4) |
 | `lessons` | a list of at most 5 texts of at most 200 characters each: what this agent should do better, written by the manager |
 
-A task's record is unchanged. A wrong value in any field is never a crash: that field becomes `null`
+A task's record has one new optional field, `expected`: when its owner now expects to finish. A wrong value in any field is never a crash: that field becomes `null`
 (`rank` becomes `worker`, `lessons` is cleaned or emptied) and its name is listed in `faults`.
 The team's own description of the format is in `team/board-format.md`.
 
@@ -133,6 +134,8 @@ nothing else, set only when the visitor uses the language switch (HttpOnly, Same
 HTTPS, one year); and the sign-in cookie when `VIEW_TOKEN` is set.
 In `sessionStorage`, only while the language is being changed in the office: where the visitor stands (`office-place`) and
 which people the CEO's screen shows (`office-show`).
+In the new look the address also shows which people are shown (`?show=late`), so that it can be shared; the server
+receives it when the page is loaded again.
 
 Every piece of text comes from `app/strings.py`; the script receives the same table from the page.
 
@@ -198,22 +201,23 @@ CSP and strings as the list page; the two pages link to each other. The list pag
   agent has a strip with the words. Each department has its own top colour **and** its own chest
   emblem shape; a manager (`rank`) wears a dark open jacket with lapels over the shirt.
 - **The first view is from above**, framing the whole floor plan, so everybody in the office is in
-  view, each with a name tag. In a crowded room (seven or more in the break corner or the meeting
-  hall) only the names that fit are shown, more of them as the visitor comes closer, and the room's
-  sign says how many are there. Whoever is late or blocked has a name, or a mark "!" where there is no room for one. One button goes down to walk at eye level and back up. Names of rooms
+  view. As many name tags are shown as fit the window, the late and the blocked first, and more of them
+  as the visitor comes closer. The sign of a crowded room (seven or more in the break corner or the
+  meeting hall) says how many are there. Whoever is late or blocked has a name, or a mark "!" where there is no room for one. One button goes down to walk at eye level and back up. Names of rooms
   and departments are on upright signs, shown whole or not at all. Notices stand in the menu, whose
   button has their number; what cannot wait (no connection, no access, a fault, old data) is said on the picture too.
 - **One menu.** On the picture are only the accessibility button, the menu, one quick button (from above or down into
   the office) and what moves the visitor. A rule keeps them to 10 to 16% of the picture, by the window's size
   (`app/static/clear-view.js`). Everything else is in the menu: the places to go, how to move, the hand, the size and
   the visibility of the joysticks, how many names, "Hide everything", and the language. In a wide window it stands open beside the scene.
-- **The operator's room.** One button jumps to the CEO room, where a screen wall shows everyone and
-  a panel lists every employee, the ones in trouble first. A row, a tap on a figure, or Enter on the
+- **The operator's room.** "CEO room" in the menu jumps there. In today's look a screen wall shows everyone and
+  the list of all employees opens, the ones in trouble first. In the new look the screen says what needs attention, who is working
+  on what and who is free, and the list has its own button, "All employees". A row, a tap on a figure, or Enter on the
   canvas opens that employee's card: what they are doing, rank and department, their tasks, tokens,
   actions, how often their work was returned, and what to improve.
 - **Moving.** Mouse: click to walk, drag to look, wheel to zoom from above. Keyboard, with the focus on the scene: arrows or
   WASD to walk and turn, Shift with an arrow to look around (from above: to move the plan), `+` and `-` to zoom from
-  above, Enter for the card of the figure in front. **View buttons**, bottom right, do the same by single presses: from
+  above, Enter for the card of the figure in front. **View buttons**, at the bottom on the side of the main hand (in the menu when the window is very small), do the same by single presses: from
   above `+` and `−` zoom, and arrows move the plan once it is zoomed in; at eye level arrows turn and look up or down.
   With joysticks the looking stick takes the place of the arrows. `FEATURE_VIEW_BUTTONS` switches the buttons off. Touch: tap to walk (the walk finds its way round
   desks and through doors) and drag to look, or two on-screen joysticks, one that walks and one that
@@ -233,7 +237,7 @@ CSP and strings as the list page; the two pages link to each other. The list pag
   checksum and licence are recorded in `docs/packages.md`, and a test checks the file's hash.
 - **The list page is its equal.** Everything a card in the office says is on the list page too: the rank beside the
   state, and the numbers and what to improve under "More details".
-- **Limits.** At most 40 figures are drawn. With more people the ones on a break are the first to be
+- **Limits.** At most 40 figures are drawn (60 in the new look). With more people the ones on a break are the first to be
   counted instead of drawn; the panel lists everybody and says how many are not in the scene. There
   are nine blocks of desks; when the departments need more, whoever works sits at a free desk elsewhere. It is tested in headless Chromium and WebKit at phone and desktop sizes, with emulated
   touch; not on a real phone by a test (see "Run the tests").
@@ -257,7 +261,7 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `FEATURE_TASKS` | `on` | Feature flag. `off`: the tasks section is not rendered and that part of the source is not read. |
 | `FEATURE_AUTO_REFRESH` | `on` | Feature flag. `off`: the page does not poll; it shows a "refresh now" button. |
 | `FEATURE_OFFICE` | `on` | Feature flag. `off`: `/office` answers 404 and the list page has no link to it. The office also needs `FEATURE_AGENTS`. |
-| `FEATURE_NEW_LOOK` | `off` | Feature flag. `on`: the 3D office in its new look (wood floor, warm light, an evening scheme, a room for the VP, a break corner for 72, and a screen in the CEO room that says what needs attention, who is working on what and who is free, with four filters; `docs/office-spec.md` section 16; the new figures are not built yet). `off`: today's look, and nothing of the new one is loaded. A page that is open reloads by itself when the flag changes. |
+| `FEATURE_NEW_LOOK` | `off` | Feature flag. `on`: the 3D office in its new look (wood floor, warm light, an evening scheme, a room for the VP, a break corner for 72, and a screen in the CEO room that says what needs attention, who is working on what and who is free, with four filters; `docs/office-spec.md` section 16). `off`: today's look, and nothing of the new one is loaded. A page that is open reloads by itself when the flag changes. |
 | `FEATURE_LANG_SWITCH` | `on` | Feature flag. `off`: every page is in `DEFAULT_LANG`, there is no switch, `/lang` answers 404, and the cookie and `?lang=` are ignored. |
 | `FEATURE_A11Y_MENU` | `on` | Feature flag. `off`: no accessibility menu on any page, and no choice made in it is applied. What the device itself asks for (less motion, more contrast, its own colours) always is. |
 | `FEATURE_VIEW_BUTTONS` | `on` | Feature flag. `off`: the office has no buttons for zooming, moving the plan and turning; keys, fingers and the mouse still do. |

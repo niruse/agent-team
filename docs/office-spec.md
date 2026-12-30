@@ -439,7 +439,7 @@ Each is walked end to end by touch at 390x844 by one test (`test_journey_*` in `
 
 ## 16. Look
 
-**Being built, behind the flag `FEATURE_NEW_LOOK`** (T-029). Steps 1 and 2 of 16.9 are built, with the rooms of 16.12 and the screen of 16.14; step 3 is planned, not built. With the flag off the office looks as the other sections say. How the open points were read is in 16.13.
+**Built, behind the flag `FEATURE_NEW_LOOK`** (T-029). Steps 1 to 3 of 16.9 are built, with the rooms of 16.12 and the screen of 16.14. With the flag off the office looks as the other sections say. How the open points were read is in 16.13.
 
 A redesign of how the office looks. Nothing here changes the data, the controls or the user journeys of section 15. It adds three strings (16.12), a VP room and a larger break corner (16.12), and one rule for name tags in a crowded room (16.6). Where this section differs from sections 0, 2, 3, 4 and 9 on colour, shape, light, shadow and the floor plan, this section holds. It is built in three steps (16.9), each shippable on its own.
 
@@ -626,7 +626,7 @@ Standing height 1.73. Chunkier than today so a figure reads from above: bigger h
 
 The limits of section 9 stand, and now hold for every number of people: 30,000 triangles in view, **220 draw calls also at the cap of 60 figures**, 33 ms a frame, pixel ratio capped at 2, frames only when something changes.
 
-**The cap is 60 drawn people once step 3 is built.** It rests on the lighter figures of 16.5, so until then it stays 40.
+**The cap is 60 drawn people** in the new look, and 40 in today's look: it rests on the lighter figures of 16.5.
 
 The first draft of this section came to 251 calls at 40 people, because each figure was five meshes. **Figures are therefore instanced by part**: one instanced mesh for each kind of part, with a place per figure and, where the colour differs, a colour per figure. The parts are head, eyes, hair (3 shapes), torso, arms, hands, legs with shoes, sitting legs, jacket (11 calls) and the nine emblem shapes: about 20 calls, and about 6 more for the simple figures (standing, sitting, three hair shapes, jacket), however many people there are. Only the places of figures that moved are written again; a part a figure does not show (standing legs while it sits) gets scale zero. Automatic culling is off for these meshes, since their people spread over the whole plan. Hit boxes stay separate and are never drawn.
 
@@ -648,7 +648,7 @@ The first draft of this section came to 251 calls at 40 people, because each fig
 
 With everybody late as well it is about 29,200, still inside the limit. With ten people walking, the view from above is about 25,700. These are calculated, before the neck and the mouth, which add at most 480 from above and 860 at eye level. Measured with them, with 60 people, from 50 points in and around a full break corner: at most 27,510; with all 60 blocked, from 54 points among the desks: 26,690. Draw calls have wide room, triangles do not: every further desk costs 142, so nothing is added to the scene without taking something out.
 
-**More people than the cap** (60; 40 until step 3). The figures drawn are chosen in trouble order as in section 9, so the ones left out are idle. They are counted on the break corner's sign and listed in the panel like everyone else. For them the note `office_not_shown` is not needed and is not shown; it stays for anyone left out who is not idle.
+**More people than the cap** (60). The figures drawn are chosen in trouble order as in section 9, so the ones left out are idle. They are counted on the break corner's sign and listed in the panel like everyone else. For them the note `office_not_shown` is not needed and is not shown; it stays for anyone left out who is not idle.
 
 If a phone still misses 33 ms after the pixel-ratio steps of section 9: first drop the desk objects and light pools, then the soft shadows. Never drop a label, a ring or a figure.
 
@@ -753,11 +753,11 @@ z=24 +--------------[entrance]--------+------+
 - the VP sits there when `working`, walks to the hall for `meeting` and to the break corner for `idle`, and opens the usual card;
 - with 30 idle people nobody shares a place, the passage is free, the sign says 30, and every late or blocked person has a tag;
 - with 60 people, 59 of them idle: nobody shares a place, people stand in groups and not in rows, the passage is free from end to end, and any one of them can be tapped and visited;
-- above the cap (45 people until step 3, 65 after it, enough of them idle): exactly the cap is drawn, the sign counts all the idle ones, and the panel lists everybody.
+- above the cap (65 people, enough of them idle): exactly the cap is drawn, the sign counts all the idle ones, and the panel lists everybody.
 
 ### 16.13 How it was built
 
-- **The flag** `FEATURE_NEW_LOOK` chooses between today's look and this one; it is off until all three steps are done. 16.9 says "behind the existing `FEATURE_OFFICE` flag"; the operator wants every setting to be one he can switch at any time, so the look has a flag of its own.
+- **The flag** `FEATURE_NEW_LOOK` chooses between today's look and this one. Without the setting it is off; `render.yaml` switches it on for both sites. 16.9 says "behind the existing `FEATURE_OFFICE` flag"; the operator wants every setting to be one he can switch at any time, so the look has a flag of its own.
 - **Where the code is:** `app/static/office-look.js` makes the colours, materials, light, pictures and figure parts. Places, routes, solids, labels and controls stay in `office.js`, one copy for both looks.
 
 Step 1:
@@ -916,12 +916,12 @@ Worked out for the first part (not measured in a browser):
 | `wall_working` | Working | בעבודה |
 | `wall_resting` | Not working | לא בעבודה |
 | `wall_n_late` / `_one` | {n} late / 1 late | {n} באיחור / אחד באיחור |
-| `wall_n_stuck` / `_one` | {n} stuck | {n} תקועים / אחד תקוע |
-| `wall_n_working` / `_one` | {n} working | {n} בעבודה / אחד בעבודה |
+| `wall_n_stuck` / `_one` | {n} stuck / 1 stuck | {n} תקועים / אחד תקוע |
+| `wall_n_working` / `_one` | {n} working / 1 working | {n} בעבודה / אחד בעבודה |
 | `wall_n_meeting` / `_one` | {n} in a meeting / 1 in a meeting | {n} בישיבה / אחד בישיבה |
-| `wall_n_free` / `_one` | {n} free | {n} פנויים / אחד פנוי |
-| `wall_n_off` / `_one` | {n} off | {n} לא פעילים / אחד לא פעיל |
-| `wall_n_unreadable` / `_one` | {n} unreadable | {n} לא קריאים / אחד לא קריא |
+| `wall_n_free` / `_one` | {n} free / 1 free | {n} פנויים / אחד פנוי |
+| `wall_n_off` / `_one` | {n} off / 1 off | {n} לא פעילים / אחד לא פעיל |
+| `wall_n_unreadable` / `_one` | {n} unreadable / 1 unreadable | {n} לא קריאים / אחד לא קריא |
 | `wall_calm` | Nothing is late or stuck | אין איחורים ואין תקועים |
 | `wall_next` | Next deadline {time} | הדדליין הבא {time} |
 | `wall_finish` | Expected finish {time} | סיום צפוי {time} |
@@ -962,7 +962,7 @@ Reused: `state_*`, `task_late`, `task_late_soon`, `label_deadline`, `office_wall
 
 ## 19. The whole team in the office (T-026)
 
-The demo board holds everybody who has a file in `team/roles/`, so most of the people are on a break at the same time. Where this section differs from sections 2, 3, 6, 9, 13 and 15, this section holds. The larger break corner and the VP room of section 16.12 are not built.
+The demo board holds everybody who has a file in `team/roles/`, so most of the people are on a break at the same time. Where this section differs from sections 2, 3, 6, 9, 13 and 15, this section holds. It describes today's look; the larger break corner and the VP room of section 16.12 belong to the new one.
 
 - **The break corner** has 40 standing places in the room as it is. Between the two halves a way is kept from the door to the counter: 1.7 m between the people's middles, about 1.2 m between their shoulders. A person's place is its spot number; one whose number is above 39 takes the first place that nobody has. The same rule holds in the meeting hall, with 36 places.
 - **A crowded room.** From 7 people on, somebody in the break corner or in the meeting hall who is neither late nor blocked has a name only where the name fits within 24 px of its own place, from above and at eye level. Everybody else, and everybody late or blocked wherever they are, always has a label, and those are placed first, together with whoever is closer than 5 m. The person the visitor was just taken to is named before anybody else. A figure without a name can be tapped and opens its card.
@@ -1085,7 +1085,7 @@ One small script, `app/static/a11y-first.js`, on all pages, owns the choices and
 
 - **Controls that exist stay where they are, and only there.** "Pause refresh" stops new data and stays in the list's header and at the foot of the office's list. "Stop motion" stops gliding and does not stop the data. The way of moving and the drag direction stay in the movement sheet. The menu has none of these, and says nothing about them.
 - Options do not switch each other on or off. When two touch the same thing, contrast decides colours, readable font decides the family and weight, spacing decides distances, size multiplies last.
-- **With today's look** (section 16 is not built) the same options work; the scene takes its four `--scene-*` tokens so, light / dark: floor `#FFFFFF` / `#000000`, walls `#B5B5B5` / `#8C8C8C`, desks `#5A5A5A` / `#B5B5B5`, chairs `#2C3440` / `#C8CED8`.
+- **With today's look** (`FEATURE_NEW_LOOK` off) the same options work; the scene takes its four `--scene-*` tokens so, light / dark: floor `#FFFFFF` / `#000000`, walls `#B5B5B5` / `#8C8C8C`, desks `#5A5A5A` / `#B5B5B5`, chairs `#2C3440` / `#C8CED8`.
 
 ### 20.7 Zooming, moving the plan and turning by buttons
 
@@ -1408,7 +1408,7 @@ In both engines (one of them WebKit), by touch, in both languages, in both looks
 
 ## 22. A clear view of the office (T-052)
 
-**State: built in steps.** Everything in it is built. **Nothing of it has been seen in a browser yet;** the tests are written and wait. It holds for both looks, behind `FEATURE_CLEAR_VIEW`, on by default; off gives the rows of buttons. Where it differs from an earlier section, this one holds. What was built differently is in 22.12.
+**State: built.** It is tested in Chromium and WebKit; what only a real iPhone shows is in 22.9. It holds for both looks, behind `FEATURE_CLEAR_VIEW`, on by default; off gives the rows of buttons. Where it differs from an earlier section, this one holds. What was built differently is in 22.12.
 
 ### 22.1 The decision
 
