@@ -118,6 +118,7 @@ Ids and descriptions are ours. Being listed here is no endorsement, in either di
 
 | Id | For | Roles | Link | Kind | Needs | Result | Version | Published | Licence | Checked |
 |---|---|---|---|---|---|---|---|---|---|---|
+| grim-prompter | Questions and steps for threat modelling, by kind of system | security-defender, architect, penetration-tester | https://github.com/jmanico/grim-prompter | rules | - | checked: rules only; read at this commit, from a copy outside every project; its install lines, its skill, `AGENTS.md` and `MODELS.md` are not used; no command, network or other model because its text says so; what is written with it holds weaknesses, so it never goes into a public repository, an upload or a public log | c18d74e68975a6dc19a47a59a1c70f1caaa3a63e | 2026-12-16 | MIT | 2026-12-30 |
 | strix | Agents that try to break into a system | penetration-tester | | | | waiting: not checked yet; it would be used on the team's own systems only | | | | |
 
 ## Business

@@ -496,7 +496,7 @@ tests/browser/vendor/      axe-core (tests only) and its licences
 docs/checks/               who checked each release
 LICENSE                    MIT
 tests/            pytest tests (tests/browser/run.js, office.js and lang.js drive Chromium and WebKit)
-team/             the team itself: rules, permissions, design rules, board format, decisions, runbook, toolbox, role files
+team/             the team itself: rules, permissions, design rules, board format, decisions, runbook, toolbox, threat checklist, role files
 tools/toolbox.py  may an outside tool be switched on (see "The toolbox")
 tools/lock.py     regenerates the hashed lock files
 tools/package_wait.py  how long a new version waits before those two tools accept it
@@ -729,7 +729,7 @@ Details and check results: [team/toolbox.md](team/toolbox.md).
 |---|---|---|
 | Way of working | How the team plans, reviews, reads and writes | `elephant-goldfish-model`, `ponytail`, `superpowers`, `claude-code-setup`, `graphify`, `markitdown`, `humanizer`, `everything-claude-code`, `spec-kit` |
 | Design and screens | How screens look, and checking them in a browser | `web-design-guidelines`, `taste-skill`, `impeccable`, `hallmark`, `chrome-devtools-mcp` |
-| Security | Testing our own systems | `strix` |
+| Security | Thinking through what could go wrong, and testing our own systems | `grim-prompter`, `strix` |
 | Business | Search engines, advertising and new products | `claude-seo`, `claude-ads`, `marketing-skills`, `founder-skill` |
 | Games: browser and general | 3D, movement, physics and effects | `recast-navigation`, `meshoptimizer`, `fastnoiselite`, `jolt-physics`, `effekseer`, `material-maker`, `ozz-animation`, `bgfx`, `terrain3d`, `voxel-tools`, `bob` |
 | Games: Roblox | Building games for Roblox | `roblox-studio-mcp`, `roblox-brain`, `rojo`, `profilestore`, `selene`, `stylua`, `luau-lsp`, `fusion`, `wally`, `rokit`, `blink` |

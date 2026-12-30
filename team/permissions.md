@@ -60,6 +60,12 @@ The one exception is `ASK_LEGAL`: a contract stands on its own page ("Legal comm
 **Who uses it:** only the `manager`, and only one manager session runs at a time. Scheduled or unattended sessions use no
 permission and no row of the permit list.
 
+## How the operator is asked
+
+For every question on the always-ask list: one question at a time, with what exactly, for which version, until when. The answer is
+written down with the operator's words and the time. Another version, size, address or recipient is a new question. An unclear answer
+is a no.
+
 ## Each use
 
 In this order:

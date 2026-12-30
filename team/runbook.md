@@ -41,6 +41,7 @@ report through the board.
    Such work is planned in a meeting: `skills/planning-something-new/SKILL.md` says who is called and in which order.
    The operator's settings say whether it opens by itself and whether building starts at its end ("Settings" in
    `board-format.md`). Its cards come out of the meeting, so step 4 ends there and step 5 begins.
+   Before building something new, and again before its first release, the security defender answers `threat-checklist.md`.
 5. **Brief each agent.** The brief names its card, tells it to read `rules.md`, its role file,
    its field's lines in `lessons.md` and the skills its role file names, and says exactly how to report to the board (which two
    files it may write, and when). It also lists what the agent must not touch, and names each tool that
@@ -111,7 +112,11 @@ report through the board.
 10. **Stop for the operator** before anything in the table "Stop for the operator's approval" in `rules.md`,
    in both ways of running a project, unless a permission in force covers exactly this; then follow "Each use" in
    `permissions.md`.
-   The approval, or the use, is recorded on the card.
+   How to ask is in `permissions.md` too ("How the operator is asked"). The approval, or the use, is recorded on the card.
+   - **After a summary of a long session, before any outside action:** read again the rules, the open stops and endings, and the
+     operator's own message for this action. Not found: there is no yes; ask again.
+   - **Before a second try of anything that acts outside,** look whether the first one happened, where its result lives. Cannot be
+     seen: stop and tell the operator. Repeat freely only what gives the same state twice.
 11. **Report at the end:** what was done, what was not checked, and what is still open. In a project that runs
    "on its own", also what the team decided, why, and how to change it. Say plainly
    what was not run. When the operator rejects or corrects a result, add a line to `lessons.md`

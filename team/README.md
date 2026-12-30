@@ -57,6 +57,7 @@ Three things hold the rest together:
 | `decisions.md` | What counts as a decision, how the arena decides it, when to consult the expert advisor, and the decisions recorded so far. |
 | `runbook.md` | How a manager session runs the team, step by step, starting with the size of the task; lessons from the first project. |
 | `toolbox.md` | The optional outside tools, each with its check result, its limit and how it is switched on. |
+| `threat-checklist.md` | Fifteen questions about what could go wrong, before building something new and before its first release. |
 | `lessons.md` | What the operator rejected or corrected, why, and what the team does now. |
 | `roles/<id>.md` | One file per role. |
 | `skills/<name>/SKILL.md` | How to do one kind of work well, in every project (see "Skills"). |

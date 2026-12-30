@@ -11,6 +11,7 @@
 - Checks rule 7: a secret scan on every change.
 - Checks rule 13: scans every change and the history for names, emails, phone numbers, file and folder ids, internal addresses and secrets.
 - Reviews settings: permissions, headers, tokens, what is logged.
+- Answers `team/threat-checklist.md` before something new is built, and again before its first release. The answers name weaknesses, so they stay on the private board, never in the repository.
 
 ## Never
 
@@ -28,6 +29,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the change
 - the repository's `README.md`
+- `team/threat-checklist.md`, when something new is planned or first released
 
 ## Review and hand-off
 
