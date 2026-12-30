@@ -770,6 +770,10 @@ Step 2:
 - **The CEO button** does not ask how to move when it brings the visitor from above: there is something to read first. The question comes on the first walk.
 - **Two faults found on the way** were also in today's look and are corrected in both: a refresh sent an employee who was already walking back to the aisle; and the labels could lie half under a button.
 
+Step 3:
+- **Where the code is:** the parts and how they are drawn are in `office-look.js` (`people`); who is drawn whole, who has a ring and who holds a cup is decided in `office.js` (`chooseWhole`, `pose`).
+- **The cap** is 60 with the new look and stays 40 without it, whose figures are heavier.
+
 ### 16.14 The CEO room's wall
 
 Part of **build step 2**, only with `FEATURE_NEW_LOOK` on; today's look keeps its grid of tiles. Where this section differs from sections 5, 6, 13, 14 and 19 and from 16.3 on the wall, the CEO desk or the CEO button, this section holds.
