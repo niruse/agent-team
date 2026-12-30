@@ -227,6 +227,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "problem_bad_date": "Invalid date",
         "problem_bad_number": "Invalid number",
         "problem_text_cut": "The text was too long and was cut",
+        "problem_parallel_off": "The file says that the role is at work, but work side by side is switched off (PARALLEL_WORK)",
         "problem_computer_off": "The file says that the role is at work, but it needs a computer and is not enabled",
         "problem_source_unavailable": "No connection to the board source",
         # plain error pages
@@ -456,6 +457,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "problem_bad_date": "תאריך לא תקין",
         "problem_bad_number": "מספר לא תקין",
         "problem_text_cut": "טקסט ארוך מדי, קוצר",
+        "problem_parallel_off": "בקובץ כתוב שהתפקיד בעבודה, אבל העבודה במקביל כבויה (PARALLEL_WORK)",
         "problem_computer_off": "בקובץ כתוב שהתפקיד בעבודה, אבל הוא דורש מחשב ולא הופעל",
         "problem_source_unavailable": "אין קשר למקור הלוח",
         # plain error pages

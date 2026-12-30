@@ -39,6 +39,8 @@ Three things hold the rest together:
 - The `video-maker` is **dormant**: it is started only when the operator asks for it.
 - Some roles need somebody's own computer or phone, wholly or for part of the work. That is off until the
   role is named in `COMPUTER_ROLES`; the list is in the main `README.md`, "Roles that need your computer".
+- The `parallel-coordinator` is started only while `PARALLEL_WORK` is `on`; it is `off` by default ("Work side by side" in the main
+  `README.md`).
 - The `expert-advisor` is on call: it is opened only for a consultation. **Every role may ask for
   one**, with a reason, through the manager (see `decisions.md`).
 - The **arena** in `decisions.md` is planned and not built yet.
@@ -68,7 +70,7 @@ have a veto, and so does the translator, on language.
 
 | Department | Roles |
 |---|---|
-| Management and product | `manager`, `product-manager`, `architect`, `hr-manager`, `expert-advisor` (on call, serves all departments) |
+| Management and product | `manager`, `product-manager`, `architect`, `hr-manager`, `expert-advisor` (on call, serves all departments), `parallel-coordinator` (off by default) |
 | Development | `backend-developer`, `frontend-developer`, `ui-ux-designer`, `game-designer`, `database-specialist`, `mobile-developer`, `integrations-specialist`, `reverse-engineer` |
 | Infrastructure | `infrastructure-specialist`, `devops`, `sysadmin`, `cloud-specialist`, `network-specialist`, `storage-specialist` |
 | Review (veto) | `qa-tester`, `code-reviewers`, `usability-tester`, `performance-tester`, `mobile-tester`, `accessibility-and-privacy` |
@@ -91,6 +93,7 @@ project, take the folder `skills/` along.
 | `privacy-in-texts` | Sentences about what is kept, sent or logged, and choices nobody outside should see |
 | `tests-that-hold-anywhere` | Writing and reviewing tests |
 | `planning-something-new` | Planning a new project, or a change of structure, as a meeting |
+| `parallel-work` | Several branches at once: when to split, who owns what, how they come together |
 
 - A role reads the skills named under "Reads before starting" in its file, when its task is of that kind.
 - How a skill gets a new line, or a new skill is made: "How a correction becomes standing" in `lessons.md`.

@@ -93,3 +93,6 @@ services:
       # "Roles that need your computer").
       - key: COMPUTER_ROLES
         value: ""
+      # The role that coordinates branches side by side (README, "Work side by side"). Off when it is not set.
+      - key: PARALLEL_WORK
+        value: "on"

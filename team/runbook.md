@@ -41,6 +41,10 @@ report through the board.
    Such work is planned in a meeting: `skills/planning-something-new/SKILL.md` says who is called and in which order.
    The operator's settings say whether it opens by itself and whether building starts at its end ("Settings" in
    `board-format.md`). Its cards come out of the meeting, so step 4 ends there and step 5 begins.
+   **More than one branch?** While `PARALLEL_WORK` is `on`, start the `parallel-coordinator` before the builders: it says which cards
+   run at once (at most `PARALLEL_BRANCHES`), who owns which files and in what order they are merged
+   (`skills/parallel-work/SKILL.md`). While it is `off`, or has a value that is not `on` or `off`, that role is not started and
+   the branches are worked on one after another; say an unknown value in the report.
 5. **Brief each agent.** The brief names its card, tells it to read `rules.md`, its role file
    its field's lines in `lessons.md` and the skills its role file names, and says exactly how to report to the board (which two
    files it may write, and when). It also lists what the agent must not touch, and names each tool that

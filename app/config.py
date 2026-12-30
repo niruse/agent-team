@@ -51,6 +51,7 @@ class Settings:
     feature_view_buttons: bool = True    # zooming, moving and turning by buttons in the office
     default_lang: str = strings.DEFAULT_LANG
     computer_roles: tuple[str, ...] = ()  # roles that may use somebody's own computer (rule 21)
+    parallel_work: bool = False          # the role that coordinates work side by side is switched on
     notes: tuple[str, ...] = field(default=(), compare=False)  # what was wrong in the environment
 
     @property
@@ -194,6 +195,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         feature_view_buttons=_flag(env, "FEATURE_VIEW_BUTTONS", True, notes),
         default_lang=lang or strings.DEFAULT_LANG,
         computer_roles=tuple(role for role in roles if role not in strange),
+        parallel_work=_flag(env, "PARALLEL_WORK", False, notes),
         notes=tuple(notes),
     )
     for note in notes:

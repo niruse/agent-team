@@ -71,6 +71,7 @@ class BoardStore:
             log.info("store: the board source is readable again")
         self._failed = False
         fresh["problems"] = fresh["problems"] + team.waiting_for_a_computer(fresh["agents"], self.settings.computer_roles)
+        fresh["problems"] += team.not_in_parallel(fresh["agents"], self.settings.parallel_work)
         self._good, self._good_at = fresh, self._now()
         self._log_problems(fresh["problems"])
 
@@ -91,6 +92,7 @@ class BoardStore:
         else:
             stale = failed
             agents = [team.with_computer(team.spoken(agent, lang), s.computer_roles) for agent in good["agents"]] if s.feature_agents else []
+            agents = [team.with_parallel(agent, s.parallel_work) for agent in agents]
             tasks = [team.with_names(task, agents, lang) for task in board.with_clock(good["tasks"], now)] if s.feature_tasks else []
             shown = {"agent": s.feature_agents, "task": s.feature_tasks}
             problems = [p for p in good["problems"] if shown.get(p["kind"], True)]
