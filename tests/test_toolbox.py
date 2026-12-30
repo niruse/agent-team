@@ -1,0 +1,232 @@
+"""Rule 22: an optional outside tool is off until it is switched on by its id, and only a checked one can be."""
+import re
+from datetime import date, timedelta
+from pathlib import Path
+
+import pytest
+
+from tests.conftest import FakeDrive, live_settings, task_file
+from tests.test_app import make_client
+from tools import toolbox
+
+ROOT = Path(__file__).parent.parent
+README = (ROOT / "README.md").read_text(encoding="utf-8")
+CATALOGUE = (ROOT / "team" / "toolbox.md").read_text(encoding="utf-8")
+LATER = date(2999, 1, 1)                    # for the real table: dates in it are never "in the future" of a faked clock
+TOOLS = toolbox.load(CATALOGUE, LATER)
+
+TODAY = date(2030, 3, 10)
+HEAD = "## Made up\n\n| " + " | ".join(toolbox.COLUMNS) + " |\n|" + "---|" * 10 + "\n"
+GOOD = "| path-finder | Finds routes | game-designer, frontend-developer | https://github.com/example/path-finder | package | - | checked: core only | 1.2.3 | MIT | 2030-03-04 |\n"
+READER = "| page-reader | Reads pages | librarian | https://github.com/example/page-reader | service | money, sends data | checked | none | MIT | 2030-03-04 |\n"
+WAITS = "| slow-tool | Waits | librarian | | | money | waiting: no version | | | |\n"
+BAD = "| x-proxy | A proxy | - | | | | rejected: holds sign-in details | | | 2030-03-04 |\n"
+TABLE = HEAD + GOOD + READER + WAITS + BAD
+
+
+def run(tmp_path, capsys, *args, table=TABLE, today=TODAY):
+    path = tmp_path / "toolbox.md"
+    path.write_text(table, encoding="utf-8")
+    code = toolbox.main(list(args), today, path)
+    said = capsys.readouterr()
+    return code, said.out, said.err
+
+
+# ---- the real table ----
+
+def test_the_real_table_is_well_formed_and_names_real_roles():
+    roles = {path.stem for path in (ROOT / "team" / "roles").glob("*.md")}
+    for name, tool in TOOLS.items():
+        assert set(tool["roles"]) <= roles, name
+        assert (tool["roles"] == []) == (tool["state"] == "rejected") == (tool["field"] == "Rejected"), name
+        assert tool["note"] or tool["state"] == "checked", f"{name}: nothing says why it cannot be switched on"
+        assert tool["Kind"] != "rules" or tool["note"].startswith("rules only"), name
+        assert tool["Kind"] != "package" or tool["state"] != "checked" or packages(tool), f"{name}: the exact name of its package is missing"
+
+
+def test_every_tool_that_is_not_checked_is_refused_whatever_is_said():
+    today = date(2026, 12, 30)
+    for name, tool in TOOLS.items():
+        if tool["state"] != "checked":
+            for entry in (name, f"{name} approved 2026-12-30"):
+                with pytest.raises(toolbox.Refused):
+                    toolbox.allow([entry], TOOLS, today)
+        elif tool["needs"]:
+            with pytest.raises(toolbox.Refused):
+                toolbox.allow([name], TOOLS, today)
+
+
+def test_the_readme_lists_the_same_tools_under_the_same_fields():
+    section = README.split("### The toolbox\n")[1].split("\n### ")[0]
+    rows = re.findall(r"^\| ([^|]+) \| [^|]+ \| (`[^|]+`) \|$", section, flags=re.MULTILINE)
+    listed = [(field, name) for field, names in rows for name in re.findall(r"`([^`]+)`", names)]
+    assert listed == [(tool["field"], name) for name, tool in TOOLS.items()]
+
+
+def test_the_table_and_the_readme_say_plainly_what_the_switch_is():
+    for text in (CATALOGUE, README):
+        flat = " ".join(text.replace("*", "").split())
+        assert "All of them are off." in flat and "a guard against forgetting, not a lock" in flat
+
+
+# ---- the command ----
+
+def test_nothing_asked_for_is_nothing_on(tmp_path, capsys):
+    code, out, _ = run(tmp_path, capsys)
+    assert code == 0 and "everything is off" in out and "allowed" not in out
+
+
+def test_an_allowed_tool_is_shown_with_its_version_and_limit(tmp_path, capsys):
+    code, out, err = run(tmp_path, capsys, "path-finder", "page-reader approved 2030-03-05")
+    assert code == 0 and err == ""
+    first, second = out.splitlines()
+    for part in ("path-finder", "1.2.3", "core only", "game-designer, frontend-developer", "https://github.com/example/path-finder"):
+        assert part in first
+    assert second.startswith("page-reader: allowed")
+
+
+@pytest.mark.parametrize("entry, message", [
+    ("path-findr", "path-findr is not in team/toolbox.md. Did you mean path-finder?"),
+    ("slow-tool", "slow-tool has not passed the security check yet: no version. Ask the vulnerability researcher."),
+    ("slow-tool approved 2030-03-05", "slow-tool has not passed the security check yet: no version. Ask the vulnerability researcher."),
+    ("x-proxy", "x-proxy was rejected on 2030-03-04: holds sign-in details."),
+    ("x-proxy approved 2030-03-05", "x-proxy was rejected on 2030-03-04: holds sign-in details."),
+    ("page-reader", "page-reader needs the operator's yes (money, sends data). None is recorded."),
+    ("page-reader approved", '"page-reader approved" is not an entry.'),
+    ("page-reader approved 2030-02-30", '"page-reader approved 2030-02-30" is not an entry.'),
+    ("page-reader approved 2030-03-11", '"page-reader approved 2030-03-11" is not an entry.'),          # a yes from tomorrow
+    ("page-reader approved 2030-03-05 and more", "is not an entry."),
+    ("", '"" is not an entry.'),
+])
+def test_one_refused_entry_switches_nothing_on(tmp_path, capsys, entry, message):
+    code, out, err = run(tmp_path, capsys, "path-finder", entry)
+    assert code == 1 and out == ""
+    assert message in err and err.endswith("Nothing is switched on.\n")
+
+
+def test_every_refusal_is_told_and_not_only_the_first(tmp_path, capsys):
+    _, _, err = run(tmp_path, capsys, "nobody", "slow-tool", "x-proxy", "page-reader")
+    assert len(err.splitlines()) == 5
+
+
+def test_a_check_holds_for_ninety_days(tmp_path, capsys):
+    checked = date(2030, 3, 4)
+    assert run(tmp_path, capsys, "path-finder", today=checked + timedelta(days=90))[0] == 0
+    code, _, err = run(tmp_path, capsys, "path-finder", today=checked + timedelta(days=91))
+    assert code == 1 and "path-finder was checked on 2030-03-04, more than 90 days ago. It needs a new check." in err
+
+
+@pytest.mark.parametrize("old, new, fault", [
+    ("checked: core only", "fine", "Result is not a known value"),
+    ("| package |", "| program |", "Kind is not a known value"),
+    ("| - | checked", "| time | checked", "Needs is not a known value"),
+    ("| - | checked", "| | checked", "Needs is not a known value"),
+    ("https://github.com/example/path-finder", "", "Link is not an https address"),
+    ("| 1.2.3 |", "| |", "Version is not one exact version"),
+    ("| 1.2.3 |", "| ^1.2.3 |", "Version is not one exact version"),
+    ("| 1.2.3 |", "| latest |", "Version is not one exact version"),
+    ("| 1.2.3 |", "| none |", "Version is not one exact version"),               # only rules and services have none
+    ("| MIT |", "| |", "Licence is empty"),
+    ("2030-03-04", "", "Checked is not a date up to today"),
+    ("2030-03-04", "2030-03-11", "Checked is not a date up to today"),
+    ("| path-finder |", "| Path finder |", "Id is not small letters"),
+    ("| path-finder |", "| page-reader |", "page-reader is listed twice"),
+    ("| MIT |", "| MIT | more |", "not 10 columns"),
+])
+def test_a_fault_in_the_table_switches_nothing_on(tmp_path, capsys, old, new, fault):
+    assert old in GOOD
+    table = HEAD + READER + GOOD.replace(old, new)
+    code, out, err = run(tmp_path, capsys, "page-reader approved 2030-03-05", table=table)
+    assert code == 1 and out == "" and f"team/toolbox.md line 6: " in err and fault in err
+
+
+@pytest.mark.parametrize("table, fault", [("", "no tools found"), ("## Made up\n" + GOOD, "without the table's heading"),
+                                          (HEAD + BAD.replace(": holds sign-in details", ""), "a rejected tool has no reason")])
+def test_a_table_that_cannot_be_trusted_is_refused(tmp_path, capsys, table, fault):
+    code, _, err = run(tmp_path, capsys, table=table)
+    assert code == 1 and fault in err
+
+
+def test_the_card_and_the_project_are_joined(tmp_path, capsys):
+    project = tmp_path / "toolbox.txt"
+    project.write_text("# this game\npage-reader approved 2030-03-05   # for its manual\n\n", encoding="utf-8")
+    assert toolbox.entries(["path-finder"], project.read_text(encoding="utf-8")) == ["path-finder", "page-reader approved 2030-03-05"]
+    assert toolbox.entries(None) == [] == toolbox.entries({}.get("tools"), "# nothing\n")
+    code, out, _ = run(tmp_path, capsys, "--project", str(project), "path-finder", "page-reader")
+    assert code == 0 and [line.split(":")[0] for line in out.splitlines()] == ["path-finder", "page-reader"]
+    assert run(tmp_path, capsys, "page-reader approved 2030-03-05", "page-reader")[0] == 0        # a yes counts in either place
+    code, _, err = run(tmp_path, capsys, "--project", str(tmp_path / "missing.txt"), "path-finder")
+    assert code == 1 and "missing.txt" in err
+
+
+def test_a_field_can_be_listed(tmp_path, capsys):
+    code, out, _ = run(tmp_path, capsys, "--list", "made")
+    assert code == 0 and len(out.splitlines()) == 4 and "x-proxy: A proxy. rejected: holds sign-in details" in out
+    code, _, err = run(tmp_path, capsys, "--list", "nothing")
+    assert code == 1 and "Made up" in err
+
+
+# ---- the repository around it ----
+
+def test_the_board_takes_a_card_with_the_field_and_one_without():
+    """`tools` is for the agents: the service neither shows it nor calls it a fault."""
+    cards = [task_file(name="T-001 One", tools=["markitdown"]), task_file(name="T-002 Two")]
+    board = make_client(live_settings(), FakeDrive(agents=[], tasks=cards)).get("/api/board").json()
+    assert len(board["tasks"]) == 2 and board["problems"] == [] and "markitdown" not in str(board)
+
+
+def plain(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", name.lower())
+
+
+def packages(tool: dict) -> list[str]:
+    return re.findall(r"(?:npm|PyPI) `([^`]+)`", tool["Result"])
+
+
+def used_wrongly(tools: dict, pins: str, vendored: list[str], document: str) -> list[str]:
+    """Tools of the toolbox that are in the repository without being checked, in another version, or not in docs/packages.md."""
+    pinned = {plain(name): version for name, version in re.findall(r"^([A-Za-z0-9._-]+)(?:\[[^\]]*\])?(?:==([^\s;\\]+))?", pins, flags=re.MULTILINE)}
+    kept = {plain(part) for path in vendored for name in path.split("/") for part in (name, name.split(".")[0])}
+    wrong = []
+    for name, tool in tools.items():
+        names = {plain(word) for word in [name, *packages(tool)]}
+        found = names & (set(pinned) | kept)
+        if found:
+            rows = [line for line in document.splitlines() if tool["Version"] in line and any(word in plain(line) for word in names)]
+            if tool["state"] != "checked" or tool["Kind"] != "package" or not rows or any(pinned.get(word, tool["Version"]) != tool["Version"] for word in found):
+                wrong.append(name)
+    return wrong
+
+
+def test_a_tool_that_is_in_this_repository_is_checked_and_documented():
+    pins = "\n".join(path.read_text(encoding="utf-8") for path in ROOT.glob("requirements*"))
+    vendored = [str(path.relative_to(folder)) for place in ("app", "tests") for folder in (ROOT / place).rglob("vendor") for path in folder.rglob("*")]
+    assert "fastapi==" in pins and "three.module.min.js" in vendored
+    assert used_wrongly(TOOLS, pins, vendored, (ROOT / "docs" / "packages.md").read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize("pins, vendored, document, wrong", [
+    ("path-finder==1.2.3", [], "| path-finder | 1.2.3 |", []),
+    ("", ["path-finder.min.js"], "| path-finder | 1.2.3 |", []),
+    ("path_finder[all]==1.2.4 \\", [], "| path-finder | 1.2.3 |", ["path-finder"]),       # another version
+    ("path-finder", [], "| path-finder | 1.2.3 |", ["path-finder"]),                      # no version
+    ("path-finder==1.2.3", [], "", ["path-finder"]),                                      # not in docs/packages.md
+    ("", ["path-finder/index.js"], "", ["path-finder"]),
+    ("slow-tool==1.0", [], "| slow-tool | 1.0 |", ["slow-tool"]),                         # not checked
+    ("x-proxy==1.0", ["x-proxy.js"], "| x-proxy | 1.0 |", ["x-proxy"]),
+])
+def test_a_tool_that_slipped_in_is_found(pins, vendored, document, wrong):
+    assert used_wrongly(toolbox.load(TABLE, TODAY), pins, vendored, document) == wrong
+
+
+WORDS = {21: "twenty-one", 22: "twenty-two", 23: "twenty-three", 24: "twenty-four", 25: "twenty-five", 26: "twenty-six"}
+
+
+def test_the_number_of_rules_in_words_is_the_number_of_rules():
+    rules = (ROOT / "team" / "rules.md").read_text(encoding="utf-8")
+    numbers = [int(number) for number in re.findall(r"^\| (\d+) \|", rules, flags=re.MULTILINE)]
+    assert numbers == list(range(1, len(numbers) + 1))
+    said = {path.name: re.findall(r"\btwenty(?:-\w+)?\b", path.read_text(encoding="utf-8").lower()) for path in [ROOT / "README.md", *(ROOT / "team").rglob("*.md")]
+            if path.name != "lessons.md"}
+    assert len(said["rules.md"]) == 2 and len([word for words in said.values() for word in words]) >= 4
+    assert {word for words in said.values() for word in words} == {WORDS[len(numbers)]}

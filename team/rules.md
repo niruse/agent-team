@@ -1,6 +1,6 @@
 # Mandatory rules
 
-Twenty-one rules. Each has a check that is answered yes or no, and a role that checks it.
+Twenty-two rules. Each has a check that is answered yes or no, and a role that checks it.
 
 - Nobody on the team may bypass a rule: not a builder, not the manager, not the arena
   (`decisions.md`).
@@ -31,8 +31,9 @@ Twenty-one rules. Each has a check that is answered yes or no, and a role that c
 | 19 | Every release is also checked on a board shaped like a real one, not only on the demo. That board is made-up data: written in a single language, with missing fields, long texts, and more people and tasks than the demo has. | Was the release checked on such a board, and does the review report say so? A release checked only on the demo is not checked. | QA tester |
 | 20 | Every site or page people use has an accessibility menu: text size, contrast, spacing, stopping motion, and more as needed. The menu is an addition. It never replaces a site that is accessible by itself, to WCAG 2.2 AA. | Does the site pass with the menu untouched? Was every option checked on every screen, in every language, on phone and desktop, and in combinations? Were Windows high contrast (forced colours) and real browser zoom checked too? | Accessibility and privacy |
 | 21 | A role that needs somebody's own computer or device is off by default. It is switched on by name in `COMPUTER_ROLES` (a comma-separated list of role ids, empty by default). Its role file has the line "**Needs a computer:** yes", with what it needs (system, graphics card, programs) and what still works without it. | Is every such role marked in its file and listed in the README, and does everything else work with the list empty? Did every task that turned out to need a computer stop and say so? | Cloud specialist |
+| 22 | An optional outside tool is off by default. It is switched on by its id, for one task (`tools` on the card) or one project (`toolbox.txt` in that project), and only when `team/toolbox.md` says that its check passed. Installing on somebody's computer, spending money or sending data out also needs the operator's own yes for that tool, recorded with its date. | Does `tools/toolbox.py` accept every tool on the card? Did the work use no tool that is not on it? Is every yes recorded? | Vulnerability researcher |
 
-The QA tester goes through all twenty-one on every change, one at a time, and records yes or no for
+The QA tester goes through all twenty-two on every change, one at a time, and records yes or no for
 each with what was run. A rule that does not apply to a change is recorded as "does not apply" with
 the reason, never skipped silently.
 

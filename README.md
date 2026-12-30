@@ -461,7 +461,8 @@ app/templates/office.html  app/static/office.css  app/static/office.js    the 3D
 app/templates/lang.html    app/templates/error.html                       the language switch, the error page
 app/static/vendor/         three.js 0.170.0 (one file) and its licence
 tests/            pytest tests (tests/browser/run.js, office.js and lang.js drive Chromium and WebKit)
-team/             the team itself: rules, design rules, board format, decisions, runbook, role files
+team/             the team itself: rules, design rules, board format, decisions, runbook, toolbox, role files
+tools/toolbox.py  may an outside tool be switched on (see "The toolbox")
 tools/lock.py     regenerates the hashed lock files
 tools/release_check.py, tools/hooks/       was a release checked by every role that has to (see "Release")
 docs/             design spec and its change list, the office spec, review, packages, screenshots
@@ -511,6 +512,29 @@ is never shown as off because of that. In the API it is `computer`: `"on"`, `"of
 
 No other role may quietly depend on a computer: a task that turns out to need one stops and says so (rule
 21 in [team/rules.md](team/rules.md)).
+
+### The toolbox
+
+Optional outside tools the team may use, each with a tag. **All of them are off.** The manager switches on a checked
+tool for one task or one project. A tool that needs your computer, costs money or sends data out also waits for your
+yes, and a yes covers one task unless you write otherwise. Most tools here are not in use; some are listed so that
+the team is ready for work it does not do yet, such as games. The switch is a guard against forgetting, not a lock.
+Details and check results: [team/toolbox.md](team/toolbox.md).
+
+| Field | What it is for | Tools |
+|---|---|---|
+| Way of working | How the team plans, reviews, reads and writes | `elephant-goldfish-model`, `ponytail`, `superpowers`, `claude-code-setup`, `graphify`, `markitdown`, `humanizer`, `everything-claude-code`, `spec-kit` |
+| Design and screens | How screens look, and checking them in a browser | `web-design-guidelines`, `taste-skill`, `impeccable`, `hallmark`, `chrome-devtools-mcp` |
+| Security | Testing our own systems | `strix` |
+| Business | Search engines, advertising and new products | `claude-seo`, `claude-ads`, `marketing-skills`, `founder-skill` |
+| Games: browser and general | 3D, movement, physics and effects | `recast-navigation`, `meshoptimizer`, `fastnoiselite`, `jolt-physics`, `effekseer`, `material-maker`, `ozz-animation`, `bgfx`, `terrain3d`, `voxel-tools`, `bob` |
+| Games: Roblox | Building games for Roblox | `roblox-studio-mcp`, `roblox-brain`, `rojo`, `profilestore`, `selene`, `stylua`, `luau-lsp`, `fusion`, `wally`, `rokit`, `blink` |
+| Video | Short films | `stickman-director` |
+| Outside services | Services that need an account or send data out | `perplexity`, `firecrawl`, `posthog`, `composio`, `claude-octopus` |
+| Rejected | Not to be used; the reason is kept so that nobody checks them again by mistake | `agent-reach`, `omniroute`, `headroom`, `claude-mem` |
+
+To ask whether a tool may be switched on (it installs nothing): `python3 tools/toolbox.py <id>`, or
+`python3 tools/toolbox.py --list games` for the tools of a field.
 
 ### All the roles
 
@@ -591,6 +615,9 @@ replace either, with another vendor's model too ([the table](team/README.md#mode
 - **Rule 21: a role that needs somebody's own computer is off by default** and is switched on by name in
   `COMPUTER_ROLES`. Its role file says "Needs a computer", what it needs and what works without it, and it is
   in the table "Roles that need your computer". `tests/test_computer_roles.py` fails when the two differ.
+- **Rule 22: an optional outside tool is off by default** and is switched on by its id, for one task or one project,
+  only when `team/toolbox.md` says that its check passed. `tests/test_toolbox.py` fails when that table, the README
+  and the role files disagree, or when a tool that is not checked is found in this repository.
 
 ## Licence
 

@@ -23,7 +23,7 @@ Three things hold the rest together:
 
 - **Who builds never approves their own work.** Every card has a reviewer who did not write it and
   did not watch it being made.
-- **The rules are not negotiable.** `rules.md` lists twenty-one rules, each with a yes/no check. Only
+- **The rules are not negotiable.** `rules.md` lists twenty-two rules, each with a yes/no check. Only
   the operator changes them.
 - **The team stops for the operator** before deploying to production, pushing to the public
   repository, deleting data, spending money or contacting a human being. Only a row the operator put
@@ -42,7 +42,7 @@ Three things hold the rest together:
 - The `expert-advisor` is on call: it is opened only for a consultation. **Every role may ask for
   one**, with a reason, through the manager (see `decisions.md`).
 - The **arena** in `decisions.md` is planned and not built yet.
-- None of the external components listed in `runbook.md` is installed.
+- The optional outside tools in `toolbox.md` are all off. The manager switches one on for a task or a project (rule 22).
 - An agent is a session that wakes when it is given a task, works to the end and stops. Nobody is
   "in the office" between tasks.
 
@@ -50,11 +50,12 @@ Three things hold the rest together:
 
 | File | What it holds |
 |---|---|
-| `rules.md` | The twenty-one mandatory rules with their checks and checkers; when to stop for the operator; estimates and deadlines. |
+| `rules.md` | The twenty-two mandatory rules with their checks and checkers; when to stop for the operator; estimates and deadlines. |
 | `design-rules.md` | The design rules every screen passes before it ships. |
 | `board-format.md` | The board: folders, the JSON of an agent and of a task, who may write what and when. |
 | `decisions.md` | What counts as a decision, how the arena decides it, when to consult the expert advisor, and the decisions recorded so far. |
-| `runbook.md` | How a manager session runs the team, step by step, starting with the size of the task; lessons from the first project; external components being considered. |
+| `runbook.md` | How a manager session runs the team, step by step, starting with the size of the task; lessons from the first project. |
+| `toolbox.md` | The optional outside tools, each with its check result, its limit and how it is switched on. |
 | `lessons.md` | What the operator rejected or corrected, why, and what the team does now. |
 | `roles/<id>.md` | One file per role. |
 

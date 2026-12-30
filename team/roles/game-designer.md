@@ -9,6 +9,7 @@
 
 - Writes the game rules, the difficulty curve and the reward schedule as a spec with numbers.
 - Says how each value is tuned and switched off.
+- For a 3D scene, asks for image-based lighting (light taken from a picture of the surroundings) before adding lamps one by one.
 - Plays the build and returns tuning changes.
 
 ## Never

@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""May these tools be switched on? Reads the table in team/toolbox.md (rule 22). Installs and changes nothing.
+
+    python3 tools/toolbox.py path-finder "page-reader approved 2030-03-04"
+    python3 tools/toolbox.py --project ../a-game/toolbox.txt path-finder
+    python3 tools/toolbox.py --list games
+
+Every tool is off until its id stands on the task's card or in the project's toolbox.txt. One entry that is
+refused refuses them all (exit code 1). A guard against forgetting, not a lock: nothing stops an agent that
+installs a tool without asking here.
+"""
+import argparse
+import difflib
+import re
+import sys
+from datetime import date
+from pathlib import Path
+
+TABLE = Path(__file__).resolve().parent.parent / "team" / "toolbox.md"
+COLUMNS = ("Id", "For", "Roles", "Link", "Kind", "Needs", "Result", "Version", "Licence", "Checked")
+KINDS = ("rules", "package", "service")
+NEEDS = ("computer", "money", "sends data")
+MAX_AGE_DAYS = 90
+ID = r"[a-z0-9]+(?:-[a-z0-9]+)*"
+ENTRY = re.compile(rf"({ID})(?: approved (\d{{4}}-\d\d-\d\d))?")
+RESULT = re.compile(r"(waiting|checked|rejected)(?:: (\S.*))?")
+VERSION = re.compile(r"v?\d+(?:\.\d+)+(?:[-+.][0-9A-Za-z.+-]+)?|[0-9a-f]{40}")      # one version or one commit, never a range
+
+
+class Refused(Exception):
+    """Holds every reason, not only the first."""
+
+
+def day(text: str) -> date | None:
+    try:
+        return date.fromisoformat(text) if re.fullmatch(r"\d{4}-\d\d-\d\d", text) else None
+    except ValueError:
+        return None
+
+
+def row_faults(tool: dict, today: date) -> list[str]:
+    result, note = tool["state"], tool["note"]
+    if not result:
+        return ["Result is not a known value"]
+    faults, checked = [], result == "checked"
+    if not re.fullmatch(ID, tool["Id"]):
+        faults.append("Id is not small letters, digits and hyphens")
+    if tool["Kind"] not in KINDS and (checked or tool["Kind"]):
+        faults.append("Kind is not a known value")
+    if any(need not in NEEDS for need in tool["needs"]) or (checked and not tool["Needs"]):
+        faults.append("Needs is not a known value")
+    if (checked or tool["Link"]) and not re.fullmatch(r"https://\S+", tool["Link"]):
+        faults.append("Link is not an https address")
+    if tool["Version"] == "none" and tool["Kind"] == "package" or tool["Version"] != "none" and (checked or tool["Version"]) and not VERSION.fullmatch(tool["Version"]):
+        faults.append("Version is not one exact version")
+    if (checked or result == "rejected" or tool["Checked"]) and not (tool["checked"] and tool["checked"] <= today):
+        faults.append("Checked is not a date up to today")
+    faults += [f"{name} is empty" for name in ("For", "Roles") + (("Licence",) if checked else ()) if not tool[name]]
+    if result == "rejected" and not note:
+        faults.append("a rejected tool has no reason")
+    return faults
+
+
+def load(text: str, today: date) -> dict[str, dict]:
+    """The table, by id. Any fault in it refuses everything: a table that cannot be trusted switches nothing on."""
+    tools, faults, field, headed = {}, [], "", False
+    for number, line in enumerate(text.splitlines(), 1):
+        if line.startswith("## "):
+            field, headed = line[3:].strip(), False
+        if not line.lstrip().startswith("|"):
+            continue
+        cells = tuple(cell.strip() for cell in line.strip()[1:-1].split("|"))
+        if not line.strip().endswith("|") or len(cells) != len(COLUMNS):
+            faults.append(f"line {number}: not {len(COLUMNS)} columns.")
+        elif cells == COLUMNS:
+            headed = True
+        elif not headed:
+            faults.append(f"line {number}: a row without the table's heading above it.")
+        elif not all(re.fullmatch(r":?-+:?", cell) for cell in cells):
+            tool = dict(zip(COLUMNS, cells))
+            state = RESULT.fullmatch(tool["Result"])
+            tool |= {"field": field, "state": state and state[1], "note": state and state[2] or "", "checked": day(tool["Checked"]),
+                     "roles": [] if tool["Roles"] == "-" else tool["Roles"].split(", "),
+                     "needs": [] if tool["Needs"] in ("", "-") else tool["Needs"].split(", ")}
+            faults += [f"line {number}: {fault}." for fault in row_faults(tool, today)]
+            if tool["Id"] in tools:
+                faults.append(f"line {number}: {tool['Id']} is listed twice.")
+            tools[tool["Id"]] = tool
+    if not tools and not faults:
+        faults.append("no tools found.")
+    if faults:
+        raise Refused(*(f"team/toolbox.md {fault}" for fault in faults))
+    return tools
+
+
+def entries(card: list[str] | None, project: str = "") -> list[str]:
+    """What is on for a task: the card's list (a card without the field has none) and the project's file."""
+    lines = (line.split("#")[0].strip() for line in project.splitlines())
+    return [*(card or []), *(line for line in lines if line)]
+
+
+def allow(asked: list[str], tools: dict[str, dict], today: date) -> list[dict]:
+    """The tools behind the entries, or Refused with every reason."""
+    faults, approved = [], {}
+    for entry in asked:
+        match = ENTRY.fullmatch(entry)
+        given = match and match[2] and day(match[2])
+        if not match or (match[2] and not (given and given <= today)):
+            faults.append(f'"{entry}" is not an entry. Write the id, or the id and "approved" with the date of the operator\'s yes.')
+        else:
+            approved[match[1]] = approved.get(match[1]) or given
+    for name, yes in approved.items():
+        tool = tools.get(name)
+        if tool is None:
+            near = difflib.get_close_matches(name, tools, 1)
+            faults.append(f"{name} is not in team/toolbox.md." + (f" Did you mean {near[0]}?" if near else ""))
+        elif tool["state"] == "waiting":
+            faults.append(f"{name} has not passed the security check yet{': ' + tool['note'] if tool['note'] else ''}. Ask the vulnerability researcher.")
+        elif tool["state"] == "rejected":
+            faults.append(f"{name} was rejected on {tool['Checked']}: {tool['note']}.")
+        elif (today - tool["checked"]).days > MAX_AGE_DAYS:
+            faults.append(f"{name} was checked on {tool['Checked']}, more than {MAX_AGE_DAYS} days ago. It needs a new check.")
+        elif tool["needs"] and not yes:
+            faults.append(f"{name} needs the operator's yes ({', '.join(tool['needs'])}). None is recorded.")
+    if faults:
+        raise Refused(*faults)
+    return [tools[name] for name in approved]
+
+
+def main(args: list[str], today: date, table: Path = TABLE) -> int:
+    parser = argparse.ArgumentParser(description="May these tools be switched on? (team/toolbox.md, rule 22)")
+    parser.add_argument("entry", nargs="*", help='a tool\'s id, or "<id> approved <date>"')
+    parser.add_argument("--project", type=Path, help="the project's toolbox.txt")
+    parser.add_argument("--list", metavar="FIELD", help="show the tools of a field, for example games")
+    options = parser.parse_args(args)
+    try:
+        tools = load(table.read_text(encoding="utf-8"), today)
+        if options.list is not None:
+            found = [tool for tool in tools.values() if options.list.lower() in tool["field"].lower()]
+            if not found:
+                raise Refused(f"No field has \"{options.list}\" in its name. The fields: {', '.join(dict.fromkeys(t['field'] for t in tools.values()))}.")
+            for tool in found:
+                print(f"{tool['Id']}: {tool['For']}. {tool['Result']}")
+            return 0
+        project = options.project.read_text(encoding="utf-8") if options.project else ""
+        allowed = allow(entries(options.entry, project), tools, today)
+    except (Refused, OSError, UnicodeDecodeError) as error:
+        print(*(error.args if isinstance(error, Refused) else [error]), "Nothing is switched on.", sep="\n", file=sys.stderr)
+        return 1
+    for tool in allowed:
+        print(f"{tool['Id']}: allowed. Kind: {tool['Kind']}. Version: {tool['Version']}. Limit: {tool['note'] or 'none'}. Roles: {', '.join(tool['roles'])}. {tool['Link']}")
+    if not allowed:
+        print("No tool was asked for: everything is off.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], date.today()))
