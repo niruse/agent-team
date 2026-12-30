@@ -664,6 +664,9 @@ If a phone still misses 33 ms after the pixel-ratio steps of section 9: first dr
 
 Each step ships alone, behind the existing `FEATURE_OFFICE` flag, and is rolled back by reverting its one commit.
 
+The pictures `office-*` that this table and 16.14 name showed the old layout and are only in the history now, all but `office-start-ten-phone`, which `review.md`
+speaks of. The pictures of today's office are `lang-*` and `a11y-menu-*` in `docs/screens`, taken with `python -m tests.browser.pictures <folder> --documents`.
+
 | Step | What | Screenshots to retake (light and dark, phone and desktop) | What the tester compares |
 |---|---|---|---|
 | **1. Materials and light** | the tokens of 16.2, wall caps, the plank floor, the two lights, soft shadows under what already exists, label outline, sign colours, the new camera angles; today's figures drawn instanced by part (16.7), with no visible change | `office-start-*`, `office-floor-*`, `office-desk-*`, `office-ceo-*` | Sampled pixels on `office-start-*`: a lit patch of floor within 8% of `--o-floor` per channel; a wall cap darker than the wall face beside it by at least 4 : 1; the canvas edge equal to `--bg`. In dark: the floor is not darker than `#3A2816` and a wall face not darker than `#A89E8C`. Every tag and sign of the old screenshot is still present and readable. Frame time and the renderer's own counters with 36 and 40 people: at most 220 draw calls. |
