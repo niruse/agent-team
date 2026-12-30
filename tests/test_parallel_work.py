@@ -86,6 +86,7 @@ def test_the_role_the_runbook_and_the_skill_say_the_same():
 def test_no_check_becomes_smaller():
     """The words that keep the way of working from being read as a shorter check."""
     assert "the released commit has a full run that passed and every required verdict" in text("team/skills/parallel-work/SKILL.md")
+    assert "The search for private words comes first, and the manager pushes." in text("team/skills/parallel-work/SKILL.md")
     assert "When a branch comes back a third time with the same kind of failure, nobody patches it again" in text("team/skills/parallel-work/SKILL.md")
     assert "**On the integration branch, once:** the full run." in text("team/skills/parallel-work/SKILL.md")
     assert "An early reading is preparation, not a verdict." in text("team/skills/parallel-work/SKILL.md")

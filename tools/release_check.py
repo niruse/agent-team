@@ -23,7 +23,7 @@ The check file: one per release, docs/checks/<name>.md, added in the release its
     - Tests: run 12345678901 on 1a2b3c4
 
 The line "Tests" names a run of .github/workflows/tests.yml (docs/parallel-tests.md). GitHub is asked about it, and it
-counts only when it ran this release's own code, all of it, and passed.
+counts only when it ran this release's own code, all of it, and passed. Without such a run the release stops.
 
 Without "Kind: fix" and a reason a release is a version, and every checking role is required. A verdict counts
 when it is "pass", "pass with lows" or "pass with findings" and nothing that role answers for has changed since the commit it was given on.
@@ -74,8 +74,11 @@ VERSION = {
 LEGAL = ("legal-advisor", (*TEXTS, *DATA, *DEPENDENCIES, "LICENSE*", "docs/packages.md"))
 ANSWERS_FOR = {**VERSION, LEGAL[0]: LEGAL[1]}
 TESTS = ".github/workflows/tests.yml"
+SMALL_RUNS = (".github/workflows/tests-light.yml", ".github/workflows/tests-part.yml")          # they never count; one that failed on the released commit is said
 LAST_JOB = "every test ran once"          # the job of that workflow that proves nothing was left out
-RUN_NEEDED = False                        # True: a release without a "Tests" line is stopped. Only the operator changes this
+RUN_NEEDED = True                         # a release without a full run that passed on GitHub is stopped (the operator, 2026-12-30). Only the operator changes this back
+WHAT_TO_DO = ('what to do: push this commit to a branch test/<name>, wait until the last job, "every test ran once", is green, and write '
+              '"- Tests: run <number> on <commit>" in the check file (docs/parallel-tests.md, "Start a run")')
 ACCEPTED = "accepted by the operator"
 GOOD = ("pass", "pass with lows", "pass with findings")       # word for word: "pass, no: failed" is not one of them
 
@@ -161,7 +164,7 @@ def ask(path: str) -> dict:
 def tests_run(said: str, commit: str) -> tuple[list[str], list[str]]:
     """(why the named run of the tests does not count, what else to say about it)."""
     if not said:
-        return (["no run of the tests is named"] if RUN_NEEDED else []), ([] if RUN_NEEDED else ["note: no run of the tests on GitHub is named"])
+        return (["the check file names no full run of the tests on GitHub"] if RUN_NEEDED else []), ([] if RUN_NEEDED else ["note: no run of the tests on GitHub is named"])
     named = re.fullmatch(r"run (\d{1,20}) on ([0-9a-f]{7,40})", said)
     if not named:
         return [f'the line is "run <number> on <commit>", not "{said}"'], []
@@ -190,7 +193,7 @@ def tests_run(said: str, commit: str) -> tuple[list[str], list[str]]:
         if run["event"] not in ("push", "workflow_dispatch"):
             faults.append(f"run {number}: started by {run['event']}")
         faults += [f"run {number}: the job {job['name']} ended with {job['conclusion']}" for job in jobs if job["conclusion"] != "success" and job["name"] != LAST_JOB]
-        failed = [str(one["id"]) for one in others if one["path"].split("@")[0] == TESTS and one["conclusion"] == "failure" and str(one["id"]) != number]
+        failed = [str(one["id"]) for one in others if one["path"].split("@")[0] in (TESTS, *SMALL_RUNS) and one["conclusion"] == "failure" and str(one["id"]) != number]
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         return [f"GitHub could not be asked about run {number} ({type(error).__name__}: {error})"], []
     return faults, [f"note: on the same commit these runs failed: {', '.join(failed)}. Say why in the check file"] if failed else []
@@ -231,6 +234,7 @@ def check(base: str, commit: str) -> tuple[bool, list[str]]:
     faults = wrong + [f"tests: {why}" for why in refused] + [f"{role}: {why}" for role in roles if (why := missing(role, rows.get(role), commit))]
     lines.append(f"{kind}, {len(files)} files, {len(roles)} roles required: {', '.join(roles)}")
     lines += [f"MISSING  {fault}" for fault in faults]
+    lines += [WHAT_TO_DO] if refused else []
     lines += [f"note: {role} was not checked, {ACCEPTED}" for role in roles if role in rows and rows[role][1].startswith("not checked") and ACCEPTED in rows[role][1]]
     return not faults, lines + notes
 

@@ -14,6 +14,12 @@ ROOT = Path(__file__).parent.parent
 SCRIPT = ROOT / "tools" / "release_check.py"
 
 
+def without_the_run(text: str) -> str:
+    """The checker as it is, but for the run on GitHub: for the tests about the roles, which have no GitHub to ask."""
+    assert text.count("\nRUN_NEEDED = True ") == 1
+    return text.replace("\nRUN_NEEDED = True ", "\nRUN_NEEDED = False ")
+
+
 class Repo:
     def __init__(self, path: Path) -> None:
         self.path = path
@@ -37,7 +43,9 @@ class Repo:
         return self.change({"docs/checks/one.md": "\n".join(["# Release", head, "", "| Role | Commit | Verdict | Date |", "|---|---|---|---|", *lines])})
 
     def gate(self, base: str = "") -> tuple[int, str]:
-        done = subprocess.run([sys.executable, str(SCRIPT), "--base", base or self.base], cwd=self.path, capture_output=True, text=True)
+        script = self.path.parent / f"{self.path.name}-release_check.py"       # beside the repository, not in it
+        script.write_text(without_the_run(SCRIPT.read_text(encoding="utf-8")), encoding="utf-8")
+        done = subprocess.run([sys.executable, str(script), "--base", base or self.base], cwd=self.path, capture_output=True, text=True)
         return done.returncode, done.stdout + done.stderr
 
 
@@ -220,6 +228,8 @@ def pushed(repo, tmp_path_factory):
     for name in ("release_check.py", "hooks/pre-push"):
         (repo.path / "tools" / name).parent.mkdir(parents=True, exist_ok=True)
         (repo.path / "tools" / name).write_bytes((ROOT / "tools" / name).read_bytes())
+    checker = repo.path / "tools" / "release_check.py"
+    checker.write_text(without_the_run(checker.read_text(encoding="utf-8")), encoding="utf-8")
     repo.change({"notes.txt": "a"})
     repo.git("remote", "add", "origin", str(there))
     repo.git("push", "-q", "origin", "main")
@@ -365,21 +375,38 @@ def test_when_github_does_not_answer_the_release_stops(repo, github, monkeypatch
     assert not good and "could not be asked" in said
 
 
-def test_a_failed_run_of_the_same_commit_is_said(repo, github):
+@pytest.mark.parametrize("workflow", [gate.TESTS, *gate.SMALL_RUNS])
+def test_a_failed_run_of_the_same_commit_is_said(repo, github, workflow):
     commit, run, _, others, record = github
     record(f"run 77 on {commit}")
-    others.append({**run, "id": 76, "conclusion": "failure"})
+    others.append({**run, "id": 76, "path": workflow, "conclusion": "failure"})
     good, said = verdict(repo)
     assert good and "these runs failed: 76" in said
 
 
-def test_without_a_run_the_gate_says_so_and_stops_only_when_told_to(repo, github, monkeypatch):
-    commit, *_ = github
+def test_without_a_full_run_the_release_stops_and_the_gate_says_what_to_do(repo, github, monkeypatch):
+    """The operator's decision of 2026-12-30: until then a missing run was only a note."""
+    commit, *_, record = github
     repo.record({"qa-tester": (commit, "pass")}, FIX)
     good, said = verdict(repo)
-    assert good and "no run of the tests on GitHub is named" in said
-    monkeypatch.setattr(gate, "RUN_NEEDED", True)
-    assert verdict(repo)[0] is False
+    assert not good and "MISSING  tests: the check file names no full run of the tests on GitHub" in said and gate.WHAT_TO_DO in said
+    real = subprocess.run([sys.executable, str(SCRIPT), "--base", repo.base], cwd=repo.path, capture_output=True, text=True)       # the command itself, as the hook starts it
+    assert real.returncode == 1 and "STOPPED" in real.stdout and gate.WHAT_TO_DO in real.stdout and real.stdout.count("MISSING") == 1
+    record("run 77")                                                     # a line that is not in its form
+    assert not verdict(repo)[0] and gate.WHAT_TO_DO in verdict(repo)[1]
+    record(f"run 77 on {commit}")
+    assert verdict(repo)[0] and gate.WHAT_TO_DO not in verdict(repo)[1]
+    repo.record({"qa-tester": (commit, "pass")}, FIX)
+    monkeypatch.setattr(gate, "RUN_NEEDED", False)                       # only the operator may set it so
+    good, said = verdict(repo)
+    assert good and "note: no run of the tests on GitHub is named" in said
+
+
+def test_the_operators_decision_about_the_run_stands_in_the_documents():
+    words = lambda name: " ".join((ROOT / name).read_text(encoding="utf-8").split())
+    assert gate.RUN_NEEDED is True
+    assert "A release needs a full run of the tests that passed on GitHub (2026-12-30, 20:19)." in words("team/decisions.md")
+    assert "**Nothing is switched to a paid machine or a paid plan without the operator's yes.**" in words("docs/parallel-tests.md")
 
 
 def test_a_change_of_the_workflow_calls_for_the_security_defender():
