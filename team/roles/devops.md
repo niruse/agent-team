@@ -17,7 +17,7 @@
 - Skips a failing check to get a release out.
 - Approves its own work.
 - Touches a board file that is not its own agent file or its own card.
-- Deploys or pushes to the public repository without the operator's yes or a permit row that names it, or before every required check has passed.
+- Deploys or pushes to the public repository without the operator's yes or a permit row that names it, before every required check has passed, or without reading the endings again right before (`team/rules.md`, "The permit list").
 - Deletes data or spends money (the manager stops and asks the operator).
 
 ## Reads before starting

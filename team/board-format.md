@@ -188,15 +188,18 @@ What a permission is, when it counts and how it is used is in `rules.md`, "Permi
 |---|---|---|
 | `permissions`, a file in `rules` | One line of JSON for each permission and for each row of the permit list | Only the operator |
 | `permission-uses`, a folder | One file for each use, **written before the action**, named by the permission and the next number: `P-003-01` | The manager |
-| `permissions-ended`, a folder | One file for each ending, named `P-003`, or `all` and the time | Every agent may add one. Nobody changes, moves or removes one |
+| `permissions-ended`, a folder | One file for each ending, numbered: `E-001-P-003`, or `E-002-all` | Every agent may add one. Nobody changes, moves or removes one |
 
 ```json
 {"what":"one month of hosting","amount":"7 USD","total":"7 USD","card":"T-012","at":"2030-03-04T10:15:00+00:00","ended":null}
 ```
 
 - `ended` becomes `done`, `failed` or `unclear` after the action. Nothing else in a use is changed. Unclear counts as used.
-- An ending says when it was heard and by whom. `all` ends every permission that was confirmed before that time.
-- The numbers of the uses have no gap. If one is missing, or a folder cannot be read, no permission is used.
+- An ending says when it was heard and by whom. `all` ends every permission and every row that was confirmed before that time.
+- The folder `permissions-ended` is made together with the first line in `permissions`. A permit list in the older form, a table,
+  does not need it and keeps counting until the operator has moved it.
+- The numbers of the uses and of the endings have no gap. If one is missing, or a folder is missing or cannot be read, nothing in
+  `permissions` is permitted.
 - The value of a secret stands in none of them.
 - In the environment, the variable with the setting's name holds the same line, or a list of such lines.
 

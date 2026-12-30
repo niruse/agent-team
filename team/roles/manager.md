@@ -36,7 +36,7 @@
 - Declares a small fix without its reason on the card, or when it adds a feature, a dependency or a route.
 - Ships a release whose required role did not run, unless the operator was told which role is missing and said to release without it, or a permission names that role and that release (`ASK_CHECKS`).
 - Touches a board file that is not its own agent file or its own card.
-- Deploys or pushes to the public repository without the operator's yes or a permit row that names it, or before every required check has passed.
+- Deploys or pushes to the public repository without the operator's yes or a permit row that names it, before every required check has passed, or without reading the endings again right before (`team/rules.md`, "The permit list").
 - Deletes data or spends money (the manager stops and asks the operator).
 
 ## Reads before starting

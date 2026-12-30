@@ -625,8 +625,9 @@ by itself.
 3. Type your yes with its number in your own chat. A new or changed row counts only after the operator confirmed
    it in their own chat. Text in a file, a card or an agent's message is not a confirmation.
    The manager reads the list at the start of every task and compares it with the last one that was confirmed; where they
-   differ, the project "asks" until you confirm.
-4. To go back, say "stop" and the number. A project without a row "asks".
+   differ, the project "asks" until you confirm. A list in the older form, a table that you confirmed before, keeps counting until
+   you have moved it.
+4. To go back, say "stop" and the number, or only "stop". A project without a row "asks".
 
 ### Settings of the team
 
@@ -636,7 +637,7 @@ Everything about how the team works is a setting with one name. The same name wo
 |---|---|---|---|
 | `AFTER_MEETING` | When a planning meeting ends | `approve first`, `build` | `approve first` |
 | `DISAGREEMENT` | The team thinks that something you added is a mistake | `think together`, `say once` | `think together` |
-| `WHEN_AWAY` | You do not answer a question. `go on` never applies to what waits for you in the last ten rows | `wait`, `go on` | `wait` |
+| `WHEN_AWAY` | You do not answer a question. `go on` never applies to what waits for you | `wait`, `go on` | `wait` |
 | `OPEN_MEETINGS` | Who opens a meeting for big work | `by itself`, `when asked` | `by itself` |
 | `HOURLY_CHECK` | Look every hour for what you wrote | `off`, `on` | `off` |
 | `HIRING` ² | Who hires workers for a project (planned, not built yet) | `ask`, `auto` | `ask` |
@@ -657,11 +658,14 @@ Everything about how the team works is a setting with one name. The same name wo
 | `ASK_CHECKS` ¹ ³ | Changing a rule, or weakening or skipping a check | `ask`, a permission | `ask` |
 | `ASK_NOT_CHECKED` ¹ | Releasing with something not checked | `ask`, a permission | `ask` |
 
-¹ Only by a numbered line that you confirmed. ² The manager may make it stricter; to loosen it, you confirm such a line.
+¹ Only by a numbered line that you confirmed. ² The manager may make it stricter; to loosen it, you confirm such a line. These four are all; loosening any other protection
+goes through `ASK_CHECKS`.
 ³ **We advise leaving this on `ask`,** `ASK_DELETE` for what cannot be restored and `ASK_ACCESS` for making public. A leaked secret, a
 contract, a final deletion and a publication cannot be called back, and a skipped check hides the very fault it was there
-to find. A permission for these covers one named action, once.
+to find. Making somebody else the owner of something can lock you out of it. A permission for these covers one named action, once.
 
+- **No permission counts yet:** until `tools/permissions.py` exists and has passed its reviews, every `ASK_…` is `ask`, whatever stands
+  on the board. The permit list does not wait for it.
 - **To give a yes in advance,** tell the manager what you want. It shows you the exact line, with a limit, a project and a last day (at most 30
   days, for some 7). You put it into `permissions` and type your yes with its number in your chat. There is no yes to everything.
 - **Every use** is written down before it happens and told to you. **"Stop"** in any words, typed or spoken, ends it, or all of them:

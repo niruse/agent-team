@@ -24,4 +24,6 @@ Which roles those are is in `team/runbook.md`, step 7.
 - **Commit:** the one the role really checked. When something that role answers for changed after it, the role
   checks again.
 - **Verdict:** `pass`, `pass with lows` or `pass with findings`, word for word, or `not checked, accepted by the operator`.
-  Anything else stops the release; what there is to add goes under the table. The operator says that, nobody else.
+  Anything else stops the release; what there is to add goes under the table. The operator says that, nobody else. When a
+  permission covers it (`ASK_CHECKS` or `ASK_NOT_CHECKED`, `team/rules.md`), these words are written only after its use is recorded on the
+  board, and this public file gives only its number: `not checked, accepted by the operator (P-014)`.
