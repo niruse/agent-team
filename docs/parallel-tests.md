@@ -74,7 +74,8 @@ something private does get out: delete the run and the branch, and treat it as p
 
 ## How long it takes
 
-About a quarter of an hour, with the jobs side by side. One after another on a shared machine the browser tests alone took
+About a quarter of an hour when all goes well, with the jobs side by side; it can be 40 minutes, when a machine is slow to
+download its browser. One after another on a shared machine the browser tests alone took
 about two and a half hours, when there were fewer of them.
 
 The slowest part decides. Each browser part takes about 9 to 13 minutes, set-up not counted, the light tests less than a

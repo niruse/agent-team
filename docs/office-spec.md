@@ -817,7 +817,7 @@ Saved in this browser only. Keyboard shortcut: Alt+A.
 | **Large cursor** | on, off | A black arrow 48 px high with a white edge, seen on any background. One small PNG in `app/static/`, drawn for this project (Safari takes no SVG cursor). | The same, set on the canvas. |
 | **Reset all** | | Every option back to its first value. | The same. It does not touch the language, the way of moving, the paused refresh or the wall's filter: those are not options of this menu. |
 
-- **Large cursor** is offered only where there is a mouse or a trackpad (`any-pointer: fine`); on a touch phone it would do nothing.
+- **Large cursor** is offered only where there is a mouse or a trackpad (`any-pointer: fine`); on a touch phone it would do nothing. Within about 50 px of the window's bottom and right edges, where the picture (36 by 48) does not fit whole, the browser itself draws the usual small cursor.
 - **On the sign-in and message pages** the same menu is shown in full, so a choice can be made before getting in; it is kept for the next page.
 
 **Left out, and why:**
@@ -904,7 +904,7 @@ from above            from above, zoomed in      at eye level
 
 ### 20.8 Where the choice is kept
 
-- In this browser only: `localStorage`, one entry `office-a11y` holding only the options that are not at their first value, inside try/catch; without storage the choice holds for the page. The choices are never put in a cookie, an address, a request or the log. Nor can one be inferred from what a page asks for: the large cursor's picture (`cursor.png`) is fetched with every page that has the menu, for everybody (a hidden `<img>` in `a11y.html`, at the address the stylesheet has), and choosing an option causes no request. Values that are not on the lists of 20.3 are ignored.
+- In this browser only: `localStorage`, one entry `office-a11y` holding only the options that are not at their first value, inside try/catch; without storage the choice holds for the page. The choices are never put in a cookie, an address, a request or the log. Which files a page asks for does not depend on the choices: every page that has the menu asks for the large cursor's picture (`cursor.png`), for everybody (the browser may already have it; a hidden `<img>` in `a11y.html`, at the address the stylesheet has), and choosing an option causes no request. Values that are not on the lists of 20.3 are ignored.
 - `app/static/a11y-first.js`, a few lines in `<head>` before the stylesheet, puts the attributes on `<html>` before anything is drawn, so nothing flashes or jumps. Both are files of this server; the content policy does not change, and there is no inline script or style.
 - Another open tab follows at once (the `storage` event).
 - The README's list of what is kept in the browser gets this entry in the same change.
