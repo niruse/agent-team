@@ -781,7 +781,7 @@ function fitButtons() {
   if (ways().spacing && !fits()) { setAttr(room, "data-tight", ""); }       // on the smallest screens the spacing gives way too, on the scene only
 }
 const sticksShown = () => stick.on && !stickPad.closest(".pads").hidden;
-new ResizeObserver(() => { fitSticks(); }).observe($(".hud--top"));
+new ResizeObserver(() => { window.requestAnimationFrame(() => { fitButtons(); fitSticks(); }); }).observe($(".hud--top"));       // (in the next frame: what it changes may change the row again)
 window.addEventListener("resize", () => { fitButtons(); fitSticks(); });
 fitButtons();
 function setMove(mode, remember) {

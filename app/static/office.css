@@ -146,16 +146,19 @@ body:has(dialog[open]) .view { visibility: hidden; }
 }
 /* Lower still, as in a window at 400% zoom: every line of buttons has to fit. The question how to move waits; the
    button that opens the same choice is there. */
-@media (max-height: 259px) {
+@media (max-height: 279px) {
   .huds { padding: 4px; gap: 4px; }
   .hud { gap: 4px; }
   .ask { display: none; }
   /* the full notices have a row of their own (mobile review, N4: they kept the width of the shortened line), and take
      the place of the bottom row while they are open */
   .hud--top > #notices[open] { flex: 0 0 100%; max-inline-size: 100%; }
+  #a11y-open + #notices[open] { flex-basis: calc(100% - var(--target) - 4px); }
   .office #notices #banners { max-block-size: calc(100dvh - 3 * var(--target) - 24px); }
   .huds:has(#notices[open]) .hud--bottom { display: none; }
 }
+/* The notice stands beside the accessibility menu's button, shortened, and does not take a line of its own. */
+@media (max-height: 379px) { #notices:not([open]) { flex: 1 1 5rem; max-inline-size: max-content; } }
 /* On a narrow window the question takes two lines more than there are, up to this height (F4). */
 @media (max-height: 379px) and (max-width: 559px) { .ask { display: none; } }
 /* A phone held sideways: the notice asks for 8rem of the top row and takes what the buttons leave, so its words give
