@@ -420,6 +420,20 @@ def test_without_a_full_run_the_release_stops_and_the_gate_says_what_to_do(repo,
     assert good and "note: no run of the tests on GitHub is named" in said
 
 
+def test_a_waived_defender_and_a_missing_run_are_two_faults_and_neither_hides_the_other(repo, github):
+    """Two branches changed the same function: the run that is needed, and the defender who cannot be waived when the gate changes."""
+    commit, run, *_ = github
+    commit = repo.change({"tools/parts.py": "b"})
+    run["head_sha"] = commit
+    rows = {"qa-tester": (commit, "pass"), "security-defender": ("-", f"not checked, {gate.ACCEPTED}")}
+    for line, faults in (("", ["tests: the check file names no full run", "security-defender: \"not checked\" never counts"]), (f"\n- Tests: run 77 on {commit}", ["security-defender: \"not checked\" never counts"])):
+        repo.record(rows, FIX + line)
+        good, said = verdict(repo)
+        assert not good and said.count("MISSING") == len(faults) and all(f"MISSING  {fault}" in said for fault in faults), said
+    repo.record({**rows, "security-defender": (commit, "pass")}, f"{FIX}\n- Tests: run 77 on {commit}")
+    assert verdict(repo)[0]
+
+
 def test_the_operators_decision_about_the_run_stands_in_the_documents():
     words = lambda name: " ".join((ROOT / name).read_text(encoding="utf-8").split())
     assert gate.RUN_NEEDED is True
