@@ -10,7 +10,7 @@ import pytest
 
 from app import security, strings
 from app.config import Settings, load_settings
-from tests.conftest import FakeDrive, live_settings
+from tests.conftest import FakeDrive, live_settings, said
 from tests.test_app import make_client
 
 ADDRESSES = ("/", "/office", "/api/board", "/lang?to=en", "/static/board.css", "/nothing", "/?token=x")
@@ -172,6 +172,21 @@ def test_the_title_of_a_page_that_says_no_says_what_happened(lang):
     assert "link" not in strings.t("error_unauthorized", lang) and "link" not in strings.t("banner_auth", "en") and "קישור" not in strings.t("banner_auth", "he")
 
 
+@pytest.mark.parametrize("lang", ["en", "he"])
+def test_a_page_that_says_no_says_what_to_do_next(lang):
+    """403 and 404 only said what happened (accessibility review). From a page that is not there one press leads to the list."""
+    guarded = make_client(live_settings(view_token="t" * 32, default_lang=lang), FakeDrive()).get("/?token=" + "x" * 32)
+    missing = make_client(Settings(default_lang=lang)).get("/nothing")
+    for page, status in ((guarded, 403), (missing, 404)):
+        first, _, rest = said(page).partition(". ")
+        assert page.status_code == status and len(first) > 5 and len(rest) > 20
+    main = re.search("<main.*?</main>", missing.text, flags=re.S)[0]
+    assert 'href="/"' in main and strings.t("nav_list", lang) in main and strings.t("nav_list", lang).lower() in said(missing).lower()
+    assert "<a " not in re.search("<main.*?</main>", guarded.text, flags=re.S)[0]
+    here = make_client(Settings(default_lang="en")).get("/nothing?lang=he").text
+    assert 'href="/?lang=he"' in re.search("<main.*?</main>", here, flags=re.S)[0]                      # the language goes along
+
+
 def test_the_log_says_why_the_board_is_closed(caplog):
     with caplog.at_level(logging.ERROR):
         make_client(live_settings(open_board=False), FakeDrive())
@@ -236,7 +251,7 @@ def test_visitors_are_counted_by_the_proxys_word_only_beside_the_right_secret():
 def test_static_files_have_an_address_for_every_release():
     client = make_client()
     names = {re.sub("^/static/r-[0-9a-f]{12}/", "", name): name for path in ("/", "/office", "/nothing") for name in re.findall(r'(?:src|href)="(/static/[^"]+)"', client.get(path).text)}
-    assert set(names) == {"board.css", "board.js", "office.css", "office.js", "a11y.css", "a11y.js", "a11y-first.js", "cursor.png"} and len({name.split("/")[2] for name in names.values()}) == 1
+    assert set(names) == {"board.css", "board.js", "office.css", "office.js", "a11y.css", "a11y.js", "a11y-first.js", "sheets.css", "sheets.js", "clear-view.css", "clear-view.js", "cursor.png"} and len({name.split("/")[2] for name in names.values()}) == 1
     for short, name in names.items():
         fresh, plain, older = client.get(name), client.get("/static/" + short), client.get("/static/r-0123456789ab/" + short)
         assert fresh.headers["cache-control"] == "public, max-age=31536000, immutable"

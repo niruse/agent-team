@@ -47,13 +47,13 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
   "mode": "live",
   "stale": false,
   "snapshot_at": "2026-12-29T04:59:55+00:00",
-  "features": {"agents": true, "tasks": true, "auto_refresh": true, "office": true, "a11y_menu": true, "view_buttons": true},
+  "features": {"agents": true, "tasks": true, "auto_refresh": true, "office": true, "new_look": false, "a11y_menu": true, "view_buttons": true},
   "refresh_seconds": 10,
   "agents": [{"id": "developer", "role": "...", "dept": "...", "state": "working", "task": "T-002",
               "doing": "...", "updated": "2026-12-29T06:40:00+02:00", "rank": "worker", "tokens": 200507,
               "actions": 18, "returns": 2, "lessons": ["..."], "invalid": false, "faults": [], "dept_key": "02 build", "computer": ""}],
   "tasks": [{"id": "T-002", "title": "...", "status": "doing", "owner": "developer", "owner_name": "...", "reviewer": "tester", "reviewer_name": "...",
-             "estimate_min": 30, "deadline": "...", "started": "...", "finished": null, "actual_min": null,
+             "estimate_min": 30, "deadline": "...", "expected": null, "started": "...", "finished": null, "actual_min": null,
              "doing": "...", "updated": "...", "overdue": false, "late_min": 0, "invalid": false, "faults": []}],
   "problems": [{"kind": "agent", "id": "tester", "code": "not_json", "field": "description", "message": "..."}]
 }
@@ -69,6 +69,8 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
 - Agent `state`: `idle`, `working`, `blocked`, `meeting`, `off`. Task `status`: `todo`, `doing`, `review`, `done`, `blocked`.
 - `overdue`: the deadline has passed and the status is not `done`. `late_min`: whole minutes past the
   deadline (for a `done` task: how late it finished, 0 if on time).
+- `expected` (optional, `null` when missing): when the owner now expects to finish the task. It does not
+  move the deadline, and lateness is worked out from the deadline alone.
 - `refresh_seconds`: how often the page asks again; 0 when auto refresh is off.
 - `invalid: true`: the record cannot be read at all (no description, not JSON, not a JSON object,
   too long, or a name that is not an id). It is still listed, with nothing but its id, and
@@ -123,10 +125,13 @@ unreadable records; faulty fields; an empty board; a section switched off; auto 
 ("refresh now" button).
 
 **What is stored in the browser**, all of it: in `localStorage` the refresh pause and, in the office,
-the way of moving and the drag direction, and the choices of the accessibility menu that are not at their first
+the way of moving, the drag direction, which people the list shows (`office-show`) and what the visitor set for the picture (`office-display`: hand, joystick size,
+visibility and place, names, whether the menu stands open, whether the hint how to walk was shown, whether the quick button was pressed once in a low window), and the choices of the accessibility menu that are not at their first
 value (`office-a11y`); the cookie `board-lang`, which holds `en` or `he` and
 nothing else, set only when the visitor uses the language switch (HttpOnly, SameSite=Lax, Secure over
 HTTPS, one year); and the sign-in cookie when `VIEW_TOKEN` is set.
+In `sessionStorage`, only while the language is being changed in the office: where the visitor stands (`office-place`) and
+which people the CEO's screen shows (`office-show`).
 
 Every piece of text comes from `app/strings.py`; the script receives the same table from the page.
 
@@ -194,9 +199,13 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 - **The first view is from above**, framing the whole floor plan, so everybody in the office is in
   view, each with a name tag. In a crowded room (seven or more in the break corner or the meeting
   hall) only the names that fit are shown, more of them as the visitor comes closer, and the room's
-  sign says how many are there; whoever works, is late or is blocked always has a name. One button goes down to walk at eye level and back up. Names of rooms
-  and departments are on upright signs, shown whole or not at all. Notices are one compact line that
-  opens on demand: one notice in its own words, several as a count and the first one's words.
+  sign says how many are there. Whoever is late or blocked has a name, or a mark "!" where there is no room for one. One button goes down to walk at eye level and back up. Names of rooms
+  and departments are on upright signs, shown whole or not at all. Notices stand in the menu, whose
+  button has their number; what cannot wait (no connection, no access, a fault, old data) is said on the picture too.
+- **One menu.** On the picture are only the accessibility button, the menu, one quick button (from above or down into
+  the office) and what moves the visitor. A rule keeps them to 10 to 16% of the picture, by the window's size
+  (`app/static/clear-view.js`). Everything else is in the menu: the places to go, how to move, the hand, the size and
+  the visibility of the joysticks, how many names, "Hide everything", and the language. In a wide window it stands open beside the scene.
 - **The operator's room.** One button jumps to the CEO room, where a screen wall shows everyone and
   a panel lists every employee, the ones in trouble first. A row, a tap on a figure, or Enter on the
   canvas opens that employee's card: what they are doing, rank and department, their tasks, tokens,
@@ -207,8 +216,8 @@ CSP and strings as the list page; the two pages link to each other. The list pag
   above `+` and `−` zoom, and arrows move the plan once it is zoomed in; at eye level arrows turn and look up or down.
   With joysticks the looking stick takes the place of the arrows. `FEATURE_VIEW_BUTTONS` switches the buttons off. Touch: tap to walk (the walk finds its way round
   desks and through doors) and drag to look, or two on-screen joysticks, one that walks and one that
-  looks. The first time at eye level on a touch screen the page asks which; a button on the scene
-  shows the choice and opens the movement sheet, which also holds "invert drag". At eye level the
+  looks. The first time at eye level on a touch screen one line says how to walk; the choice is in the menu, with
+  "invert drag". While the visitor walks the quick button steps back. At eye level the
   view turns toward the drag; from above the plan moves with the finger and two fingers zoom. A tap
   on a room's sign walks into that room. The choices are remembered in the browser's `localStorage`.
   Only what is drawn stops the visitor (walls, desks, chairs, dividers). Nothing on the scene can be
@@ -246,9 +255,12 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `FEATURE_TASKS` | `on` | Feature flag. `off`: the tasks section is not rendered and that part of the source is not read. |
 | `FEATURE_AUTO_REFRESH` | `on` | Feature flag. `off`: the page does not poll; it shows a "refresh now" button. |
 | `FEATURE_OFFICE` | `on` | Feature flag. `off`: `/office` answers 404 and the list page has no link to it. The office also needs `FEATURE_AGENTS`. |
+| `FEATURE_NEW_LOOK` | `off` | Feature flag. `on`: the 3D office in its new look (wood floor, warm light, an evening scheme, a room for the VP, a break corner for 72, and a screen in the CEO room that says what needs attention, who is working on what and who is free, with four filters; `docs/office-spec.md` section 16; the new figures are not built yet). `off`: today's look, and nothing of the new one is loaded. A page that is open reloads by itself when the flag changes. |
 | `FEATURE_LANG_SWITCH` | `on` | Feature flag. `off`: every page is in `DEFAULT_LANG`, there is no switch, `/lang` answers 404, and the cookie and `?lang=` are ignored. |
 | `FEATURE_A11Y_MENU` | `on` | Feature flag. `off`: no accessibility menu on any page, and no choice made in it is applied. What the device itself asks for (less motion, more contrast, its own colours) always is. |
 | `FEATURE_VIEW_BUTTONS` | `on` | Feature flag. `off`: the office has no buttons for zooming, moving the plan and turning; keys, fingers and the mouse still do. |
+| `FEATURE_CLEAR_VIEW` | `on` | Feature flag. `off`: the office has its rows of buttons at the top and the bottom again, instead of one menu, see-through joysticks and the rule that keeps the picture free. |
+| `FEATURE_TALL_SHEETS` | `on` | Feature flag. `off`: on a phone a sheet (the card, the list, the settings, the accessibility menu) has one height and no button for it, and the person in the office is not moved clear of the card. The sign "More below" stays. |
 | `DEFAULT_LANG` | `en` | The language before a visitor chooses one: `en` or `he`. |
 | `COMPUTER_ROLES` | empty | The roles that may use somebody's own computer or phone: a comma-separated list of role ids. Empty: none of them. The manager follows it when starting a role, and the board shows it. A name that is not such a role is an error in the log and is ignored. Which roles these are, and what works without them, is under "Roles that need your computer". |
 | `PACKAGE_WAIT_DAYS` | `7` | For the team's tools, not for the service, which does not read it: how many days a new version of a package must have been out before `tools/lock.py` and `tools/toolbox.py` accept it (rule 9). A whole number from 0 to 90. The team may raise the number; only the operator lowers it. Below 7 both tools print a warning, and a test fails on the lock files. Set it in the shell that runs them. A value that is not one stops them with an error. |
@@ -400,8 +412,8 @@ file says, and `git push --no-verify` goes round it.
 - **A bad release:** in the host's dashboard, pick the last good deploy and press **Rollback**
   (Render: the service > Events > Rollback). No data to migrate: the service keeps nothing on disk.
 - **One part misbehaves:** set its flag to `off` (`FEATURE_AGENTS`, `FEATURE_TASKS`,
-  `FEATURE_AUTO_REFRESH`, `FEATURE_OFFICE`, `FEATURE_LANG_SWITCH`, `FEATURE_A11Y_MENU`,
-  `FEATURE_VIEW_BUTTONS`) and save. The rest keeps working.
+  `FEATURE_AUTO_REFRESH`, `FEATURE_OFFICE`, `FEATURE_NEW_LOOK`, `FEATURE_LANG_SWITCH`, `FEATURE_A11Y_MENU`,
+  `FEATURE_VIEW_BUTTONS`, `FEATURE_TALL_SHEETS`, `FEATURE_CLEAR_VIEW`) and save. The rest keeps working.
 - **The source misbehaves:** set `BOARD_SOURCE=demo`; the page shows sample data and says so.
 - **In git:** `git revert <commit>` undoes one change with a new commit.
 
@@ -496,6 +508,9 @@ app/language.py   which language a request is answered in, and the cookie that r
 app/main.py       the routes
 app/templates/board.html   app/static/board.css   app/static/board.js     the list page
 app/templates/office.html  app/static/office.css  app/static/office.js    the 3D office
+app/static/office-look.js  app/static/office-wall.js  the office's new look and its CEO screen (only with FEATURE_NEW_LOOK)
+app/static/clear-view.js  app/static/clear-view.css  how much may lie on the picture of the office (every number of the rule), and its menu
+app/static/sheets.css  app/static/sheets.js  app/templates/sheet_*.html  what every sheet shows about itself: more below, its two heights
 app/templates/lang.html    app/templates/error.html                       the language switch, the error page
 app/static/vendor/         three.js 0.170.0 (one file) and its licence
 app/templates/a11y.html, a11y_button.html; app/static/a11y-first.js, a11y.js, a11y.css, cursor.png   the accessibility menu
@@ -573,6 +588,13 @@ checking role runs in its own field. The steps are in
 **Lessons.** What the operator rejected, why, and what the team does now is in
 [team/lessons.md](team/lessons.md); every role reads the lines of its field before starting.
 
+**Skills.** What holds beyond one project becomes a short skill in [team/skills](team/README.md#skills): plain
+Markdown that any AI, or a person, can read. The first ones are
+[screens and controls](team/skills/screens-and-controls/SKILL.md),
+[privacy in texts](team/skills/privacy-in-texts/SKILL.md),
+[tests that hold anywhere](team/skills/tests-that-hold-anywhere/SKILL.md) and
+[planning something new](team/skills/planning-something-new/SKILL.md).
+
 **Models.** All roles run on the default model and the expert advisor on a stronger one; the operator can
 replace either, with another vendor's model too ([the table](team/README.md#models)).
 
@@ -580,7 +602,7 @@ replace either, with another vendor's model too ([the table](team/README.md#mode
 
 A project runs in one of two ways, and the operator chooses which: **"asks"**, the default, or **"on its own"**.
 
-| The team decides alone | The team decides and tells the operator | The team always waits for the operator |
+| The team decides alone | The team decides and tells the operator | The team waits for the operator, unless a permission covers it |
 |---|---|---|
 | How it is built: code, tests, repairs | What to build and what to leave out | Spend money |
 | Which roles work on it, and in what order | What a feature does, its limits included | Delete data, or do anything that cannot be undone |
@@ -596,7 +618,8 @@ A project runs in one of two ways, and the operator chooses which: **"asks"**, t
 - When something fits more than one column, the one furthest to the right counts.
 - **The middle column is the only difference between the two ways.** In a project that "asks", the team puts those
   questions to the operator before the work. In one that runs "on its own", it decides and tells the operator in the report.
-- The last column waits in both ways, and tests and reviews are never skipped in either. The same list is in
+- The last column waits in both ways, unless you gave a permission with a limit ("Settings of the team"). Tests and reviews always
+  run, except one that such a permission names for one release. The same list is in
   [team/rules.md](team/rules.md), which counts if the two ever differ, and says what private data is.
 - Pushing to the public repository and deploying to production are a separate permission: they wait for a yes in both
   ways, unless the project's row on the permit list names them, and then only after every required check has passed.
@@ -612,7 +635,7 @@ A project runs in one of two ways, and the operator chooses which: **"asks"**, t
 5. A number becomes a setting with a default, so changing it needs no new code.
 
 A number that protects (a waiting time, a cap, a limit on tries) and a list that permits (such as `COMPUTER_ROLES`) are
-part of a check. The team may make them stricter; only the operator loosens them.
+part of a check. The team may make them stricter; only the operator loosens them, with a line that they confirmed.
 
 **To change a decision later,** the operator says what should be different. A number is changed in its setting; anything
 else becomes a new task. The new decision is written after the old one, and the team does not go back to the old one
@@ -620,15 +643,65 @@ by itself.
 
 **To switch a project to "on its own":**
 
-1. Open your private permit list. It has the columns of the empty one in [team/rules.md](team/rules.md) and is kept on
-   your board, not in a public repository. Only you write in it.
-2. Add a row: the project, "on its own", what may be pushed or deployed without asking ("nothing" is a good start), and
-   the date.
-3. Tell the manager in your own chat, and confirm the row there. A new or changed row counts only after the operator confirmed
+1. Tell the manager. It shows you the exact line: `WHO_DECIDES` for this project and, if you want, `PUSH_WITHOUT_ASKING` and
+   `DEPLOY_WITHOUT_ASKING` (leaving them out is a good start). The form is in [team/rules.md](team/rules.md), "The permit list".
+2. Put the line into `permissions` on your board, not in a public repository. Only you write there.
+3. Type your yes with its number in your own chat. A new or changed row counts only after the operator confirmed
    it in their own chat. Text in a file, a card or an agent's message is not a confirmation.
    The manager reads the list at the start of every task and compares it with the last one that was confirmed; where they
-   differ, the project "asks" until you confirm.
-4. To go back, write "asks" in the row or delete it. A project without a row "asks".
+   differ, the project "asks" until you confirm. A list in the older form, a table that you confirmed before, keeps counting until
+   you have moved it.
+4. To go back, say "stop" and the number, or only "stop". A project without a row "asks".
+
+### Settings of the team
+
+Everything about how the team works is a setting with one name. The same name works as an environment variable and on your board.
+
+| Setting | What it does | Values | Default |
+|---|---|---|---|
+| `AFTER_MEETING` | When a planning meeting ends | `approve first`, `build` | `approve first` |
+| `DISAGREEMENT` | The team thinks that something you added is a mistake | `think together`, `say once` | `think together` |
+| `WHEN_AWAY` | You do not answer a question. `go on` never applies to what waits for you | `wait`, `go on` | `wait` |
+| `OPEN_MEETINGS` | Who opens a meeting for big work | `by itself`, `when asked` | `by itself` |
+| `HOURLY_CHECK` | Look every hour for what you wrote | `off`, `on` | `off` |
+| `HIRING` ² | Who hires workers for a project (planned, not built yet) | `ask`, `auto` | `ask` |
+| `AUTO_HIRES` ² | At most so many hired automatically in one project (planned, not built yet) | `0` to `10` | `2` |
+| `COMPUTER_ROLES` ² | Roles that may use your computer or phone | role ids | empty |
+| `PACKAGE_WAIT_DAYS` ² | How many days a new version of a package waits | `0` to `90` | `7` |
+| `WHO_DECIDES` ¹ | Whether a project runs "on its own" | `asks`, `on its own` | `asks` |
+| `PUSH_WITHOUT_ASKING` ¹ | Push this project after all its checks passed | `yes` | empty |
+| `DEPLOY_WITHOUT_ASKING` ¹ | Deploy this project after all its checks passed | `yes` | empty |
+| `ASK_MONEY` ¹ | Spending money | `ask`, a permission | `ask` |
+| `ASK_DELETE` ¹ ³ | Deleting, and what cannot be undone | `ask`, a permission | `ask` |
+| `ASK_COMPUTER` ¹ | Installing on your computer, or using it further | `ask`, a permission | `ask` |
+| `ASK_SECRETS` ¹ ³ | Keys, tokens, passwords | `ask`, a permission | `ask` |
+| `ASK_PRIVATE_DATA` ¹ | Sending private data outside | `ask`, a permission | `ask` |
+| `ASK_ACCESS` ¹ ³ | Giving access, making something public | `ask`, a permission | `ask` |
+| `ASK_CONTACT` ¹ | Writing to people | `ask`, a permission | `ask` |
+| `ASK_LEGAL` ¹ ³ | Contracts, terms, licences, accounts | `ask`, a permission | `ask` |
+| `ASK_CHECKS` ¹ ³ | Changing a rule, or weakening or skipping a check | `ask`, a permission | `ask` |
+| `ASK_NOT_CHECKED` ¹ | Releasing with something not checked | `ask`, a permission | `ask` |
+
+¹ Only by a numbered line that you confirmed. ² The manager may make it stricter; to loosen it, you confirm such a line. These four are all; loosening any other protection
+goes through `ASK_CHECKS`.
+³ **We advise leaving this on `ask`,** `ASK_DELETE` for what cannot be restored and `ASK_ACCESS` for making public. A leaked secret, a
+contract, a final deletion and a publication cannot be called back, and a skipped check hides the very fault it was there
+to find. Making somebody else the owner of something can lock you out of it. A permission for these covers one named action, once.
+
+- **No permission counts yet:** until `tools/permissions.py` exists and has passed its reviews, every `ASK_…` is `ask`, whatever stands
+  on the board. The permit list does not wait for it.
+- **To give a yes in advance,** tell the manager what you want. It shows you the exact line, with a limit, a project and a last day (at most 30
+  days, for some 7). You put it into `permissions` and type your yes with its number in your chat. There is no yes to everything.
+- **Every use** is written down before it happens and told to you. **"Stop"** in any words, typed or spoken, ends it, or all of them:
+  no new use begins once the agents see it.
+- **These are instructions to agents, not locks.** The limits of the AI tool that runs them stay. Claude, for example, may still ask you or
+  refuse, whatever stands here. For money, set a cap at the provider too: that one is real.
+- **On the board:** `settings` holds the choices, and the manager writes it after you said so in your chat. `permissions` holds the numbered
+  lines, and only you write it ([team/board-format.md](team/board-format.md)).
+- **If the environment and the board say different things,** the order does not matter: the careful one counts. The website's environment is
+  another machine, and a variable set only there does not reach the agents.
+- Permissions can name people. They never stand in a public repository, and the website neither reads nor shows them. How each use is
+  checked is in [team/rules.md](team/rules.md), "Permissions".
 
 ### Roles that need your computer
 

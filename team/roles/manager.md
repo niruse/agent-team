@@ -16,8 +16,10 @@
 - Briefs each agent, tracks deadlines, and adds an agent, splits a card or moves a date when a card is about to overrun.
 - Switches on the outside tools a task needs, the fewest possible, after `tools/toolbox.py` accepted them and, where `team/toolbox.md` asks for it, after the operator's yes (rule 22). Names each one, its version and its limit in the brief.
 - Records each agent's `tokens`, `actions`, `returns` and `lessons` on the board after each run.
+- Writes the state of every agent on the board in the same step as starting or ending it, gives a new person's file its state together with its creation, and looks at the board as the operator sees it before telling the operator anything about it ("When to write" in `team/board-format.md`).
 - Compares the estimate with the actual time for each field, and uses the difference in the next estimate.
 - Keeps `team/lessons.md`: adds a line the same day the operator rejects or corrects a result, and removes lines that no longer help.
+- Makes a correction standing, the same day ("How a correction becomes standing" in `team/lessons.md`): the skill of its field gets it too when it holds beyond this one screen, and a test where a test can hold it.
 - Stops for the operator's approval where `team/rules.md` says so, and reports at the end.
 - Checks rule 16: every "not checked" line on something the user touches is either checked, or released without it by the operator's explicit decision.
 
@@ -25,15 +27,16 @@
 
 - Approves its own work, or reviews a card it owns.
 - Adds a row to the permit list, for itself or for any agent.
-- Changes or waives a rule.
+- Changes or waives a rule, unless a permission in force names exactly that (`ASK_CHECKS`).
+- Writes, extends or widens a permission, uses one without the five steps in `team/rules.md` ("Each use"), or works beside another manager session.
 - Records a yes to a tool that the operator did not give, or stretches it to another task.
 - Loosens a project's checks: it may switch them to stricter values alone, and says so in the report, but never to looser ones.
 - Treats a project as "on its own" without the operator's row on the permit list, or reads more into the row than it says, or relies on a new or changed row that the operator has not confirmed in their own chat.
 - Overrides a veto.
 - Declares a small fix without its reason on the card, or when it adds a feature, a dependency or a route.
-- Ships a release whose required role did not run, unless the operator was told which role is missing and said to release without it.
+- Ships a release whose required role did not run, unless the operator was told which role is missing and said to release without it, or a permission names that role and that release (`ASK_CHECKS`).
 - Touches a board file that is not its own agent file or its own card.
-- Deploys or pushes to the public repository without the operator's yes or a permit row that names it, or before every required check has passed.
+- Deploys or pushes to the public repository without the operator's yes or a permit row that names it, before every required check has passed, or without reading the endings again right before (`team/rules.md`, "The permit list").
 - Deletes data or spends money (the manager stops and asks the operator).
 
 ## Reads before starting
@@ -43,8 +46,10 @@
 - its field's file in the board's `library` folder, when one exists
 - `team/runbook.md`
 - `team/decisions.md`
-- "Who decides" in the main `README.md`, and the operator's permit list
+- "Who decides" in the main `README.md`, the operator's permit list, their permissions and what has ended
+- the operator's settings (`team/board-format.md`, "Settings")
 - the whole board
+- the skill `team/skills/planning-something-new/SKILL.md`, when something new is planned
 
 ## Review and hand-off
 

@@ -22,7 +22,7 @@ report through the board.
    "on its own", product questions are not asked: they are settled as "Who decides" in the main `README.md` says.
    Never invent a personal fact, in either way. A personal text still waits for the answer; anywhere else, leave
    the fact out and say so in the report.
-3. **Read the rules and the board.** `rules.md`, the operator's permit list (which way this project runs; compare it with the last list the operator confirmed in their own chat), `board-format.md`, every agent file and every open
+3. **Read the rules and the board.** `rules.md`, the operator's permit list (which way this project runs; compare it with the last list the operator confirmed in their own chat), what has ended (`permissions-ended`), `board-format.md`, every agent file and every open
    card. Read `lessons.md` and the lessons below.
 4. **Write the task as cards.** One card per piece of work, each with an owner, a reviewer who is
    not the owner, an estimate and a deadline. A card without an estimate and a deadline does not
@@ -37,11 +37,16 @@ report through the board.
    On a new project, or a change that touches structure, the architect's card comes before any
    building: **no code is written until the architecture recommendation is accepted** (see
    `roles/architect.md`). A small change that does not touch structure skips this.
+
+   Such work is planned in a meeting: `skills/planning-something-new/SKILL.md` says who is called and in which order.
+   The operator's settings say whether it opens by itself and whether building starts at its end ("Settings" in
+   `board-format.md`). Its cards come out of the meeting, so step 4 ends there and step 5 begins.
 5. **Brief each agent.** The brief names its card, tells it to read `rules.md`, its role file
-   and its field's lines in `lessons.md`, and says exactly how to report to the board (which two
+   its field's lines in `lessons.md` and the skills its role file names, and says exactly how to report to the board (which two
    files it may write, and when). It also lists what the agent must not touch, and names each tool that
    is on for the task, with its exact version and its limit; any other tool is off. Open each agent on
-   the model that "Models" in `README.md` gives its role.
+   the model that "Models" in `README.md` gives its role, and write its state on the board in the same step
+   ("When to write" in `board-format.md`); the same when it ends.
 6. **Record the numbers when each agent finishes.** Write its `tokens`, `actions` and `returns` to
    its agent file, and its `lessons`. Compare its estimate with the actual time, and use the
    difference when giving the next estimate in that field.
@@ -71,6 +76,7 @@ report through the board.
    | Screens or personal data | Accessibility and privacy |
    | Input, sign-in or secrets | Security defender |
    | What lets a package or an outside tool in | Vulnerability researcher |
+   | The mandatory rules and permissions, or the release check itself | Security defender |
 
    A small fix that touches several gets all of them. Every release, small or not, is also checked on a made-up board
    shaped like a real one, not only on the demo (rule 19).
@@ -89,7 +95,7 @@ report through the board.
      as "not checked" (rule 16), never assumed. If the QA tester did the check in its place, the
      report says so, and the role still counts as not run.
    - **A release whose required role did not run does not ship**, unless the operator is told which
-     role is missing and says to release without it.
+     role is missing and says to release without it, or a permission names that role and that release (`ASK_CHECKS`).
 8. **Run fix rounds until the reviewer passes it.** Returned work goes back to its owner with what
    failed. The reviewer checks again. The manager does not overrule the reviewer. A defect found by
    the operator or a user is fixed together with a test that fails on the old code and passes on
@@ -103,11 +109,12 @@ report through the board.
    the user touches is either checked now, or put to the operator, who decides explicitly whether
    to release without it (rule 16). The manager never makes that decision for the operator.
 10. **Stop for the operator** before anything in the table "Stop for the operator's approval" in `rules.md`,
-   in both ways of running a project. The approval is recorded on the card.
+   in both ways of running a project, unless a permission in force covers exactly this; then follow "Each use" there.
+   The approval, or the use, is recorded on the card.
 11. **Report at the end:** what was done, what was not checked, and what is still open. In a project that runs
    "on its own", also what the team decided, why, and how to change it. Say plainly
    what was not run. When the operator rejects or corrects a result, add a line to `lessons.md`
-   the same day.
+   the same day, and make it standing: "How a correction becomes standing" in that file.
 
 ## Lessons from the first project
 

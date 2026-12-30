@@ -26,7 +26,8 @@ TOKEN = "correct-horse-battery-staple-0123456789"
 # --- the page and its flag ----------------------------------------------------------------------
 
 def test_office_page_is_served_with_its_frame():
-    response = make_client().get("/office")
+    """With the rows of buttons (FEATURE_CLEAR_VIEW off). The frame with one menu is in test_clear_view.py."""
+    response = make_client(he_settings(feature_clear_view=False)).get("/office")
     assert response.status_code == 200 and response.headers["content-type"].startswith("text/html")
     p = Page(response.text)
     assert p.one("title")["text"] == he("office_title") and p.one("h1")["text"] == he("office_title")
@@ -62,7 +63,7 @@ def test_office_page_is_served_with_its_frame():
 def test_office_page_has_nothing_inline_and_loads_only_from_this_server():
     p = Page(make_client().get("/office").text)
     scripts = p.find("script")
-    assert [(re.sub("r-[0-9a-f]{12}/", "", s["attrs"].get("src")), s["attrs"].get("type"), s["text"]) for s in scripts] == [("/static/a11y-first.js", None, ""), ("/static/office.js", "module", ""), ("/static/a11y.js", None, "")]
+    assert [(re.sub("r-[0-9a-f]{12}/", "", s["attrs"].get("src")), s["attrs"].get("type"), s["text"]) for s in scripts] == [("/static/a11y-first.js", None, ""), ("/static/clear-view.js", None, ""), ("/static/office.js", "module", ""), ("/static/sheets.js", None, ""), ("/static/a11y.js", None, "")]
     assert p.find("style") == []
     for element in p.elements:
         assert "style" not in element["attrs"] and not any(name.startswith("on") for name in element["attrs"]), element["tag"]
@@ -70,7 +71,7 @@ def test_office_page_has_nothing_inline_and_loads_only_from_this_server():
             value = element["attrs"].get(name)
             assert value is None or value.startswith(("/", "#")), value
     assert not re.search(r"https?://", TEMPLATE) and not re.search(r"https?://", SCRIPT) and not re.search(r"url\(|@import", CSS)
-    assert re.findall(r"import\(([^)]*)\)", SCRIPT) == ['"./vendor/three.module.min.js"'] and not re.search(r"^import ", SCRIPT, re.M)
+    assert re.findall(r"import\(([^)]*)\)", SCRIPT) == ['"./vendor/three.module.min.js"', '"./office-wall.js"', '"./office-look.js"'] and not re.search(r"^import ", SCRIPT, re.M)
     assert "innerHTML" not in SCRIPT and "eval(" not in SCRIPT and "document.write" not in SCRIPT and "new Function" not in SCRIPT
     assert not re.search(r"\b(left|right)\b", re.sub(r"/\*.*?\*/", "", CSS, flags=re.S))
 

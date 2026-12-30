@@ -35,6 +35,7 @@
 - `team/lessons.md`
 - the user journeys in the designer's spec
 - the last review, for what was left unchecked on phones
+- `team/skills/screens-and-controls/SKILL.md` (for a phone screen, or a screen with a picture, a 3D scene or a game)
 
 ## Review and hand-off
 

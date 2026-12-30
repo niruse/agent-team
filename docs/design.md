@@ -330,7 +330,7 @@ Not checked and so not allowed: `--muted` on any `-bg` other than `--late-bg`; `
 | `empty_sections_off` | All parts of the board are switched off. | כל חלקי הלוח כבויים. |
 | `banner_demo` | Demo mode: the data here is sample data only, not from the real board. | מצב הדגמה: הנתונים כאן לדוגמה בלבד, לא מהלוח האמיתי. |
 | `banner_stale` | Old data: no connection to the board source. Showing the last state that was read, from {time}. | נתונים ישנים: אין חיבור למקור הלוח. מוצג המצב האחרון שנקרא, משעה {time}. |
-| `banner_stale_never` | Old data: no connection to the board source, and nothing has been read from it yet. | נתונים ישנים: אין חיבור למקור הלוח, ועדיין לא נקרא ממנו דבר. |
+| `banner_stale_never` | No data: no connection to the board source, and nothing has been read from it yet. | אין נתונים: אין חיבור למקור הלוח, ועדיין לא נקרא ממנו דבר. |
 | `banner_offline` | No connection to the server: showing the last state that was loaded. Trying again. | אין חיבור לשרת: מוצג המצב האחרון שנטען. מנסה שוב. |
 | `banner_auth` | No access: sign in the way you did the first time, or ask whoever runs this board. | אין הרשאה: היכנסו כמו בפעם הראשונה, או פנו למי שמפעיל את הלוח. |
 | `banner_problems` | Note: {n} unreadable files. | לתשומת לב: {n} קבצים לא קריאים. |

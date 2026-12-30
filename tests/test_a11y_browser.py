@@ -3,9 +3,10 @@ import json
 
 import pytest
 
+from tests.conftest import agent_file
 from tests import test_office_browser as office_tests
 from tests.test_axe_browser import STRONGEST, board, keep, lang  # noqa: F401  (`lang`: the page's language, a fixture)
-from tests.test_browser import FOUND_VERSION, PLAYWRIGHT_VERSION, USABLE
+from tests.test_browser import FOUND_VERSION, PLAYWRIGHT_VERSION, USABLE, iso
 from tests.test_office_browser import CUT_WORDS, UNREACHED, Office, clean, figure, near, say, whole_team
 
 pytestmark = pytest.mark.skipif(not USABLE, reason=f"needs node and playwright {PLAYWRIGHT_VERSION} for Node (found: {FOUND_VERSION})")
@@ -221,7 +222,7 @@ def test_every_option_alone_on_the_list_the_messages_and_the_sheets(lang, option
 @pytest.mark.parametrize("contrast", ["light", "dark"])
 def test_everything_at_its_strongest_cuts_and_covers_nothing(lang, contrast, viewport):
     with Office(**board()) as office:
-        result = office.run([{"goto": "/office"}, keep(STRONGEST % contrast), {"goto": "/office"}, {"probe": CONTROLS}, {"probe": CUT_WORDS}, {"click": "#view-toggle"}, {"probe": CONTROLS}, {"click": "#ceo-go"}, {"probe": TEXTS}, {"press": "Escape"},
+        result = office.run([{"goto": "/office"}, keep(STRONGEST % contrast), {"goto": "/office"}, {"probe": CONTROLS}, {"probe": CUT_WORDS}, {"click": "#view-toggle", "wait": 500}, {"probe": CONTROLS}, {"click": "#ceo-go", "wait": 300}, *office_tests.open_the_list(False), {"probe": TEXTS}, {"press": "Escape"},
                              {"click": "#a11y-open"}, {"probe": TEXTS}, LIST, {"probe": TEXTS}], viewport=viewport)
     _, above, words, eye, people, menu, _, listed = result["probes"]
     assert words == [] and clean(result) == []
@@ -400,6 +401,35 @@ def test_e1_at_four_times_zoom_every_button_can_be_reached(lang, viewport, choic
     assert result["snaps"]["in"]["visitor"]["inCeoRoom"]
 
 
+REAL_FINGER = pytest.mark.engines("chromium", why="Playwright's WebKit takes no real finger that scrolls; the wheel is checked there")
+
+
+def reached(one, least):
+    """What the runner's step "unreached" found."""
+    return one["never"] == [] and one["count"] >= least and one["turns"] >= 1
+
+
+def by_hand(viewport, by):
+    """Focus scrolls also what nobody can scroll by hand: with `overflow-y: hidden` on the rows the test above still passed."""
+    with Office(**NOTICES) as office:
+        result = office.run([{"goto": "/office"}, keep('{"text": 200}'), {"goto": "/office", "wait": 600}, {"unreached": {"within": ".huds", "want": ".hud .btn, #notices summary", "by": by}}, {"probe": "((room) => [room.hasAttribute('data-scroll'), room.scrollHeight > room.clientHeight + 1])(document.querySelector('.huds'))"}],
+                            viewport=viewport, TOUCH="1" if by == "finger" else "")
+    found, (scrolls, higher) = result["probes"][-2:]
+    assert reached(found, 5), found
+    assert scrolls is higher and (higher or viewport != "320x160")       # they scroll where they do not fit: at 203 the shorter Hebrew words do, at 160 nothing does
+
+
+@pytest.mark.parametrize("viewport", ["320x203", "320x160"])
+def test_e1_every_button_is_reached_by_wheel(lang, viewport):
+    by_hand(viewport, "wheel")
+
+
+@REAL_FINGER
+@pytest.mark.parametrize("viewport", ["320x203", "320x160"])
+def test_e1_every_button_is_reached_by_finger(lang, viewport):
+    by_hand(viewport, "finger")
+
+
 @pytest.mark.parametrize("viewport", ["320x568", "844x340", "640x400", "320x203"])
 def test_e2_long_words_break_inside_a_sheet(lang, viewport):
     long = dict(NOTICES, agents=[*NOTICES["agents"], office_tests.agent_file(name="long", role="Accessibilityandcompatibilityspecialist", dept="Yard", state="working", updated=office_tests.iso(-60))])
@@ -569,3 +599,42 @@ def test_with_a_notice_open_every_button_can_still_be_reached(lang, many, viewpo
     assert opened and unreached == [] and controls["over"] == [] and len(banners) == (2 if many else 1)
     assert all(wide <= 1 and tall <= 1 and size >= 28 for wide, tall, size in banners), banners
     assert not still_open and scrolls is higher                               # closed again, the scene takes presses as before
+
+
+# ---- the performance test of 2026-12-30 ----
+
+@pytest.mark.parametrize("new", [False, True], ids=["today", "new"])
+def test_an_option_does_again_only_what_it_touches(monkeypatch, new):
+    """Each of them built the whole 3D scene again, a task of about 0.1 s, also the large cursor, which is no matter of the scene."""
+    monkeypatch.setitem(office_tests.LOOK, "new", new)
+    choices = [("cursor", "true"), ("still", "true"), ("links", "true"), ("spacing", "true"), ("font", "true"), ("text", "150"), ("contrast", "'dark'"), ("cursor", "false"), ("contrast", "''")]
+    steps = [{"probe": f"(() => {{ window.officeA11y.choose('{name}', {value}); return new Promise((done) => setTimeout(() => done(window.__office.made()), 400)); }})()"} for name, value in choices]
+    seen = "[window.__office.figures().filter((f) => f.rect).length, window.__office.signs().filter((s) => s.shown).length, window.__office.texts().scale]"
+    with Office(**whole_team()) as office:
+        result = office.run([{"goto": "/office", "waitStill": True}, {"probe": "window.__office.made()"}, *steps[:6], {"probe": seen}, *steps[6:], {"probe": seen}])
+    first, *made = [one for one in result["probes"] if isinstance(one, dict)]
+    done = [(name, after["scene"] - before["scene"], after["words"] - before["words"]) for (name, _), before, after in zip(choices, [first, *made], made)]
+    assert done == [("cursor", 0, 0), ("still", 0, 0), ("links", 0, 1), ("spacing", 0, 1), ("font", 0, 1), ("text", 0, 1), ("contrast", 1, 0), ("cursor", 0, 0), ("contrast", 1, 0)]
+    large, dark = [one for one in result["probes"] if isinstance(one, list)]
+    assert large == dark and large[0] >= 1 and large[1] >= 1 and large[2] == 1.5 and clean(result) == []       # everything that was written again is there
+
+
+# ---- the phone review of 2026-12-30 ----
+
+@pytest.mark.parametrize("path", ["/", "/nothing"])
+def test_p3_no_button_is_wider_than_a_narrow_page(lang, path):
+    """"Accessibility" was 3 to 9 px wider than a page of 320 px, with the text at 200% and wider spacing."""
+    probe = "[document.documentElement.scrollWidth - innerWidth, Math.max(...[...document.querySelectorAll('.top__actions .btn')].map((b) => Math.max(b.getBoundingClientRect().right, b.getBoundingClientRect().left + b.scrollWidth))) - innerWidth, Math.min(...[...document.querySelectorAll('.top__actions .btn')].map((b) => b.getBoundingClientRect().left))]"
+    with Office(**board()) as office:
+        page, right, left = office.run([{"goto": "/office"}, keep('{"text": 200, "spacing": true}'), {"probe": f"(() => {{ location.href = '{path}'; }})()", "wait": 1200}, {"probe": probe}], viewport="320x568", TOUCH="1")["probes"][-1]
+    assert page <= 0 and right <= 0 and left >= 0
+
+
+def test_n1_every_line_of_a_text_in_the_other_language_starts_at_the_pages_side(lang):
+    """The browsers may not differ (the phone review), and the side is the page's, like that of the title above it (section 7 of
+    the office's spec, and test_names_browser.py for a text of one line)."""
+    said = {"en": "כותבת בדיקות לטופס ההזמנה ובודקת שכל השדות נשמרים גם כשחוזרים אחורה", "he": "Writing the tests of the order form and checking that every field is kept on the way back"}[lang]
+    probe = "(() => { const text = document.querySelector('.card__doing bdi'), box = text.parentElement.getBoundingClientRect(); return [...text.getClientRects()].map((r) => [r.left - box.left, box.right - r.right]); })()"
+    with Office(agents=[agent_file(name="developer", role="Developer", doing=said, updated=iso(-60))], tasks=[]) as office:
+        lines = office.run([{"goto": "/office"}, {"probe": "(() => { location.href = '/'; })()", "wait": 1200}, {"probe": probe}], viewport="320x568", TOUCH="1")["probes"][-1]
+    assert len(lines) >= 2 and all(abs(left if lang == "en" else right) < 1 for left, right in lines), lines

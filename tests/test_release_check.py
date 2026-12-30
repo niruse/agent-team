@@ -150,7 +150,25 @@ def test_what_lets_a_package_or_a_tool_in_is_the_vulnerability_researchers(repo,
     assert code == 1 and f"vulnerability-researcher: checked {first[:7]}, and since then changed: {name}" in said and said.count("MISSING") == 1
 
 
-@pytest.mark.parametrize("name", ["team/rules.md", "team/toolbox.md", "docs/packages.md"])
+@pytest.mark.parametrize("name", ["team/rules.md", "team/board-format.md", "tools/permissions.py", "tools/release_check.py", "tools/hooks/pre-push"])
+def test_the_rules_and_the_gate_itself_are_the_security_defenders(repo, name):
+    """T5 of the review of 2f8303d: a small fix there asked only the QA tester, and an older verdict of the defender stayed valid."""
+    first = repo.change({name: "a", "app/main.py": "b"})           # both of the defender's lines at once: asked once
+    repo.record({}, FIX)
+    code, said = repo.gate()
+    assert code == 1 and re.findall(r"MISSING  ([a-z-]+):", said) == ["qa-tester", "security-defender"]
+    second = repo.change({name: "b"})
+    everybody = {role: (second, "pass") for role in (*gate.VERSION, "legal-advisor")}
+    for head in (FIX, ""):
+        repo.record({**everybody, "security-defender": (first, "pass")}, head)
+        code, said = repo.gate()
+        assert code == 1 and f"security-defender: checked {first[:7]}, and since then changed: {name}" in said and said.count("MISSING") == 1
+    third = repo.change({"app/main.py": "c"})                      # and it still answers for its first line
+    repo.record({**{role: (third, "pass") for role in everybody}, "security-defender": (second, "pass")})
+    assert "since then changed: app/main.py" in repo.gate()[1]
+
+
+@pytest.mark.parametrize("name", ["team/rules.md", "team/board-format.md", "team/toolbox.md", "docs/packages.md"])
 def test_a_document_that_permits_or_forbids_is_not_documentation_only(repo, name):
     repo.change({name: "b", "README.md": "b"})
     code, said = repo.gate()

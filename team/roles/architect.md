@@ -71,6 +71,7 @@ memory.
 - its field's file in the board's `library` folder, when one exists
 - the product manager's spec
 - the repository's `README.md`, `docs/architecture.md` when it exists, and existing code
+- the skill `team/skills/planning-something-new/SKILL.md`, when something new is planned
 
 ## Review and hand-off
 

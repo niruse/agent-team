@@ -50,6 +50,24 @@ def _spoken(request):
     SPOKEN["lang"] = "he"
 
 
+LOOK = {"new": False}       # tests/test_new_look_browser.py runs a part of this file with the new look switched on
+CLEAR = {"on": False}       # these tests know the rows of buttons (FEATURE_CLEAR_VIEW off); tests/test_clear_view_browser.py runs a part of them with one menu
+
+
+
+def by_look(today, new):
+    """Where the two looks of the office differ on purpose (spec sections 16.12 and 16.14), a test names both."""
+    return new if LOOK["new"] else today
+
+
+# the first two places of the break corner, and the third of the meeting
+def break_place(n):
+    return by_look([(22.6, 1.6), (23.45, 1.6)], [(33.6, 4.65), (34.45, 5.5)])[n]
+
+
+# in the new look the button to the CEO room brings the screen, and the list has a button of its own there
+def open_the_list(touch=True):
+    return by_look([], [{"touchEl" if touch else "click": "#everyone"}])
 
 
 @pytest.fixture(params=["", "DejaVu Sans"], ids=["these letters", "wide letters"])
@@ -69,7 +87,7 @@ def say(key: str) -> str:
 
 class Office(Server):
     def __init__(self, agents=None, tasks=None, **settings):
-        super().__init__(**{"default_lang": SPOKEN["lang"], **settings})
+        super().__init__(**{"default_lang": SPOKEN["lang"], "feature_new_look": LOOK["new"], "feature_clear_view": CLEAR["on"], **settings})
         self.source.agents = people() if agents is None else agents
         self.source.tasks = [task_file(name="T-001 טופס הזמנה", owner="developer", deadline=iso(-600), updated=iso(-60)),
                              task_file(name="T-002 בדיקת הטופס", owner="tester", status="blocked", deadline=iso(3600), updated=iso(-60))] if tasks is None else tasks
@@ -107,23 +125,29 @@ def near(a, b, tolerance=0.02):
     return abs(a - b) <= tolerance
 
 
+# How often the page asked for a frame in four seconds in which nothing happens. (Not whether one is waiting at one moment: the page
+# draws again 0.25 and 1 second after the first picture, and once after each look at the board, every 5 seconds.)
+FRAMES_AT_REST = "new Promise((done) => { const real = window.requestAnimationFrame.bind(window); let asked = 0; window.requestAnimationFrame = (draw) => { asked += 1; return real(draw); }; setTimeout(() => { window.requestAnimationFrame = real; done(asked); }, 4000); })"
+
+
 def test_the_scene_draws_and_everyone_is_where_the_data_says():
     with Office() as office:
-        result = office.run([{"goto": "/office", "snap": "start"}])
+        result = office.run([{"goto": "/office", "snap": "start"}, {"wait": 1500}, {"probe": FRAMES_AT_REST}])
     start = result["snaps"]["start"]
     assert start["canvas"] and not start["skeleton"] and start["no3d"] == ""
     pixels = start["pixels"]
     assert pixels["colours"] >= 12 and pixels["width"] >= 390                  # a real picture, not one flat colour
     assert pixels["top"] == BG                                                 # the sky is exactly the page's --bg
     assert pixels["middle"] != pixels["top"]                                   # the floor plan, in the middle of the view
-    assert start["stats"]["triangles"] > 500 and start["stats"]["figures"] == 4 and start["stats"]["drawing"] is False
-    assert start["stats"]["zones"] == ["ביקורת", "פיתוח", "הנהלה"] and start["stats"]["desks"] == 4
+    assert start["stats"]["triangles"] > 500 and start["stats"]["figures"] == 4
+    assert result["probes"] and result["probes"][-1] <= 2                      # at rest: at most the frame after a look at the board, and never one after another
+    assert start["stats"]["zones"] == by_look(["ביקורת", "פיתוח", "הנהלה"], ["ביקורת", "פיתוח"]) and start["stats"]["desks"] == by_look(4, 3)      # the VP has a room in the new look
     # zone cells in order (1,0), (0,0), (2,0); within פיתוח (written "בנייה" on this old board), designer has slot 0 and developer slot 1
     developer, designer, tester, manager = (figure(start, n) for n in ("developer", "designer", "tester", "manager"))
     assert developer["place"] == "seat" and developer["sitting"] and near(developer["x"], 4) and near(developer["z"], 9.45)
     assert tester["place"] == "approach" and not tester["sitting"] and near(tester["x"], 12) and near(tester["z"], 8.9)
-    assert designer["place"] == "break" and near(designer["x"], 22.6) and near(designer["z"], 1.6)        # spot number 0
-    assert manager["place"] == "meeting" and near(manager["x"], 11.5) and near(manager["z"], 1.6)       # spot number 2
+    assert designer["place"] == "break" and near(designer["x"], break_place(0)[0]) and near(designer["z"], break_place(0)[1])        # spot number 0
+    assert manager["place"] == "meeting" and near(manager["x"], by_look(11.5, 16)) and near(manager["z"], by_look(1.6, 4.45))       # spot number 2; round the tables the first chair that is free
     assert all(f["phase"] == "still" for f in start["figures"])                # nobody walks in on the first load
     # the developer owns a late task and the tester is blocked: both show their strip from across the office
     assert developer["text"]["strip"] == "באיחור של 10 דקות" and developer["text"]["late"] is True
@@ -154,8 +178,8 @@ def test_a_state_change_makes_a_figure_walk_and_arrive():
     assert moving["stats"]["drawing"] is True
     assert "מפתח: " + he("state_idle") in moving["live"]               # announced for screen readers
     there = figure(arrived, "developer")
-    assert there["phase"] == "still" and there["at"] == "break" and not there["sitting"]
-    assert near(there["x"], 23.45) and near(there["z"], 1.6)                      # break spot number 1
+    assert there["phase"] == "still" and there["at"] == "break" and there["sitting"] is by_look(False, True)      # the new look has stools
+    assert near(there["x"], break_place(1)[0]) and near(there["z"], break_place(1)[1])      # break spot number 1
     assert arrived["stats"]["drawing"] is False                                # a still scene draws no frames
     assert figure(result["snaps"]["second"], "designer")["phase"] in ("walk", "up", "down")
     sitter = figure(seated, "designer")
@@ -173,7 +197,7 @@ def test_a_refresh_does_not_send_somebody_who_is_walking_back_to_the_aisle():
         result = office.run([{"goto": "/office"}, {"control": "developer_idle", "waitPoll": True}, {"probe": watch}])
     way = result["probes"][0]
     walked = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(way, way[1:]))
-    assert near(way[-1][0], 23.45) and near(way[-1][1], 1.6) and walked < 36, walked
+    assert near(way[-1][0], break_place(1)[0]) and near(way[-1][1], break_place(1)[1]) and walked < by_look(36, 50), walked
 
 
 def test_an_agent_that_goes_off_walks_out_and_is_removed():
@@ -182,7 +206,7 @@ def test_an_agent_that_goes_off_walks_out_and_is_removed():
                              {"waitStill": 60000, "snap": "gone"}])
     assert figure(result["snaps"]["leaving"], "tester")["place"] == "leaving"
     assert [f["id"] for f in result["snaps"]["gone"]["figures"]] == ["developer", "manager", "designer"]
-    assert result["snaps"]["gone"]["stats"]["desks"] == 4                      # the desk stays, empty
+    assert result["snaps"]["gone"]["stats"]["desks"] == by_look(4, 3)          # the desk stays, empty
     assert clean(result) == []
 
 
@@ -235,7 +259,7 @@ def test_the_keyboard_alone_reaches_the_panel_a_card_and_back():
             {"hold": ["ArrowLeft", 500], "snap": "turned"},
             {"press": ["Shift+Tab"] * 5, "snap": "on_button"},
             {"press": "Enter", "wait": 900, "snap": "panel"},
-            {"press": ["Tab", "Tab"], "snap": "on_row"},
+            {"press": ["Tab"] * 3, "snap": "on_row"},                                # past the sheet's height and "Close" (section 21.5)
             {"press": "Enter", "wait": 900, "snap": "card"},
             {"press": "Escape", "snap": "back"},
             {"focus": "#scene"}, {"press": "KeyQ", "snap": "facing"},
@@ -309,9 +333,9 @@ def test_reduced_motion_is_honoured():
             {"click": "#ceo-go", "snap": "ceo"},
         ], REDUCED="1")
     moved = figure(result["snaps"]["changed"], "developer")
-    assert moved["phase"] == "still" and moved["at"] == "break" and near(moved["x"], 23.45) and near(moved["z"], 1.6)   # there at once
+    assert moved["phase"] == "still" and moved["at"] == "break" and near(moved["x"], break_place(1)[0]) and near(moved["z"], break_place(1)[1])   # there at once
     assert result["snaps"]["changed"]["stats"]["drawing"] is False
-    assert result["snaps"]["ceo"]["visitor"]["inCeoRoom"] is True and 2 < result["snaps"]["ceo"]["visitor"]["z"] < 5 and result["snaps"]["ceo"]["visitor"]["x"] > 6   # a cut, not a glide
+    assert result["snaps"]["ceo"]["visitor"]["inCeoRoom"] is True and by_look(2, 1.5) < result["snaps"]["ceo"]["visitor"]["z"] < 5.7 and result["snaps"]["ceo"]["visitor"]["x"] > by_look(6, 4)   # a cut, not a glide
     assert clean(result) == []
 
 
@@ -502,7 +526,7 @@ def test_the_scene_comes_back_after_the_3d_context_is_lost():
     assert after["pixels"]["colours"] >= 12 and after["pixels"]["top"] == BG   # a real picture again
     assert [f["id"] for f in after["figures"]] == [f["id"] for f in before["figures"]]
     assert all(f["inView"] and f["tag"] for f in after["figures"]) and after["visitor"]["above"] is True      # the view is kept
-    assert result["snaps"]["still_works"]["panel"] is not None and result["snaps"]["still_works"]["visitor"]["inCeoRoom"]
+    assert (result["snaps"]["still_works"]["panel"] is not None) is by_look(True, False) and result["snaps"]["still_works"]["visitor"]["inCeoRoom"]
     assert [line for line in clean(result) if "CONTEXT_LOST" not in line and "context lost" not in line.lower()] == []
 
 
@@ -952,8 +976,8 @@ def test_journey_5_opening_a_figures_card_and_closing_it(_spoken):
 @both_languages
 def test_journey_6_going_to_the_ceo_room_and_back(_spoken):
     s = journey([*at_the_desk(), {"snap": "desk"}, {"touchEl": "#ceo-go", "wait": 1300, "snap": "room"},
-                 {"touchEl": "#panel [data-close]", "snap": "looking"}, {"touchEl": "#ceo-go", "wait": 1300, "snap": "back"}])
-    assert s["room"]["visitor"]["inCeoRoom"] and s["room"]["panel"] and s["room"]["wall"]["shown"]
+                 *by_look([{"touchEl": "#panel [data-close]"}], []), {"snap": "looking"}, {"touchEl": "#ceo-go", "wait": 1300, "snap": "back"}])
+    assert s["room"]["visitor"]["inCeoRoom"] and bool(s["room"]["panel"]) is by_look(True, False) and s["room"]["wall"]["shown"]
     assert s["looking"]["panel"] is None and s["looking"]["ceo"] == say("office_ceo_back") and s["looking"]["visitor"]["inCeoRoom"]
     back, desk = s["back"]["visitor"], s["desk"]["visitor"]
     assert not back["inCeoRoom"] and near(back["x"], desk["x"], 0.1) and near(back["z"], desk["z"], 0.1) and s["back"]["ceo"] == say("office_ceo_go")
@@ -961,19 +985,19 @@ def test_journey_6_going_to_the_ceo_room_and_back(_spoken):
 
 @both_languages
 def test_journey_7_the_list_of_everyone_in_the_ceo_room(_spoken):
-    s = journey([{"goto": "/office"}, {"touchEl": "#ceo-go", "wait": 1300, "snap": "list"}])["list"]
+    s = journey([{"goto": "/office"}, {"touchEl": "#ceo-go", "wait": 1300}, *open_the_list(), {"snap": "list"}])["list"]
     assert [row["id"] for row in s["panel"]["rows"]] == ["developer", "tester", "manager", "designer"]       # the ones in trouble first
-    assert s["focus"] == "panel-h" and s["panelBox"]["top"] >= 0.4 * 844 and s["wall"]["tile"]["y"] < s["panelBox"]["top"]
+    assert s["focus"] == "panel-h" and s["panelBox"]["top"] >= 0.4 * 844 and (LOOK["new"] or s["wall"]["tile"]["y"] < s["panelBox"]["top"])
 
 
 @both_languages
 def test_journey_8_a_card_from_the_list_and_back_to_the_room(_spoken):
-    s = journey([{"goto": "/office"}, {"touchEl": "#ceo-go", "wait": 1300}, {"touchEl": '.row[data-id="tester"] .row__link', "snap": "card"},
+    s = journey([{"goto": "/office"}, {"touchEl": "#ceo-go", "wait": 1300}, *open_the_list(), {"touchEl": '.row[data-id="tester"] .row__link', "snap": "card"},
                  {"touchEl": "#card [data-close]", "snap": "closed"}, {"touchEl": "#ceo-go", "wait": 1300, "snap": "left"}])
     assert s["card"]["card"]["id"] == "tester" and s["card"]["panel"] is None
     there, who = s["card"]["visitor"], figure(s["card"], "tester")
     assert not there["inCeoRoom"] and math.hypot(there["x"] - who["x"], there["z"] - who["z"]) < 4      # the visitor now stands by that employee
-    assert s["closed"]["card"] is None and s["left"]["visitor"]["inCeoRoom"] and s["left"]["panel"]     # and the button goes back to the room and its list
+    assert s["closed"]["card"] is None and s["left"]["visitor"]["inCeoRoom"] and bool(s["left"]["panel"]) is by_look(True, False)     # and the button goes back to the room and its list
 
 
 @both_languages
@@ -1152,12 +1176,13 @@ def test_what_stops_the_visitor_is_exactly_what_is_drawn(count, departments):
 PLACES = {"the floor beside the developer's desks (the operator's spot)": [7, 10.5], "the CEO room": [4, 4.3], "the meeting hall": [15, 3],
           "the break corner": [26, 3], "in front of the first department": [5, 8.5], "in front of the second": [15, 8.5],
           "in front of the third": [25, 8.5], "behind the desks": [15, 13]}
+NEW_PLACES = {"the meeting hall": [21.5, 5.2], "the break corner": [31.2, 3]}       # where the new look has them (section 16.12)
 
 
 @pytest.mark.parametrize("place", list(PLACES))
 def test_every_room_and_department_is_reached_from_the_entrance_with_the_walking_stick_alone(place):
     """On c955fb5 the first of these fails by its own assertion: the stick stops at the edge of the department's block."""
-    x, z = PLACES[place]
+    x, z = by_look(PLACES, {**PLACES, **NEW_PLACES})[place]
     with Office() as office:
         result = office.run([*STICKS, {"stickTo": [x, z], "snap": "there"}, {"probe": f"window.__office.way({x}, {z}).length"}], TOUCH="1")
     there = result["snaps"]["there"]["visitor"]
@@ -1167,7 +1192,7 @@ def test_every_room_and_department_is_reached_from_the_entrance_with_the_walking
 
 @pytest.mark.parametrize("place", list(PLACES))
 def test_tap_to_walk_has_a_way_from_the_entrance_to_every_room_and_department(place):
-    x, z = PLACES[place]
+    x, z = by_look(PLACES, {**PLACES, **NEW_PLACES})[place]
     with Office() as office:
         result = office.run([{"goto": "/office"}, {"click": "#view-toggle", "wait": 1300},
                              {"probe": f"(() => {{ const way = window.__office.way({x}, {z}); const end = way[way.length - 1]; return end ? Math.hypot(end.x - {x}, end.z - {z}) : null; }})()"}])
@@ -1382,7 +1407,7 @@ def test_the_budget_holds_for_the_whole_team(extra):
     with Office(**whole_team(extra)) as office:
         result = office.run([{"goto": "/office", "frameTime": 60, "snap": "start"}])
     stats = result["snaps"]["start"]["stats"]
-    assert stats["figures"] == min(40, len(PRESENT) + extra)
+    assert stats["figures"] == min(by_look(40, 60), len(PRESENT) + extra)       # (the new look's lighter figures allow 60: section 16.5)
     assert stats["triangles"] <= 30000 and stats["calls"] <= 220, stats
     assert result["frameTime"] < 33, result["frameTime"]
     print(f"\nBUDGET whole team +{extra}: triangles={stats['triangles']} calls={stats['calls']} frame_ms={result['frameTime']:.2f}")
@@ -1393,7 +1418,7 @@ def test_z2_after_visiting_anybody_of_the_whole_team_the_visitor_can_walk_away(e
     with Office(**whole_team(extra)) as office:
         result = office.run([{"goto": "/office"}, {"probe": VISIT_ALL}], viewport="1280x800", REDUCED="1")
     visits = result["probes"][0]
-    assert len(visits) == min(40, len(PRESENT) + extra)
+    assert len(visits) == min(by_look(40, 60), len(PRESENT) + extra)
     assert [v for v in visits if v["moved"] <= 0.25] == []
     assert [v for v in visits if v["above"] or not 1.3 <= v["away"] <= 6] == []
 
@@ -1738,7 +1763,7 @@ def test_ids_that_are_words_of_the_language_itself_break_neither_page():
     tasks = [task_file(name=name, owner=strange[0], deadline=iso(3), updated=iso(-60)) for name in strange]
     look = "[[...document.querySelectorAll('.banner')].filter((b) => b.checkVisibility() && b.dataset.banner === 'script').length, document.querySelectorAll('#agents-list > li').length, document.querySelectorAll('#tasks-list > li').length]"
     with Office(agents=agents, tasks=tasks) as office:
-        result = office.run([{"goto": "/office"}, {"waitPoll": True}, {"click": "#ceo-go", "wait": 900}, {"waitPoll": True, "snap": "list"}, {"press": "Escape"},
+        result = office.run([{"goto": "/office"}, {"waitPoll": True}, {"click": "#ceo-go", "wait": 900}, *open_the_list(False), {"waitPoll": True, "snap": "list"}, {"press": "Escape"},
                              {"probe": "(() => { window.location.href = '/'; })()", "wait": 1200}, {"probe": look}, {"wait": 6000}, {"probe": look}])
     snap = result["snaps"]["list"]
     assert "script" not in snap["banners"] and {row["id"] for row in snap["panel"]["rows"]} == {"developer", "designer", "tester", "manager", *strange}

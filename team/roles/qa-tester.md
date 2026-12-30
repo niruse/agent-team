@@ -34,6 +34,7 @@
 - `team/design-rules.md`
 - the card's spec or plan
 - the repository's `README.md`
+- `team/skills/tests-that-hold-anywhere/SKILL.md` (before writing or reviewing a test)
 
 ## Review and hand-off
 

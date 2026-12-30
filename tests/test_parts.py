@@ -231,3 +231,11 @@ def test_neither_site_is_deployed_from_a_test_branch():
     """Render follows the blueprint's own branch (main); no preview is made of any other."""
     blueprint = (ROOT / "render.yaml").read_text(encoding="utf-8")
     assert not re.search(r"(?mi)^\s*(branch|previews|pullRequestPreviewsEnabled|previewsEnabled)\s*:", blueprint)
+
+
+def test_what_an_engine_cannot_do_is_named_and_is_no_passed_test_there():
+    """Rule 16: it was counted as passed in WebKit, or would have read like a forgotten test."""
+    listed = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", "tests/test_a11y_browser.py"], cwd=Path(__file__).parent.parent, capture_output=True, text=True).stdout
+    finger = [line for line in listed.splitlines() if "::test_e1_every_button_is_reached_by_finger[" in line]
+    assert finger and all("chromium" in line for line in finger)
+    assert "not checked in webkit: test_e1_every_button_is_reached_by_finger (" in listed
