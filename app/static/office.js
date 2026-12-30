@@ -1040,6 +1040,7 @@ fitButtons();
 if (clearRule) {
   noticesChanged = clearView; setDisplay(); fitMenu(); clearView();
   window.addEventListener("resize", fitMenu);
+  if (document.fonts && document.fonts.addEventListener) { document.fonts.addEventListener("loadingdone", clearView); }       // letters that came late are wider or narrower
   settings.addEventListener("change", (event) => {
     if (event.target.type !== "radio" || !(event.target.name in clearRule.clean({}))) { return; }
     display[event.target.name] = event.target.value; keepDisplay(); clearView();
@@ -2591,7 +2592,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       setText(viewButton, above() ? t("office_view_walk") : t("office_view_over"));
       if (clearRule) {
         const words = viewButton.textContent;
-        setAttr(quickButton, "data-now", above() ? "enter" : "over"); setAttr(quickButton, "aria-label", words); setText($(".hud__word", quickButton), words);
+        setAttr(quickButton, "data-now", above() ? "enter" : "over"); setAttr(quickButton, "aria-label", words);
+        if ($(".hud__word", quickButton).textContent !== words) { setText($(".hud__word", quickButton), words); clearView(); }       // (other words, another size: the rule is asked again)
       } else if (everyoneButton && built) { show(viewButton, !inCeoRoom()); show(everyoneButton, inCeoRoom()); }
       if (clearRule) {
         const walking = !above() && (Boolean(walkTo) || (stick.on && Boolean(stick.x || stick.y)));

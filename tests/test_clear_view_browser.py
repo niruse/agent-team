@@ -404,8 +404,9 @@ BESIDE = "(() => { const box = (s) => { const r = document.querySelector(s).getB
 
 
 def test_in_a_wide_window_the_menu_stands_beside_the_picture_and_the_choice_is_kept(lang, look):
+    # (today's look opens the list in the CEO room, and Escape closes that. The new one opens nothing, the focus is still in the menu, and there Escape closes the menu: test_escape_closes_the_menu_beside_the_picture_too)
     with Office() as office:
-        result = office.run([{"goto": "/office"}, {"probe": BESIDE}, {"probe": VIEW}, {"click": "#ceo-go", "wait": 1500}, {"press": "Escape", "wait": 400}, {"probe": BESIDE}, {"click": "#menu [data-fold]", "wait": 500}, {"probe": BESIDE}, {"probe": VIEW}, {"goto": "/office"}, {"probe": BESIDE},
+        result = office.run([{"goto": "/office"}, {"probe": BESIDE}, {"probe": VIEW}, {"click": "#ceo-go", "wait": 1500}, *([] if look else [{"press": "Escape", "wait": 400}]), {"probe": BESIDE}, {"click": "#menu [data-fold]", "wait": 500}, {"probe": BESIDE}, {"probe": VIEW}, {"goto": "/office"}, {"probe": BESIDE},
                              {"click": "#menu-open", "wait": 500}, {"probe": BESIDE}, {"size": [1000, 800]}, {"wait": 400}, {"probe": BESIDE}, {"size": [1280, 800]}, {"wait": 400}, {"probe": BESIDE}], viewport="1280x800")
     first, view, used, closed, bare, reloaded, again, narrow, wide = result["probes"]
     menu, stage = ([980, 1280, 300], [0, 980, 980]) if lang == "en" else ([0, 300, 300], [300, 1280, 980])
