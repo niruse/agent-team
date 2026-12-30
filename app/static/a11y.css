@@ -68,6 +68,7 @@
 [data-spacing] :is(p, li) { margin-block-end: 0.5em; }
 [data-spacing] :is(.error__text, .empty, .card__doing, .a11y__kept) { margin-block-end: 2em; }
 [data-spacing] .hud .btn { white-space: normal; }
+[data-spacing] .huds[data-tight] :is(.btn, summary, span) { letter-spacing: normal; word-spacing: normal; }
 
 :root[data-font] {
   --font: Arial, "Arial Hebrew", "Liberation Sans", Helvetica, sans-serif; --font-mono: var(--font); --fs-xs: 0.875rem;

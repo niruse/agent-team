@@ -120,6 +120,7 @@ body:has(dialog[open]) .view { visibility: hidden; }
 .row:has(.row__link:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 .row__link:focus-visible { outline: none; }
 .row__meta { flex: 1 0 100%; color: var(--muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.row__meta bdi, .card__tasks li > span:first-child > bdi { white-space: nowrap; }
 .row__meta > span + span::before { content: " · "; }
 .row[data-off="true"] { color: var(--muted); }
 .panel__note { color: var(--muted); font-size: var(--fs-sm); margin-block-start: var(--s2); }

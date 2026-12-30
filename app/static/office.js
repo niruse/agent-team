@@ -771,12 +771,14 @@ function fitSticks() {
 // The buttons on the scene grow with the text, as long as the scene keeps 40% of the height free of them.
 function fitButtons() {
   const room = $(".huds"), sizes = window.officeA11y.sizes, wanted = ways().text;
-  room.style.removeProperty("--hud");
+  room.style.removeProperty("--hud"); setAttr(room, "data-tight", null);
+  const fits = () => $(".hud--top").offsetHeight + $(".hud--bottom").offsetHeight <= 0.6 * window.innerHeight;
   for (let i = sizes.indexOf(wanted); i > 0; i--) {
     room.style.setProperty("--hud", String(sizes[i] / wanted));
-    if ($(".hud--top").offsetHeight + $(".hud--bottom").offsetHeight <= 0.6 * window.innerHeight) { return; }
+    if (fits()) { return; }
     room.style.setProperty("--hud", String(sizes[i - 1] / wanted));
   }
+  if (ways().spacing && !fits()) { setAttr(room, "data-tight", ""); }       // on the smallest screens the spacing gives way too, on the scene only
 }
 const sticksShown = () => stick.on && !stickPad.closest(".pads").hidden;
 new ResizeObserver(() => { fitSticks(); }).observe($(".hud--top"));
