@@ -27,6 +27,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the operator's request as the manager recorded it
 - the business analyst's approved list, when the task comes from it
+- the skill `team/skills/planning-something-new/SKILL.md`, when something new is planned
 
 ## Review and hand-off
 
