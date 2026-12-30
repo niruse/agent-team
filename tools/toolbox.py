@@ -14,6 +14,7 @@ installs a tool without asking here.
 """
 import argparse
 import difflib
+import os
 import re
 import sys
 from collections.abc import Mapping
@@ -80,10 +81,15 @@ def row_faults(tool: dict, today: date) -> list[str]:
 def load(text: str, today: date) -> dict[str, dict]:
     """The table, by id. Any fault in it refuses everything: a table that cannot be trusted switches nothing on."""
     tools, faults, field, headed = {}, [], "", False
-    for number, line in enumerate(package_wait.shown_lines(text), 1):
+    try:
+        lines = package_wait.plain_lines(text, "team/toolbox.md")
+    except package_wait.Invalid as error:
+        raise Refused(*error.args) from error
+    for number, line in enumerate(lines, 1):
         if line.startswith("## "):
             field, headed = line[3:].strip(), False
         if not line.lstrip().startswith("|"):
+            headed = False               # the table ends here, for a reader too
             continue
         cells = tuple(cell.strip() for cell in line.strip()[1:-1].split("|"))
         if line[0] != "|":
@@ -166,7 +172,7 @@ def allow(asked: list[tuple[str, str]], tools: dict[str, dict], today: date, wai
 
 def main(args: list[str], today: date, table: Path = TABLE) -> int:
     parser = argparse.ArgumentParser(description="May these tools be switched on? (team/toolbox.md, rule 22) Write -- before the entries.", allow_abbrev=False, add_help=False)
-    parser.add_argument("entry", nargs="*", help='a tool\'s id, or "<id> approved <date> for <task>"')
+    parser.add_argument("entry", nargs="*", help='a tool\'s id, or "<id> approved <date> for <task or project>"')
     parser.add_argument("--task", action="append", help="the number of the task, for example T-007")
     parser.add_argument("--project", action="append", help="the project's toolbox.txt")
     parser.add_argument("--list", action="append", metavar="FIELD", help="show the tools of a field, for example games")
@@ -192,7 +198,11 @@ def main(args: list[str], today: date, table: Path = TABLE) -> int:
             for tool in found:
                 print(f"{tool['Id']}: {tool['For']}. {tool['Result']}")
             return 0
-        place = Path(options.project).resolve() if options.project is not None else None
+        place = Path(os.path.abspath(options.project)) if options.project is not None else None
+        if place and (place.is_symlink() or place.parent.is_symlink()):
+            raise Refused(f"--project: {place} is reached by a link, so it is not clear which project it belongs to.")
+        if place and re.fullmatch(TASK, place.parent.name, flags=re.IGNORECASE):
+            raise Refused(f"--project: the folder {place.parent.name} has a name like the number of a task.")
         project = place.read_text(encoding="utf-8") if place else ""
         wait, urgent = package_wait.days(), package_wait.urgent(package_wait.DOCUMENT.read_text(encoding="utf-8"))
         if low := package_wait.warning(wait):

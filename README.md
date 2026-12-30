@@ -133,13 +133,13 @@ Every piece of text comes from `app/strings.py`; the script receives the same ta
 
 ### The accessibility menu
 
-The first button of every page, the sign-in and message pages included (but for the bare page that refuses somebody who
-comes past the proxy or by a strange host name: its files are refused too), and Alt+A anywhere: text size (100 to
+The first button of every page, the sign-in and message pages included, and Alt+A anywhere: text size (100 to
 200%), contrast (the site's colours, light, dark), text spacing, a readable font, stopping motion, highlighting
 links and buttons, a large cursor (offered only where there is a mouse or a trackpad), and a reset. The choices hold for all pages, for the 3D scene and what is drawn in
 it too. They are kept in this browser only and are not sent. Every page that has the menu asks for the picture of the
 large cursor, for everybody (the browser may already have it), so it tells nothing about a choice; no option fetches
-anything. What the device asks for itself is respected without the menu.
+anything. What the device asks for itself is respected without the menu. One page has no menu: the bare page that refuses
+somebody who comes past the proxy or by a strange host name, because its files are refused too.
 
 ![The accessibility menu, open on a phone](docs/screens/a11y-menu-en-phone.png)
 

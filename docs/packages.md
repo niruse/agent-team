@@ -44,6 +44,8 @@ test fails when that is less than 7.
   pre-release is left; a version named in one of the two short files is taken as named.
 - Only ready-made packages (wheels) are looked at: a source package would run its own code to say what it needs.
 - A version that is named in one of the two short files and is too new stops it: no older one is taken in silence.
+- Every run also asks OSV (osv.dev) about everything it would lock, and stops when a version is listed as malicious
+  (`MAL-...`), however long it has been out.
 - **Held back now:** `annotated-types` stays at 0.8.0 (2026-07-23). 0.9.0 was published on 2026-12-28 and waits until
   2027-01-04. `anyio` stays at 4.16.0; 4.17.0 waits until 2027-01-05.
 
@@ -54,9 +56,12 @@ test fails when that is less than 7.
 - The tool asks OSV (osv.dev), at every run until the waiting time is over. The number has to be listed for the version
   that was locked before, which the row keeps under "Instead of", and not for the new one. When OSV lists anything else
   for the new one that the old one does not have, or lists it as malicious, the tool stops. Without a clear answer it stops too.
-- When a version that has been out long enough is free of the advisory as well, there is no exception: that one is taken.
-- It is printed each time and written in the table below. A row that cannot be read stops the tool: it has both versions,
-  the advisory number and a real date. A row in a comment or a block of code does not count.
+- When a version that has been out long enough is free of the advisory as well, there is no exception: that one is taken, or
+  named, when one of the two short files names a version. When the tool cannot find that out, it stops.
+- Such a run asks more questions, and may take half a minute.
+- It is printed each time and written in the table below. A row that cannot be read stops the tool: it stands in the table and has
+  both versions, the advisory number and a real date. A row in a block of code does not count, and a document with HTML, a comment or
+  an indented block of code is refused, because those can hide a row.
 - For a tool of `team/toolbox.md` the row is written by hand, with the tool's id. That command works offline, so there only
   the researcher confirms the number.
 - There is no switch that turns the waiting off for everything, other than the number itself.

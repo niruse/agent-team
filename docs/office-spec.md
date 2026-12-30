@@ -772,7 +772,7 @@ Two flags, both on by default: `FEATURE_A11Y_MENU` (the button, the sheet and th
 
 ### 20.1 The button
 
-One button, `#a11y-open`, on every page. Its icon is a plain drawing of a person in a circle, made for this project, as inline SVG in `currentColor`, 24 px. Its name is `a11y_title`; it has `aria-haspopup="dialog"`. It never moves and never shows a count or a mark for "something is on".
+One button, `#a11y-open`, on every page but one: the bare page that refuses somebody who comes past the proxy or by a strange host name has no menu, because its files are refused too. Its icon is a plain drawing of a person in a circle, made for this project, as inline SVG in `currentColor`, 24 px. Its name is `a11y_title`; it has `aria-haspopup="dialog"`. It never moves and never shows a count or a mark for "something is on".
 
 | Page | Where | What it shows |
 |---|---|---|

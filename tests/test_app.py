@@ -1,5 +1,6 @@
 """The HTTP surface: routes, feature flags, token gate, rate limit, headers, errors."""
 import re
+import time
 import logging
 
 from app import security, strings
@@ -289,6 +290,22 @@ def test_limiter_is_bounded_and_does_not_forgive_a_throttled_client_when_full():
     assert limiter.hit("client-4999", now=3).wait > 0            # latecomers share one counter, which is used up
     limiter.hit("later", now=200)
     assert len(limiter) == 1                                     # expired windows are dropped
+
+
+def test_dropping_a_full_table_takes_as_long_for_each_window_as_a_small_one():
+    """The performance test of 2f8303d: when 20,000 windows ended together, dropping them held the server for 0.1 to 0.2 s."""
+    def seconds(count: int) -> float:
+        best = 9.0
+        for _ in range(3):
+            limiter = security.WindowLimiter(2, 60.0, max_clients=count + 2)
+            for n in range(count):
+                limiter.hit(f"client-{n}", now=1.0)
+            start = time.thread_time()
+            limiter.hit("another", now=100.0)
+            best = min(best, time.thread_time() - start)
+            assert len(limiter) == 1
+        return best
+    assert seconds(20000) / seconds(2500) < 24            # eight times as many: eight times as long; it was about sixty
 
 
 def test_a_flood_writes_one_log_line_per_client_per_window(caplog):
