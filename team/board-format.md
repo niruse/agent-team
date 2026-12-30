@@ -63,6 +63,7 @@ File name = the id, a space, and the title, for example `T-007 Export button`. I
 | `started`, `finished` | When work began and when it was handed to review; `null` until then. |
 | `actual_min` | Minutes actually spent, recorded at the end beside the estimate. |
 | `doing` | One short sentence: where the card stands. |
+| `tools` | Optional. The outside tools that are on for this task, as a list of entries: `["markitdown"]`, or with the operator's yes and its date, `["chrome-devtools-mcp approved 2030-03-04"]`. Without the field, none. Only the manager writes it, after `tools/toolbox.py` accepted every entry (`toolbox.md`); whoever rewrites the card keeps it as it is. The board does not show it. |
 | `updated` | When this JSON was written. |
 
 The values above are made up.
@@ -75,8 +76,8 @@ The values above are made up.
   sales leads, all in `library`).
 - A file kept in `library` is updated by **adding a new file with the date in its name**, because
   content cannot be changed in place. The newest date counts; older ones stay.
-- The **manager** creates the cards and sets `owner`, `reviewer` and `deadline`. The owner sets
-  `estimate_min` before starting and leaves `owner`, `reviewer` and `deadline` as they are.
+- The **manager** creates the cards and sets `owner`, `reviewer`, `deadline` and, when needed, `tools`. The owner sets
+  `estimate_min` before starting and leaves those as they are.
 - After each agent's run the manager records that agent's `tokens`, `actions` and `returns` and
   writes its `lessons`. An agent keeps the values it finds in these fields when it rewrites its file.
 
@@ -94,7 +95,8 @@ The **reviewer** sets `status: done` when the work passes. A reviewer that retur
 
 ## How to write
 
-- **Rewrite the whole JSON each time**, on one line, with every field. A field left out is a fault.
+- **Rewrite the whole JSON each time**, on one line, with every field. A field left out is a fault, except the
+  ones marked optional.
 - **`updated` comes from the real clock** at the moment of writing. Never a guessed or remembered
   time.
 - **`doing` is written for the operator, in the operator's language**, short and concrete.

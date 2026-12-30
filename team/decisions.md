@@ -97,3 +97,4 @@ Decisions the operator made about how the team works. Newest last.
 | Decision | Outcome | Reason |
 |---|---|---|
 | Add a trial page that the operator checks personally before every release. | **Not adopted.** | The operator declined: checking stays with the team. The gap that prompted the idea is closed inside the team instead, by rules 14 to 17 and the usability tester. |
+| How far the operator's yes to an outside tool reaches (2026-12-30). | **One task**, unless the operator writes otherwise. | A yes is given for a known use. See rule 22 and `toolbox.md`. |

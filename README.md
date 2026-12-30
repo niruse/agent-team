@@ -249,6 +249,7 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `FEATURE_VIEW_BUTTONS` | `on` | Feature flag. `off`: the office has no buttons for zooming, moving the plan and turning; keys, fingers and the mouse still do. |
 | `DEFAULT_LANG` | `en` | The language before a visitor chooses one: `en` or `he`. |
 | `COMPUTER_ROLES` | empty | The roles that may use somebody's own computer or phone: a comma-separated list of role ids. Empty: none of them. The manager follows it when starting a role, and the board shows it. A name that is not such a role is an error in the log and is ignored. Which roles these are, and what works without them, is under "Roles that need your computer". |
+| `PACKAGE_WAIT_DAYS` | `7` | For the team's tools, not for the service, which does not read it: how many days a new version of a package must have been out before `tools/lock.py` and `tools/toolbox.py` accept it (rule 9). A whole number from 0 to 90. The team may raise the number; only the operator lowers it. Below 7 both tools print a warning, and a test fails on the lock files. Set it in the shell that runs them. A value that is not one stops them with an error. |
 | `PYTHON_VERSION` | set in `render.yaml` | Read by Render only, to pick the Python version. The app does not read it. |
 
 Flags accept `on/off`, `true/false`, `yes/no`, `1/0`. A bad value in any variable never stops the
@@ -406,6 +407,9 @@ short file, then regenerate and review the diff:
 git diff requirements.lock requirements-dev.lock
 ```
 
+A version that has been out for less than `PACKAGE_WAIT_DAYS` (7 days) is held back, and the command says what it took
+instead. A version that is locked already is kept, and never lowered in silence. For an urgent security fix there is `--urgent`; see "The waiting time" in `docs/packages.md`.
+
 `tools/lock.py` uses only pip and the standard library. Tests fail if a direct pin is loosened, if
 the lock and the short files disagree, or if an installed package is not the locked version.
 
@@ -486,8 +490,10 @@ tests/browser/vendor/      axe-core (tests only) and its licences
 docs/checks/               who checked each release
 LICENSE                    MIT
 tests/            pytest tests (tests/browser/run.js, office.js and lang.js drive Chromium and WebKit)
-team/             the team itself: rules, design rules, board format, decisions, runbook, role files
+team/             the team itself: rules, design rules, board format, decisions, runbook, toolbox, role files
+tools/toolbox.py  may an outside tool be switched on (see "The toolbox")
 tools/lock.py     regenerates the hashed lock files
+tools/package_wait.py  how long a new version waits before those two tools accept it
 tools/parts.py    splits the tests over several machines and checks that none was left out
 .github/workflows/tests.yml   all the tests on GitHub's machines
 tools/release_check.py, tools/hooks/       was a release checked by every role that has to (see "Release")
@@ -538,6 +544,29 @@ is never shown as off because of that. In the API it is `computer`: `"on"`, `"of
 
 No other role may quietly depend on a computer: a task that turns out to need one stops and says so (rule
 21 in [team/rules.md](team/rules.md)).
+
+### The toolbox
+
+Optional outside tools the team may use, each with a tag. **All of them are off.** The manager switches on a checked
+tool for one task or one project. A tool that needs your computer, costs money or sends data out also waits for your
+yes, and a yes covers one task unless you write otherwise. Most tools here are not in use; some are listed so that
+the team is ready for work it does not do yet, such as games. The switch is a guard against forgetting, not a lock.
+Details and check results: [team/toolbox.md](team/toolbox.md).
+
+| Field | What it is for | Tools |
+|---|---|---|
+| Way of working | How the team plans, reviews, reads and writes | `elephant-goldfish-model`, `ponytail`, `superpowers`, `claude-code-setup`, `graphify`, `markitdown`, `humanizer`, `everything-claude-code`, `spec-kit` |
+| Design and screens | How screens look, and checking them in a browser | `web-design-guidelines`, `taste-skill`, `impeccable`, `hallmark`, `chrome-devtools-mcp` |
+| Security | Testing our own systems | `strix` |
+| Business | Search engines, advertising and new products | `claude-seo`, `claude-ads`, `marketing-skills`, `founder-skill` |
+| Games: browser and general | 3D, movement, physics and effects | `recast-navigation`, `meshoptimizer`, `fastnoiselite`, `jolt-physics`, `effekseer`, `material-maker`, `ozz-animation`, `bgfx`, `terrain3d`, `voxel-tools`, `bob` |
+| Games: Roblox | Building games for Roblox | `roblox-studio-mcp`, `roblox-brain`, `rojo`, `profilestore`, `selene`, `stylua`, `luau-lsp`, `fusion`, `wally`, `rokit`, `blink` |
+| Video | Short films | `stickman-director` |
+| Outside services | Services that need an account or send data out | `perplexity`, `firecrawl`, `posthog`, `composio`, `claude-octopus` |
+| Rejected | Not to be used; the reason is kept so that nobody checks them again by mistake | `agent-reach`, `omniroute`, `headroom`, `claude-mem`, `craft-anything`, `sellbird`, `linkedin-skills` |
+
+To ask whether a tool may be switched on (it installs nothing): `python3 tools/toolbox.py <id>`, or
+`python3 tools/toolbox.py --list games` for the tools of a field.
 
 ### All the roles
 
@@ -618,6 +647,9 @@ replace either, with another vendor's model too ([the table](team/README.md#mode
 - **Rule 21: a role that needs somebody's own computer is off by default** and is switched on by name in
   `COMPUTER_ROLES`. Its role file says "Needs a computer", what it needs and what works without it, and it is
   in the table "Roles that need your computer". `tests/test_computer_roles.py` fails when the two differ.
+- **Rule 22: an optional outside tool is off by default** and is switched on by its id, for one task or one project,
+  only when `team/toolbox.md` says that its check passed. `tests/test_toolbox.py` fails when that table, the README
+  and the role files disagree, or when a tool that is not checked is found in this repository.
 
 ## Licence
 

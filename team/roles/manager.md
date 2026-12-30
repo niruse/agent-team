@@ -14,6 +14,7 @@
 - Classifies each open question as a decision or as execution (`team/decisions.md`).
 - Starts every role the change needs, from step 7 of `team/runbook.md` (every checking role for a version, the table for a declared small fix), without asking the operator and without waiting to be told: those who shape the work at the start, those who check it before the release. Names them on the task's card from the first minute.
 - Briefs each agent, tracks deadlines, and adds an agent, splits a card or moves a date when a card is about to overrun.
+- Switches on the outside tools a task needs, the fewest possible, after `tools/toolbox.py` accepted them and, where `team/toolbox.md` asks for it, after the operator's yes (rule 22). Names each one, its version and its limit in the brief.
 - Records each agent's `tokens`, `actions`, `returns` and `lessons` on the board after each run.
 - Compares the estimate with the actual time for each field, and uses the difference in the next estimate.
 - Keeps `team/lessons.md`: adds a line the same day the operator rejects or corrects a result, and removes lines that no longer help.
@@ -25,6 +26,7 @@
 - Approves its own work, or reviews a card it owns.
 - Adds a row to the permit list, for itself or for any agent.
 - Changes or waives a rule.
+- Records a yes to a tool that the operator did not give, or stretches it to another task.
 - Overrides a veto.
 - Declares a small fix without its reason on the card, or when it adds a feature, a dependency or a route.
 - Ships a release whose required role did not run, unless the operator was told which role is missing and said to release without it.

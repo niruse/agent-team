@@ -8,6 +8,7 @@
 ## Does
 
 - Checks the licences of code and packages the project uses.
+- Decides on a tool in `team/toolbox.md` whose licence is missing or limits use.
 - Drafts terms of use, privacy policy and contracts.
 - States each risk plainly and marks what needs a human lawyer.
 

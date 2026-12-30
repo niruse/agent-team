@@ -27,12 +27,18 @@ report through the board.
    start. Put a fix round into every deadline. For a feature the user touches, the first card is
    the designer's user journey, written from start to end before building starts (rule 15).
 
+   When a task would gain from an optional outside tool, choose the fewest it needs, run
+   `python3 tools/toolbox.py` with their ids, and write the entries it accepts in the card's `tools` field
+   (`toolbox.md`, rule 22). A tool that needs a computer, money or sending data out waits for the
+   operator's yes, which covers one task unless the operator writes otherwise.
+
    On a new project, or a change that touches structure, the architect's card comes before any
    building: **no code is written until the architecture recommendation is accepted** (see
    `roles/architect.md`). A small change that does not touch structure skips this.
 5. **Brief each agent.** The brief names its card, tells it to read `rules.md`, its role file
    and its field's lines in `lessons.md`, and says exactly how to report to the board (which two
-   files it may write, and when). It also lists what the agent must not touch. Open each agent on
+   files it may write, and when). It also lists what the agent must not touch, and names each tool that
+   is on for the task, with its exact version and its limit; any other tool is off. Open each agent on
    the model that "Models" in `README.md` gives its role.
 6. **Record the numbers when each agent finishes.** Write its `tokens`, `actions` and `returns` to
    its agent file, and its `lessons`. Compare its estimate with the actual time, and use the
@@ -124,16 +130,7 @@ These are the standing lessons. New ones go to `lessons.md`.
 - **"Not checked" in a report is a finding, not a footnote.** It was written down and the release
   went ahead anyway. It now blocks the release (rule 16).
 
-## External components being considered
+## Outside tools
 
-None of these is installed yet. Each must pass rule 9 first (source and maintainers, known
-vulnerabilities, install-time scripts, look-alike names, version locked).
-
-| Name | What it is | Where it would be used | Condition |
-|---|---|---|---|
-| ECC, "Everything Claude Code" | A collection of agents, skills and hooks. MIT licence. | Ready role definitions, and hooks that enforce the rules. | Every hook is read before it is enabled. The whole pack is not installed. |
-| Strix | Autonomous penetration-testing agents. | The penetration tester's tool. | Only on the team's own systems. |
-| Impeccable | A design skill with a deterministic detector of AI-looking patterns. | The designer and the tester. | The free part only. Its mode that writes to code is not used. |
-| Spec Kit | GitHub's spec-driven workflow: principles, spec, plan, tasks, build, converge. MIT licence. | The working method of the management department. | Community extensions are not installed without our own check. |
-| Hallmark | A design skill with fifty themes and a browser check. | The designer, for choosing a direction; the tester, for audit only. | The tester uses it for audit only. Where it disagrees with `design-rules.md`, the design rules win. |
-| Arena | A tournament of competing solutions with a judge (see `decisions.md`). | Decisions. | Planned, not built yet. |
+Optional outside tools, what was checked and how one is switched on are in `toolbox.md` (rule 22). All are off. The
+arena is not a tool: it is in `decisions.md`.
