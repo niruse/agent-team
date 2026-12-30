@@ -30,8 +30,8 @@ whole Android check a version needs. The gate does not ask for it yet, so the ma
 2. **The CEO's screen:** it counts people, never departments; cuts a word that is longer than its line; and says also in large text when nobody is at work.
    When somebody starts or stops working, only the screen's colour changes and the furniture is not built again.
 3. **What the reviews of the last release left:** the list's filter works without 3D; moving the joysticks ends where there is no room for them;
-   the buttons after the phone is turned; the quick button keeps its word until it was pressed once; two people fit in the list on small phones; the year of a
-   date in another year; the word "Demo" gives way while a joystick is carried; two message pages say what to do next.
+   the buttons after the phone is turned; the quick button keeps its word until it was pressed once; two people fit in the list on small phones; a date in another year says
+   its year when it is more than half a year away; the number of notices lies on no letter; the word "Demo" gives way while a joystick is carried; two message pages say what to do next.
 4. **`render.yaml` says what is live:** `FEATURE_NEW_LOOK` is on for both sites.
 5. **A new role on the demo board,** `parallel-coordinator`, shown as "Off" (point 9).
 6. **The rate limit** empties a full table without holding the server.
@@ -49,8 +49,8 @@ whole Android check a version needs. The gate does not ask for it yet, so the ma
     `IN_FORCE` is off, and only a later change of its own switches it on. So no permission counts yet.
 11. **Checks on Android** (`docs/android.md`): 17 journeys in a real Chrome on an emulator, on GitHub's free machines, only for a branch named `test/android...`. The operator accepted
     Google's terms for this use on 2026-12-30. The network of the phone is cut before Chrome starts, and that is proved.
-12. **Two small runs of the tests** on GitHub for work in progress, `test/light-...` and `test/part-...`. They never count in a release. The full run does not start for
-    these two and for `test/android...`.
+12. **Three small runs of the tests** on GitHub: `test/light-...` and `test/part-...` for work in progress, and `test/folder...`, the board in a folder on a real Windows and a real
+    Mac. They never count in a release. The full run does not start for these three and for `test/android...`.
 13. **A threat checklist** (`team/threat-checklist.md`), answered before something new is built and before its first release.
 
 **What changed in the rules**
@@ -106,7 +106,8 @@ other project, run by hand on the released commit: …
 - a real iPhone
 - high contrast on a real Windows computer
 - a private board, from inside
-- a board in a folder on a real Windows or macOS computer
+- a board in a folder on a Mac: … On Windows it was: run 52833219430 on a69efd9, 82 passed. The 88 that were skipped are nearly all the same tests once more, in the way of opening
+  a file that Windows does not have; four tests and one case of a fifth did not run there at all, because they need something that it does not have
 - the two hooks of the work log: not checked, not in use. They are installed nowhere
 
 The first four are covered by the operator's standing decision of 2026-12-30, 15:21, for this project. What else was not checked waits for the operator (rule 16).

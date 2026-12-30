@@ -377,7 +377,9 @@ set `BOARD_PATH` to the copy. What goes in the files is in `team/board-format.md
   download from Drive does not contain it. A tool would need the service account's key on your computer; the other
   direction would need permission to write to Drive, which this service never asks for. An agent that already works on the Drive
   board can write each state again with `tools/board_file.py`.
-- On Windows none of this has been tried on a real computer yet; the tests run on Linux.
+- On Windows this was tried on one of GitHub's machines (run 52833219430, 2026-12-30): the folder's tests, and the service started with these settings. What
+  that does not show, such as PowerShell itself, a virus scanner or a folder in OneDrive, is in
+  [docs/parallel-tests.md](docs/parallel-tests.md), "The folder on Windows and Mac".
 
 ## Run the tests
 
@@ -420,7 +422,7 @@ The tests use no network: the source is a fake, and Drive's HTTP calls are a fak
 
 ### On several machines
 
-A push to a branch named `test/...` (except `test/light-...`, `test/part-...` and `test/android...`) runs all of this, except three tests that need something private, on
+A push to a branch named `test/...` (except `test/light-...`, `test/part-...`, `test/folder...` and `test/android...`) runs all of this, except three tests that need something private, on
 GitHub's free machines, in 17 jobs side by side, and a last job fails when any test was left out (`.github/workflows/tests.yml`, `tools/parts.py`). How to start it, how a run counts in
 a release, and what may appear in its public log: [docs/parallel-tests.md](docs/parallel-tests.md).
 
@@ -610,6 +612,7 @@ tools/parts.py    splits the tests over several machines and checks that none wa
 tools/chosen_tests.py   which test files a commit asks the second small run for
 .github/workflows/tests.yml   all the tests on GitHub's machines
 .github/workflows/tests-light.yml, tests-part.yml   two small runs for work in progress; they never count in a release
+.github/workflows/folder-systems.yml   the board in a folder, tried on a real Windows and a real Mac; it never counts in a release either
 .github/workflows/android.yml, tests/android/   the Android checks, off by default (docs/android.md)
 tools/release_check.py, tools/hooks/       was a release checked by every role that has to (see "Release")
 docs/             design spec and its change list, the office spec, review, packages, screenshots
