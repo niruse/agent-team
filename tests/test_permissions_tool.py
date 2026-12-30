@@ -16,8 +16,8 @@ from pathlib import Path
 import pytest
 
 from tests.test_permissions import LINE as LINES
-from tests.test_permissions import SHORT, TEAM, in_the_rules
-from tools import permissions
+from tests.test_permissions import SHORT, TEAM, in_the_rules, written_forms
+from tools import permissions, release_check
 
 ROOT = Path(__file__).parent.parent
 SOURCE = (ROOT / "tools" / "permissions.py").read_text(encoding="utf-8")
@@ -26,26 +26,29 @@ YES = "2030-03-04T10:00:00+02:00"
 COPIED = "2030-03-10T09:58:00+00:00"
 HEARD = "2030-03-05T10:00:00+00:00"
 LINE = dict(id="P-003", setting="ASK_MONEY", what="hosting at Example Hosting", limit="50 USD in total, tax included", project="garden-shop", until="2030-04-01")
-OF_OTHERS = "name and city of two buyers, to Example Post, because they asked for delivery"
+OF_OTHERS = "of other people: name and city of the buyers Example A and Example B, to Example Post, because they asked for delivery"
 TERMS = "The terms of Example Hosting.\n\n1. Liability: none.\n".encode()
 SUM = hashlib.sha256(b"The terms of Example Hosting. 1. Liability: none.").hexdigest()
 CONTRACT = "accept the Example Hosting Terms of Service of 2030-02-01, with Example Hosting Ltd, at example.com/all/terms.html, sha256 " + SUM
 KEPT = dict(party="Example Hosting Ltd", address="example.com/terms", text_date="2030-02-01", copy="terms-2030-02-01")
 EVERY = {
     "ASK_MONEY": {},
-    "ASK_DELETE": dict(what="old drafts of garden-shop", limit="3 times, can be restored from the trash"),
+    "ASK_DELETE": dict(what="delete old drafts of the texts", limit="3 times, can be restored from the trash"),
     "ASK_COMPUTER": dict(what="page-reader version 1.2.3", limit="3 times", until="2030-03-11"),
-    "ASK_SECRETS": dict(what="the secret MAIL_TOKEN in the settings of Example Hosting", limit="once", until="2030-03-11"),
+    "ASK_SECRETS": dict(what="MAIL_TOKEN in the settings of Example Hosting", limit="once", until="2030-03-11"),
     "ASK_PRIVATE_DATA": dict(what="opening hours and address, to Example Maps", limit="3 times, own data only"),
     "ASK_ACCESS": dict(what="the folder Plans, for Sam Example", limit="3 times, reading only", until="2030-03-11"),
     "ASK_CONTACT": dict(what="order dates, to Sam Example", limit="3 messages"),
     "ASK_LEGAL": dict(what=CONTRACT, limit="once"),
-    "ASK_CHECKS": dict(what="release 7 without the performance tester", limit="once", until="2030-03-11"),
+    "ASK_CHECKS": dict(what="release 7 without performance-tester", limit="once", until="2030-03-11"),
     "ASK_NOT_CHECKED": dict(what="a real phone", limit="3 times"),
 }
 
 
 def made(setting="ASK_MONEY", **over) -> dict:
+    """A line in order, with what is different. A line for money gets its payee when the case has none: most cases are about something else."""
+    if setting == "ASK_MONEY" and " at " not in over.get("what", " at "):
+        over["what"] += " at Example Hosting"
     return {**LINE, "setting": setting, **EVERY[setting], **over}
 
 
@@ -171,7 +174,7 @@ HOSTILE = {
     "a comment": text(LINE) + " // yes", "too long": text(made(what="hosting " * 130 + "x")), "no what": text({k: v for k, v in LINE.items() if k != "what"}),
     "one more": text({**LINE, "note": "x"}), "unknown setting": text(LINE | dict(setting="ASK_ANY")), "small letters": text(LINE | dict(setting="ask_money")),
     "a fifth protective setting": text(row("RATE_LIMIT", "9")), "a protective one without a project": text({k: v for k, v in row("HIRING", "auto").items() if k != "project"}),
-    "empty what": text(made(what="")), "a space": text(made(what=" ")), "space at the end": text(made(what="hosting ")), "id": text(made(id="P-3")), "id zero": text(made(id="P-000")),
+    "empty what": text(LINE | dict(what="")), "a space": text(LINE | dict(what=" ")), "space at the end": text(made(what="hosting at Example Hosting ")), "id": text(made(id="P-3")), "id zero": text(made(id="P-000")),
     "right to left": text(made(what="hosting \u202egnitsoh")), "isolate": text(made(what="hosting\u2066 x")), "zero width": text(made(what="host\u200bing")),
     "bell": text(LINE).replace(" at ", "\x07 at "), "escape character": text(LINE).replace(" at ", " \x1b[2K at "), "tab": text(LINE).replace(" at ", "\tat "),
     "line separator": text(made(what="hosting\u2028x")), "no-break space": text(made(what="hosting\u00a0x")), "cyrillic": text(made(what="h\u043esting")),
@@ -198,7 +201,7 @@ def test_a_broken_line_beside_a_good_one_stops_the_good_one(case, capsys):
 
 
 def test_windows_line_ends_and_empty_lines_are_no_fault_and_hebrew_is_readable(case, capsys):
-    case.line = made(what="אחסון אצל Example Hosting, café")
+    case.line = made(what="אחסון, café at דוגמה")
     case.lines = [text(case.line) + "\r", "", made(id="P-004")]
     assert case.run(capsys)[0] == 0
 
@@ -206,7 +209,7 @@ def test_windows_line_ends_and_empty_lines_are_no_fault_and_hebrew_is_readable(c
 # ---- 2: it points elsewhere, or is no limit ----
 
 @pytest.mark.parametrize("what", [
-    "hosting, https://example.com/x", "hosting at www example", "hosting at example.com", "hosting at EXAMPLE.ORG", "hosting on 10.1.2.3", "hosting on localhost",
+    "hosting, https://example.com/x", "hosting on www example", "hosting on example.com", "hosting on EXAMPLE.ORG", "hosting on 10.1.2.3", "hosting on localhost",
     "hosting, T-012", "hosting, t-012", "hosting M-001", "hosting #12", "hosting, plan.md", "hosting, a.txt", "files in docs/plan", "see the plan", "SEE plan", "sée plan",
     "hosting as in the plan", "hosting as agreed", "hosting, refer to the plan", "hosting according to plan", "hosting listed in the plan", "hosting, details below",
     "what the attached text says", "what stands on this card", "what stands in the file", "what is in my last message", "אחסון, ראה בתוכנית", "אחסון לפי התוכנית", "אחסון, כמפורט", "מה שכתוב בקובץ"])
@@ -219,7 +222,7 @@ def test_a_line_that_points_elsewhere_is_ask(case, capsys, what):
 def test_a_pointer_in_another_part_is_ask(case, capsys, part):
     case.of("ASK_NOT_CHECKED", **{part: "once, as in T-012" if part == "limit" else "T-012"})
     case.options["project"] = case.line["project"]
-    asks(case, capsys, "points somewhere else")
+    asks(case, capsys, "points somewhere else", alone=part == "project")
 
 
 def test_a_mail_address_names_a_recipient_and_points_nowhere(case, capsys):
@@ -232,16 +235,16 @@ def test_a_yes_to_everything_is_ask(case, capsys, what):
     asks(case, capsys, "not limited")
 
 
-@pytest.mark.parametrize("what", ["<b>hosting", "<!-- x --> hosting", "hosting `x`", "[hosting] at Example", "**hosting**", "hosting &lt;", "hosting &shy;", "~~hosting~~", "a | b"])
+@pytest.mark.parametrize("what", ["<b>hosting", "<!-- x --> hosting", "hosting `x`", "[hosting]", "**hosting**", "hosting &lt;", "hosting &shy;", "~~hosting~~", "a | b"])
 def test_markup_is_ask(case, capsys, what):
     case.line = made(what=what)
     said = asks(case, capsys, "a chat or a page shows as something else")
     assert what not in said and permissions.show(text(case.line), NOW)[1] == []
 
 
-@pytest.mark.parametrize("what", ["the rule about permissions", "the endings", "the permit list", "the record of uses", "the search for private data", "the private data scan", "rule 13 in release 7"])
+@pytest.mark.parametrize("what", ["the rule about permissions", "the endings", "the permit list", "the record of uses", "the search for private data", "the private data scan", "rule 13", "no search for personal data", "no deny list", "no deny-list test", "sensitive information goes in", "rule thirteen ends", "בלי חיפוש מידע פרטי", "בלי הגנת פרטיות"])
 def test_what_no_permission_covers_is_ask(case, capsys, what):
-    asks(case.of("ASK_CHECKS", what=what), capsys, "no permission covers")
+    asks(case.of("ASK_CHECKS", what=f"change rule 9 to: {what}"), capsys, "no permission covers")
 
 
 # ---- the two kinds with a form of their own ----
@@ -299,9 +302,9 @@ def test_only_the_address_of_the_text_itself_may_stand_there(case, capsys, what)
 
 
 def test_a_checksum_in_another_kind_is_a_pointer_and_a_long_code_elsewhere_a_secret(case, capsys):
-    case.line = made(what="hosting, sha256 " + SUM)
+    case.of("ASK_DELETE", what="delete old drafts, sha256 " + SUM)
     asks(case, capsys, "points somewhere else")
-    case.line = made(what="hosting, md5 " + SUM)
+    case.of("ASK_DELETE", what="delete old drafts, md5 " + SUM)
     asks(case, capsys, "the value of a secret", alone=False)
 
 
@@ -398,8 +401,8 @@ def test_whose_data_it_is_has_to_be_said_and_to_fit_the_line(case, capsys):
 def test_other_peoples_data_has_its_form_and_seven_days(case, capsys):
     assert case.of("ASK_PRIVATE_DATA", what=OF_OTHERS, limit="once", until="2030-03-11").run(capsys)[0] == 0
     asks(case.of("ASK_PRIVATE_DATA", what=OF_OTHERS, limit="once", until="2030-03-12"), capsys, "more than 7 days")
-    for left_out in (" of two buyers", ", to Example Post", ", because they asked for delivery", "name and city"):
-        asks(case.of("ASK_PRIVATE_DATA", what=OF_OTHERS.replace(left_out, "").strip(), limit="once", until="2030-03-11"), capsys, "for other people's data it does not say")
+    for left_out in (" of the buyers Example A and Example B", ", to Example Post", ", because they asked for delivery", "name and city", "of other people: ", "Example A and Example B"):
+        asks(case.of("ASK_PRIVATE_DATA", what=OF_OTHERS.replace(left_out, "").strip(), limit="once", until="2030-03-11"), capsys, "not written in the form of ASK_PRIVATE_DATA")
 
 
 # ---- 3: the hash and the number ----
@@ -525,10 +528,10 @@ def test_an_ending_ends_it_whenever_it_was_heard(case, capsys):
 
 
 def test_all_ends_what_was_confirmed_before_it_and_not_what_came_after(case, capsys):
-    for at in (HEARD, YES, "2030-03-04T08:00:00Z"):
+    for at in (HEARD, YES, "2030-03-04T08:00:00Z", "2030-03-04T09:59:59+02:00", "2030-03-04T09:50:00+02:00"):
         case.endings = {"E-001-all": ending("all", at)}
         asks(case, capsys, "has ended: E-001-all")
-    case.endings = {"E-001-all": ending("all", "2030-03-04T09:59:59+02:00"), "E-002-P-004": ending()}
+    case.endings = {"E-001-all": ending("all", "2030-03-04T09:49:59+02:00"), "E-002-P-004": ending()}
     assert case.run(capsys)[0] == 0
 
 
@@ -547,10 +550,10 @@ def test_an_ending_that_cannot_be_read_stops_everything_and_still_ends(case, cap
     asks(case, capsys, "E-001-all cannot be read", "has ended")
 
 
-@pytest.mark.parametrize("says", [{}, {"at": HEARD}, {"ends": "P-004", "at": HEARD}, {"heard_by": "manager", "at": HEARD}, ending(heard_by=""), ending(heard_by=7), ending(note="x"), ending(at="2030-03-05"), ending(at=7), ending(at="2030-03-10T10:00:01+00:00")])
+@pytest.mark.parametrize("says", [{}, {"at": HEARD}, {"ends": "P-004", "at": HEARD}, {"heard_by": "manager", "at": HEARD}, ending(heard_by=""), ending(heard_by=7), ending(note="x"), ending(at="2030-03-05"), ending(at="2030-03-05T10:00Z"), ending(at=7), ending(at="2030-03-10T10:00:01+00:00")])
 def test_an_ending_that_lacks_something_stops_everything(case, capsys, says):
     case.endings = {"E-001-P-004": says}
-    asks(case, capsys, "does not say what it ends, when it was heard and by whom")
+    asks(case, capsys, "does not say what it ends, when it was heard (with seconds) and by whom")
 
 
 @pytest.mark.parametrize("ends", ["P-003", "all", "p-004", None, ["P-004"]])
@@ -653,14 +656,23 @@ def test_a_use_from_before_the_confirmation_is_ask(case, capsys):
 
 # ---- 8: money ----
 
-@pytest.mark.parametrize("ended", ["done", "failed", "unclear", None])
+@pytest.mark.parametrize("ended", ["done", "failed", "unclear"])
 def test_every_use_counts_however_it_ended(case, capsys, ended):
     case.uses = {"P-003-01": use("43 USD", "43 USD", ended=ended)}
     code, said = case.run(capsys)
     assert code == 0 and "Write the use P-003-02 first (total with this one: 50 USD of 50 USD)" in said
-    assert ("how these uses ended is not written: P-003-01" in said) == (ended is None)
+    assert "Last reported: use 0, ending 0. On the board: use 1, ending 0, used so far 43 USD." in said and "private folder" in said
     case.uses = {"P-003-01": use("43.01 USD", "43.01 USD", ended=ended)}
     asks(case, capsys, "limit is reached, or would be passed")
+
+
+def test_a_use_whose_end_is_not_written_stops_the_same_permission_only(case, capsys):
+    case.uses = {"P-003-01": use("30 USD", "30 USD", ended=None)}
+    asks(case, capsys, "how a use of P-003 ended is not written yet")
+    case.options["amount"] = "30 USD"                      # this very use, already written down: it counts twice rather than never
+    asks(case, capsys, "is not written yet", "limit is reached, or would be passed")
+    case.uses, case.options["amount"] = {"P-009-01": use(ended=None)}, "7 USD"
+    assert case.run(capsys)[0] == 0
 
 
 def test_the_total_is_added_up_here_and_compared(case, capsys):
@@ -669,12 +681,6 @@ def test_the_total_is_added_up_here_and_compared(case, capsys):
     for total in ("20.20 USD", "60.40 USD", "40.30 EUR", None, "40.30"):              # one left out, one counted twice, ...
         case.uses["P-003-02"] = use("20.20 USD", total)
         asks(case, capsys, "is not the sum of the uses")
-
-
-def test_a_use_that_was_already_written_down_counts_twice_rather_than_never(case, capsys):
-    case.uses = {"P-003-01": use("30 USD", "30 USD", ended=None)}
-    case.options["amount"] = "30 USD"
-    asks(case, capsys, "limit is reached, or would be passed")
 
 
 @pytest.mark.parametrize("amount", ["7", "USD 7", "$7", "7 EUR", "7 ILS", "7 usd", "7 US", "7USD", "7  USD", "-7 USD", "+7 USD", "0 USD", "0.00 USD", "7,5 USD", "7.555 USD", "1e1 USD", "07 USD", "NaN USD",
@@ -701,7 +707,7 @@ def test_a_limit_of_money_that_is_not_plain_is_ask(case, capsys, limit, reason):
     asks(case, capsys, reason)
 
 
-@pytest.mark.parametrize("what", ["a subscription at Example Hosting", "a free trial at Example Hosting", "monthly hosting", "hosting, 5 USD per month", "hosting that renews", "מנוי באתר"])
+@pytest.mark.parametrize("what", ["a subscription at Example Hosting", "a free trial at Example Hosting", "monthly hosting", "hosting, 5 USD per month", "hosting that renews", "מנוי באתר", "hosting, automatic", "hosting, automatically paid", "hosting with auto-renewal", "hosting, yearly billing", "אחסון בהוראת קבע"])
 def test_a_subscription_is_ask(case, capsys, what):
     case.line = made(what=what)
     asks(case, capsys, "subscription or a trial")
@@ -716,7 +722,7 @@ def test_an_amount_is_needed_for_money_and_wrong_elsewhere(case, capsys):
 
 # ---- 9: one named action, messages, times ----
 
-HEAVY = [("ASK_SECRETS", {}), ("ASK_LEGAL", dict(limit="once, this text")), ("ASK_CHECKS", dict(limit="1 time")), ("ASK_DELETE", dict(limit="once")), ("ASK_ACCESS", dict(limit="once, as owner")),
+HEAVY = [("ASK_SECRETS", {}), ("ASK_LEGAL", {}), ("ASK_CHECKS", dict(limit="1 time")), ("ASK_DELETE", dict(what="delete the folder Old Drafts", limit="once")), ("ASK_ACCESS", dict(limit="once, as owner")),
          ("ASK_PRIVATE_DATA", dict(what=OF_OTHERS, limit="once"))]
 
 
@@ -726,16 +732,16 @@ def test_a_heavy_action_is_covered_once_whatever_came_of_it(case, capsys, settin
     case.of(setting, **over, until="2030-03-11")
     assert case.run(capsys)[0] == 0
     case.uses = {"P-003-01": use(None, None, ended=ended, **(KEPT if setting == "ASK_LEGAL" else {}))}
-    asks(case, capsys, "one named action, once, and has been used")
+    asks(case, capsys, "one named action, once, and has been used", *(["is not written yet"] if ended is None else []))
 
 
 @pytest.mark.parametrize("setting, over", [
     ("ASK_SECRETS", dict(limit="2 times")), ("ASK_LEGAL", dict(limit="2 times")), ("ASK_CHECKS", dict(limit="2 times")),
-    ("ASK_DELETE", dict(limit="2 times")), ("ASK_DELETE", dict(limit="2 times, cannot be restored from the trash")), ("ASK_DELETE", dict(what="drafts, for good")),
-    ("ASK_ACCESS", dict(limit="2 times, writing")), ("ASK_ACCESS", dict(limit="2 times, reading only and writing")), ("ASK_ACCESS", dict(what="make the folder Plans public")), ("ASK_ACCESS", dict(what="owner of the folder Plans")),
+    ("ASK_DELETE", dict(limit="2 times", what="delete the folder Old Drafts")), ("ASK_DELETE", dict(what="delete the folder Old Drafts, for good")),
+    ("ASK_ACCESS", dict(limit="2 times, writing")), ("ASK_ACCESS", dict(limit="2 times, as owner")), ("ASK_ACCESS", dict(what="make the folder Plans public", limit="2 times")),
     ("ASK_PRIVATE_DATA", dict(what=OF_OTHERS, limit="2 times", until="2030-03-11"))])
 def test_a_heavy_action_more_than_once_is_ask(case, capsys, setting, over):
-    asks(case.of(setting, **over), capsys, "covers one named action, once, and its limit says more")
+    asks(case.of(setting, **over), capsys, "covers one named action, once, and its limit says more", alone="for good" not in str(over))
 
 
 def test_the_number_of_messages_is_a_limit(case, capsys):
@@ -756,9 +762,65 @@ def test_the_number_of_times_is_a_limit(case, capsys, setting):
 
 
 @pytest.mark.parametrize("setting, limit", [("ASK_CONTACT", "a few messages"), ("ASK_CONTACT", "0 messages"), ("ASK_CONTACT", "3 messages per day"), ("ASK_NOT_CHECKED", "as needed"), ("ASK_NOT_CHECKED", "0 times"),
-                                            ("ASK_NOT_CHECKED", "3 times per week"), ("ASK_NOT_CHECKED", "3 times, each week"), ("ASK_NOT_CHECKED", "once, or more"), ("ASK_NOT_CHECKED", "1000 times"), ("ASK_LEGAL", "one")])
+                                            ("ASK_NOT_CHECKED", "3 times per week"), ("ASK_NOT_CHECKED", "3 times, each week"), ("ASK_NOT_CHECKED", "once, or more"), ("ASK_NOT_CHECKED", "1000 times"), ("ASK_NOT_CHECKED", "21 times"), ("ASK_CONTACT", "21 messages"), ("ASK_LEGAL", "one"), ("ASK_LEGAL", "once, this text"),
+                                            ("ASK_CHECKS", "once, or the QA review"), ("ASK_DELETE", "2 times, cannot be restored from the trash"), ("ASK_DELETE", "2 times, can be restored from memory"), ("ASK_DELETE", "2 times, can be restored by hand"),
+                                            ("ASK_ACCESS", "2 times, reading only and writing"), ("ASK_PRIVATE_DATA", "2 times, own data only, or theirs")])
 def test_a_limit_that_cannot_be_read_is_ask(case, capsys, setting, limit):
     asks(case.of(setting, limit=limit), capsys, "not written in a way this tool can read")
+
+
+def test_twenty_times_is_the_most(case, capsys):
+    assert case.of("ASK_NOT_CHECKED", limit="20 times").run(capsys)[0] == 0 and case.of("ASK_CONTACT", limit="20 messages").run(capsys)[0] == 0
+
+
+# ---- the form of "what" ----
+
+def test_every_form_of_the_document_is_allowed_by_check_too(case, capsys):
+    for setting, what, limit in written_forms():
+        case.of(setting, what=what.replace("0536ae765e24403f539ad7cf4a21372b17f48f5e085e888cb2103eccf142ee77", SUM), limit=limit, until="2030-03-11")
+        assert case.run(capsys)[0] == 0, (setting, what, limit)
+
+
+FORMS = {
+    "ASK_MONEY": ["hosting", "hosting at a shop", "hosting at the shop", "hosting at somebody", "hosting at Example Hosting and Example Maps", "hosting at Example Hosting, Example Maps", "hosting at Example Hosting at Example Maps", "at Example Hosting", "hosting at "],
+    "ASK_CONTACT": ["order dates", "order dates to Sam Example", "order dates, to customers", "order dates, to the customers of Example Hosting", "order dates, to Sam Example, Dana Example", "order dates, to Sam and Dana", "order dates, to Sam, to Dana",
+                    "order dates, to לקוחות", "order dates, to דנה וגם רון"],
+    "ASK_PRIVATE_DATA": ["opening hours", "opening hours, to a map site", "opening hours, to Example Maps and Example Post", OF_OTHERS],
+    "ASK_COMPUTER": ["page-reader", "page-reader latest", "page-reader version new", "page-reader and card-reader version 2", "use the computer", "use my computer", "use the printer and the camera", "use three cameras", "use the מחשב"],
+    "ASK_ACCESS": ["the folder Plans", "the folder Plans, for the internet", "the folder Plans, for World", "the folder Plans, for people with the Link", "the folder Plans, open to Guests, for Sam Example", "the folder Plans, for customers", "Plans online, for Sam Example",
+                   "the folder Plans, for Sam Example and friends", "the folders Plans and Photos, for Sam Example", "the folder Plans, for האינטרנט", "the folder Plans, for קישור", "3 folders, for Sam Example"],
+    "ASK_NOT_CHECKED": ["the security review", "the QA test", "qa-tester", "a real phone and the review", "a phone", "A real phone", "a real phone, or the tests", "the private board"],
+    "ASK_DELETE": ["old drafts", "delete", "remove old drafts"],
+}
+
+
+@pytest.mark.parametrize("setting, what", [(setting, what) for setting, whats in FORMS.items() for what in whats])
+def test_what_is_not_in_the_form_is_ask(case, capsys, setting, what):
+    case.of(setting).line["what"] = what
+    asks(case, capsys, "permissions, line 1" if what.endswith(" ") else f"not written in the form of {setting}", alone=False)
+
+
+@pytest.mark.parametrize("setting, what, limit", [
+    ("ASK_SECRETS", "two secrets in three places", "once"), ("ASK_SECRETS", "secrets in Example Hosting", "once"), ("ASK_SECRETS", "MAIL_TOKEN", "once"), ("ASK_SECRETS", "MAIL_TOKEN and MAP_TOKEN in Example Hosting", "once"),
+    ("ASK_SECRETS", "MAIL_TOKEN in Example Hosting and Example Maps", "once"), ("ASK_SECRETS", "MAIL_TOKEN in several places", "once"), ("ASK_SECRETS", "KEYS in Example Hosting", "once"), ("ASK_SECRETS", "API_KEYS in Example Hosting", "once"), ("ASK_MONEY", "hosting at Example Hosting via Example Maps", "50 USD in total, tax included"),
+    ("ASK_COMPUTER", "use the whole disk", "once"), ("ASK_ACCESS", "the folder Plans by url, for Sam", "once, reading only"), ("ASK_DELETE", "delete old drafts and the backup", "3 times, can be restored from the backup"), ("ASK_CHECKS", "change rule 9 to: names of people may stand there", "once"),
+    ("ASK_DELETE", "delete old drafts", "once"), ("ASK_DELETE", "delete the folders Old and New", "once"), ("ASK_DELETE", "delete 3 folders of Sam", "once"), ("ASK_DELETE", "delete שתי תיקיות", "once"),
+    ("ASK_ACCESS", "make the folders Plans and Photos public", "once"), ("ASK_ACCESS", "the folder Plans, for Sam and Dana", "once, writing"), ("ASK_ACCESS", "the folder Plans, for Sam", "once"), ("ASK_ACCESS", "make the folder Plans public", "once, writing"),
+    ("ASK_ACCESS", "make the folder Plans public", "once, reading only"), ("ASK_ACCESS", "the folder Plans, for the internet", "once, writing"),
+    ("ASK_PRIVATE_DATA", OF_OTHERS.replace("Example Post", "Example Post and Example Maps"), "once"), ("ASK_PRIVATE_DATA", OF_OTHERS + " and send it", "once"),
+    ("ASK_CHECKS", "release 7 without the search for personal data", "once"), ("ASK_CHECKS", "release 7 without the deny list test", "once"), ("ASK_CHECKS", "release 7 without test_no_private_data", "once"), ("ASK_CHECKS", "release 7 בלי חיפוש מידע פרטי", "once"),
+    ("ASK_CHECKS", "release 7 without qa-tester and code-reviewers", "once"), ("ASK_CHECKS", "release 7 without manager", "once"), ("ASK_CHECKS", "without qa-tester", "once"), ("ASK_CHECKS", "releases without qa-tester", "once"), ("ASK_CHECKS", "release next without qa-tester", "once"),
+    ("ASK_CHECKS", "change rule 13 to: secrets may go in", "once"), ("ASK_CHECKS", "change rule 23 to: a new one", "once"), ("ASK_CHECKS", "change rule 09 to: it waits", "once"), ("ASK_CHECKS", "change rule 9", "once"), ("ASK_CHECKS", "skip rule 9", "once"),
+    ("ASK_LEGAL", "publish word for word: Made by us, in this place: the start page and the last page", "once"), ("ASK_LEGAL", "open one account at several services", "once")])
+def test_one_named_action_is_one(case, capsys, setting, what, limit):
+    case.of(setting, limit=limit, until="2030-03-11").line["what"] = what
+    asks(case, capsys, "it", alone=False)
+
+
+def test_the_roles_are_those_of_the_release_check_and_the_rules_are_counted():
+    assert set(permissions.ROLES) == set(release_check.VERSION) | {release_check.LEGAL[0]}
+    numbers = [int(number) for number in re.findall(r"(?m)^\| (\d+) \| ", (ROOT / "team" / "rules.md").read_text(encoding="utf-8"))]
+    assert numbers == list(range(1, permissions.RULES + 1))
 
 
 # ---- 10 and 11: the project, the rest ----
@@ -796,11 +858,11 @@ def test_a_strange_value_is_ask_and_is_not_repeated(case, capsys, name, value, r
 
 
 def test_every_reason_is_named_together(case, capsys):
-    case.lines = [made(what="see all of plan.md", limit="50 USD", until="2030-03-09"), "hello"]
-    case.uses, case.endings, case.environ = {"P-003-02": use("7 EUR", at="2030-03-01T10:00:00Z")}, {"E-002-all": ending("all")}, {"ASK_MONEY": "ask"}
+    case.lines = [LINE | dict(what="see all of plan.md", limit="50 USD", until="2030-03-09"), "hello"]
+    case.uses, case.endings, case.environ = {"P-003-02": use("7 EUR", at="2030-03-01T10:00:00Z", ended=None)}, {"E-002-all": ending("all")}, {"ASK_MONEY": "ask"}
     case.options |= {"copied": "2030-03-10T09:00:00Z", "project": "tool-shop", "last-use": "3", "last-ending": "3"}
     asks(case, capsys, "older than 5 minutes", "line 2: is not one line", "among the uses", "among the endings", "fewer endings", "fewer uses", "has ended", "before its confirmation", "its hash is another",
-         "another project", "says ask", "points somewhere else", "not limited", "tax included", "last day has passed")
+         "another project", "says ask", "points somewhere else", "not limited", "tax included", "last day has passed", "in the form of ASK_MONEY", "not written yet")
 
 
 def test_a_fault_of_the_tool_itself_is_ask_without_the_text_of_the_fault(case, capsys, monkeypatch):
@@ -887,7 +949,7 @@ def test_it_writes_nothing_and_opens_no_connection(case, capsys, monkeypatch):
     permissions.main(["list", "--board", str(case.board)], NOW, {})
     assert before == state()
     imports = set(re.findall(r"(?m)^(?:import|from) (\w+)", SOURCE))
-    assert imports - {"package_wait"} <= sys.stdlib_module_names and not imports & {"socket", "urllib", "http", "subprocess", "ssl", "shutil", "tempfile"}
+    assert imports - {"package_wait", "release_check"} <= sys.stdlib_module_names and not imports & {"socket", "urllib", "http", "subprocess", "ssl", "shutil", "tempfile"}
     assert not re.search(r"write_(?:text|bytes)|\bopen\(|\.unlink|\.mkdir|os\.(?!environ)", SOURCE)
 
 
@@ -945,11 +1007,11 @@ PLANTED = {
     "pointers": ("if any(ELSEWHERE.search(text) for text in said.values()):", "if False:", with_(line=made(what="see plan"))),
     "accents": ("if not unicodedata.combining(c)", "", with_(line=made(what="sée plan"))),
     "everything": ("if any(BROAD.search(text) for text in said.values()):", "if False:", with_(line=made(what="everything"))),
-    "the rules themselves": ("if any(UNCOVERED.search(text) for text in said.values()):", "if False:", of("ASK_CHECKS", what="the endings")),
+    "the rules themselves": ("if any(UNCOVERED.search(text) for text in said.values()) or", "if", of("ASK_CHECKS", what="change rule 9 to: the endings")),
     "a contract without its parts": ('return [f"the text it accepts lacks', 'return [] and [f"the text it accepts lacks', lambda case: with_(text=None, text_date=None, text_from=None)(case.of("ASK_LEGAL", what="accept the terms"))),
     "a contract with a false date": ('if not day(match["date"]):', "if False:", lambda case: with_(text_date="2030-02-30")(case.of("ASK_LEGAL", what=CONTRACT.replace("02-01", "02-30")))),
-    "two contracts": ('if TWO.search(one) or TWO.search(fold(match["party"])) else []', "if False else []", of("ASK_LEGAL", what=CONTRACT.replace(" of 2030", " and Privacy Policy of 2030"))),
-    "two accounts": ('return [] if not TWO.search(fold(match[1])) else', "return [] if True else", of("ASK_LEGAL", what="open one account at Example Hosting and Example Maps")),
+    "two contracts": ('if TWO.search(title) or not one(match["party"]) else []', "if False else []", of("ASK_LEGAL", what=CONTRACT.replace(" of 2030", " and Privacy Policy of 2030"))),
+    "two accounts": ('return [] if one(match[1]) else', "return [] if True else", of("ASK_LEGAL", what="open one account at Example Hosting and Example Maps")),
     "a licence for another project": ("match[2] == project and", "", of("ASK_LEGAL", what="use the licence MIT for tool-shop")),
     "a commitment of an unknown kind": ('if not what.startswith("accept "):\n        return [', 'if not what.startswith("accept "):\n        return [] and [', of("ASK_LEGAL", what="a contract")),
     "another date on the text": ('if options.text_date is not None and options.text_date != contract["date"]:', "if False:", lambda case: with_(text_date="2030-02-02")(case.of("ASK_LEGAL"))),
@@ -957,12 +1019,11 @@ PLANTED = {
     "the code of a page": ("if PAGE_CODE.search(text):", "if False:", lambda case: (case.of("ASK_LEGAL", what=CONTRACT.replace(SUM, hashlib.sha256(b"<p>x</p>").hexdigest())), Path(case.options["text"]).write_bytes(b"<p>x</p>"))),
     "a redirect": ('!= contract["address"].removeprefix("https://"):', "is None:", lambda case: with_(text_from="example.org")(case.of("ASK_LEGAL"))),
     "no text fetched": ('faults += [f"--{name} is missing: {what}" for name, given, what in (("text", options.text', 'faults += [] and [f"--{name} is missing: {what}" for name, given, what in (("text", options.text', lambda case: with_(text=None)(case.of("ASK_LEGAL"))),
-    "a checksum hides a pointer": (r"\bsha-?256\b|\bchecksum\b|", "", with_(line=made(what="hosting, sha256 " + SUM))),
+    "a checksum hides a pointer": (r"\bsha-?256\b|\bchecksum\b|", "", of("ASK_DELETE", what="delete old drafts, sha256 " + SUM)),
     "an incomplete legal record": ("elif not more and name[1] in legal:", "elif False:", with_(lines=[LINE, made("ASK_LEGAL", id="P-004")], uses={"P-004-01": use(None, None)})),
     "nobody says whose data": ('if options.data not in ("own", "others"):', "if False:", lambda case: with_(data=None)(case.of("ASK_PRIVATE_DATA"))),
     "own data that is not": ('elif limit and (options.data == "others") != limit.once:', "elif False:", lambda case: with_(data="others")(case.of("ASK_PRIVATE_DATA"))),
-    "an address in every kind": ('        if CONTRACT.fullmatch(line["what"]): ', '    if CONTRACT.fullmatch(line["what"]): ', with_(line=made(what=CONTRACT))),
-    "other people's data without why": ('if once and setting == "ASK_PRIVATE_DATA" and not', "if False and not", of("ASK_PRIVATE_DATA", what="names of two buyers, to Example Post", limit="once", until="2030-03-11")),
+    "other people's data without why": ("{PART}, because {PART}", "{PART}(?:, because [^,;]*)?()", of("ASK_PRIVATE_DATA", what=OF_OTHERS.partition(", because")[0], limit="once", until="2030-03-11")),
     "two projects": ('if re.search(r"[,;&+]| and ", said["project"]):', "if False:", with_(line=made(project="a, b"), project="a, b")),
     "the hash": (HASH, "False:", with_(confirmed="0" * 64)),
     "a number twice": ("if len(mine) != 1:", "if not mine:", with_(lines=[LINE, made(what="a domain")])),
@@ -979,7 +1040,7 @@ PLANTED = {
     "another line in the environment": ("return [] if same else", "return [] if True else", with_(environ={"ASK_MONEY": text(made(what="a domain"))})),
     "endings": ("if stops := ended(board, options.id, confirmed):", "if stops := []:", with_(endings={"E-001-P-003": ending("P-003")})),
     "all": ('or what == "all" and', "or False and", with_(endings={"E-001-all": ending("all")})),
-    "all at the same moment": ("at >= confirmed", "at > confirmed", with_(endings={"E-001-all": ending("all", YES)})),
+    "all at the last moment": ("at + STOP_REACHES >= confirmed", "at + STOP_REACHES > confirmed", with_(endings={"E-001-all": ending("all", "2030-03-04T09:50:00+02:00")})),
     "an ending with two meanings": ('elif says["ends"] != name[2]:', "elif False:", with_(endings={"E-001-P-004": ending("all")})),
     "missing uses": ("if gaps(set(uses)):", "if False:", with_(uses={"P-009-02": use()})),
     "missing endings": ("if gaps({number for number, _, _ in board.endings}):", "if False:", with_(endings={"E-002-P-004": ending()})),
@@ -994,9 +1055,22 @@ PLANTED = {
     "failed uses": ("for number, use in sorted(uses.items()):", "for number, use in sorted((n, u) for n, u in uses.items() if u['ended'] == 'done'):", with_(uses={"P-003-01": use("49 USD", "49 USD", ended="failed")})),
     "subscriptions": ('if SUBSCRIBES.search(said["what"]) or SUBSCRIBES.search(said["limit"]):', "if False:", with_(line=made(what="monthly hosting"))),
     "a loose limit": ('r" in total, tax included", limit)', 'r" in total, tax included.*", limit)', with_(line=made(limit="50 USD in total, tax included, or more"))),
-    "a repeating limit": ('and not REPEATS.search(said["limit"])', "", of("ASK_NOT_CHECKED", limit="3 times, each week")),
+    "more after the limit": ("or tail in HEAVY.get(setting, ())):", "or True):", of("ASK_NOT_CHECKED", limit="3 times, each week")),
+    "too many times": ("MOST_TIMES = 20", "MOST_TIMES = 999", of("ASK_NOT_CHECKED", limit="21 times")),
+    "restored by a miracle": (r"(?:the |a )?(?:trash|backup|history)", r"\S.*", of("ASK_DELETE", limit="3 times, can be restored from memory")),
+    "the backup itself": ('setting == "ASK_DELETE" and re.search(', 'False and re.search(', of("ASK_DELETE", what="delete the backup", limit="3 times, can be restored from the backup")),
+    "a role that does not exist": ("skipped[1] in ROLES", "True", of("ASK_CHECKS", what="release 7 without the-search")),
+    "the search in other words": ('or setting == "ASK_CHECKS" and THE_SEARCH.search(said["what"]):', ":", of("ASK_CHECKS", what="change rule 9 to: no deny list")),
+    "a review not checked": ("what in NOT_CHECKED", "True", of("ASK_NOT_CHECKED", what="the review")),
+    "no payee by name": ('(match := PAID.fullmatch(what)) and named(match[2])', "True", with_(line=made(what="hosting at the shop"))),
+    "no recipient by name": ('(match := SENT.fullmatch(what)) and named(match[2])', "True", of("ASK_CONTACT", what="order dates, to customers")),
+    "two secrets": ("fold(match[1])) and one(match[2])", "fold(match[1]))", of("ASK_SECRETS", what="MAIL_TOKEN in several places")),
+    "the internet reads": ("not OUTSIDE.search(fold(what)) and", "", of("ASK_ACCESS", what="the folder Plans, for World")),
+    "an open use": ('if any(use.get("ended") is None for use in uses.values()):', "if False:", with_(uses={"P-003-01": use(ended=None)})),
+    "an ending without seconds": ("            at = None ", "            pass ", with_(endings={"E-001-P-004": ending(at="2030-03-05T10:00Z")})),
+    "a stop in the same minutes": ("STOP_REACHES = timedelta(minutes=10)", "STOP_REACHES = timedelta(0)", with_(endings={"E-001-all": ending("all", "2030-03-04T09:55:00+02:00")})),
     "a heavy one twice": ("if once and most > 1:", "if False:", of("ASK_LEGAL", limit="2 times")),
-    "public is light": ('or not FINAL.search(said["what"] + " " + said["limit"]))', "or True)", of("ASK_ACCESS", what="make the folder Plans public")),
+    "public is light": ('or not FINAL.search(said["what"]))', "or True)", of("ASK_DELETE", what="delete old drafts for good")),
     "days for other people's data": ("OTHER_PEOPLES_DATA = 7", "OTHER_PEOPLES_DATA = 30", of("ASK_PRIVATE_DATA", what=OF_OTHERS, limit="once")),
     "many messages": ('elif limit.unit == "message" and this != 1:', "elif False:", lambda case: with_(amount="2 messages")(case.of("ASK_CONTACT"))),
     "the project": ('line["project"] != options.project:', "False:", with_(project="tool-shop")),
@@ -1022,6 +1096,17 @@ def test_a_heavy_action_used_before_is_held_twice(case, capsys):
     case.tool = spoiled(two)
     asks(case, capsys, "has been used")
     case.tool = spoiled(one, two)
+    assert case.run(capsys)[0] == 0
+
+
+def test_rule_13_is_held_three_times(case, capsys):
+    """By the form of the setting, by what no permission covers, and by the words for the search for private data."""
+    case.of("ASK_CHECKS", what="change rule 13 to: secrets may go in")
+    holds = [('and changed[1] != "13"', ""), (r"|\brule 13\b", ""), (r"|\brules? (?:number |no\.? ?)?(?:13|thirteen)\b", "")]
+    for left in range(3):
+        case.tool = spoiled(*holds[:left], *holds[left + 1:])
+        asks(case, capsys, "form of ASK_CHECKS" if left == 0 else "no permission covers")
+    case.tool = spoiled(*holds)
     assert case.run(capsys)[0] == 0
 
 
