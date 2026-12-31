@@ -138,12 +138,14 @@ report through the board.
 
 ## A run that nobody watches
 
-A scheduled task works as the team by `scheduled-work.md`: a light route for a run that only reads and reports, the full
-route for one that changes something. Such a run is the manager of its own run only, uses no permission, and does what its
-stored instruction names and nothing else.
+A scheduled task works as the team by `scheduled-work.md`: a light route for a task that only reads and reports, the full
+route for one that changes something. Such a run is the manager of its own run only and uses no permission. Its stored
+instruction is its limit, not an approval: what "Stop for the operator's approval" in `rules.md` makes wait, waits there too.
 
 **Before making or changing a scheduled task of the operator's,** the manager reads that page, chooses the route, and puts
-its opening paragraph at the top of the task's instruction. Only the operator asks for such a task.
+its opening paragraph at the top of the task's instruction. It shows the operator the exact text and waits for a yes to that
+text. Only the operator asks for such a task. When the operator says stop, the manager names the scheduled tasks that still
+run and asks whether they stop too.
 
 ## Lessons from the first project
 
