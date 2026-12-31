@@ -39,6 +39,9 @@ services:
         value: "on"
       - key: FEATURE_CLEAR_VIEW
         value: "on"
+      # Who works now is read from the board's folder "runs" (README, "FEATURE_WORK_LOG"); "off": only from the agents' own files.
+      - key: FEATURE_WORK_LOG
+        value: "on"
       # The language before a visitor chooses one: en or he.
       - key: DEFAULT_LANG
         value: en
@@ -99,6 +102,9 @@ services:
       - key: FEATURE_TALL_SHEETS
         value: "on"
       - key: FEATURE_CLEAR_VIEW
+        value: "on"
+      # Who works now is read from the board's folder "runs" (README, "FEATURE_WORK_LOG"); "off": only from the agents' own files.
+      - key: FEATURE_WORK_LOG
         value: "on"
       # The language before a visitor chooses one: en or he.
       - key: DEFAULT_LANG

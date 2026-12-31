@@ -10,7 +10,7 @@ Demo (sample data only): https://agent-team-demo.onrender.com
 
 The pictures show the demo board: the people, the tasks and the shop are invented. A picture opens large when you press it.
 
-<a href="docs/screens/lang-office-en-desktop-light.png"><img src="docs/screens/lang-office-en-desktop-light.png" alt="The office from above: desks in departments, a CEO room with a screen, a VP room, a meeting hall and a coffee corner. Each person has a name tag; one is marked late in red and one stuck in orange." width="100%"></a>
+<a href="docs/screens/lang-office-en-desktop-light.png"><img src="docs/screens/lang-office-en-desktop-light.png" alt="The office from above: desks in departments, a CEO room with a screen, a VP room, a meeting hall and a coffee corner. Most people have a name tag; one is marked late in red and one stuck in orange." width="100%"></a>
 
 The office in 3D, from above: who is at a desk, in a meeting or on a break, and who is late or stuck.
 

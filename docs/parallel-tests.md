@@ -146,7 +146,7 @@ tests about a minute, and the last job less than half a minute. Before it a part
 
 **A part is stopped after 75 minutes.** Installing a browser takes less than a minute, but the system packages that come with it are fetched from Ubuntu's own mirror, and
 twice that was very slow: 20 minutes in run 52812792636, 16 in run 52847474194 (23 MB at 25 kB a second). With the 45 minutes that were allowed then, the first of
-the two was stopped although nothing was wrong with it, and the whole run was lost. The other was cancelled after 37 minutes, by a later push to the same branch: do not push
+the two was stopped before its tests were finished, so that part proved nothing. The other was cancelled after 37 minutes, by a later push to the same branch: do not push
 to a test branch while its run is still needed. A stopped part is never counted as passed.
 
 The last job prints the numbers of its own run: how many tests, how long each part took, and the slowest tests. Look there
