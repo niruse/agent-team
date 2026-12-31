@@ -3190,6 +3190,10 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       plannedFor = now;
       if (startedAbove && unmoved() && frameOf.name === "above") { toOverview(true); }
     },
+    recolor() {       // the stylesheets came late: other colours and letters, and another size of the scene, so a view that nobody has moved is framed again
+      inTones = ""; resize(); restyle();
+      if (frameOf && unmoved()) { if (frameOf.name === "above") { toOverview(true); } else { ceoView(true); } }
+    },
     sync, settle, restyle, refit, press, viewMode, inCeoRoom, wake: invalidate, stop() { walkTo = null; },
     goToCeoRoom() {
       if (!inCeoRoom()) { remembered = unmoved() && frameOf.name === "above" ? { whole: true } : { ...visitor }; }
@@ -3334,11 +3338,43 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   return api;
 }
 
+// The colours, the letters and the sizes of the scene are the stylesheets'. WebKit runs this script before they are there: the whole
+// office was built in the grey that stands for a missing colour, and stayed so. So the scene waits for them, but not for ever.
+const STYLE_WAIT = 3000;       // milliseconds
+const styleLinks = [...document.querySelectorAll('link[rel="stylesheet"]')], hasRules = (link) => { try { return Boolean(link.sheet && link.sheet.cssRules.length); } catch (error) { return false; } };       // (one that failed has an empty sheet)
+const coloured = () => Boolean(getComputedStyle(body).getPropertyValue("--scene-floor").trim() && getComputedStyle(document.documentElement).getPropertyValue("--font").trim());
+const styled = () => coloured() && styleLinks.every(hasRules);
+function stylesThere() {       // true: they are; false: not yet, after STYLE_WAIT or a failure
+  return new Promise((done) => {
+    if (styled()) { done(true); return; }
+    let failed = false;
+    styleLinks.forEach((link) => link.addEventListener("error", () => { failed = true; }, { once: true }));
+    const until = performance.now() + STYLE_WAIT, look = window.setInterval(() => { if (styled() || failed || performance.now() > until) { window.clearInterval(look); done(styled()); } }, 50);
+  });
+}
+// What is read from the stylesheets is read again.
+function styleAgain() {
+  if (clearRule) { clearView(); }
+  fitButtons(); fitSticks(); countBelow();
+  if (world) { world.recolor(); }
+}
+// The ones that are missing are asked for once more. When they come, now or late, the scene is painted again; when they do not, the page says so.
+function awaitStyles() {
+  const missing = styleLinks.filter((link) => !hasRules(link));
+  const came = () => { styleAgain(); window.requestAnimationFrame(styleAgain); };       // (and once more with its new layout)
+  missing.forEach((link) => {
+    const again = link.cloneNode();
+    [link, again].forEach((one) => one.addEventListener("load", came, { once: true }));
+    again.addEventListener("error", () => { if (!hasRules(link)) { scriptFault("a stylesheet did not load", again.href); if (!coloured()) { no3d("the colours of the scene did not load"); } } }, { once: true });
+    link.after(again);
+  });
+}
 async function start() {
   if (!board || !board.features) { no3d("the page data is missing"); return; }
   render();                      // the sheets and banners work even if the scene never comes up
   schedule();
   setMove(stick.on ? "stick" : "tap", false);
+  const early = styled(), styles = stylesThere();
   // The filter of the list comes with the CEO's screen, and works without a scene too. Where its file does not come there is no filter.
   const screenFile = features.new_look ? import("./office-wall.js").then((file) => { listPart = file.chosen; render(); return file; })
     .catch((error) => { showing = "all"; show($("#show"), false); render(); scriptFault("the new look did not load", error); return null; }) : null;
@@ -3352,7 +3388,10 @@ async function start() {
       try { newWall = await screenFile; if (newWall) { newLook = await import("./office-look.js"); } else { body.classList.remove("look-new"); } } catch (error) { newWall = null; scriptFault("the new look did not load", error); body.classList.remove("look-new"); }
     }
     if (newLook) { built = newLook.PLAN; plan = layout(model.people); }       // its rooms are not where they were
+    const complete = await styles;
+    if (!early && complete) { styleAgain(); }       // (the buttons were measured before)
     world = buildWorld(THREE, newLook);
+    if (!complete) { awaitStyles(); }
   } catch (error) {
     if (/webgl|context/i.test(String(error && error.message))) { no3d("the 3D context could not be created", error); } else { scriptFault("the scene could not be built", error); no3d("the scene could not be built"); }
     followAddress(); return;

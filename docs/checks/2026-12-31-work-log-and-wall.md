@@ -1,24 +1,24 @@
 # Release: who works now comes from the work log, and everybody on the CEO's screen
 
 - Kind: version
-- Tests:
+- Tests: run 52891419470 on a57e78c
 
 | Role | Commit | Verdict | Date |
 |---|---|---|---|
-| qa-tester | - | | |
-| code-reviewers | - | | |
-| usability-tester | - | | |
-| mobile-tester | - | | |
-| performance-tester | - | | |
-| accessibility-and-privacy | - | | |
-| translator | - | | |
-| security-defender | - | | |
-| penetration-tester | - | | |
-| vulnerability-researcher | - | | |
-| documentation-writer | - | | |
-| legal-advisor | - | | |
+| qa-tester | a57e78c | pass with lows | 2026-12-31 |
+| code-reviewers | a57e78c | pass | 2026-12-31 |
+| usability-tester | a57e78c | pass with findings | 2026-12-31 |
+| mobile-tester | a57e78c | pass with lows | 2026-12-31 |
+| performance-tester | a57e78c | pass | 2026-12-31 |
+| accessibility-and-privacy | a57e78c | pass with lows | 2026-12-31 |
+| translator | a57e78c | pass with lows | 2026-12-31 |
+| security-defender | a57e78c | pass | 2026-12-31 |
+| penetration-tester | a57e78c | pass | 2026-12-31 |
+| vulnerability-researcher | a57e78c | pass | 2026-12-31 |
+| documentation-writer | a57e78c | pass with lows | 2026-12-31 |
+| legal-advisor | a57e78c | pass | 2026-12-31 |
 
-**On Android:** run … on … (the emulator check, on the released code). It is needed, and it is the whole Android check a version needs. The gate does not ask for it yet, so the manager looks.
+**On Android:** run 52891419525 on a57e78c, green, 17 of 17 (the emulator check, on the released code). It is needed, and it is the whole Android check a version needs. The gate does not ask for it yet, so the manager looks.
 
 **What is new, since b0de7db**
 
@@ -77,7 +77,7 @@ No package and no served library changed. One line of the workflow of the full r
 - 52877998040 on 61830bc, an early run: 26 cases of four tests failed, all in `tests/test_language_browser.py` and all for one cause. The Hebrew sentence about the keys now names "Page Down" and "Page Up", and the test allowed
   only the names of three other keys. The page was right. The two names count now, only whole, in one place for the browser tests and the light ones, and a light test asks every Hebrew text the same. Everything
   else in the run passed.
-- 52884063067 on 0d3de4f, an early run too: 16 of its 17 parts had passed when this was written, among them all that failed before; the last one: …
+- 52884063067 on 0d3de4f, an early run too: 16 of its 17 parts had passed when this was written, among them all that failed before; the last one was cancelled by the manager for the run on a57e78c, after 42 minutes of installing its browser, and proves nothing.
 
 **Found on 0d3de4f by the reviewers, and corrected.** Nobody blocked it.
 
@@ -94,7 +94,9 @@ No package and no served library changed. One line of the workflow of the full r
 - Documents: where a difference is said, when a run is seen, what the service reads from a folder, and the keys for the screen's pages.
 
 **Tests by the one who joined it,** on this machine and not the complete set: the tests without a browser, of everything that was joined, but for the searches through the history. The test that holds the order of the switch
-and the log was seen to fail when the order was turned round. The search for private words, and the comparison with the other project, run by hand on the released commit: …
+and the log was seen to fail when the order was turned round. The search for private words, and the comparison with the other project, run by hand on a57e78c: nothing found, in the files and in the 238 commits; 4 passed.
+
+**On a real Windows and a real Mac:** the board in a folder, with the folder `runs`: run 52891419640 on a57e78c, green on both.
 
 **Not checked**
 
@@ -104,7 +106,6 @@ and the log was seen to fail when the order was turned round. The search for pri
 - a private board, from inside, and with it the folder `runs` of a real board
 - a real Android phone. On an emulator it was checked: see above
 - the two hooks of the work log, in a real session. They are switched off and installed nowhere
-- a board in a folder with `runs`, on a real Windows and a real Mac: run … on … counts, on the final commit (run 52884063453 on 0d3de4f was green on Windows, and its Mac part was cancelled; the tests of `test/folder...` try the folder `runs` now: Hebrew, Windows line ends, links, a file that another program keeps)
 
 The first four are covered by the operator's standing decision of 2026-12-30, 15:21, for this project; the Android phone by the decision of 2026-12-31, 01:22. The hooks are in the released
 version already, by the operator's decision of 2026-12-31, 01:23, and this version changes nothing in them, so there is nothing new to decide. Whatever else was not checked waits for the operator (rule 16).
@@ -128,6 +129,8 @@ screen from before the new look. The rest goes back with a rollback to b0de7db.
 **Known, and left for the next version**
 
 - On the page itself nothing says that an agent's file and the log differ, or that the log could not be read.
+- In WebKit the CEO's screen can show the page before for a second or more after a press on "more"; the filters did so in the version before. A finger just under the buttons walks the visitor up to the screen. The usability tester calls the first one medium, not holding the release. Decided by the manager: this version goes up, because the live one shows the same fault in the filters and an empty office besides, and the correction follows as a small fix of its own.
+- On the CEO's screen the last of the counts is left out without a word when it does not fit: in Hebrew "2 off" is missing, in English in wide letters. The version before has the same fault. First for the next one.
 - In a low window sideways the CEO's screen says "1–2 of 45" while more people are seen on its second part. Very long made-up names of roles are cut there.
 - With more than 10,000 files in a local folder `runs`, which of them are read is left to the disk (`docs/work-log.md`).
 - The gate does not ask for the Android run by itself, and counts a corrected older check file as a second one for the release.
