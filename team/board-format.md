@@ -283,7 +283,7 @@ Who is at work it takes from the work log, when the folder `runs` is there:
 
 | The log says | Shown |
 |---|---|
-| A start and no end, less than an hour ago | Working, on that task, since then. |
+| A start and no end, less than an hour ago (`WORK_LOG_OPEN_MINUTES`) | Working, on that task, since then. |
 | A start and no end, longer ago | Not working: "Started 10:05, end not recorded". |
 | The last run ended | Not working, also when the file still says `working`. Only a `working` written after that end counts, for 15 minutes from its `updated`: the next start may not be on the board yet. |
 | Nothing in the last two days | What the agent's file says. |
