@@ -13,17 +13,21 @@
 1. Every count is there: in one row, a little smaller, and in two rows when that is not enough. Before, the last one was left out without a word (in Hebrew "2 off").
 2. On the first page of everybody the button that leads back says "Overview" ("מבט כללי") and not "Previous".
 3. On a phone held sideways a page counts every column that is wholly seen, so "1–2 of 45" no longer stands beside more people than that.
+   With the counts in two rows the filters of the pages are lower, so that the rows of names stay high enough to press. "And n more" stands whole and on nothing, and everybody who is free is counted, at every text size.
 4. A name with letters of the other direction keeps its parts in the right order, also when it is drawn in WebKit.
 
 *In the office*
 
-5. **Nobody late or stuck goes without a mark,** on a full board too. The mark stands aside from the face just visited; without room there it goes further away, with a line to its person; without room there either it lies on another name.
+5. **Nobody late or stuck who can be seen goes without a mark,** on a full board too. It stands at the nearest free place, however far, with a line to its person: never on another person's name or mark, never on the visited face or between it and its bubble.
+   **Whoever is under an open sheet, or outside the picture, has none**; it comes back when the sheet closes. Where a crowd leaves no other place, a mark may stand on the face of somebody else. In a window so small that no place at all is free there is none.
+   A press on a mark or a name opens its own card, however far away its person is.
 
 *When a file does not come*
 
 6. Whoever has chosen accessibility options is told, on the page and aloud, when they could not be loaded: in the office, on the list and on the error pages. Whoever has chosen nothing is told nothing.
 7. Where the office cannot be shown in 3D, it is said aloud that the list has the same data, and "Loading the office…" goes.
-8. The office starts without `a11y-first.js`, by what the device asks for. A missing stylesheet that has nothing to do with the scene no longer holds it back for three seconds.
+8. The office starts without `a11y-first.js`, by what the device asks for. A missing stylesheet that has nothing to do with the scene no longer holds it back for three seconds, nor does one that failed early.
+   Without `clear-view.js`, or without `board.css`, there are words and the link to the list, and not "Loading the office…" for good.
 
 *Rules and lessons*
 
@@ -32,22 +36,23 @@
     The idea is credited in the role's file; no text and no code was copied.
 
 11. **Scheduled work** (`team/scheduled-work.md`): how a task that starts by itself, and that nobody watches, works as the team: a light route with one checker for a task that only reads, the full route for one that changes something.
-    Its stored instruction is its limit and never an approval. The page is one of the documents that permit or forbid, so a change in it asks the security defender and is never "documentation only" (`GATE` and `BINDING` in the gate).
+    Its stored instruction is its limit and never an approval; what always waits for the operator waits there too, also with `Route: off`. The page is one of the documents that permit or forbid, so a change in it asks the security defender and is never "documentation only" (`GATE` and `BINDING` in the gate).
 12. A role of which nothing is seen (only characters without width, soft hyphens or fillers) counts as missing, and the person's id is shown. The same holds for every other text of a board file. What joins letters and emoji inside a word stays.
 
-**Pictures.** All 22 of `docs/screens` that the picture command makes are taken again in one go. Two kinds show something new: the CEO's screen in Hebrew (point 1) and the accessibility menu on a phone (the "!" of point 5). In the others only times of day differ.
+**Pictures.** All 22 of `docs/screens` that the picture command makes are taken again in one go. Something new shows on the CEO's screen in Hebrew (point 1; the red card leaves out its last line, so that "and 1 more" stands free) and in English
+(one free department more by name). In the others only times of day, and small spots of the drawing, differ.
 
 No package, no served library, no workflow and no setting changed, and no address was added.
 
-**What each role looks at first**
+**What each role looks at first.** All twelve look again, only at the difference from 1068490: `git diff 1068490 <this commit>`.
 
 | Role | What |
 |---|---|
 | qa-tester | Points 1 to 8 and 12, each with the fault put back; the full run and the Android run |
-| code-reviewers | Points 5 to 8: the places a mark may take, the event between `a11y.js` and the two pages, the office without `a11y-first.js` |
+| code-reviewers | Points 5 to 8: who counts as seen, the places a mark may take, the event between `a11y.js` and the two pages, the office without `a11y-first.js` |
 | usability-tester | Points 1, 2 and 5: whether the counts are understood, whether "Overview" is, and whose a mark is when it stands further away |
 | mobile-tester | Points 1 to 3 and 5, upright and sideways; the notice of point 6 on a narrow phone |
-| performance-tester | Point 5: the frame time on a full board, where the search for a place is longer; point 8: the time to the first picture |
+| performance-tester | Point 5: the frame time on a full board, and whether names are placed as fast as on e948a40; point 8: the time to the first picture |
 | accessibility-and-privacy | Points 6 and 7: what is said aloud, and once only; points 1 and 3 with large text; that the choices stay in the browser |
 | translator | "Overview" and "מבט כללי"; the two new sentences (`live_no_3d`, `live_a11y_failed`); all counts in Hebrew; names of both directions |
 | security-defender | Points 6 and 8: what is read from the browser's store and written on the page; points 9 to 11: the runbook, the role, the page on scheduled work and the gate's lists |
@@ -56,14 +61,27 @@ No package, no served library, no workflow and no setting changed, and no addres
 | documentation-writer | `docs/office-spec.md` against what is seen; the pictures; the reverse engineer's file; the page on scheduled work and the README's part on it |
 | legal-advisor | Point 10: the credit and the licence, and that nothing was copied |
 
-**Found on 1068490, and corrected**
+**Found on 1068490, and what became of it.** Eleven roles passed it with lows or one medium finding, and one blocked it. Those verdicts are for that commit; the table above is for this one.
 
-- Security defender: the page on scheduled work was not among the files that the gate guards; the reverse engineer's permission is the word of the operator or the owner, looked up by the manager, and no line on a card or in the target; what stands in
-  a target is data; a first visit after a release is to the public page only.
-- Legal advisor and vulnerability researcher: the vendor's terms are written down before the work starts; the credited repository is mostly MIT with one folder under GPLv3, was not checked, and is no tool of ours.
-- Penetration tester: a role of invisible characters left a person without a name (point 12).
-- Documentation writer: the README names the state "accessibility options that could not be loaded", and `docs/office-spec.md` the two rows of counts.
-- Usability tester: marks of people behind an open card point at others. **Not in this commit yet:** it comes with the branch `marks-seen`, and then point 5 and the pictures are looked at again.
+| Role | What it found | Now |
+|---|---|---|
+| accessibility-and-privacy | **Block:** on the CEO's screen with text of 150% and more, "and 3 more" ran off the edge and read "and 3 m" (live has it too) | Corrected: "and n more" is given its room first, and one department fewer is named where it has none. Tested for every filter, at 100, 150 and 200%, in both languages and both sets of letters |
+| accessibility-and-privacy | Without `board.css`: "Loading…" for good when the readable letters are chosen, and an empty "!" button without a name | Corrected |
+| usability-tester | **Medium:** marks of people behind an open card stood in the narrow picture beside it, on others' names and on each other | Corrected: point 5 |
+| usability-tester | Another person's name tag between the visited head and its bubble; in Hebrew "and 3 more" almost on the line above it | Corrected |
+| qa-tester | Marks on one another with 60 people late; the overlap checker reported marks on names; in Hebrew "and 31 more" on the line above it | Corrected: no mark is put on another any more, and the checker was not loosened |
+| qa-tester | With 60 late on a phone the visited person has a small tag, while somebody else has the large bubble (live too) | Left, see "Known" |
+| code-reviewers | A strip of the scene beside "cannot be shown" in a tab opened behind; a stylesheet that failed early cost three seconds; without `clear-view.js` the office never came | Corrected |
+| mobile-tester | A mark of somebody more than 14 m away opened another card or none; rows of names 19 px high at 320x568 | Corrected: every name and mark is found; 24 px and more |
+| performance-tester | Names were placed up to four times more slowly in crowded views, because of one more field in a list | Corrected: the field is gone. To be measured again |
+| penetration-tester | A role of invisible characters left a person without a name | Corrected: point 12 |
+| security-defender | The page on scheduled work was not guarded by the gate; whose word a permission is; text in a target; which page is looked at after a release | Corrected: points 9 to 11 |
+| vulnerability-researcher | The credited repository was named without a word that nobody checked it | Corrected |
+| legal-advisor | The line on S1 and S2; the vendor's terms before the work starts; the credit more exactly | Corrected |
+| translator | On the error page the notice touched the message; in WebKit Page Down did nothing on the way into the CEO's room | Corrected |
+| documentation-writer | `docs/office-spec.md` contradicted itself about marks, and gave the counts one row; the README did not name the new state; a mark over the accessibility sheet where nobody is | Corrected |
+
+Found while joining, in the new pictures: on the CEO's screen the last line of the free departments held only "and 8 more", with room for three departments. It came with the correction of the block, and is corrected with a test.
 
 **The operator's decisions that this release rests on**
 
@@ -72,6 +90,16 @@ No package, no served library, no workflow and no setting changed, and no addres
 
 **On Android:** run … on …
 
-**The complete runs on GitHub.** To be filled.
+**The complete runs on GitHub.** The run on 1068490 (52917562074) was cancelled before it ended, so it counts for nothing. The run on this version: to be filled.
+
+**Known, and left for the next version**
+
+- With 60 people late on a phone the visited person has only a small tag, while somebody else has the large bubble.
+- Where many marks crowd at one edge, one mark with a number would be calmer (the usability tester's proposal).
+- With dark contrast chosen and both `board.css` and `office.css` missing, the contrast of the link to the list was too low on 1068490; not looked at again.
+- On a slow network the menu's button is seen for some seconds before it works.
+- On the page itself nothing says that an agent's file and the work log differ, or that the log could not be read.
+- The gate does not ask for the Android run by itself, and counts a corrected older check file as a second one for the release.
+- The accessibility statement, the contact and the privacy page of the public demo, by 2027-01-10.
 
 **Not checked:** a real iPhone, a real screen reader, real Windows high contrast and the private board from inside (the operator's standing decision of 2026-12-30, 15:21); a real Android phone (2026-12-31, 01:22).
