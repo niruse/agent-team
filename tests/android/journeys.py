@@ -342,10 +342,18 @@ def test_a_sheet_is_dragged_and_a_touch_outside_closes_it_and_nothing_else(phone
         page.wait("new Promise((done) => { const at = document.querySelector('#panel').scrollTop; setTimeout(() => done(document.querySelector('#panel').scrollTop === at), 300); })")
         assert page.js(f"[{OPEN}, scrollY]") == ["panel", 0]              # the page behind it does not move
         assert box["top"] > 40, "no room beside the sheet to touch"
+        was = page.js("JSON.stringify([window.__office.screen_().showing, window.__office.screen_().from, window.__office.visitor().yaw, window.__office.visitor().pitch])")
         phone.tap(box["x"], box["top"] / 2)
         # In the new look closing the list lets the visitor glide back, and that begins a moment later: so it is waited for.
         page.wait(f"!{OPEN} && {STILL} && {VISITOR}.inCeoRoom && Math.hypot({VISITOR}.x - {before['x']}, {VISITOR}.z - {before['z']}) < 0.01", 10)
-        assert page.js(f"new Promise((done) => setTimeout(() => done({STILL} && Math.hypot({VISITOR}.x - {before['x']}, {VISITOR}.z - {before['z']}) < 0.01), 700))"), "it walks away after the touch"
+        # The page's own refresh draws a picture every few seconds, so "still" is waited for and not asked at one instant.
+        # A touch that went through the closing sheet would change the wall's filter or the view: both are compared with before.
+        page.js("new Promise((done) => setTimeout(() => done(true), 700))")
+        page.wait(STILL, 5)
+        now = page.js("JSON.stringify([window.__office.screen_().showing, window.__office.screen_().from, window.__office.visitor().yaw, window.__office.visitor().pitch])")
+        at = page.js(f"[{VISITOR}.x, {VISITOR}.z]")
+        calm = page.js(f"!{OPEN} && !window.__office.stats().walking && Math.hypot({VISITOR}.x - {before['x']}, {VISITOR}.z - {before['z']}) < 0.01")
+        assert calm and now == was, f"it walks away or changes something after the touch: the visitor stands at {at}, before {[before['x'], before['z']]}; the wall and the view were {was} and are {now}"
 
 
 def test_the_back_button_closes_the_sheet_and_then_leaves_the_office(phone, look):

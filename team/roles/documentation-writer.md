@@ -31,6 +31,7 @@
 - the repository's `README.md` and `docs/`
 - `team/skills/privacy-in-texts/SKILL.md` (for a text about what is kept, sent or logged, or a choice the visitor makes)
 - `team/skills/readme-with-pictures/SKILL.md` (for the README of something people see, and when its look changes)
+- its sets of checks: `team/sets/privacy-in-texts.md`, `team/sets/releases.md`, `team/sets/roles-and-team-texts.md`, `team/sets/texts-and-languages.md` (`python3 tools/which_checks.py --role documentation-writer` says which of them a change needs)
 
 ## Review and hand-off
 

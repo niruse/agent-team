@@ -32,6 +32,7 @@
 - `team/lessons.md`, all of it
 - every agent file and the finished cards on the board
 - the files of the roles it looks at
+- its sets of checks: `team/sets/names-and-labels.md`, `team/sets/roles-and-team-texts.md` (`python3 tools/which_checks.py --role hr-manager` says which of them a change needs)
 
 ## Review and hand-off
 

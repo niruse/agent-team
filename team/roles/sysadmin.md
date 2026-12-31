@@ -25,6 +25,7 @@
 - its card on the board (`team/board-format.md`)
 - its field's file in the board's `library` folder, when one exists
 - the infrastructure plan
+- its sets of checks: `team/sets/addresses-and-limits.md`, `team/sets/releases.md` (`python3 tools/which_checks.py --role sysadmin` says which of them a change needs)
 
 ## Review and hand-off
 

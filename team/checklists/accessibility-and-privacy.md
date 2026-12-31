@@ -13,7 +13,7 @@ behind. Aim: WCAG 2.2 AA, plus the local standard the project names (in Israel: 
 
 | # | Check | How | If not |
 |---|---|---|---|
-| A1 | Every control is reached and used by keyboard, in reading order, and nothing traps the focus. | Tab forward and back through each page and open sheet; Enter, Space, Escape. | Block |
+| A1 | Every control is reached and used by keyboard, in reading order, and nothing traps the focus. The browser's and the screen reader's own keys keep working. | Tab forward and back through each page and open sheet; Enter, Space, Escape. | Block |
 | A2 | The focus is always visible, and the focused item is never wholly under a sticky bar or sheet. | At each stop compare its box with every sticky or fixed box; look at a screenshot. Use long lists. | Block |
 | A3 | Opening a sheet puts the focus on its title, not in a text box; closing gives it back to what opened it; the page behind neither scrolls nor takes focus. | Open and close each by keyboard and by touch. | Block |
 | A4 | Every control has a name and the right role and state. A toggle changes its label or its pressed state, not both. | Read the browser's accessibility tree, not only the HTML. | Block |
@@ -32,7 +32,7 @@ behind. Aim: WCAG 2.2 AA, plus the local standard the project names (in Israel: 
 | A17 | A person has used the main journey with a real screen reader and a real phone. | Record who, which reader, which device, when. | "Not checked": rule 16 |
 | A18 | In Windows high contrast (forced colours) every text, control, focus mark, state and icon is still seen, and a canvas has its plain-page equal. | Emulate forced colours in an engine that supports it, with a dark and a light theme, on every page and open sheet; look at the screenshots. Record whether it was also seen on a real Windows machine. | Block; seen only by emulation is written so |
 | A19 | With the browser's own zoom at 200% and 400%, everything can be read and used, with no sideways scroll except where the content needs two dimensions. | Zoom the browser itself, on a desktop window 1280 px wide, on every page and open sheet. Larger text or a narrow window is not the same check. | Block; "not run" if only imitated |
-| A20 | Nothing flashes more than three times in a second (WCAG 2.3.1), also not when a key or a button is held down. | Hold each one that changes a large part of the picture; count the changes from light to dark in a second. | Block |
+| A20 | Nothing flashes more than three times in a second (WCAG 2.3.1), also not when a key or a button is held down. | Hold each one that changes a large part of the picture; count the flashes in a second. As WCAG 2.3.1 defines it: a flash is a change of at least 0.1 in relative luminance and back, where the darker state is below 0.8, together over a quarter of any 341 x 256 px. More than three in a second is a no. In doubt, a recorded clip goes through a recognised flash analysis tool. | Block |
 
 ## The accessibility menu (rule 20)
 

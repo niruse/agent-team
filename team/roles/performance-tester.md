@@ -28,6 +28,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the technical plan
 - earlier measurements, when they exist
+- its sets of checks: `team/sets/addresses-and-limits.md`, `team/sets/movement.md`, `team/sets/names-and-labels.md`, `team/sets/releases.md`, `team/sets/sharpness.md` (`python3 tools/which_checks.py --role performance-tester` says which of them a change needs)
 
 ## Review and hand-off
 

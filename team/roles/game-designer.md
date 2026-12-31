@@ -29,6 +29,7 @@
 - `team/design-rules.md` for any screen
 - `team/skills/screens-and-controls/SKILL.md` (for a phone screen, or a screen with a picture, a 3D scene or a game)
 - `team/skills/pictures-that-move/SKILL.md` (for a 3D scene, a game or a map)
+- its sets of checks: `team/sets/controls-and-touch.md`, `team/sets/movement.md` (`python3 tools/which_checks.py --role game-designer` says which of them a change needs)
 
 ## Review and hand-off
 

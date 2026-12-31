@@ -37,6 +37,7 @@
 - its field's file in the board's `library` folder, when one exists
 - `team/checklists/accessibility-and-privacy.md`
 - the order, and the designer's or the game designer's spec
+- its sets of checks: `team/sets/keys-and-flashing.md`, `team/sets/texts-and-languages.md` (`python3 tools/which_checks.py --role sound-designer` says which of them a change needs)
 
 ## Review and hand-off
 

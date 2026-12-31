@@ -31,6 +31,7 @@
 - its field's file in the board's `library` folder, when one exists
 - `team/design-rules.md`
 - the product manager's spec
+- its sets of checks: `team/sets/sharpness.md`, `team/sets/texts-and-languages.md` (`python3 tools/which_checks.py --role brand-designer` says which of them a change needs)
 
 ## Review and hand-off
 

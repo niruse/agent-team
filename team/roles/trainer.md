@@ -31,6 +31,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the product's `README.md` and help pages
 - `team/checklists/accessibility-and-privacy.md`
+- its sets of checks: `team/sets/privacy-in-texts.md`, `team/sets/roles-and-team-texts.md`, `team/sets/texts-and-languages.md` (`python3 tools/which_checks.py --role trainer` says which of them a change needs)
 
 ## Review and hand-off
 

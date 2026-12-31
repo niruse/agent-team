@@ -53,6 +53,7 @@ PACKAGES = ("tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/
 GATE = ("team/*",       # rules, permissions, roles, skills, checklists, lessons: every agent reads them as its orders, and a new file there is guarded from its first day
         "tools/permissions.py", "tools/worklog.py", "tools/release_check.py", "tools/hooks/*",
         "tools/parts.py", "tests/conftest.py", "pytest.ini",       # these three decide which tests there are: one left out there is missing from the full run, and it is green
+        "tools/which_checks.py", "tools/roles.py", "tests/test_sets.py",       # they write into the role files and say which questions a change is asked: what every agent reads comes from them
         "tests/android/alone.py", "tests/android/emulator.sh")       # what the team may do alone, and what stops a release; the last two cut the phone's network off and prove it
 BINDING = ("team/*", "docs/packages.md")       # documents that permit or forbid: a change in one is never "documentation only"
 RECORDS = ("docs/checks/*", "docs/review*.md")       # what the checkers themselves write: it never calls for a check

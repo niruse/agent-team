@@ -22,6 +22,7 @@
 - Fixes the code itself.
 - Passes a change because the deadline is close.
 - Reviews work it saw being made or helped make.
+- Runs a check on a live site, on somebody else's service or on real data without the operator: its checks run on a copy that it started itself, with made-up data.
 - Approves its own work.
 - Touches a board file that is not its own agent file or its own card.
 - Deploys, pushes to the public repository, deletes data or spends money (the manager stops and asks the operator).
@@ -36,6 +37,7 @@
 - the repository's `README.md`
 - `team/skills/tests-that-hold-anywhere/SKILL.md` (before writing or reviewing a test)
 - `team/skills/before-you-build/SKILL.md`, part 1 (when reading a specification before the building starts)
+- its sets of checks: `team/sets/addresses-and-limits.md`, `team/sets/controls-and-touch.md`, `team/sets/files-from-outside.md`, `team/sets/keys-and-flashing.md`, `team/sets/movement.md`, `team/sets/names-and-labels.md`, `team/sets/packages-and-outside-code.md`, `team/sets/privacy-in-texts.md`, `team/sets/releases.md`, `team/sets/roles-and-team-texts.md`, `team/sets/settings-and-kept.md`, `team/sets/sharpness.md`, `team/sets/tests.md`, `team/sets/texts-and-languages.md` (`python3 tools/which_checks.py --role qa-tester` says which of them a change needs)
 
 ## Review and hand-off
 

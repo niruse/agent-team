@@ -25,6 +25,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the technical plan
 - the current deployment files
+- its sets of checks: `team/sets/addresses-and-limits.md`, `team/sets/releases.md` (`python3 tools/which_checks.py --role infrastructure-specialist` says which of them a change needs)
 
 ## Review and hand-off
 
