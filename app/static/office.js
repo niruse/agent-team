@@ -72,7 +72,8 @@ function turn(name, on) {
   if (!(name in NEWS)) { return; }
   if (on) { tell(banner.textContent.trim().replace(/\.$/, "")); } else if (NEWS[name]) { tell(t(NEWS[name])); }
 }
-window.addEventListener("error", (event) => scriptFault("uncaught error", event.error || event.message));
+// (A browser says "ResizeObserver loop …" when a size is told one frame later. Nothing is broken, so nobody is told so.)
+window.addEventListener("error", (event) => { if (!/^ResizeObserver loop/.test(event.message || "")) { scriptFault("uncaught error", event.error || event.message); } });
 window.addEventListener("unhandledrejection", (event) => scriptFault("unhandled rejection", event.reason));
 
 let S = {}, board = null;

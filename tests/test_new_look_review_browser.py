@@ -269,3 +269,10 @@ def test_in_a_low_window_the_filter_with_the_focus_is_whole(lang, viewport, text
         found = seen(office.run(steps + [one for _ in range(3) for one in ({"press": "ArrowDown"}, {"probe": state})], viewport=viewport, TOUCH="1", NOWEBGL="1"))
     assert [one["value"] for one in found] == ["all", "late", "working", "resting"]
     assert all(one["top"] >= -1 and one["bottom"] >= -1 for one in found), found
+
+
+def test_a_size_told_one_frame_later_is_no_fault():
+    """Chromium says so when the phone is turned back with a card open, and the page said that something was wrong with it."""
+    tell = "(() => { dispatchEvent(new ErrorEvent('error', { message: %r })); return document.querySelector('[data-banner=script]').hidden; })()"
+    with Office() as office:
+        assert seen(office.run([{"goto": "/office"}, {"probe": tell % "ResizeObserver loop completed with undelivered notifications."}, {"probe": tell % "x is not defined"}]))[-2:] == [True, False]
