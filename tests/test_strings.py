@@ -1,6 +1,8 @@
 import re
 from pathlib import Path
 
+import pytest
+
 from app import board, strings
 
 APP = Path(__file__).parent.parent / "app"
@@ -91,3 +93,14 @@ def test_the_words_about_the_keys_name_the_button_as_it_is_written():
     """`office_keys` says which button opens the list of all employees; it must be the button's own word."""
     for lang in strings.STRINGS:
         assert f'"{strings.t("office_ceo_go", lang)}"' in strings.t("office_keys", lang), lang
+
+
+@pytest.mark.parametrize("lang", ["en", "he"])
+def test_a_date_in_another_year_says_its_year_only_beyond_183_days(lang):
+    from datetime import datetime, timedelta, timezone
+
+    from app.view import clock
+    s, now = strings.lang_strings(lang), datetime(2026, 12, 31, 12, tzinfo=timezone.utc)
+    near, far = (clock(s, now + timedelta(days=days), now) for days in (182, 184))
+    assert "2027" not in near and "2027" in far and near.endswith("15:00") and far != near
+    assert "2026" not in clock(s, now - timedelta(days=300), now)       # this year needs no year, however far away

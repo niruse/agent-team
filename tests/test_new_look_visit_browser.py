@@ -5,7 +5,7 @@ import pytest
 
 from tests.test_axe_browser import lang  # noqa: F401  (`lang`: the page's language, a fixture)
 from tests.test_browser import FOUND_VERSION, PLAYWRIGHT_VERSION, USABLE
-from tests.test_office_browser import CLEAR, LOOK, Office, clean, whole_team
+from tests.test_office_browser import CLEAR, LOOK, Office, agent_file, clean, iso, task_file, whole_team
 
 pytestmark = pytest.mark.skipif(not USABLE, reason=f"needs node and playwright {PLAYWRIGHT_VERSION} for Node (found: {FOUND_VERSION})")
 SCREENS = pytest.mark.parametrize("viewport", ["390x844", "750x295", "1280x800"])
@@ -91,6 +91,35 @@ def test_in_the_low_list_a_row_without_a_second_line_is_a_whole_target_too(look,
     with Office(**whole_team()) as office:
         seen = office.run([{"goto": "/office"}, {"click": "#everyone"}, {"probe": rows}], viewport="750x295", TOUCH="1")["probes"][-1]
     assert len(seen) == 3 and all(high >= 44 for high in seen), seen
+
+
+def everybody(ids, state):
+    """Six departments; with ten people in each they need more than the nine blocks of desks. Everybody has a late task."""
+    return {"agents": [agent_file(name=one, role=one, dept=f"D{i % 6}", state=state, task=f"T-9{i:02}", doing="x", updated=iso(-60)) for i, one in enumerate(ids)],
+            "tasks": [task_file(name=f"T-9{i:02} x", owner=one, deadline=iso(-600), updated=iso(-60)) for i, one in enumerate(ids)]}
+
+
+SIXTY = [f"p{i:02}" for i in range(60)]
+
+
+class Shift(Office):
+    def control(self, what):
+        board = {"rest": lambda: everybody(SIXTY, "idle"), "replaced": lambda: everybody(SIXTY[:30] + [f"q{i:02}" for i in range(30)], "working")}.get(what)
+        if board is None: return super().control(what)
+        self.source.agents, self.source.tasks = board()["agents"], board()["tasks"]
+
+
+@pytest.mark.parametrize("what", ["rest", "replaced"])
+def test_more_people_than_the_desk_blocks_hold_and_all_of_them_on_their_feet(what):
+    """A desk at a free place was there only while its owner worked, so every change of a state built all the furniture again; and whoever
+    walked out was drawn beside whoever walked in: 32,300 triangles from this corner (the performance tester on a187414)."""
+    peak = """(() => { window.peak = [0, 0]; const look = () => { const { triangles } = window.__office.stats(), all = window.__office.figures(); window.peak = [Math.max(window.peak[0], triangles), Math.max(window.peak[1], all.filter((f) => f.phase === 'walk' || f.whole).length)]; requestAnimationFrame(look); }; look(); })()"""
+    seen = {"probe": "({ made: window.__office.made().furniture, desks: window.__office.stats().desks, peak: window.peak })"}
+    with Shift(**everybody(SIXTY, "working")) as office:
+        before, after = [one for one in office.run([{"goto": "/office", "waitStill": True}, {"click": "#quick", "wait": 1300}, {"probe": "window.__office.put(31.2, 23, 0.8, -0.12)"}, {"wait": 400}, {"probe": peak}, seen,
+                                                    {"control": what, "waitPoll": True, "wait": 5000}, seen], viewport="1280x800")["probes"] if one]
+    assert after["desks"] == before["desks"] == 60 and (what == "replaced" or after["made"] == before["made"]), (before, after)
+    assert after["peak"][1] >= 10 and after["peak"][0] <= 30000, after
 
 
 def test_who_starts_to_work_or_goes_on_a_break_builds_no_furniture_again():

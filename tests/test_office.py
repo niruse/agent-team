@@ -249,7 +249,7 @@ def test_the_vendored_library_is_exactly_the_recorded_release():
 def test_the_library_is_loaded_only_by_the_office():
     assert "vendor" not in (APP / "static" / "board.js").read_text(encoding="utf-8")
     assert "vendor" not in (APP / "templates" / "board.html").read_text(encoding="utf-8")
-    assert "vendor" not in TEMPLATE                               # the office script imports it itself, so a failure is caught
+    assert "vendor" not in re.sub(r'\{% for name in \["vendor/three\.module\.min\.js"\].*?\{% endfor %\}', "", TEMPLATE, flags=re.S)       # it is only fetched early; the office script imports it itself, so a failure is caught
     assert make_client().get("/static/vendor/three.module.min.js").status_code == 200
 
 

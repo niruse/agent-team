@@ -3,6 +3,7 @@ address a request is counted under, and how long a browser may keep the static f
 import asyncio
 import logging
 import re
+from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import unquote
 
@@ -251,7 +252,7 @@ def test_visitors_are_counted_by_the_proxys_word_only_beside_the_right_secret():
 def test_static_files_have_an_address_for_every_release():
     client = make_client()
     names = {re.sub("^/static/r-[0-9a-f]{12}/", "", name): name for path in ("/", "/office", "/nothing") for name in re.findall(r'(?:src|href)="(/static/[^"]+)"', client.get(path).text)}
-    assert set(names) == {"board.css", "board.js", "office.css", "office.js", "a11y.css", "a11y.js", "a11y-first.js", "sheets.css", "sheets.js", "clear-view.css", "clear-view.js", "cursor.png"} and len({name.split("/")[2] for name in names.values()}) == 1
+    assert set(names) == {"board.css", "board.js", "office.css", "office.js", "a11y.css", "a11y.js", "a11y-first.js", "sheets.css", "sheets.js", "clear-view.css", "clear-view.js", "cursor.png", "vendor/three.module.min.js"} and len({name.split("/")[2] for name in names.values()}) == 1
     for short, name in names.items():
         fresh, plain, older = client.get(name), client.get("/static/" + short), client.get("/static/r-0123456789ab/" + short)
         assert fresh.headers["cache-control"] == "public, max-age=31536000, immutable"
@@ -262,6 +263,15 @@ def test_static_files_have_an_address_for_every_release():
     for bad in ("/static/r-0123456789ab/", "/static/r-0123456789ab/../../config.py", "/static/r-0123456789ab/%2e%2e/%2e%2e/config.py", "/static/r-0123456789ab/nothing.js"):
         answer = client.get(bad)
         assert answer.status_code == 404 and answer.headers["cache-control"] == "no-store", bad
+
+
+@pytest.mark.parametrize("look", [False, True], ids=["today", "new"])
+def test_what_the_office_script_asks_for_is_asked_for_with_the_page(look):
+    page, script = make_client(Settings(feature_new_look=look)).get("/office").text, (Path(security.__file__).parent / "static" / "office.js").read_text(encoding="utf-8")
+    base = re.search(r'src="(/static/r-[0-9a-f]{12}/)office.js"', page)[1]
+    early = re.findall(r'<link rel="modulepreload" href="([^"]+)">', page)
+    asked = [base + name for name in re.findall(r'import\("\./([^"]+)"\)', script)]
+    assert set(early) == (set(asked) if look else {base + "vendor/three.module.min.js"}) and len(early) == len(set(early))       # another address would be a second download
 
 
 def test_the_address_changes_when_a_file_does(tmp_path):

@@ -228,7 +228,7 @@ const EXIT = { x: 15, z: 23.8 };
 let newWall = null;      // the CEO's screen of the new look (office-wall.js)
 let built = null;       // the plan of the new look (office-look.js, PLAN) once it is loaded; without it, the plan written here
 const NORTH = Math.PI, SOUTH = 0;          // a figure's yaw: 0 faces south (+z), PI faces north
-const MAX_FIGURES = 40, MAX_NEW = 60, MOST_WHOLE = 24;       // the new look's lighter figures (section 16.5) allow 60, of whom 24 at most are drawn whole
+const MAX_FIGURES = 40, MAX_NEW = 60, MOST_WHOLE = 24, MOST_WALKING = 12, MOST_OVER = 4;       // the new look's lighter figures (section 16.5) allow 60, of whom 24 at most are drawn whole
 const CROWD = 7;       // from this many people on, a room's sign speaks for those whose name tags do not fit
 // Where people stand in the two shared rooms: a person's place is its spot number, so it does not move
 // when others come and go. The break corner keeps a free way 1.7 m wide from its door to the counter.
@@ -289,8 +289,10 @@ function layout(people) {
   // The nine blocks are full: whoever needs a desk now sits at any free one, or at the desk of somebody who is away from it.
   const taken = new Set(desks.map((desk) => desk.x + "," + desk.seat));
   const spare = zones.flatMap((zone) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => seatOf(zone.cell, k))).filter((seat) => !taken.has(seat.x + "," + seat.seat));
+  // In the new look the free desk is theirs in every state, in the order of their names: who starts or stops working moves no furniture.
+  if (built) { people.filter((p) => homeless.has(p.id)).sort((a, b) => byCode(a.id, b.id)).slice(0, spare.length).forEach((p) => { deskOf[p.id] = { ...spare.shift(), id: p.id, dept: deptIndex[deptOf(p)] || 0, lit: p.state === "working" }; desks.push(deskOf[p.id]); }); }
   const away = people.filter((p) => deskOf[p.id] && ["idle", "meeting", "off"].includes(p.state)).reverse();
-  people.filter((p) => homeless.has(p.id) && !["idle", "meeting", "off"].includes(p.state)).forEach((p) => {
+  people.filter((p) => homeless.has(p.id) && !deskOf[p.id] && !["idle", "meeting", "off"].includes(p.state)).forEach((p) => {
     const lit = p.state === "working";
     if (spare.length) { deskOf[p.id] = { ...spare.shift(), id: p.id, dept: deptIndex[deptOf(p)] || 0, lit }; desks.push(deskOf[p.id]); return; }
     const lender = away.shift();
@@ -1259,7 +1261,9 @@ ceoButton.addEventListener("click", once(() => {
 }));
 const everyoneButton = $("#everyone");
 if (everyoneButton) { everyoneButton.addEventListener("click", () => openSheet(panel, clearRule ? home : everyoneButton)); }
-if ($("#show")) { $("#show").addEventListener("change", (event) => setShow(event.target.value)); }
+if ($("#show")) { $("#show").addEventListener("change", (event) => setShow(event.target.value));
+  // (WebKit brings the small circle into sight, not the words round it: in a low window with large text they were under the foot)
+  $("#show").addEventListener("focusin", (event) => event.target.closest("label").scrollIntoView({ block: "nearest", inline: "nearest" })); }
 
 document.addEventListener("a11y:change", () => {
   fitButtons(); fitSticks(); countBelow();
@@ -1994,19 +1998,21 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const down = 0.33 * one.figure.sit, high = new THREE.Vector3(one.figure.x, 1.75 - down, one.figure.z).project(camera), low = new THREE.Vector3(one.figure.x, 0.2, one.figure.z).project(camera);
       return { id: one.figure.id, x: (high.x + low.x) / 2, y: (high.y + low.y) / 2, halfWidth: 0.38 / (one.depth * viewWidth) * 2, halfHeight: Math.abs(high.y - low.y) / 2 };
     });
-    let bubbles = 0;
+    // Whose bubble stays, whoever is far behind: the person of the open card, and once it is closed the one the visitor was brought to.
+    const held = above() ? null : carded || (guest && guest.id);
+    let bubbles = 0, neck = null;       // (from the middle of that face up to the bubble: nobody else's "!" stands in there)
     row.forEach((one) => {
       const { figure, p, at, depth } = one, first = one === ahead, must = first || one.late >= 0 || one.stuck, far = clearRule.MOVE[must ? "must" : "name"] * F;
       if (!must && (one.distance < 1.2 || crowded(one) || !most.others)) { return; }
       figure.ahead = first;
-      const others = inNeed.filter((other) => other.id !== figure.id && !(carded === figure.id && !above() && other.depth > depth + FAR_BEHIND)), faces = seen.filter((other) => other === one || other.depth < one.depth + 0.1).map((other) => other.face).concat(others);
+      const others = inNeed.filter((other) => other.id !== figure.id && !(held === figure.id && other.depth > depth + FAR_BEHIND)), faces = seen.filter((other) => other === one || other.depth < one.depth + 0.1).map((other) => other.face).concat(others);
       const room = (w, h) => first || (most.names > 0 && most.space >= w * h);
       const count = (w, h) => { most.names -= 1; most.space -= w * h; };
       // a full bubble for whoever is near; in a low window only for the person ahead
       if (one.distance >= 1.2 && one.distance <= FULL_NEAR && bubbles < (most.kind === "low" ? 1 : (F >= 1.5 ? 3 : FULL_MOST)) && (first || most.kind !== "low")) {
         // (the person of an open card: where the whole bubble has no place, for the buttons or the picture's edge, the one with the name alone)
         // Asked once, when the picture has come to rest; it holds until the card is closed or the phone is turned.
-        const mine = carded === figure.id, tries = mine && !figure.brief && !sliding && !glide ? [[false, 0], [true, 0], [true, "fit"]] : [[Boolean(figure.brief), figure.narrow || 0]];
+        const mine = held === figure.id, tries = mine && !figure.brief && !sliding && !glide ? [[false, 0], [true, 0], [true, "fit"]] : [[Boolean(figure.brief), figure.narrow || 0]];
         // How far to the sides it is free at this height, round the head: beside the buttons the bubble moves aside, and at the last its words are smaller.
         const span = (h) => placed.filter((r) => Math.abs(r.y - at.y - h) < r.halfHeight + h).reduce(([from, to], r) => (r.x < at.x ? [Math.max(from, r.x + r.halfWidth), to] : [from, Math.min(to, r.x - r.halfWidth)]), [-0.98, 0.98]);
         let units = 1, high = 0;
@@ -2019,6 +2025,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
           units = w / figure.bubble.w; high = h;
           if (room(w, h) && bubbleReadable(figure, w * W) && at.y + 2 * h <= topLimit && !hits(placed, x, at.y + h, w, h) && !hits(faces, x, at.y + h, w, h)) {
             bubbles += 1; count(w, h); figure.bubble.sprite.scale.set(wide, tall, 1); put(one, figure.bubble.sprite, x, at.y + h, w, h); figure.bubbleShown = true;
+            if (mine) { neck = { x: one.face.x, y: (one.face.y + at.y) / 2, halfWidth: one.face.halfWidth, halfHeight: Math.max(0, at.y - one.face.y) / 2 }; }
             return;
           }
         }
@@ -2034,6 +2041,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       if (one.late < 0 && !one.stuck) { return; }
       drawMark(figure, p);
       const mw = 24 * F / W, mh = 24 * F / H, my = Math.max(bottomLimit + mh, Math.min(topLimit - mh, at.y + mh)), mark = free(side(at.x, mw), my, mw, mh, far, others);
+      if (mark && neck && hits([neck], mark.x, mark.y, mw, mh)) { return; }
       if (mark) { figure.mark.sprite.scale.set(24 * F / W * viewWidth, 24 * F / H * viewHeight, 1); put(one, figure.mark.sprite, mark.x, mark.y, mw, mh); figure.markShown = true; }
     });
   }
@@ -2528,6 +2536,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   function leaveGuest() {
     const figure = guest && figures.get(guest.id);
     guest = null;
+    if (figure && figure.id !== carded) { figure.brief = false; figure.narrow = 0; }
     if (figure && figure.gaze) { figure.gaze = 0; pose(figure); }
   }
   // Arrived: when somebody is near but outside the view, the view turns to the nearest one (review B1: a walk to a desk could
@@ -2767,9 +2776,13 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   function chooseWhole() {
     const open = card.open ? card.getAttribute("data-id") : "", all = [...figures.values()].map((figure) => ({ figure, away: Math.hypot(figure.x - visitor.x, visitor.y - EYE, figure.z - visitor.z) })).sort((a, b) => a.away - b.away);
     const chosen = new Set(all.filter(({ figure }) => figure.id === open || (guest && guest.id === figure.id)).map(({ figure }) => figure));
-    all.filter(({ figure }) => figure.phase !== "still").forEach(({ figure }) => { if (chosen.size < MOST_WHOLE) { chosen.add(figure); } else if (!chosen.has(figure)) { snap(figure); } });
+    // Whoever walks out is still there while others walk in: each one who walks leaves one whole figure fewer.
+    const going = all.filter(({ figure }) => figure.leaving);
+    going.slice(Math.max(0, MAX_NEW + MOST_OVER - (figures.size - going.length))).forEach(({ figure }) => snap(figure));       // in a full office only the nearest few are seen walking out
+    const walking = all.filter(({ figure }) => figure.phase !== "still" && figures.has(figure.id)), most = Math.max(MOST_WALKING, MOST_WHOLE - walking.length);
+    walking.forEach(({ figure }) => { if (chosen.size < most) { chosen.add(figure); } else if (!chosen.has(figure)) { snap(figure); } });
     all.forEach(({ figure, away }) => {
-      if (chosen.size >= MOST_WHOLE || away > (figure.whole3d ? WHOLE_LEAVE : WHOLE_NEAR)) { return; }
+      if (chosen.size >= most || !figures.has(figure.id) || away > (figure.whole3d ? WHOLE_LEAVE : WHOLE_NEAR)) { return; }
       const seen = spotAt.set(figure.x, 1, figure.z).project(camera);
       if (seen.z < 1 && Math.abs(seen.x) < 1.2 && Math.abs(seen.y) < 1.6) { chosen.add(figure); }
     });
