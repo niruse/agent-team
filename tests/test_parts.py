@@ -240,7 +240,7 @@ def test_the_chosen_files_are_the_ones_the_commit_names(tmp_path):
 def test_the_workflow_uses_free_machines_and_ends():
     assert set(re.findall(r"runs-on: (\S+)", CODE)) == {"ubuntu-24.04"}
     assert CODE.count("timeout-minutes:") == CODE.count("runs-on:") == 2
-    assert re.findall(r"timeout-minutes: (\d+)", CODE) == ["75", "10"] and "A part is stopped after 75 minutes." in (ROOT / "docs" / "parallel-tests.md").read_text(encoding="utf-8")
+    assert re.findall(r"timeout-minutes: (\d+)", CODE) == ["120", "10"] and "A part is stopped after 120 minutes." in (ROOT / "docs" / "parallel-tests.md").read_text(encoding="utf-8")
 
 
 def test_every_action_is_githubs_own_and_pinned_to_a_full_commit():

@@ -24,7 +24,7 @@ jobs:
   part:
     name: ${{ matrix.part }}
     runs-on: ubuntu-24.04        # a standard machine: free for a public repository. Never a larger one, those cost money
-    timeout-minutes: 75          # a part takes up to 33; twice the system packages of its browser alone took 16 and 20 more, and 45 stopped a part that was in order
+    timeout-minutes: 120         # a part takes up to 33; three times the system packages of its browser alone took 16, 20 and 42 more
     strategy:
       fail-fast: false           # one failure does not hide the others
       matrix:

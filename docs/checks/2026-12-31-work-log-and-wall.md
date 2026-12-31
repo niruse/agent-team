@@ -53,7 +53,7 @@
 **What changed in the rules:** nothing in `team/rules.md`. `team/board-format.md` says how the service reads the folder `runs`, and that the state that is shown is information, never proof that
 somebody works. The gate asks for the same roles about the two new files, `app/runs.py` and `app/logreader.py`, as about the other files that read the board.
 
-No package, no served library and no workflow changed.
+No package and no served library changed. One line of the workflow of the full run did: a part may take 120 minutes instead of 75, because GitHub needed 42 only to install a browser in run 52884063067; a stopped part still never counts as passed.
 
 **What each role looks at first**
 
