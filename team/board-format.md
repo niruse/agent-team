@@ -289,10 +289,10 @@ Who is at work it takes from the work log, when the folder `runs` is there:
 | Nothing in the last two days | What the agent's file says. |
 
 `blocked`, `meeting` and `off` always stay as the file says: the log cannot know them. Where the file and the log differ, the difference is
-reported as a problem. So keep writing the state in the agent's file as well. **The state that is shown is information.** It is never proof
+reported as a problem, in `/api/board`, under `problems`, and in the server's log; no page says it yet. So keep writing the state in the agent's file as well. **The state that is shown is information.** It is never proof
 that somebody works, or that a check was made.
 
-The log never holds the board up. When it is slow or cannot be read, the last one that was read is used, that is a problem on the
-board, and the service asks again after a minute. It uses the newest 100 files and the newest 100 runs without an end.
+The log never holds the board up. When it is slow or cannot be read, the last one that was read is used, that is a problem in
+the same two places, and the service asks again after a minute. It uses the newest 100 files and the newest 100 runs without an end.
  The fields the service returns are described
 under "`GET /api/board`" in the main `README.md`.

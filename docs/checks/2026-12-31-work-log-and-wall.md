@@ -26,12 +26,12 @@
 
 1. **The board reads the work log.** Where the board has a folder `runs`, a run with a start and no end is somebody at work, on that task, since then. What an agent's own file says is typed by hand
    and easily forgotten. `blocked`, `meeting` and `off` stay as typed, and so does everybody without a line in the log. Without the folder nothing changes.
-2. **A difference is said.** Where the file and the log differ, the log is shown and the board lists the difference. A run without an end counts for an hour; after that the board says
+2. **A difference is said in `/api/board`, under `problems`, and in the server's log.** No page says it yet. Where the file and the log differ, the log is shown. A run without an end counts for an hour; after that the page says
    "Started 10:05, end not recorded".
 3. **A role that a switch keeps off stays off,** also with an open run, and that is one problem and not two.
-4. **The log cannot take the board away.** It is read beside the board, which waits a second for it at most. When it is slow or fails, the last one that was read is used, and that is said.
+4. **The log cannot take the board away.** It is read beside the board, which waits a second for it at most. When it is slow or fails, the last one that was read is used, and that is said in the same two places.
 5. **`/api/board`** has a new list, `runs`: the runs of the last two days that have no end, at most 100, with who, which task, what about, and since when. Empty when
-   `FEATURE_WORK_LOG` is off; without the task and the words when `FEATURE_TASKS` is off.
+   `FEATURE_WORK_LOG` is off. When `FEATURE_TASKS` is off it has neither the task nor the words, and an agent takes only its state from the log.
 6. **From Drive** it needs one more request in each reading, two at most, with the same right to read only, and only when the folder is there.
 
 *The office*
@@ -78,6 +78,14 @@ No package, no served library and no workflow changed.
   only the names of three other keys. The page was right. The two names count now, only whole, in one place for the browser tests and the light ones, and a light test asks every Hebrew text the same. Everything
   else in the run passed.
 
+**Found on 0d3de4f by the reviewers, and corrected.** Nobody blocked it.
+
+- With `FEATURE_TASKS` off, the list `runs` did not say what a run is about, but the agent's own entry still had its task and words. It takes only its state from the log now.
+- The folder `runs` was not among the tests that run on Windows and on a Mac. It is now.
+- On the CEO's screen the range "1–6 of 45" stood backwards in Hebrew in WebKit: …
+- `docs/work-log.md` says that the log is made for AI agents and not for following people at work, and that the files in `runs` stay on the board until somebody removes them.
+- Documents: where a difference is said, when a run is seen, what the service reads from a folder, and the keys for the screen's pages.
+
 **Tests by the one who joined it,** on this machine and not the complete set: the tests without a browser, of everything that was joined, but for the searches through the history. The test that holds the order of the switch
 and the log was seen to fail when the order was turned round. The search for private words, and the comparison with the other project, run by hand on the released commit: …
 
@@ -89,12 +97,12 @@ and the log was seen to fail when the order was turned round. The search for pri
 - a private board, from inside, and with it the folder `runs` of a real board
 - a real Android phone. On an emulator it was checked: see above
 - the two hooks of the work log, in a real session. They are switched off and installed nowhere
-- a board in a folder with `runs`, on a real Windows or Mac: …
+- a board in a folder with `runs`, on a real Windows and a real Mac: run … on … (the tests of `test/folder...` try the folder `runs` now: Hebrew, Windows line ends, links, a file that another program keeps)
 
 The first four are covered by the operator's standing decision of 2026-12-30, 15:21, for this project; the Android phone by the decision of 2026-12-31, 01:22. The hooks are in the released
 version already, by the operator's decision of 2026-12-31, 01:23, and this version changes nothing in them, so there is nothing new to decide. Whatever else was not checked waits for the operator (rule 16).
 
-**To look at on the private board after the release:** does "working" follow the log within a few seconds, and does the board list differences that are none?
+**To look at on the private board after the release:** does "working" follow the log within a few seconds once the log is on the board, and are there differences in `/api/board`, under `problems`, and in the server's log, that are none?
 
 **The way back.** `FEATURE_WORK_LOG=off`: the agents' own files count again, and the folder `runs` is not read. Points 7 and 8 belong to `FEATURE_NEW_LOOK`, which with `FEATURE_CLEAR_VIEW` and `FEATURE_TALL_SHEETS` off gives the
 screen from before the new look. The rest goes back with a rollback to b0de7db.
@@ -107,11 +115,13 @@ screen from before the new look. The rest goes back with a rollback to b0de7db.
 
 **Decided by the team**
 
-- The log is shown where it and an agent's file differ, because the file is typed by hand. The difference is listed and not hidden.
+- The log is shown where it and an agent's file differ, because the file is typed by hand. The difference is said in `/api/board`, under `problems`, and in the server's log.
 - An hour until a run without an end no longer counts, as a setting from 10 to 480 minutes.
 
 **Known, and left for the next version**
 
+- On the page itself nothing says that an agent's file and the log differ, or that the log could not be read.
+- In a low window sideways the CEO's screen says "1–2 of 45" while more people are seen on its second part. Very long made-up names of roles are cut there.
 - With more than 10,000 files in a local folder `runs`, which of them are read is left to the disk (`docs/work-log.md`).
 - The gate does not ask for the Android run by itself, and counts a corrected older check file as a second one for the release.
 - A slow mirror for the browser's system packages can still make a part of the full run take much longer.

@@ -38,8 +38,8 @@ own connection to Drive, as the description of the file.
 
 **A board in a folder on this computer:** set `BOARD_SOURCE=folder` and `BOARD_PATH`, and the tool writes `runs/<name>.json` itself. It
 writes a new file and swaps it for the old one, so that nobody reads half a file.
-With more than 10,000 files in the folder `runs` the service looks at 10,000 of them, and which ones is left to the disk: the newest may be missing. The board
-says that some files were left out, and goes on saying it until old files are moved away.
+With more than 10,000 files in the folder `runs` the service looks at 10,000 of them, and which ones is left to the disk: the newest may be missing. That
+some files were left out is said in `/api/board`, under `problems`, and in the server's log, until old files are moved away. No page says it.
 
 ## The two hooks
 
