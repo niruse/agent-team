@@ -1532,16 +1532,21 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     wallKey = key; wall.drawn += 1; wall.people = model.people.length; wall.names = model.people.map((p) => p.name); wall.besides = 0; wall.words = [];
     wall.hits = newWall.drawWall(wall.ctx, { people: model.people, tasks: model.tasks, filter: showing, from: wallFrom, whole, now: nowMs, rtl: RTL, colors, look: plan.look, looksOf: newLook.looksOf, moodOf: newLook.moodOf, scale: scale(), highlight: ways().links ? "accent" : "", ...wallWords(nowMs) });
     wall.texture.needsUpdate = true;
+    // WebKit goes on showing the old picture until another frame is drawn: a press on "39 more" seemed to do nothing for up to 4.5 seconds,
+    // was repeated, and a page was passed over (the mobile tester, 2026-12-31). So whatever draws the screen anew is followed by more frames.
+    freshFrames = Math.max(freshFrames, 2); invalidate();
   }
-  const SCREEN_Z = 0.16;
+  const SCREEN_Z = 0.16, BELOW = 0.2;       // metres
   // What of the screen a finger is on: the thing drawn there, and how far away it is.
   function onScreen(ray) {
     if (!wall || !wall.hits || visitor.z < SCREEN_Z) { return null; }
     const spot = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -SCREEN_Z), new THREE.Vector3());
-    if (!spot || spot.x < 1 || spot.x > 7 || spot.y < 0.45 || spot.y > 2.45) { return null; }
+    if (!spot || spot.x < 1 || spot.x > 7 || spot.y < 0.45 - BELOW || spot.y > 2.45) { return null; }
+    // A finger a little beside a filter or a button of the screen means it, also below the screen's edge: there it walked into the wall.
     const u = RTL ? 7 - spot.x : spot.x - 1, v = 2.45 - spot.y, metre = (canvas.clientHeight || stageHigh()) / (spot.distanceTo(camera.position) * 2 * Math.tan(camera.fov * Math.PI / 360));
     const inside = (hit, spare) => u >= hit.u - spare && u <= hit.u + hit.w + spare && v >= hit.v - spare && v <= hit.v + hit.h + spare;
-    const hit = wall.hits.slice().reverse().find((one) => inside(one, 0)) || wall.hits.find((one) => one.kind === "filter" && inside(one, 8 / metre));
+    const hit = wall.hits.slice().reverse().find((one) => inside(one, 0)) || wall.hits.find((one) => (one.kind === "filter" || one.kind === "page") && inside(one, 12 / metre));
+    if (!hit && spot.y < 0.45) { return null; }
     return { hit: hit || null, at: spot.distanceTo(camera.position) };
   }
   function pressScreen(hit) {

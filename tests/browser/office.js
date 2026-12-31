@@ -320,6 +320,7 @@ const countColours = async (picture) => {
       }
       out.probes = (out.probes || []).concat([seen]);
     }
+    if (step.digest) { const [x, y, width, height] = step.digest; out.probes = (out.probes || []).concat([require('crypto').createHash('sha256').update(await page.screenshot({ clip: { x, y, width, height } })).digest('hex')]); }       // this part of the screen as somebody sees it: is it still the same picture?
     if (step.shot) { await page.screenshot({ path: step.shot }); }
     if (step.snap) { out.snaps[step.snap] = await snapshot(page, requests); }
   }

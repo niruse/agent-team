@@ -378,3 +378,36 @@ def test_what_is_read_from_left_to_right_is_drawn_so_in_a_hebrew_line(_one_menu,
         result = office.run([{"goto": "/office?show=all"}, {"probe": DRAWN % '["13–18", "QA (2)"]'}, {"control": "stuck", "waitPoll": True, "wait": 500}, {"click": "#ceo-go", "wait": 1500}, {"focus": "#scene"}, {"press": ["PageDown"] * 3, "wait": 300}, {"probe": "window.drawn"}], viewport="390x844")
     drawn = result["probes"][-1]       # (the name in the tag over the head, where the word for stuck follows it)
     assert set(drawn) == {"13–18", "QA (2)"} and max(drawn.values()) < 0.02, drawn
+
+
+PAUSED = {"probe": "(() => { localStorage.setItem('board-refresh-paused', '1'); })()"}       # (each look at the board draws once more: without it nothing hides a missing picture)
+
+
+@pytest.mark.parametrize("what", ["pages", "filters"])
+def test_what_was_pressed_on_the_screen_is_seen_at_once(_one_menu, what):
+    """WebKit showed the old page for up to 4.5 seconds after a press on "39 more", so it was pressed again and a page was passed over (the mobile
+    tester, 2026-12-31). What is on the screen 0.5 s after each press must be what is there once more pictures were drawn, and not what was before."""
+    with Office(**team(free=40)) as office:
+        there = [{"goto": "/office"}, PAUSED, {"goto": "/office?show=all"}, {"click": "#ceo-go", "waitStill": 20000}, {"wait": 2500}]
+        start = office.run([*there, TURN], viewport="396x690", TOUCH="1", DPR="2")["probes"][-1]
+        page = office.run([*there, {"touch": middle(hit(start, "page", "everybody"))}, {"wait": 1500}, TURN], viewport="396x690", TOUCH="1", DPR="2")["probes"][-1]
+        spots = [middle(hit(start, "page", "everybody")), *[middle(hit(page, "page", "next"))] * 4] if what == "pages" else [middle(hit(start, "filter", one)) for one in ("working", "resting", "all", "late", "working")]
+        part = {"digest": [0, 200, 396, 330]}
+        looks = [one for spot in spots for one in ({"touch": spot}, part, {"probe": "window.dispatchEvent(new Event('pageshow'))"}, {"wait": 900}, part)]
+        found = [one for one in office.run([*there, part, *looks], viewport="396x690", TOUCH="1", DPR="2")["probes"] if isinstance(one, str)]
+    assert len(found) == 1 + 2 * len(spots)
+    late = [i // 2 for i in range(1, len(found), 2) if found[i] == found[i - 1] or found[i] != found[i + 1]]
+    assert late == [], f"{len(late)} of {len(spots)} presses were not seen after 0.5 s"
+
+
+@pytest.mark.parametrize("name", ["next", "back"])
+def test_a_finger_just_under_a_page_button_turns_the_page_and_walks_nowhere(_one_menu, name):
+    """10 px under "33 more" is under the edge of the screen's picture: the visitor walked into the wall (the mobile tester, 2026-12-31)."""
+    there = [{"goto": "/office?show=all"}, {"click": "#ceo-go", "waitStill": 20000}, {"focus": "#scene"}, {"press": ["PageDown", "PageDown"], "wait": 300}]
+    with Office(**team(free=40)) as office:
+        page = office.run([*there, TURN], viewport="396x690", TOUCH="1")["probes"][-1]
+        button = hit(page, "page", name)
+        result = office.run([*there, {"snap": "before"}, {"touch": [(button["left"] + button["right"]) / 2, button["bottom"] + 10], "wait": 900}, TURN, {"snap": "after"}], viewport="396x690", TOUCH="1")
+    before, after = (result["snaps"][one]["visitor"] for one in ("before", "after"))
+    assert page["from"] == 6 and result["probes"][-1]["from"] == (12 if name == "next" else 0)
+    assert abs(before["x"] - after["x"]) < 0.01 and abs(before["z"] - after["z"]) < 0.01
