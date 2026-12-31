@@ -1,0 +1,113 @@
+# Release: who works now comes from the work log, and everybody on the CEO's screen
+
+- Kind: version
+- Tests:
+
+| Role | Commit | Verdict | Date |
+|---|---|---|---|
+| qa-tester | - | | |
+| code-reviewers | - | | |
+| usability-tester | - | | |
+| mobile-tester | - | | |
+| performance-tester | - | | |
+| accessibility-and-privacy | - | | |
+| translator | - | | |
+| security-defender | - | | |
+| penetration-tester | - | | |
+| vulnerability-researcher | - | | |
+| documentation-writer | - | | |
+| legal-advisor | - | | |
+
+**On Android:** run … on … (the emulator check, on the released code). It is needed, and it is the whole Android check a version needs. The gate does not ask for it yet, so the manager looks.
+
+**What is new, since b0de7db**
+
+*Who works now* (`FEATURE_WORK_LOG`, on; `WORK_LOG_OPEN_MINUTES`, 60)
+
+1. **The board reads the work log.** Where the board has a folder `runs`, a run with a start and no end is somebody at work, on that task, since then. What an agent's own file says is typed by hand
+   and easily forgotten. `blocked`, `meeting` and `off` stay as typed, and so does everybody without a line in the log. Without the folder nothing changes.
+2. **A difference is said.** Where the file and the log differ, the log is shown and the board lists the difference. A run without an end counts for an hour; after that the board says
+   "Started 10:05, end not recorded".
+3. **A role that a switch keeps off stays off,** also with an open run, and that is one problem and not two.
+4. **The log cannot take the board away.** It is read beside the board, which waits a second for it at most. When it is slow or fails, the last one that was read is used, and that is said.
+5. **`/api/board`** has a new list, `runs`: the runs of the last two days that have no end, at most 100, with who, which task, what about, and since when. Empty when
+   `FEATURE_WORK_LOG` is off; without the task and the words when `FEATURE_TASKS` is off.
+6. **From Drive** it needs one more request in each reading, two at most, with the same right to read only, and only when the folder is there.
+
+*The office*
+
+7. **Everybody on the CEO's screen, page by page** (office spec 16.14): "All employees · 45" leads to them, in the order of the list, those who are off too. Buttons on the screen turn the pages, and so do
+   Page Down and Page Up. The operator asked for it (2026-12-30).
+8. **No furniture is built again** when somebody starts or stops working, however many departments there are. While many people walk, fewer are drawn whole.
+9. **The person just visited keeps the bubble** after the card is closed, and nobody else's "!" stands under it.
+10. **In a low window with large text** the filter that has the focus is whole.
+11. **A first visit on a slow network:** the office's scripts are fetched together with the page.
+12. A size that the browser tells one frame later is no longer reported as a fault of the page.
+13. **From the plan to a person:** … (to be filled with the last commit)
+
+*Documents*
+
+14. The README's pictures without tables, so that a phone shows them. A lesson: the comparison with another project runs only in a clean clone.
+
+**What changed in the rules:** nothing in `team/rules.md`. `team/board-format.md` says how the service reads the folder `runs`, and that the state that is shown is information, never proof that
+somebody works. The gate asks for the same roles about the two new files, `app/runs.py` and `app/logreader.py`, as about the other files that read the board.
+
+No package, no served library and no workflow changed.
+
+**What each role looks at first**
+
+| Role | What |
+|---|---|
+| qa-tester | All of it and all the rules; the full run and the Android run on this commit. Do the new tests fail when the fault is put back? |
+| code-reviewers | `app/runs.py`, `app/logreader.py`, `app/store.py`, `app/drive.py`, `app/folder.py`; `office.js` and `office-wall.js`; what the joining added |
+| usability-tester | Points 2, 7, 9 and 13: does somebody who does not know the log understand what is shown, and find everybody on the screen? |
+| mobile-tester | Points 7, 9, 10 and 13, upright and sideways, by touch, in WebKit too |
+| performance-tester | Points 4, 6, 8 and 11: a slow or missing log; 60 people who walk; the first visit |
+| accessibility-and-privacy | Points 5, 7, 10 and 13: pages by keyboard and read aloud, stopped motion; what the runs say about a person |
+| translator | The new texts in both languages, drawn ones too, and the order of the numbers in "1–6 of 45" |
+| security-defender | Points 1 to 6, the gate's lists; what the log may and may not decide |
+| penetration-tester | Point 1 and point 5: names, times, sizes and odd content of the files in `runs`; many files; a run that claims to be somebody else |
+| vulnerability-researcher | That no package and no served library changed; threads and memory of point 4 |
+| documentation-writer | README (settings, `/api/board`, "Roll back"), `docs/work-log.md`, `team/board-format.md`, office spec 16.14 |
+| legal-advisor | What is shown about a worker, and the words for it; that the log is information and no evidence |
+
+**The complete runs on GitHub.** To be filled: the run named under "Tests", and the runs before it that failed, with the reason.
+
+**Tests by the one who joined it,** on this machine and not the complete set: the tests without a browser, of everything that was joined, but for the searches through the history. The test that holds the order of the switch
+and the log was seen to fail when the order was turned round. The search for private words, and the comparison with the other project, run by hand on the released commit: …
+
+**Not checked**
+
+- a real screen reader
+- a real iPhone
+- high contrast on a real Windows computer
+- a private board, from inside: the folder `runs` of a real board too
+- a real Android phone. On an emulator it was checked: see above
+- the two hooks of the work log, in a real session. They are switched off and installed nowhere, and this version changes nothing in them
+- a board in a folder with `runs`, on a real Windows or Mac: …
+
+The first four are covered by the operator's standing decision of 2026-12-30, 15:21, for this project; the Android phone by the decision of 2026-12-31, 01:22. The operator's decision about the hooks
+(2026-12-31, 01:23) was for the version before this one: … Whatever else was not checked waits for the operator (rule 16).
+
+**To look at on the private board after the release:** does "working" follow the log within a few seconds, and does the board list differences that are none?
+
+**The way back.** `FEATURE_WORK_LOG=off`: the agents' own files count again, and the folder `runs` is not read. Points 7 and 8 belong to `FEATURE_NEW_LOOK`, which with `FEATURE_CLEAR_VIEW` and `FEATURE_TALL_SHEETS` off gives the
+screen from before the new look. The rest goes back with a rollback to b0de7db.
+
+**The operator's decisions that this release rests on**
+
+- The public demo has no accessibility statement and no contact yet (S1), and no privacy page (S2): decided on 2026-12-30 at 07:54 and 09:17 for the demo until 2027-01-10.
+- On Android a green run of the emulator check on the released code is enough (2026-12-31, 01:22).
+- Everybody on the CEO's screen (2026-12-30).
+
+**Decided by the team**
+
+- The log is shown where it and an agent's file differ, because the file is typed by hand. The difference is listed and not hidden.
+- An hour until a run without an end no longer counts, as a setting from 10 to 480 minutes.
+
+**Known, and left for the next version**
+
+- With more than 10,000 files in a local folder `runs`, which of them are read is left to the disk (`docs/work-log.md`).
+- The gate does not ask for the Android run by itself, and counts a corrected older check file as a second one for the release.
+- A slow mirror for the browser's system packages can still make a part of the full run take much longer.
+- The accessibility statement, the contact and the privacy page of the public demo, by 2027-01-10.
