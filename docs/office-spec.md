@@ -923,6 +923,7 @@ Worked out for the first part (not measured in a browser):
 
 #### Taps, drawing and cost
 
+- Whoever is left out is counted: "and n more" stands whole at the end of the line, and one department or one line of a card fewer where it has no room. With the counts in two rows the filters of the pages are lower, so that the rows of names stay high enough to press.
 - Each thing drawn keeps its rectangle on the wall. A tap that meets the wall before any figure is matched to them: a person opens the card, a filter button chooses, "and n more" as said above, the counts and the free departments open the list ("Free" with "Not working" chosen). A filter button and a button of the pages also take a tap up to 12 px outside them, below the edge of the screen too. Whatever draws the screen anew is followed by two more frames: WebKit went on showing the old picture until then. A tap on an empty part does nothing. The rules of section 15 on one press, one action hold. From above, a tap on the wall is a tap on the room.
 - The picture is drawn again only when a word on it, the filter, the language or the colour scheme changes; a refresh that changes nothing draws nothing.
 - No new draw call: the screen is the one plane of 16.7, the frame is in the merged mesh, the evening light is in the light-pool mesh. Triangles: 2 more than 16.7. No image file.

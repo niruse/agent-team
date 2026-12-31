@@ -12,7 +12,9 @@ const clearRule = body.classList.contains("clear-view") ? window.officeClear : n
 // Without that file nothing of the office can work: the same words and the same way on as without 3D, instead of "Loading…" for good.
 if (body.classList.contains("clear-view") && !clearRule) {
   $("#skeleton").replaceChildren(); show($("#skeleton"), false); show($("#no-3d"), true); show($("#menu-open"), false);
-  window.setTimeout(() => { try { $("#live").textContent = JSON.parse(body.getAttribute("data-strings")).live_no_3d; } catch (error) { /* the words are on the page */ } }, 60);
+  let words = "";
+  try { words = JSON.parse(body.getAttribute("data-strings")).live_no_3d; } catch (error) { /* the words are on the page */ }
+  window.setTimeout(() => { $("#live").textContent = words; }, 60);
   throw new Error("office: clear-view.js did not load");
 }
 let noticed = { count: 0, alert: "" }, noticesChanged = () => {};
@@ -942,7 +944,7 @@ function clearView() {
   };
   const alertAt = () => {
     if (!noticed.alert) { return null; }
-    setText($(".hud__word", alertButton), noticed.alert); setAttr(alertButton, "aria-label", noticed.alert); show(alertButton, true);
+    setText($("span", alertButton), "!"); setText($(".hud__word", alertButton), noticed.alert); setAttr(alertButton, "aria-label", noticed.alert); show(alertButton, true);
     return onStage(controlBoxes().find((box) => box.name === "alert"));
   };
   const stage = stageBox();
@@ -2441,14 +2443,14 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     caster.setFromCamera(ndc, camera);
     const ray = caster.ray, most = above() ? 200 : 14;
     const on = (rect) => Boolean(rect) && Math.abs(ndc.x - rect.x) <= rect.halfWidth && Math.abs(ndc.y - rect.y) <= rect.halfHeight;
-    const near = [...figures.values()].map((figure) => ({ figure, away: Math.hypot(figure.x - visitor.x, figure.z - visitor.z, visitor.y - EYE) }))
-      .filter(({ away }) => away <= most).sort((a, b) => a.away - b.away);
+    const every = [...figures.values()].map((figure) => ({ figure, away: Math.hypot(figure.x - visitor.x, figure.z - visitor.z, visitor.y - EYE) }))
+      .sort((a, b) => a.away - b.away), near = every.filter(({ away }) => away <= most);
     const signs = labels.filter((label) => label.visible && on(label.rect));
     if (above()) {       // seen from up there people are small: a press within reach of somebody late or stuck is theirs, unless somebody else is nearer to it (M1)
       const reached = near.map(({ figure }) => { const middle = toScreen(figure.x, figure.sit >= 0.5 ? 0.75 : 0.9, figure.z), p = person(figure.id); return { id: figure.id, away: Math.hypot(middle.x - clientX, middle.y - clientY), need: Boolean(p) && (p.late >= 0 || p.state === "blocked") }; }).sort((a, b) => a.away - b.away)[0];
       if (reached && reached.need && reached.away <= 14) { return { id: reached.id, ray }; }
     }
-    const tag = near.find(({ figure }) => (figure.tagShown || figure.markShown) && on(figure.rect));
+    const tag = every.find(({ figure }) => (figure.tagShown || figure.markShown) && on(figure.rect));
     if (tag) { return { id: tag.figure.id, ray }; }
     if (above()) {       // a figure is itself wherever it is touched, seated or standing, also where a sign's edge lies on it (it led to the desk instead)
       const body = near.map(({ figure }) => ({ id: figure.id, at: bodyHit(figure, ray) })).filter((one) => one.at < Infinity).sort((a, b) => a.at - b.at)[0];
@@ -3366,7 +3368,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
 // office was built in the grey that stands for a missing colour, and stayed so. So the scene waits for them, but not for ever.
 const STYLE_WAIT = 3000;       // milliseconds
 const styleLinks = [...document.querySelectorAll('link[rel="stylesheet"]')], hasRules = (link) => { try { return Boolean(link.sheet && link.sheet.cssRules.length); } catch (error) { return false; } };       // (one that failed has an empty sheet)
-const coloured = () => Boolean(getComputedStyle(body).getPropertyValue("--scene-floor").trim() && getComputedStyle(document.documentElement).getPropertyValue("--font").trim());
+const coloured = () => Boolean(getComputedStyle(body).getPropertyValue("--scene-floor").trim() && getComputedStyle(document.documentElement).getPropertyValue("--font").trim() && getComputedStyle(document.documentElement).getPropertyValue("--s4").trim());       // (--s4: of board.css alone; the readable letters give a --font without it)
 const styled = () => coloured() && styleLinks.every(hasRules);
 function stylesThere() {       // true: they are; false: not yet, after STYLE_WAIT or a failure
   return new Promise((done) => {

@@ -460,3 +460,87 @@ def test_the_notice_of_the_error_page_stands_clear_of_the_words_under_it(lang):
     with Office() as office:
         found = office.run([{"goto": "/"}, CHOSEN, {"goto": "/nothing"}, {"wait": 1000}, {"probe": gap}], BLOCK="a11y.css", viewport="390x844")["probes"][-1]
     assert found >= 8
+
+
+def crowd(late=30, people=49):
+    """A full board: so many of them late, four more stuck, the rest free, in seven departments."""
+    ids = [f"p{i:02}" for i in range(people)]
+    agents = [agent_file(name=one, role=f"Role number {i}", dept=f"Department {i % 7}", state="working" if i < late else ("blocked" if i < late + 4 else "idle"), task=f"T-9{i:02}", doing="x", updated=iso(-60)) for i, one in enumerate(ids)]
+    return {"agents": agents, "tasks": [task_file(name=f"T-9{i:02} x", owner=ids[i], deadline=iso(-600 - i), updated=iso(-60)) for i in range(late)]}
+
+
+@pytest.mark.parametrize("late", [30, 45])
+@pytest.mark.parametrize("viewport", ["852x295", "1280x800"])
+def test_on_a_full_board_nothing_is_written_over_anything(viewport, late):
+    """With 60 late people 28 pairs of marks lay on one another, and with 30 some on names (the reviews of 1068490)."""
+    with Office(feature_new_look=True, **crowd(late)) as office:
+        steps = [{"goto": "/office"}, {"probe": WALKED}, {"goto": "/office"}]
+        for who in ("p00", "p07", "p40"):
+            steps += [{"probe": f"(() => {{ location.hash = '#a-{who}'; }})()"}, {"waitStill": 20000}, {"probe": VIEW}, {"press": "Escape", "wait": 700}, {"waitStill": 20000}, {"probe": VIEW}]
+        found = seen(office.run(steps, viewport=viewport, TOUCH="1"))
+    assert len(found) == 6
+    for v in found:
+        assert [one for one in wrong(v) if one[0] in ("written over", "over one another", "name over a face")] == [], len(v["names"])
+
+
+@pytest.mark.parametrize("viewport", ["390x844", "1280x800"])
+def test_a_mark_or_name_of_somebody_far_away_opens_their_card(viewport):
+    """More than 14 m away a press on it opened somebody else's card, or the last one's (the mobile tester on 1068490: 0 of 23)."""
+    look = "(() => { const at = window.__office.visitor(), all = window.__office.figures(); return window.__office.view().names.map((n) => { const f = all.find((one) => one.id === n.id); return { id: n.id, x: (n.left + n.right) / 2, y: (n.top + n.bottom) / 2, away: Math.hypot(f.x - at.x, f.z - at.z) }; }); })()"
+    there = [{"goto": "/office"}, {"probe": WALKED}, {"goto": "/office"}, {"click": "#quick", "wait": 1300}, {"probe": "window.__office.put(34, 23, 0.75)"}, {"wait": 500}]
+    with Office(feature_new_look=True, **crowd()) as office:
+        names = seen(office.run([*there, {"probe": look}], viewport=viewport, TOUCH="1"))[-1]
+        far = sorted((one for one in names if one["away"] > 14), key=lambda one: -one["away"])[:4]
+        opened = [office.run([*there, {"touch": [one["x"], one["y"]], "wait": 600}, {"probe": "document.querySelector('#card').open ? document.querySelector('#card').dataset.id : null"}], viewport=viewport, TOUCH="1")["probes"][-1] for one in far]
+    assert len(far) >= 3 and opened == [one["id"] for one in far]
+
+
+@pytest.mark.parametrize("choice, missing", [('{"font": true}', "board.css"), ("{}", "board.css")], ids=["readable letters", "usual letters"])
+def test_without_the_main_stylesheet_the_loading_words_go_and_no_empty_button_is_there(choice, missing):
+    """The readable letters bring letters of their own, so the page took everything for there; and the alert's "!" stood there without a word."""
+    state = "({ words: document.querySelector('#stage').innerText, alert: document.querySelector('#alert').textContent, name: document.querySelector('#alert').getAttribute('aria-label') })"
+    with Office() as office:
+        found = seen(office.run([{"goto": "/"}, keep(choice), {"goto": "/office"}, {"wait": 4500}, {"probe": state}], BLOCK=missing))[-1]
+    assert say("office_no_3d").split(".")[0] in found["words"] and say("office_loading") not in found["words"]
+    assert found["alert"] == "" or found["name"], found
+
+
+@pytest.mark.parametrize("show", ["all", "late", "working", "resting"])
+@pytest.mark.parametrize("text", [100, 150, 200])
+@pytest.mark.parametrize("letters", ["", "DejaVu Sans"], ids=["these letters", "wide letters"])
+def test_every_text_on_the_wall_ends_inside_its_part(lang, text, show, letters):
+    """"and 3 more" ran off the edge, "and 3 m" (the accessibility reviewer on 1068490); in the red card it stood on the line above it."""
+    screen, S = {"probe": "window.__office.screen_()"}, 2048 / 6
+    found = []
+    for late in (30, 1):
+        with Office(feature_new_look=True, **crowd(late)) as office:
+            board = office.source.agents
+            found += [{**one, "board": board} for one in office.run([{"goto": "/office"}, keep('{"text": %d}' % text), {"goto": f"/office?show={show}"}, {"click": "#ceo-go", "waitStill": 20000}, screen], viewport="1280x800", LETTERS=letters)["probes"] if one]
+    assert len(found) == 2
+    for one in found:
+        lines = []
+        for words, start, y, wide in one["words"]:
+            left, right = (6 * S - start, 6 * S - start + wide) if say("nav_list") != "List view" else (start, start + wide)       # from where reading starts
+            end = 3.14 * S if left < 3.2 * S else 5.94 * S
+            assert right <= end + 2, (words, round(right), round(end))
+            assert not (words.startswith(("and ", "ועוד ")) and "…" in words), words
+            lines.append((left, right, y, words))
+        more = [line for line in lines if line[3].startswith(("and ", "ועוד "))]
+        if show == "all":                                                                                                   # nobody who is free is left out without a word
+            free = [line for line in lines if line[3].startswith("Department ")]
+            rest = [int("".join(c for c in line[3] if c.isdigit())) for line in more if free and line[2] >= free[0][2] - 1 and line[0] >= 3.14 * S]
+            assert sum(int(line[3].split()[-1]) for line in free) + sum(rest) == sum(json.loads(agent["description"])["state"] == "idle" for agent in one["board"]), [line[3] for line in free + more]
+        for left, right, y, words in more:
+            assert [other[3] for other in lines if other[3] != words and other[0] < right and left < other[1] and abs(other[2] - y) < 0.13 * S * (text >= 130 and 1.2 or 1)] == [], words
+
+
+def test_the_rows_of_names_on_the_wall_are_high_enough_to_press_when_the_counts_take_two(lang):
+    """19 px at 320x568 in Hebrew (the mobile tester on 1068490)."""
+    board = crowd(12)
+    board["agents"] += [{"name": f"Not An Id {i}!", "description": "x"} for i in range(11)] + [agent_file(name=f"m{i}", role=f"Meeting {i}", dept="D", state=state, task=None, doing="", updated=iso(-60)) for i, state in enumerate(["meeting"] * 10 + ["off"] * 10)]
+    with Office(feature_new_look=True, **board) as office:
+        page = [one for one in office.run([{"goto": "/office?show=all"}, {"click": "#ceo-go", "waitStill": 20000}, {"focus": "#scene"}, {"press": "PageDown", "wait": 300}, {"probe": "window.__office.screen_()"}], viewport="320x568", TOUCH="1")["probes"] if one][-1]
+    first = [one for one in page["hits"] if one["kind"] == "person"][:6]
+    pitch = min(b["top"] - a["top"] for a, b in zip(first[::2], first[2::2]))
+    assert pitch >= 24 and all(one["bottom"] - one["top"] >= 24 for one in page["hits"] if one["kind"] == "filter"), pitch
+
