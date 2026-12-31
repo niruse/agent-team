@@ -66,6 +66,7 @@ Three things hold the rest together:
 | `lessons.md` | What the operator rejected or corrected, why, and what the team does now. |
 | `roles/<id>.md` | One file per role. |
 | `skills/<name>/SKILL.md` | How to do one kind of work well, in every project (see "Skills"). |
+| `sets/<kind>.md` | What to ask, and which tests to run first, for one kind of change; which role looks at which set is in `sets/index.md`. `python3 tools/which_checks.py` picks them. |
 
 ## Roles
 
@@ -86,7 +87,7 @@ have a veto (but for the `incident-responder` and the `game-tester`), and so doe
 | Business | `business-analyst`, `finance-officer`, `sales`, `marketing`, `advertising-specialist`, `video-maker` (dormant), `sound-designer`, `brand-designer` |
 
 To add a role: its file, one line in `app/team.py`, and `python3 tools/roles.py --write`, which fills the tables and says what is
-still missing. A new role needs the operator's yes.
+still missing. Then name it in the sets of its field (`sets/`) and run `python3 tools/which_checks.py --write`. A new role needs the operator's yes.
 
 ## Skills
 

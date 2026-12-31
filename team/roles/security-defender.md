@@ -30,6 +30,7 @@
 - the change
 - the repository's `README.md`
 - `team/threat-checklist.md`, when something new is planned or first released
+- its sets of checks: `team/sets/addresses-and-limits.md`, `team/sets/files-from-outside.md`, `team/sets/privacy-in-texts.md`, `team/sets/releases.md`, `team/sets/roles-and-team-texts.md`, `team/sets/settings-and-kept.md` (`python3 tools/which_checks.py --role security-defender` says which of them a change needs)
 
 ## Review and hand-off
 

@@ -27,6 +27,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the package list and each package's licence
 - the accessibility and privacy findings
+- its sets of checks: `team/sets/privacy-in-texts.md`, `team/sets/roles-and-team-texts.md` (`python3 tools/which_checks.py --role legal-advisor` says which of them a change needs)
 
 ## Review and hand-off
 

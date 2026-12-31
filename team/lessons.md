@@ -7,7 +7,11 @@ What the operator rejected or corrected, what else went wrong and could come bac
 - Every role reads the lines of its field, and the lines marked "all", before starting.
 - A lesson that repeats twice becomes either a proposal to the operator for a mandatory rule, or a
   line in a skill or in the role's file.
-- A lesson that no longer helps is removed. The table holds 30 lines at most.
+- A lesson that no longer helps is removed. The table holds 30 lines at most; when it is full, a line goes that a rule, a skill or a test
+  holds. A line that a set names by its day goes only together with a change of that pointer, to what holds it now
+  (`python3 tools/which_checks.py --check` says when one is left behind). Git keeps the old ones.
+- **From 2027 on each line names where it is held:** a question of a set, as set `movement`, 1, or a test, as `tests/test_sets.py`.
+  A test fails when it names neither.
 - A fault that a review or a test run found goes in as well, when it could come back in another project.
 - Generic wording only. Private details stay on the private board (rule 13).
 
@@ -20,7 +24,9 @@ The operator should never have to say the same thing twice, in this project or i
    (`skills/<name>/SKILL.md`), in general words, with its reason and how to check it. If no skill fits, a new one is
    made, and every role it concerns names it under "Reads before starting". Somebody who works in that field writes
    the line; somebody else reads it.
-3. **When a test can hold it:** the test too, seen to fail on the fault (rule 17).
+3. **When it should be asked again at such a change:** a question in the set of that kind (`sets/<kind>.md`), with its reason and how it is
+   checked. That is where it is met next time: `python3 tools/which_checks.py` brings it up.
+4. **When a test can hold it:** the test too, seen to fail on the fault (rule 17).
 
 The report to the operator says where the correction now stands. A skill cannot change or loosen a rule; only the
 operator changes the rules.
@@ -58,3 +64,4 @@ operator changes the rules.
 | 2026-12-31 | Management | Eight agents that ended at once and stood still for a quarter of an hour; two of them had an hour of work that was committed nowhere. | One stop of the session ends all that run under it, and a stopped agent cannot be woken. Nothing looked whether the board's "working" was true. | Commit at least every half hour, one handover page, and a check of who really runs every 40 minutes (`runbook.md`, "When an agent falls"). |
 | 2026-12-31 | Privacy | A reason for a change that spoke about a person and not about the thing. | The search before each push looked for names and addresses, not for such sentences. | Reasons are written about the thing, not the person (`privacy-in-texts`, 9 and 10), and the search looks for such sentences too. |
 | 2026-12-31 | Accessibility | A view that flashed twelve times in a second when two keys were held down. | Every check pressed a key once. Keyboards repeat a held key about thirty times in a second. | Held keys and buttons are tested, and flashing has its own line in the checklist (A20). |
+| 2026-12-31 | Management | Conclusions that were written down and did not come up again when the same kind of change was made next. | A lesson was a line in a table that is read at the start of a task. Nothing brought it up at the change it was about, and no role had a part of its own to look at. | Each kind of change has a set of questions, with the tests that hold them and the roles that look; a tool brings them up for a change (`sets/index.md`, `tests/test_sets.py`). |

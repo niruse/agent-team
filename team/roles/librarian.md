@@ -28,6 +28,7 @@
 - its card on the board (`team/board-format.md`)
 - its field's file in the board's `library` folder, when one exists
 - yesterday's summaries
+- its sets of checks: `team/sets/files-from-outside.md`, `team/sets/privacy-in-texts.md`, `team/sets/roles-and-team-texts.md` (`python3 tools/which_checks.py --role librarian` says which of them a change needs)
 
 ## Review and hand-off
 

@@ -652,13 +652,14 @@ tests/browser/vendor/      axe-core (tests only) and its licences
 docs/checks/               who checked each release
 LICENSE                    MIT
 tests/            pytest tests (tests/browser/run.js, office.js and lang.js drive Chromium and WebKit)
-team/             the team itself: rules, permissions, design rules, board format, decisions, runbook, scheduled work, toolbox, threat checklist, role files
+team/             the team itself: rules, permissions, design rules, board format, decisions, runbook, scheduled work, toolbox, threat checklist, role files, skills, sets of checks
 samples/board/    a ready board with an invented team, for BOARD_PATH
 tools/board_file.py  writes one file of a board in a folder, whole and in one step
 tools/toolbox.py  may an outside tool be switched on (see "The toolbox")
 tools/permissions.py   may a permission be used now (`team/permissions.md`); it answers "ask" to everything while `IN_FORCE` in it is off
 tools/lock.py     regenerates the hashed lock files
 tools/roles.py    is every role in every place, and how to add one
+tools/which_checks.py  which sets of checks, quick tests and roles a change needs (team/sets/index.md)
 tools/worklog.py  the work log: who worked on what, and for how long (docs/work-log.md)
 tools/hooks/claude-code.json   its two hooks, to be put in place by hand
 tools/package_wait.py  how long a new version waits before those two tools accept it
@@ -981,6 +982,9 @@ To ask whether a tool may be switched on (it installs nothing): `python3 tools/t
 
 ## Rules for contributors
 
+- **Before handing over a change:** `python3 tools/which_checks.py` reads what changed and says which questions to answer
+  ([team/sets](team/sets/index.md)), which quick tests to run first and which roles look at it; `--role mobile-tester` prints one role's part.
+  The `qa-tester` and the `code-reviewers` get every set. It runs nothing itself, and the full run and the reviews stay as they are.
 - **Rule 10: documentation is updated in the same change.** Whenever something is added, changed or
   removed (an environment variable, an endpoint, a flag, a source, a package, a way to run or deploy),
   this README and the relevant file under `docs/` are updated in that same commit. `tests/test_readme.py`

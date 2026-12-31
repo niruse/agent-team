@@ -35,6 +35,7 @@
 - the role file of the agent the brief is for
 - `team/permissions.md`
 - `team/skills/privacy-in-texts/SKILL.md` (before a sentence about what is kept or sent)
+- its sets of checks: `team/sets/privacy-in-texts.md`, `team/sets/roles-and-team-texts.md` (`python3 tools/which_checks.py --role prompt-writer` says which of them a change needs)
 
 ## Review and hand-off
 

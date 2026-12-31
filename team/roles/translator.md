@@ -32,6 +32,7 @@
 - the strings tables
 - the list of pages and states, from the designer's spec and the `README.md`
 - the designer's spec
+- its sets of checks: `team/sets/names-and-labels.md`, `team/sets/texts-and-languages.md` (`python3 tools/which_checks.py --role translator` says which of them a change needs)
 
 ## Review and hand-off
 

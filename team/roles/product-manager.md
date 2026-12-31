@@ -29,6 +29,7 @@
 - the business analyst's approved list, when the task comes from it
 - the skill `team/skills/planning-something-new/SKILL.md`, when something new is planned
 - the skill `team/skills/before-you-build/SKILL.md`, before a plan is handed to the builders
+- its sets of checks: `team/sets/names-and-labels.md`, `team/sets/releases.md`, `team/sets/roles-and-team-texts.md`, `team/sets/settings-and-kept.md`, `team/sets/texts-and-languages.md` (`python3 tools/which_checks.py --role product-manager` says which of them a change needs)
 
 ## Review and hand-off
 

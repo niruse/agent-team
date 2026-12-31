@@ -73,6 +73,7 @@ memory.
 - the repository's `README.md`, `docs/architecture.md` when it exists, and existing code
 - the skill `team/skills/planning-something-new/SKILL.md`, when something new is planned
 - the skill `team/skills/before-you-build/SKILL.md`, before a plan is handed to the builders
+- its sets of checks: `team/sets/addresses-and-limits.md`, `team/sets/roles-and-team-texts.md`, `team/sets/settings-and-kept.md` (`python3 tools/which_checks.py --role architect` says which of them a change needs)
 
 ## Review and hand-off
 

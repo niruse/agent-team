@@ -35,6 +35,7 @@
 - the skill `team/skills/parallel-work/SKILL.md`
 - `docs/parallel-tests.md`
 - `team/runbook.md`, step 7
+- its sets of checks: `team/sets/releases.md`, `team/sets/roles-and-team-texts.md` (`python3 tools/which_checks.py --role parallel-coordinator` says which of them a change needs)
 
 ## Review and hand-off
 

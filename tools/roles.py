@@ -10,7 +10,7 @@ A new role needs the operator's yes first. Then write two things by hand:
 2. in `app/team.py` one line in `ROLES` (the id, the department, and the name in every language of the page) and one in
    `WORDS` (what a visitor would type to find the role, in every language).
 
-Then run this with --write. The demo's board, the office and the lists take the role from that line. Only when it applies:
+Then run this with --write, name the role in the pages of `team/sets/` that concern it, and run tools/which_checks.py --write. The demo's board, the office and the lists take the role from that line. Only when it applies:
 a line in `DEMO_JOBS` in `app/sources.py`, for a role that is at work in the demo and not on a break; and for a role that needs
 somebody's own computer its id in `COMPUTER` in `app/team.py` and a row in the README's table (tests/test_computer_roles.py).
 """
@@ -101,7 +101,7 @@ def write(root: Path = ROOT, table: dict | None = None) -> list[str]:
             if row and entry not in row:
                 changed = changed.replace(row, f"{row.rstrip().removesuffix('|').rstrip()}, {entry} |")
                 added.append(f"{name}: {role}")
-        if changed != part:
+        if changed != part and not (root / name).is_symlink():       # a link may lead anywhere: nothing is written through one
             whole = (root / name).read_text(encoding="utf-8")
             (root / name).write_text(whole.replace(heading + part, heading + changed), encoding="utf-8")
     return added

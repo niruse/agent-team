@@ -32,6 +32,7 @@
 - the technical plan
 - `team/skills/tests-that-hold-anywhere/SKILL.md` (before writing or reviewing a test)
 - `team/skills/before-you-build/SKILL.md` (for every change, and when reading a technical plan)
+- its sets of checks: `team/sets/addresses-and-limits.md`, `team/sets/controls-and-touch.md`, `team/sets/files-from-outside.md`, `team/sets/keys-and-flashing.md`, `team/sets/movement.md`, `team/sets/names-and-labels.md`, `team/sets/privacy-in-texts.md`, `team/sets/releases.md`, `team/sets/roles-and-team-texts.md`, `team/sets/settings-and-kept.md`, `team/sets/sharpness.md`, `team/sets/tests.md`, `team/sets/texts-and-languages.md` (`python3 tools/which_checks.py --role code-reviewers` says which of them a change needs)
 
 ## Review and hand-off
 

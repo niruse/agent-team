@@ -37,6 +37,7 @@
 - its field's file in the board's `library` folder, when one exists
 - `team/threat-checklist.md`
 - `team/permissions.md`
+- its sets of checks: `team/sets/addresses-and-limits.md`, `team/sets/releases.md` (`python3 tools/which_checks.py --role incident-responder` says which of them a change needs)
 
 ## Review and hand-off
 

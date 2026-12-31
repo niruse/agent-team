@@ -27,6 +27,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the infrastructure plan
 - the deployment files
+- its sets of checks: `team/sets/addresses-and-limits.md`, `team/sets/releases.md`, `team/sets/settings-and-kept.md` (`python3 tools/which_checks.py --role cloud-specialist` says which of them a change needs)
 
 ## Review and hand-off
 

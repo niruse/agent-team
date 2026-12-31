@@ -28,6 +28,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the technical plan
 - the current schema and migrations
+- its sets of checks: `team/sets/files-from-outside.md`, `team/sets/settings-and-kept.md` (`python3 tools/which_checks.py --role database-specialist` says which of them a change needs)
 
 ## Review and hand-off
 

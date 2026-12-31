@@ -33,6 +33,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the service's `README.md` (logs, run, roll back)
 - `team/skills/privacy-in-texts/SKILL.md` (before a sentence about what is kept or sent)
+- its sets of checks: `team/sets/addresses-and-limits.md`, `team/sets/privacy-in-texts.md`, `team/sets/releases.md` (`python3 tools/which_checks.py --role monitoring-specialist` says which of them a change needs)
 
 ## Review and hand-off
 

@@ -38,6 +38,7 @@
 - its card on the board (`team/board-format.md`), with the permission recorded on it
 - its field's file in the board's `library` folder, when one exists
 - whatever official documentation exists, and the existing integration, when there is one
+- its sets of checks: `team/sets/files-from-outside.md` (`python3 tools/which_checks.py --role reverse-engineer` says which of them a change needs)
 
 ## Review and hand-off
 

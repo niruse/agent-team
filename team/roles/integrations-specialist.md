@@ -28,6 +28,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the technical plan
 - the outside service's official documentation, or the reverse engineering specialist's findings
+- its sets of checks: `team/sets/addresses-and-limits.md`, `team/sets/files-from-outside.md` (`python3 tools/which_checks.py --role integrations-specialist` says which of them a change needs)
 
 ## Review and hand-off
 

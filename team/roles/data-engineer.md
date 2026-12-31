@@ -34,6 +34,7 @@
 - the technical plan
 - `team/skills/privacy-in-texts/SKILL.md` (before a sentence about what is kept or sent)
 - `team/skills/tests-that-hold-anywhere/SKILL.md` (before writing or reviewing a test)
+- its sets of checks: `team/sets/files-from-outside.md`, `team/sets/privacy-in-texts.md`, `team/sets/tests.md` (`python3 tools/which_checks.py --role data-engineer` says which of them a change needs)
 
 ## Review and hand-off
 

@@ -30,6 +30,7 @@
 - its field's file in the board's `library` folder, when one exists
 - `team/design-rules.md`
 - the product's documentation and demo
+- its sets of checks: `team/sets/privacy-in-texts.md`, `team/sets/releases.md`, `team/sets/texts-and-languages.md` (`python3 tools/which_checks.py --role marketing` says which of them a change needs)
 
 ## Review and hand-off
 

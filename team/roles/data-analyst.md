@@ -32,6 +32,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the question, and who will decide by the answer
 - `team/skills/privacy-in-texts/SKILL.md` (before a sentence about what is kept or sent)
+- its sets of checks: `team/sets/files-from-outside.md`, `team/sets/privacy-in-texts.md`, `team/sets/settings-and-kept.md` (`python3 tools/which_checks.py --role data-analyst` says which of them a change needs)
 
 ## Review and hand-off
 

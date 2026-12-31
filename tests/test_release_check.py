@@ -305,6 +305,7 @@ def test_no_entry_of_the_lists_gets_lost():
     """Several branches add to these lists, and a merge that takes one side drops the other's. Whoever adds or removes one does it here too."""
     assert set(gate.GATE) == {"team/*", "tools/permissions.py",
                               "tools/worklog.py", "tools/release_check.py", "tools/hooks/*", "tools/parts.py", "tests/conftest.py", "pytest.ini",
+                              "tools/which_checks.py", "tools/roles.py", "tests/test_sets.py",
                               "tests/android/alone.py", "tests/android/emulator.sh"}
     assert set(gate.BINDING) == {"team/*", "docs/packages.md"}
     assert set(gate.PACKAGES) == {"tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md",
@@ -319,7 +320,7 @@ def test_no_entry_of_the_lists_gets_lost():
     assert set(gate.CODE) == {"app/*", "tests/*", "tools/*", ".github/*", "render.yaml", "requirements*", "pytest.ini"}
 
 
-@pytest.mark.parametrize("name", ["tools/parts.py", "tests/conftest.py", "pytest.ini"])
+@pytest.mark.parametrize("name", ["tools/parts.py", "tests/conftest.py", "pytest.ini", "tools/which_checks.py", "tools/roles.py", "tests/test_sets.py"])       # (the last three: what writes into the role files and chooses the questions of a change)
 def test_what_decides_which_tests_there_are_belongs_to_the_defender(name):
     """The security review of 4fdc318, C2-M1: a test taken out there is missing from the parts and from the list they are compared with."""
     assert gate.required([name], "fix") == ["qa-tester", "security-defender"]

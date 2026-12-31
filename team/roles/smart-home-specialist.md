@@ -34,6 +34,7 @@
 - its card on the board (`team/board-format.md`)
 - its field's file in the board's `library` folder, when one exists
 - `team/checklists/accessibility-and-privacy.md`
+- its sets of checks: `team/sets/controls-and-touch.md`, `team/sets/files-from-outside.md` (`python3 tools/which_checks.py --role smart-home-specialist` says which of them a change needs)
 
 ## Review and hand-off
 

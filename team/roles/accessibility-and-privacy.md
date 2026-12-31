@@ -33,6 +33,7 @@
 - the designer's spec
 - the product manager's spec
 - `team/skills/privacy-in-texts/SKILL.md` (for a text about what is kept, sent or logged, or a choice the visitor makes)
+- its sets of checks: `team/sets/controls-and-touch.md`, `team/sets/keys-and-flashing.md`, `team/sets/movement.md`, `team/sets/names-and-labels.md`, `team/sets/privacy-in-texts.md`, `team/sets/settings-and-kept.md`, `team/sets/texts-and-languages.md` (`python3 tools/which_checks.py --role accessibility-and-privacy` says which of them a change needs)
 
 ## Review and hand-off
 

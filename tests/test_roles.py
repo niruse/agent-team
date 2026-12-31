@@ -67,6 +67,17 @@ def test_a_new_role_needs_its_file_and_one_line(copy):
     assert roles.write(copy, table) == []
 
 
+def test_the_tables_are_not_written_through_a_link(copy, tmp_path_factory):
+    outside = tmp_path_factory.mktemp("outside") / "README.md"
+    shutil.copy(copy / "README.md", outside)
+    (copy / "README.md").unlink()
+    (copy / "README.md").symlink_to(outside)
+    before = outside.read_bytes()
+    text = (copy / "team/roles/trainer.md").read_text(encoding="utf-8")
+    (copy / "team/roles/baker.md").write_text(text.replace("# Trainer", "# Baker").replace("`trainer`", "`baker`"), encoding="utf-8")
+    assert roles.write(copy, {**team.ROLES, "baker": ("knowledge", ("Baker", "אפייה"))}) == ["README.md: baker", "team/README.md: baker"] and outside.read_bytes() == before
+
+
 def test_every_department_has_its_own_desks():
     """The office has nine blocks of eight desks. With more, small departments would share a block and its sign."""
     assert roles.blocks() <= 9

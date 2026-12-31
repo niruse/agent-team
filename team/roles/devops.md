@@ -27,6 +27,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the repository's `README.md` (run, deploy, roll back)
 - the permit list in `team/rules.md`
+- its sets of checks: `team/sets/addresses-and-limits.md`, `team/sets/releases.md`, `team/sets/settings-and-kept.md` (`python3 tools/which_checks.py --role devops` says which of them a change needs)
 
 ## Review and hand-off
 
