@@ -321,3 +321,22 @@ def test_the_still_picture_of_a_fade_gives_its_memory_back():
     with Office() as office:
         found = seen(office.run([{"goto": "/office"}, {"click": "#quick", "wait": 1300}, {"probe": hurry}]))[-1]
     assert len(found) == 3 and all(one == [False, 0, 0] for one in found), found
+
+
+@pytest.mark.parametrize("held", ["office.css:1500", "office.css:4500", "board.css:1500"], ids=["late", "later than the page waits", "the letters late"])
+def test_a_stylesheet_that_comes_late_leaves_no_grey_office(look, held):
+    """WebKit runs the script before the stylesheets are there: every colour was missing, and the whole office stayed grey, about once in seven
+    first loads (seen on the live demo, 2026-12-31). The picture must be the same as when nothing is late."""
+    state = "[window.__office.visitor(), window.__office.texts().colors, window.__office.texts().font, document.querySelector('#scene').width, document.querySelector('.huds').dataset.level]"
+    steps = [{"goto": "/office"}, {"wait": 2500}, {"probe": state}, {"colours": [0, 64, 390, 560]}]
+    with Office(**whole_team()) as office:
+        usual, late = office.run(steps), office.run(steps, HOLD=held)
+    (as_usual, many), (as_late, seen_) = usual["probes"], late["probes"]
+    assert as_late == as_usual and abs(seen_ - many) <= 0.1 * many and many > 100 and clean(late) == clean(usual)       # (WebKit names the style that the test tool puts in for a picture)
+
+
+def test_a_stylesheet_that_never_comes_leaves_words_and_a_way_on(look):
+    state = "(() => ({ words: document.querySelector('#no-3d').checkVisibility(), link: document.querySelector('#no-3d a').getAttribute('href'), waiting: document.querySelector('#skeleton').checkVisibility(), scene: document.querySelector('#scene').checkVisibility() }))()"
+    with Office() as office:
+        found = seen(office.run([{"goto": "/office"}, {"wait": 4500}, {"probe": state}], BLOCK="office.css"))[-1]
+    assert found == {"words": True, "link": "/", "waiting": False, "scene": False}
