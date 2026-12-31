@@ -323,6 +323,18 @@ def test_with_the_tasks_switched_off_a_run_does_not_say_what_for():
     assert (run["who"], run["task"], run["did"]) == ("developer", None, None)
 
 
+@pytest.mark.parametrize("lines, typed, state, doing", [
+    ([line(5)], "working", "working", "Typed"), ([line(5)], "idle", "working", None), ([line(5, task="T-002")], "working", "working", "Typed"),
+    ([line(300)], "working", "idle", "Started 02:00, end not recorded"), ([line(30, 5)], "working", "idle", None), ([line(5)], "blocked", "blocked", "Typed"),
+])
+def test_with_the_tasks_switched_off_an_agent_takes_only_its_state_from_the_log(lines, typed, state, doing):
+    """The list `runs` did not say what for, and the agent's own entry did."""
+    agent, answer = shown(*lines, settings={"feature_tasks": False}, state=typed, task="T-002", doing="Typed")
+    assert (agent["state"], agent["doing"], agent["task"]) == (state, doing, "T-002" if doing == "Typed" else None)
+    assert "Tests for the export button" not in json.dumps(answer) and "T-007" not in json.dumps(answer)
+    assert all(problem["field"] == "state" for problem in answer["problems"])
+
+
 @pytest.mark.parametrize("error", [SourceError("Drive answered 403", 403), KeyError("x"), MemoryError()])
 def test_a_log_that_cannot_be_read_never_takes_the_board_away(caplog, error):
     """M1: the last log that was read is used, and for a minute nobody asks again."""

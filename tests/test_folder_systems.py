@@ -12,9 +12,14 @@ import time
 import urllib.error
 import urllib.request
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
+
+from app import folder, logreader, runs
+from app.config import Settings
+from app.store import BoardStore
 
 ROOT = Path(__file__).parent.parent
 HEBREW = "כותרת בעברית"
@@ -98,11 +103,86 @@ def agents(board: dict) -> dict[str, dict]:
 def test_the_service_shows_a_folder_with_a_hebrew_name_and_windows_line_ends(home, tmp_path):
     with started(home, tmp_path) as service:
         page, board = service.get("/"), service.board()
-    assert board["problems"] == [] and not board["stale"] and board["mode"] == "live"
+    assert board["problems"] == [] and not board["stale"] and board["mode"] == "live" and board["runs"] == []       # without the folder `runs`
     assert {one["id"]: one["title"] for one in board["tasks"]}["T-050"] == HEBREW
     assert agents(board)["windows-editor"]["doing"] == f"CRLF {HEBREW}" and f"CRLF {HEBREW}" in page and HEBREW in page
     said = service.log.read_text(encoding="utf-8", errors="replace")
     assert "Traceback" not in said and str(home) not in said and str(tmp_path) not in said
+
+
+def write_run(home: Path, number: int = 1, minutes: int = 5, who: str = "developer", task: str = "T-002") -> Path:
+    """A file of the work log with one open run, as a Windows editor would save it."""
+    start = datetime.now(timezone.utc) - timedelta(minutes=minutes)
+    run = {"id": f"R-{start:%Y%m%d}-7f3a-{number}", "who": who, "task": task, "did": f"{HEBREW} {number}", "start": start.isoformat(timespec="seconds"), "end": None}
+    path = home / "runs" / f"{start:%Y-%m-%d}-7f3a-{number:03d}.json"
+    path.parent.mkdir(exist_ok=True)
+    path.write_bytes(json.dumps({"runs": [run]}, ensure_ascii=False, indent=2).replace("\n", "\r\n").encode())
+    return path
+
+
+def snapshot(home: Path) -> dict:
+    return BoardStore(Settings(board_source="folder", board_path=str(home), open_board=True)).snapshot("en")
+
+
+@pytest.fixture
+def patient(monkeypatch):
+    """A slow machine is no reason to go on without the work log."""
+    monkeypatch.setattr(logreader, "WAIT", 30)
+
+
+def codes(board: dict) -> list[tuple[str, str]]:
+    return [(one["id"], one["code"]) for one in board["problems"]]
+
+
+def test_the_work_log_says_who_works(home, tmp_path):
+    """Hebrew in the path and in the text, Windows line ends, and one file open in another program that only reads it."""
+    reads = "import sys; file = open(sys.argv[1], 'rb'); print('open', flush=True); sys.stdin.read()"
+    path = write_run(home)
+    write_run(home, 2, who="designer")       # the sample says that this one is free
+    with held([sys.executable, "-c", reads, str(path)]), started(home, tmp_path) as service:
+        board = service.until(lambda one: one["runs"])
+        page = service.get("/")
+    assert sorted(one["did"] for one in board["runs"]) == [f"{HEBREW} 1", f"{HEBREW} 2"] and codes(board) == [("designer", "log_differs")]
+    assert (agents(board)["designer"]["state"], agents(board)["designer"]["doing"]) == ("working", f"{HEBREW} 2") and f"{HEBREW} 2" in page
+    said = service.log.read_text(encoding="utf-8", errors="replace")
+    assert "Traceback" not in said and str(home) not in said
+
+
+def test_a_folder_of_the_work_log_that_is_a_link_is_not_read(home, tmp_path, patient):
+    write_run(home)
+    (home / "runs").rename(tmp_path / "away")
+    if os.name == "nt":       # a junction: Windows lets everybody make one, and it leads away as a link does
+        import _winapi
+        _winapi.CreateJunction(str(tmp_path / "away"), str(home / "runs"))
+    else:
+        (home / "runs").symlink_to(tmp_path / "away", target_is_directory=True)
+    assert (home / "runs").is_dir() and len(list((home / "runs").iterdir())) == 1       # it does lead there
+    board = snapshot(home)
+    assert board["runs"] == [] and codes(board) == [("", "log_unavailable")] and not board["stale"] and board["agents"]
+
+
+def test_a_file_of_the_work_log_that_is_a_link_is_not_read(home, tmp_path, patient):
+    path = write_run(home)
+    path.rename(tmp_path / "away.json")
+    try:
+        path.symlink_to(tmp_path / "away.json")
+    except OSError:
+        if os.name != "nt":
+            raise
+        pytest.skip("this Windows account may not make links to files")
+    board = snapshot(home)
+    assert board["runs"] == [] and codes(board) == [(path.stem, "bad_run")]
+
+
+def test_only_so_many_names_of_the_work_log_are_looked_at(home, monkeypatch, patient):
+    for number in range(1, runs.MAX_FILES + 4):
+        write_run(home, number, minutes=5)
+    board = snapshot(home)
+    assert len(board["runs"]) == runs.MAX_FILES and codes(board) == [("", "runs_left_out")]
+    assert f"{HEBREW} 1" not in {one["did"] for one in board["runs"]} and f"{HEBREW} {runs.MAX_FILES + 3}" in {one["did"] for one in board["runs"]}
+    monkeypatch.setattr(folder, "MAX_LOOKED", 50)
+    board = snapshot(home)
+    assert len(board["runs"]) == 50 and ("", "runs_left_out") in codes(board)
 
 
 def test_a_file_that_another_program_reads_is_shown(home, tmp_path):
@@ -126,3 +206,17 @@ if os.name == "nt":       # only Windows lets a program keep a file to itself; e
             service.until(lambda one: not one["problems"])
         said = service.log.read_text(encoding="utf-8", errors="replace")
         assert "1 file(s) could not be opened or read" in said and "Traceback" not in said and str(home) not in said
+
+    def test_a_file_of_the_work_log_that_another_program_keeps_to_itself_is_faulty_and_comes_back(home, tmp_path, monkeypatch):
+        file = write_run(home)
+        alone = ("$file = [IO.File]::Open($env:HELD_FILE, 'Open', 'ReadWrite', 'None'); [Console]::Out.WriteLine('open'); "
+                 "[void][Console]::In.ReadToEnd(); $file.Close()")
+        monkeypatch.setenv("HELD_FILE", str(file))
+        with started(home, tmp_path) as service:
+            service.until(lambda one: one["runs"])
+            with held(["powershell", "-NoProfile", "-NonInteractive", "-Command", alone]):
+                board = service.until(lambda one: one["problems"])
+                assert codes(board) == [(file.stem, "bad_run")] and board["runs"] == [] and not board["stale"] and agents(board)["developer"]["doing"]
+            service.until(lambda one: one["runs"] and not one["problems"])
+        said = service.log.read_text(encoding="utf-8", errors="replace")
+        assert "runs: 1 file(s) could not be opened or read" in said and "Traceback" not in said and str(home) not in said

@@ -66,11 +66,13 @@ A missing tool, a missing Python or an error in the tool stops nothing: only a b
 
 ## What is kept, and where
 
+- This log is made for AI agents. Do not use it to follow people at work: privacy and labour law may require informing them, or their consent.
 - The tool reads the record of the session it is called in: the session's own transcript and those of its workers. It uses no network.
 - Of a brief it keeps the `Run:` line, of a report the `Result:` and `Version:` lines. Of `Run:`, at most 120 characters of the text.
   Of a run that another worker started or woke, not even that text: another worker's words do not reach the manager through the log.
 - Its own copy is one file for each session in `WORK_LOG_DIR`, readable only by you, until you delete it. The file's name and the four
   characters are worked out from the session's id, which itself is not written.
+- The files in `runs` stay on the board until you remove them; the board shows only the last two days.
 
 ## What the board shows
 

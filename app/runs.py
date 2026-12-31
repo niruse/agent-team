@@ -141,9 +141,10 @@ def _missing_ends(runs: list[Run], latest: dict[str, tuple[Run, str]], now: date
 
 
 def applied(agents: list[dict], runs: list[Run], now: datetime, open_minutes: int, lang: str,
-            kept_off: frozenset[str] = frozenset()) -> tuple[list[dict], list[dict]]:
+            kept_off: frozenset[str] = frozenset(), tasks: bool = True) -> tuple[list[dict], list[dict]]:
     """(the agents as the log knows them, where the log and their files differ). `kept_off`: agents that a switch keeps
-    off although their file says that they are at work. The board says that already, so it is not said a second time."""
+    off although their file says that they are at work. The board says that already, so it is not said a second time.
+    Without `tasks` (FEATURE_TASKS is off) an agent takes its state from the log, and neither the task nor the words."""
     open_for = timedelta(minutes=open_minutes)
     latest, out, problems = _latest(runs, now, open_for), [], []
     missing = _missing_ends(runs, latest, now, open_for)
@@ -164,7 +165,7 @@ def applied(agents: list[dict], runs: list[Run], now: datetime, open_minutes: in
         code, field = "run_lost" if what == "lost" else "log_differs" if (typed == "working") != (what == "open") else "", "state"
         if what == "open" and typed in ("blocked", "meeting"):
             code = ""               # at work, and waiting or talking: no contradiction
-        elif what == "open" and not code and run.task and (agent.get("task") or "none") != run.task:
+        elif tasks and what == "open" and not code and run.task and (agent.get("task") or "none") != run.task:
             code, field = "log_differs", "task"
         if code == "log_differs" and typed == "off":       # the log is not what is shown here
             code = "" if agent["id"] in kept_off else "log_differs_off"
@@ -173,13 +174,14 @@ def applied(agents: list[dict], runs: list[Run], now: datetime, open_minutes: in
         if typed in ("blocked", "meeting", "off"):
             out.append(agent)
         elif what == "open":
-            same = typed == "working" and agent.get("task") == run.task
+            same = typed == "working" and (not tasks or agent.get("task") == run.task)
+            task, did = (None if run.task == "none" else run.task, run.did) if tasks else (agent.get("task") if same else None, None)
             updated = max(run.start, written) if written else run.start       # the start is an update too
-            out.append({**agent, "state": "working", "task": None if run.task == "none" else run.task,
-                        "doing": (agent.get("doing") if same else None) or run.did, "updated": updated.isoformat(timespec="seconds")})
+            out.append({**agent, "state": "working", "task": task,
+                        "doing": (agent.get("doing") if same else None) or did, "updated": updated.isoformat(timespec="seconds")})
         elif what == "lost":
             text = view.fill(s["run_lost"], time=view.clock(s, run.start, now))
-            out.append({**agent, "state": "idle", "task": None if run.task == "none" else run.task, "doing": text})
+            out.append({**agent, "state": "idle", "task": run.task if tasks and run.task != "none" else None, "doing": text})
         elif typed == "working":
             out.append({**agent, "state": "idle", "task": None, "doing": None, "updated": run.end.isoformat(timespec="seconds")})
         else:

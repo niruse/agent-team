@@ -87,7 +87,7 @@ class BoardStore:
         agents = [team.with_computer(team.spoken(agent, lang), s.computer_roles) for agent in good["agents"]] if s.feature_agents else []
         agents = [team.with_parallel(agent, s.parallel_work) for agent in agents]
         kept_off = frozenset(p["id"] for p in good["problems"] if p["code"] in team.KEPT_OFF)
-        return runs.applied(agents, found, now, s.open_minutes, lang, kept_off)
+        return runs.applied(agents, found, now, s.open_minutes, lang, kept_off, s.feature_tasks)
 
     def snapshot(self, lang: str | None = None) -> dict:
         """The board as the API returns it, with this service's own words in `lang`. Never raises."""
