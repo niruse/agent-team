@@ -567,17 +567,44 @@ def test_a_browser_that_never_answers_is_given_up():
 # ---- the phone: from the page's pixels to the screen's ----
 
 class Still(phone.Phone):
-    """A phone without a browser: two pixels to one, the page 80 below the top edge."""
+    """A phone without a browser: two pixels to one, the page 80 below the top edge. The page has a touch only when it was asked `late` times;
+    `other` is what it says of the touch in place of the truth, and `None` that it never came."""
 
-    def __init__(self) -> None:
-        self.sideways, self.edges, self.touched = False, {False: {"left": 0, "top": 80, "height": 640}}, []
-        self.now, self.down = {"scale": 2, "height": 640}, None
-        self.adb = type("Hand", (), {"tap": lambda _, x, y: self.touched.append((x, y)), "swipe": lambda _, *all: self.touched.append(all)})()
-        self.page = type("Said", (), {"js": lambda _, code: self.down if "__downs" in code else self.now})()
+    def __init__(self, monkeypatch, late=0, other={}, leads_away=False) -> None:
+        self.sideways, self.edges, self.touched, self.waits = False, {False: {"left": 0, "top": 80, "height": 640}}, [], []
+        self.now, self.clock, self.which, self.downs, self.coming = {"scale": 2, "height": 640}, 0.0, 1000.5, [], []
+        self.late, self.other, self.leads_away = late, other, leads_away
+        self.adb = type("Hand", (), {"tap": lambda _, x, y: self.touch(x, y), "swipe": lambda _, *all: self.touch(*all)})()
+        self.page = type("Said", (), {"js": lambda _, code: self.asked(code)})()
+        monkeypatch.setattr(phone, "time", type("Clock", (), {"monotonic": lambda: self.clock, "sleep": self.pass_}))
+
+    def pass_(self, seconds: float) -> None:
+        self.clock += seconds
+
+    def touch(self, *all) -> None:
+        self.touched.append(all)
+        if self.leads_away:
+            self.which, self.downs = 2000.5, []
+        elif self.other is not None:
+            top = 80 - (self.now["height"] - 640)
+            self.coming = [self.late, {"x": all[0] / 2, "y": all[1] / 2 - top, "kind": "touch", "real": True, "wait": 12, **self.other}]
+
+    def asked(self, code: str):
+        if "__downs" not in code:
+            return self.now
+        if code.endswith("window.__downs.length]"):
+            return [self.which, len(self.downs)]
+        if self.coming and self.coming[0] <= 0:
+            self.downs.append(self.coming[1])
+            self.coming = []
+        elif self.coming:
+            self.coming[0] -= 1
+        place = int(re.search(r"__downs\[(\d+)\]", code)[1])
+        return [self.which, self.downs[place] if place < len(self.downs) else None]
 
 
-def test_a_touch_comes_down_where_it_is_meant_also_when_the_address_bar_is_gone():
-    held = Still()
+def test_a_touch_comes_down_where_it_is_meant_also_when_the_address_bar_is_gone(monkeypatch):
+    held = Still(monkeypatch)
     held.tap(100, 50)
     held.now = {"scale": 2, "height": 696}                     # the bar, 56 high, went away: the page begins higher
     held.tap(100, 50)
@@ -585,16 +612,38 @@ def test_a_touch_comes_down_where_it_is_meant_also_when_the_address_bar_is_gone(
     assert held.touched == [(200, 260), (200, 148), (20, 88, 20, 58, 300)]
 
 
-@pytest.mark.parametrize("down, right", [({"x": 101, "y": 49, "kind": "touch", "real": True}, True), ({"x": 100, "y": 90, "kind": "touch", "real": True}, False),
-                                         ({"x": 100, "y": 50, "kind": "mouse", "real": True}, False), ({"x": 100, "y": 50, "kind": "touch", "real": False}, False)])
-def test_a_touch_that_came_down_elsewhere_or_was_no_finger_is_said(down, right):
-    held = Still()
-    held.down = down
-    if right:
+@pytest.mark.parametrize("other, why", [({"x": 101, "y": 49}, ""), ({"y": 90}, "came down"), ({"kind": "mouse"}, "came down"), ({"real": False}, "came down"),
+                                        ({"wait": 2000}, ""), ({"wait": 2001}, "only after 2001 ms"), (None, "no touch reached the page in 10 seconds")])
+def test_a_touch_that_came_down_elsewhere_late_or_never_or_was_no_finger_is_said(monkeypatch, other, why):
+    held = Still(monkeypatch, other=other)
+    if not why:
         held.tap(100, 50)
     else:
-        with pytest.raises(AssertionError, match="came down"):
+        with pytest.raises(AssertionError, match=why):
             held.tap(100, 50)
+
+
+def test_a_touch_that_is_still_on_its_way_is_not_taken_for_the_one_before_it(monkeypatch):
+    """Run 52943039701: "meant (283, 509), came down (201.5, 436)", which was the press before."""
+    held = Still(monkeypatch, late=5)
+    held.tap(201.5, 436)
+    held.tap(283, 509)
+    assert [(one["x"], one["y"]) for one in held.downs] == [(201.5, 436), (283, 509)] and 0.1 < held.clock < 1
+
+
+def test_a_touch_that_leads_to_another_page_is_not_waited_for(monkeypatch):
+    held = Still(monkeypatch, leads_away=True)
+    held.tap(100, 50)
+    assert held.clock == 0 and held.how_long() == "no touch was timed"
+
+
+def test_the_log_says_how_long_the_touches_waited(monkeypatch):
+    held = Still(monkeypatch)
+    for wait in (40, 7, 310):
+        held.other = {"wait": wait}
+        held.tap(100, 50)
+    assert held.how_long() == "3 touches, the longest wait 310 ms, half of them at most 40 ms; in their order: 40 7 310"
+    assert held.waits == [] and "e.timeStamp" in phone.LISTEN
 
 
 # ---- no network, proved without the browser ----

@@ -76,7 +76,8 @@ that a free account may use at once.
   Chrome, and it answers that question with "Wait", and says so in the log.
 - **When it fails** the log says what the phone was doing: the versions, the screen in front, the open DevTools sockets, the network, whether our flags could
   be read, whether Chrome still runs, its memory, Android's own record of why its processes ended, the last lines about Chrome, and the last crash once, 14 frames of it. No picture and no list of anything else.
-- **The touches** go through Android itself (`adb shell input`), as from a finger, and the page is asked where each one came down.
+- **The touches** go through Android itself (`adb shell input`), as from a finger, and the page is asked where each one came down and how
+  long it waited: from the moment Android made it until the page had it. The log says so once after each journey. A touch that reaches the page only after two seconds, or not in ten, is an error.
   Only two thumbs at once begin inside the browser, because `adb` has one finger. The page is read with the Chrome
   DevTools protocol. Playwright can drive Android too, but its makers call that experimental and its touches begin inside the browser.
 - **The journeys** (`tests/android/journeys.py`), 17 in all: the list to its end, the office and the back button; a card from above; walking
