@@ -118,7 +118,7 @@ export function drawWall(ctx, { people, tasks, filter, from = -1, along = 0, now
       const room = Math.floor((last - y - (big ? 0.27 : 0.1) * k) / (0.145 * k)) + 1;
       if (room > 0 && task.title) { y += lines(task.title, u + pad, y, w - 2 * pad, (big ? 0.12 : 0.115) * k, Math.min(big ? 2 : 1, room), 0.145 * k, ink) * (big ? 0.145 : 0.124) * k; }
       if (big && y < last - 0.04 * k) { line(say.t("label_deadline") + " " + say.clock(task.deadline), u + pad, y, w - 2 * pad, 0.12 * k, { ...ink, least: 0.09 }); y += 0.145 * k; }
-      if (y < last - 0.03 * k) { line(finish(task), u + pad, y, w - 2 * pad, (big ? 0.12 : 0.115) * k, { ...ink, least: 0.09 }); }
+      if (y < last - (count ? 0.06 : 0.03) * k) { line(finish(task), u + pad, y, w - 2 * pad, (big ? 0.12 : 0.115) * k, { ...ink, least: 0.09 }); }
     }
     press("person", u, v, w, count && !tight ? h - 0.27 * k : h, { id: p.id });       // (beside it, the other half is drawn later and wins there)
     if (count) { line(say.countText("office_wall_more", count), u + pad + (tight ? half + 0.08 : 0), tight ? late_ : v + h - 0.09 * k, tight ? half : w - 2 * pad, 0.12 * k, { ...ink, weight: 700, ...(tight ? { least: 0.11 } : {}) }); press("filter", tight ? u + pad + half : u, v + h - 0.27 * k, tight ? w - pad - half : w, 0.27 * k, { filter: "late" }); }

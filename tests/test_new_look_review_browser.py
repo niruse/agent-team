@@ -378,25 +378,85 @@ def test_a_missing_file_that_has_nothing_to_do_with_the_scene_does_not_hold_it_b
     assert missing - usual < 1800, (usual, missing)
 
 
-@pytest.mark.parametrize("viewport", ["390x844", "667x331", "844x390"])
-def test_on_a_full_board_nobody_late_or_stuck_goes_without_a_mark(viewport):
-    """49 people, 30 of them late: after a card was closed some near the one just visited had no mark at all (the QA tester on 40204a3)."""
+@pytest.mark.parametrize("sheet", ["card", "menu"])
+@pytest.mark.parametrize("many", [5, 10, 30])
+@pytest.mark.parametrize("viewport", ["390x844", "667x331", "750x295"])
+def test_whoever_can_be_seen_and_is_late_or_stuck_has_a_mark_and_nobody_else(viewport, many, sheet):
+    """After a card was closed some had no mark at all (the QA tester on 40204a3); and then people behind an open card had theirs in the narrow picture
+    beside it, on another's name, 440 px from their place, several on one spot (the usability tester on 1068490)."""
     ids = [f"p{i:02}" for i in range(49)]
-    agents = [agent_file(name=one, role=f"Role number {i}", dept=f"D{i % 7}", state="working" if i < 30 else ("blocked" if i < 34 else "idle"), task=f"T-9{i:02}", doing="x", updated=iso(-60)) for i, one in enumerate(ids)]
-    tasks = [task_file(name=f"T-9{i:02} x", owner=ids[i], deadline=iso(-600 - i), updated=iso(-60)) for i in range(30)]
-    probe = """(async () => { const pause = (ms) => new Promise((done) => setTimeout(done, ms)), card = document.querySelector('#card'), out = [];
+    agents = [agent_file(name=one, role=f"Role number {i}", dept=f"D{i % 7}", state="working" if i % 49 < many * 4 // 5 else ("blocked" if i < many else "idle"), task=f"T-9{i:02}", doing="x", updated=iso(-60)) for i, one in enumerate(ids)]
+    tasks = [task_file(name=f"T-9{i:02} x", owner=ids[i], deadline=iso(-600 - i), updated=iso(-60)) for i in range(many * 4 // 5)]
+    open_, close = ("location.hash = '#a-' + id;", "document.querySelector('#card').close();") if sheet == "card" else ("location.hash = '#a-' + id; await still(); document.querySelector('#card').close(); await still(); document.querySelector('#a11y-open').click();", "document.querySelector('#a11y').close();")
+    probe = """(async () => { const pause = (ms) => new Promise((done) => setTimeout(done, ms)), out = [];
       const still = async () => { for (let i = 0, last = ''; i < 60; i++) { await pause(50); await new Promise(requestAnimationFrame); const now = JSON.stringify([window.__office.visitor(), window.__office.slide()]); if (now === last && i > 8) { break; } last = now; } await pause(120); };
-      const look = (id, open) => { const v = window.__office.view(); out.push({ id, open, names: v.names, people: v.people }); };
-      for (const id of %s) { location.hash = '#a-' + id; await still(); look(id, true); card.close(); await still(); look(id, false); }
-      return out; })()""" % json.dumps(ids[:30:4] + ids[34:36])
+      const look = (id, open) => { const v = window.__office.view(), all = window.__office.figures(), feet = window.__office.points(all.map((f) => [f.x, 0, f.z])), sheet = document.querySelector('dialog[open]'), box = sheet && sheet.getBoundingClientRect();
+        out.push({ id, open, names: v.names, people: v.people.map((p) => { const i = all.findIndex((f) => f.id === p.id); return { ...p, feet: feet[i].y, half: (p.chest.right - p.chest.left) * 0.75, x: (p.chest.left + p.chest.right) / 2 }; }), sheet: box && { left: box.left, right: box.right, top: box.top, bottom: box.bottom } }); };
+      for (const id of %s) { %s await still(); look(id, true); %s await still(); look(id, false); }
+      return out; })()""" % (json.dumps([ids[0], ids[many // 2], ids[many - 1], ids[36], ids[41]]), open_, close)
     width, height = map(int, viewport.split("x"))
     with Office(feature_new_look=True, agents=agents, tasks=tasks) as office:
         found = seen(office.run([{"goto": "/office"}, {"probe": WALKED}, {"goto": "/office"}, {"probe": probe}], viewport=viewport, TOUCH="1"))[-1]
-    assert len(found) == 20
+    assert len(found) == 10 and all(bool(one["sheet"]) == one["open"] for one in found)
+    marks = 0
     for one in found:
-        need = [p for p in one["people"] if (p["late"] or p["stuck"]) and p["face"]["left"] >= 0 and p["face"]["right"] <= width and p["face"]["top"] >= 0 and p["face"]["bottom"] <= height]
-        named = {n["id"]: n for n in one["names"]}
-        assert [p["id"] for p in need if p["id"] not in named] == [], (one["id"], one["open"], len(need))
-        face = next(p["face"] for p in one["people"] if p["id"] == one["id"])
-        eyes = {"left": face["left"], "right": face["right"], "top": face["top"], "bottom": (face["top"] + face["bottom"]) / 2}
-        assert not named[one["id"]]["full"] or [n["id"] for n in one["names"] if n["mark"] and n["id"] != one["id"] and over(eyes, n)] == [], (one["id"], one["open"])
+        where, sheet_, named = (one["id"], one["open"]), one["sheet"], {n["id"]: n for n in one["names"]}
+        hidden = lambda left, right, top, bottom: bool(sheet_) and sheet_["left"] <= left + 1 and sheet_["right"] >= right - 1 and sheet_["top"] <= top + 1 and sheet_["bottom"] >= bottom - 1
+        for p in one["people"]:
+            face, need = p["face"], p["late"] or p["stuck"]
+            whole = face["left"] >= 0 and face["right"] <= width and face["top"] >= 0 and face["bottom"] <= height and (not sheet_ or not over(face, sheet_, 0))
+            assert not (need and whole and face["depth"] > 0.3) or p["id"] in named, (where, p["id"])                     # whoever can be seen has one
+            left, right, top, bottom = max(0, p["x"] - p["half"] - 3), min(width, p["x"] + p["half"] + 3), max(0, face["top"] - 0.4 * (face["bottom"] - face["top"]) - 3), min(height, p["feet"] + 3)
+            if p["id"] in named and p["id"] != one["id"]:                                                                  # and whoever has one can be seen
+                assert left < right and top < bottom and not hidden(left, right, top, bottom), (where, p["id"], named[p["id"]])
+        for i, n in enumerate(one["names"]):                                                                               # none on another's name or mark
+            assert [m["id"] for m in one["names"][i + 1:] if over(n, m, 1)] == [], (where, n)
+        marks += sum(n["mark"] for n in one["names"])
+        own, face = named.get(one["id"]), next(p["face"] for p in one["people"] if p["id"] == one["id"])
+        if own and own["full"]:                                                                                            # nor on the visited face, nor between it and its bubble
+            gap = {"left": face["left"], "right": face["right"], "top": own["bottom"], "bottom": (face["top"] + face["bottom"]) / 2}
+            assert [n["id"] for n in one["names"] if n["id"] != one["id"] and over(gap, n)] == [], where
+    assert marks or many < 30
+
+
+def test_without_the_rule_of_the_clear_view_there_are_words_and_a_way_on(lang):
+    """Without clear-view.js the script stopped at its first notice, and "Loading the office…" stayed for good (the code review of 1068490)."""
+    state = "({ live: document.querySelector('#live').textContent, words: document.querySelector('#stage').innerText, link: document.querySelector('#no-3d a').checkVisibility(), menu: document.querySelector('#menu-open').checkVisibility() })"
+    with Office() as office:
+        found = seen(office.run([{"goto": "/office"}, {"wait": 500}, {"probe": state}], BLOCK="clear-view.js"))[-1]
+    assert say("live_no_3d") == found["live"] and found["link"] and not found["menu"]
+    assert say("office_no_3d").split(".")[0] in found["words"] and say("office_loading") not in found["words"]
+
+
+def test_nothing_is_drawn_once_the_scene_was_given_up_on():
+    """Opened in a tab behind, with office.css never coming, a strip of the picture appeared under the words when the tab came to the front (the code review)."""
+    front = "(() => { window.behind = false; document.dispatchEvent(new Event('visibilitychange')); dispatchEvent(new Event('pageshow')); })()"
+    with Office() as office:
+        found = seen(office.run([{"goto": "/office"}, {"wait": 4500}, {"probe": front}, {"wait": 600}, {"probe": "[document.querySelector('#scene').hidden, document.querySelector('#no-3d').checkVisibility()]"}], BLOCK="office.css", BEHIND="1"))[-1]
+    assert found == [True, True]
+
+
+@pytest.mark.parametrize("missing", ["office.css", "board.css"])
+def test_a_stylesheet_that_failed_is_not_waited_for(missing):
+    """It had failed before the script listened, and cost the whole three seconds (the code review of 1068490)."""
+    clock = {"probe": "performance.now()"}
+    with Office() as office:
+        usual, without = [min(seen(office.run([{"goto": "/office"}, clock], **env))[-1] for _ in range(2)) for env in ({}, {"BLOCK": missing})]
+    assert without - usual < 1800, (usual, without)
+
+
+@pytest.mark.parametrize("wait", [0, 60, 200, 400])
+def test_page_down_on_the_way_into_the_ceo_room_turns_one_page(wait):
+    """Until the visitor had arrived it did nothing (the translator on 1068490)."""
+    press = """(async () => { document.querySelector('#menu').close?.(); location.hash = ''; document.querySelector('#ceo-go').click(); document.querySelector('#scene').focus(); await new Promise((done) => setTimeout(done, %d));
+      document.querySelector('#scene').dispatchEvent(new KeyboardEvent('keydown', { code: 'PageDown', key: 'PageDown', bubbles: true, cancelable: true })); const at = window.__office.visitor(); return at.inCeoRoom; })()""" % wait
+    with Office(feature_new_look=True, **whole_team()) as office:
+        found = seen(office.run([{"goto": "/office?show=all", "waitStill": True}, {"probe": press}, {"waitStill": 20000}, {"probe": "window.__office.screen_().from"}], viewport="1280x800"))
+    assert found[-1] == 0 and (wait or not found[-2]), found
+
+
+def test_the_notice_of_the_error_page_stands_clear_of_the_words_under_it(lang):
+    gap = "(() => { const note = document.querySelector('[data-banner=a11y]').getBoundingClientRect(), text = document.querySelector('.error__text').getBoundingClientRect(); return text.top - note.bottom; })()"
+    with Office() as office:
+        found = office.run([{"goto": "/"}, CHOSEN, {"goto": "/nothing"}, {"wait": 1000}, {"probe": gap}], BLOCK="a11y.css", viewport="390x844")["probes"][-1]
+    assert found >= 8
