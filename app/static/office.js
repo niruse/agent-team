@@ -1304,6 +1304,10 @@ const eyePitch = (upright) => (built && upright ? -15 * Math.PI / 180 : START.pi
 function buildWorld(THREE, newLook) {       // `newLook`: the module office-look.js when the new look is switched on, otherwise null
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: window.devicePixelRatio < 2, powerPreference: "low-power" });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // How many pixels of the picture stand for one of the page. The canvas always has as many as the screen, three at most, and whoever stands
+  // still sees all of them. Only where the way is really slow is the picture smaller while the view moves (`paint`).
+  const PIXELS = 4.5e6;       // of the whole picture, above two for one: a large screen would need too much memory
+  const fullRatio = (width, height) => { const own = Math.min(window.devicePixelRatio || 1, 3); return own <= 2 ? own : Math.max(2, Math.min(own, Math.sqrt(PIXELS / (width * height)))); };
   let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 80);
@@ -1315,13 +1319,13 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   let frame = 0, lastTime = 0, firstFrame = true, glide = null, glideEnded = -1e6, walkTo = null, remembered = null;
   let guest = null;       // whom the visitor was just taken to, and where from: named before anybody else while standing there
   let lost = false, restored = 0;
-  let viewWidth = 1, keyboardFocus = false, focusId = null, slowFrames = [], lastInfo = { triangles: 0, calls: 0, ms: 0 };
+  let viewWidth = 1, keyboardFocus = false, focusId = null, lastInfo = { triangles: 0, calls: 0, ms: 0 };
   let fontName = "";       // read once, and again after a choice in the menu (restyle)
   const TEXT_FONT = () => (fontName = fontName || getComputedStyle(document.documentElement).getPropertyValue("--font").trim() || "sans-serif");
 
   // Everything written on a canvas follows the menu too: its size, the font and its weight, and the space between
   // letters and words. `scale`: how much larger; from 130% on the pictures themselves are larger, not stretched.
-  const scale = () => ways().text / 100, sharp = () => (scale() >= 1.3 ? 2 : 1);
+  const scale = () => ways().text / 100, sharp = () => (scale() >= 1.3 || (window.devicePixelRatio || 1) > 2 ? 2 : 1);
   const SPACES = "letterSpacing" in CanvasRenderingContext2D.prototype;
   function setFont(ctx, weight, px) {
     const wide = ways().spacing;
@@ -1552,7 +1556,9 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   }
   function drawScreen() {
     if (!wall) {
-      const made = canvasTexture(2048, 683);
+      // A screen with three pixels for one shows the whole of it 2,300 pixels wide, more than the usual picture has.
+      const wide = Math.max(canvas.clientWidth || stageWide(), canvas.clientHeight || stageHigh()) * pixelRatio > 2400 ? Math.min(3072, renderer.capabilities.maxTextureSize) : 2048;
+      const made = canvasTexture(wide, Math.round(wide / 3));
       made.texture.generateMipmaps = true; made.texture.minFilter = THREE.LinearMipmapLinearFilter; made.texture.anisotropy = 4;
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(6, 2), new THREE.MeshBasicMaterial({ map: made.texture }));
       mesh.position.set(4, 1.45, SCREEN_Z);
@@ -2805,12 +2811,61 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     window.clearTimeout(laterFrame); laterFrame = window.setTimeout(() => { resize(); invalidate(); }, 250);
   }
   function resize() {
-    const width = canvas.clientWidth || stageWide(), height = canvas.clientHeight || stageHigh(), size = [width, height, pixelRatio].join();
+    const width = canvas.clientWidth || stageWide(), height = canvas.clientHeight || stageHigh();
+    pixelRatio = fullRatio(width, height);
+    const size = [width, height, pixelRatio].join();
     if (size !== sizeSet) { sizeSet = size; renderer.setPixelRatio(pixelRatio); renderer.setSize(width, height, false); drawAfresh(); }
     camera.aspect = width / height; camera.fov = eyeLens(); camera.updateProjectionMatrix();
     viewWidth = 2 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect;       // how wide the view is, per metre of distance
     if (look3d) { setLens(); }
     if (newWall && wall) { drawScreen(); }       // (a page of everybody is as long as what is before the visitor)
+  }
+  // ---- how sharp: all of the screen's pixels at rest, fewer only while the view moves and only where that is really slow ----
+  // A smaller picture is drawn beside and then put on the whole canvas, its edges smoothed. The canvas itself keeps its size: another size
+  // empties it, and WebKit shows it empty for a moment. Slowness is what the middle one of many pictures says while the view moves. An average
+  // of 60 was asked before, which a few long stops, the first second of the page or a steady 30 a second made "slow", and nothing raised it
+  // again: the office stayed blurred for good on a quick phone (the operator's, 2026-12-31).
+  const SLOW = 42, QUICK = 36, STOP = 250, OPENING = 3000, JUDGED = 30, LOWER = [2, 1.5, 1];       // milliseconds for a picture (a longer gap is no drawing: a rebuild, a tab behind), after the opening; how many are looked at together; pixels for one
+  const pace = { level: 0, times: [], good: 0, patience: 3, tried: 0 };       // `patience`: so many quick rounds before it is sharper again; doubled when that was too much
+  let small = null, seenFrom = "", drawnRatio = 0, openedAt = 0;
+  const levels = () => [pixelRatio, ...LOWER.filter((ratio) => ratio < pixelRatio - 0.01)];
+  function judge(milliseconds) {
+    pace.times.push(milliseconds);
+    if (pace.times.length < JUDGED) { return; }
+    const usual = pace.times.sort((a, b) => a - b)[JUDGED / 2]; pace.times = [];       // the middle one: a single long stop says nothing
+    if (pace.tried) { pace.tried -= 1; }
+    if (usual > SLOW) {
+      if (pace.tried) { pace.patience = Math.min(48, pace.patience * 2); pace.tried = 0; }
+      pace.level = Math.min(levels().length - 1, pace.level + 1); pace.good = 0;
+    } else if (usual <= QUICK && pace.level) {
+      pace.good += 1;
+      if (pace.good >= pace.patience) { pace.level -= 1; pace.good = 0; pace.tried = 3; }
+    }
+  }
+  function smaller(ratio) {
+    const width = Math.max(1, Math.round((canvas.clientWidth || stageWide()) * ratio)), height = Math.max(1, Math.round((canvas.clientHeight || stageHigh()) * ratio));
+    if (small && small.target.width === width && small.target.height === height) { return small; }
+    if (small) { small.target.setSize(width, height); return small; }
+    const target = new THREE.WebGLRenderTarget(width, height, { samples: 4, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    target.texture.internalFormat = "RGBA8"; target.texture.colorSpace = THREE.SRGBColorSpace; target.isXRRenderTarget = true;       // the colours are written as on the canvas, so that nothing changes its tone
+    const over = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.RawShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { map: { value: target.texture } },
+      vertexShader: "attribute vec3 position; varying vec2 at; void main() { at = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+      fragmentShader: "precision mediump float; uniform sampler2D map; varying vec2 at; void main() { gl_FragColor = vec4(texture2D(map, at).rgb, 1.0); }" }));
+    over.frustumCulled = false;
+    const whole = new THREE.Scene(); whole.add(over);
+    small = { target, whole, eye: new THREE.Camera() };
+    return small;
+  }
+  // Returns whether the picture is the full one.
+  function paint(travelling) {
+    pace.level = Math.min(pace.level, levels().length - 1);
+    const ratio = travelling ? levels()[pace.level] : pixelRatio;
+    drawnRatio = ratio;
+    if (ratio === pixelRatio) { renderer.render(scene, camera); lastInfo = { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls }; return true; }
+    const { target, whole, eye } = smaller(ratio);
+    renderer.setRenderTarget(target); renderer.render(scene, camera); lastInfo = { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls };
+    renderer.setRenderTarget(null); renderer.render(whole, eye);
+    return false;
   }
   function step(dt) {
     let moving = false;
@@ -2879,7 +2934,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     frame = 0;
     if (!world) { return; }       // given up on in the meantime (no3d): nothing is drawn beside its words
     try {
-      const dt = Math.min(0.1, lastTime ? (time - lastTime) / 1000 : 0.016);
+      const known = lastTime > 0 && time - lastTime < STOP && time - openedAt > OPENING, gap = time - lastTime, dt = Math.min(0.1, lastTime ? (time - lastTime) / 1000 : 0.016);
+      if (firstFrame) { openedAt = time; }
       lastTime = time;
       const started = performance.now();
       const moving = step(dt);
@@ -2900,8 +2956,9 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       }
       askHowToMove(!above() && !(built && inCeoRoom()));       // (in front of the new screen there is something to read first)
       drawView();
-      renderer.render(scene, camera);
-      lastInfo = { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls, ms: performance.now() - started };
+      // The view itself moves, not only somebody in it: whoever stands and watches sees all of it sharp.
+      const from_ = [visitor.x, visitor.y, visitor.z, visitor.yaw, visitor.pitch, slide.x, slide.y].join(), travelling = from_ !== seenFrom && !firstFrame; seenFrom = from_;
+      paint(travelling); lastInfo.ms = performance.now() - started;
       if (firstFrame) {
         firstFrame = false; show($("#skeleton"), false); show(canvas, true); resize(); renderer.render(scene, camera);
         // The labels above were placed while the scene was still hidden and had no size, and WebKit may
@@ -2915,14 +2972,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         if (document.readyState !== "complete") { window.addEventListener("load", again, { once: true }); }
         if (document.fonts && document.fonts.ready) { document.fonts.ready.then(again, again); }
       }
-      if (moving) {
-        slowFrames.push(dt * 1000);
-        if (slowFrames.length >= 60) {
-          const average = slowFrames.reduce((a, b) => a + b, 0) / slowFrames.length; slowFrames = [];
-          if (average > 33 && pixelRatio > 1) { pixelRatio = pixelRatio > 1.5 ? 1.5 : 1; resize(); }
-        }
-        invalidate();
-      } else { lastTime = 0; }
+      if (travelling && known) { judge(gap); }
+      if (moving || travelling) { invalidate(); } else { lastTime = 0; }       // (after the last movement one picture more, the full one)
       if (freshFrames) { freshFrames -= 1; invalidate(); }
       fadeVeil();
     } catch (error) { lift(); scriptFault("a frame failed", error); }
@@ -3325,7 +3376,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     slide: () => ({ ...slide, sliding: Boolean(sliding), person: carded, fov: camera.fov }),
     put: (x, z, yaw, pitch = -0.12) => { Object.assign(visitor, { x, y: EYE, z, yaw, pitch }); glide = null; walkTo = null; invalidate(); },       // for a picture from a place of one's own
     turnTo: (yaw) => { visitor.yaw = yaw; invalidate(); },
-    stats: () => ({ ...lastInfo, pixelRatio, lost, restored, mode: stick.on ? "stick" : "tap", push: [stick.x, stick.y], invert: drag.invert, walking: Boolean(walkTo), figures: figures.size, desks: plan.desks.length, zones: plan.zones.map((zone) => zone.name), notShown: plan.notShown, rooms: plan.rooms, drawing: Boolean(frame) }),
+    stats: () => ({ ...lastInfo, pixelRatio: drawnRatio, full: pixelRatio, level: pace.level, lost, restored, mode: stick.on ? "stick" : "tap", push: [stick.x, stick.y], invert: drag.invert, walking: Boolean(walkTo), figures: figures.size, desks: plan.desks.length, zones: plan.zones.map((zone) => zone.name), notShown: plan.notShown, rooms: plan.rooms, drawing: Boolean(frame) }),
     screen: (id) => { const f = figures.get(id); updateCamera(); camera.updateMatrixWorld(); return f ? toScreen(f.x, f.sit >= 0.5 ? 0.9 : 1.0, f.z) : null; },
     point: (x, y, z) => { updateCamera(); camera.updateMatrixWorld(); return toScreen(x, y, z); },
     floor: (x, z) => { updateCamera(); camera.updateMatrixWorld(); return toScreen(x, 0, z); },
