@@ -10,21 +10,27 @@ Demo (sample data only): https://agent-team-demo.onrender.com
 
 The pictures show the demo board: the people, the tasks and the shop are invented. A picture opens large when you press it.
 
-<a href="docs/screens/lang-office-en-desktop-light.png"><img src="docs/screens/lang-office-en-desktop-light.png" alt="The office from above: desks in departments, a CEO room with a screen, a VP room, a meeting hall and a coffee corner. Each person has a name tag; one is marked late in red and one stuck in orange." width="100%"></a>
+<a href="docs/screens/lang-office-en-desktop-light.png"><img src="docs/screens/lang-office-en-desktop-light.png" alt="The office from above: desks in departments, a CEO room with a screen, a VP room, a meeting hall and a coffee corner. Most people have a name tag; one is marked late in red and one stuck in orange." width="100%"></a>
 
-The office in 3D, from above: who is at a desk, in a meeting or on a break, and who is late or stuck.
+**The office in 3D, from above:** who is at a desk, in a meeting or on a break, and who is late or stuck.
 
-| The CEO's room | A visit | The list |
-|---|---|---|
-| <a href="docs/screens/lang-ceo-en-desktop-light.png"><img src="docs/screens/lang-ceo-en-desktop-light.png" alt="A large dark screen on a wall: 1 late, 1 stuck, 8 working, 3 in a meeting, 26 free, four filters, a large red card for the late task, and who is working on what. The menu is open beside it." width="250"></a> | <a href="docs/screens/lang-card-en-desktop-light.png"><img src="docs/screens/lang-card-en-desktop-light.png" alt="A developer at a desk with a speech bubble, Saving the cake orders. The card beside the scene has the task, its deadline and expected finish, tokens, actions, and what to improve." width="250"></a> | <a href="docs/screens/lang-list-en-desktop-light.png"><img src="docs/screens/lang-list-en-desktop-light.png" alt="A plain page with two columns: the team, with what each person is doing, and the tasks with deadline, owner, reviewer and estimate. The late task comes first, on red." width="250"></a> |
-| What needs attention, who works on what, and who is free. | One person's card: the task, the deadline, the numbers. | The same data as a plain page, without 3D. |
+<a href="docs/screens/lang-ceo-en-desktop-light.png"><img src="docs/screens/lang-ceo-en-desktop-light.png" alt="A large dark screen on a wall: 1 late, 1 stuck, 8 working, 3 in a meeting, 26 free, four filters, a large red card for the late task, and who is working on what. The menu is open beside it." width="600"></a>
 
-On a phone:
+**The CEO's room:** what needs attention, who works on what, and who is free.
 
-| The office | A visit | The list |
-|---|---|---|
-| <a href="docs/screens/lang-office-en-phone-light.png"><img src="docs/screens/lang-office-en-phone-light.png" alt="The same office upright on a phone: the whole plan is in view, with the menu at the top and two zoom buttons at the bottom." width="240"></a> | <a href="docs/screens/lang-card-en-phone-light.png"><img src="docs/screens/lang-card-en-phone-light.png" alt="On a phone the person stands in the upper half with a speech bubble, and the card with the task and the numbers fills the lower half." width="240"></a> | <a href="docs/screens/lang-list-en-phone-light.png"><img src="docs/screens/lang-list-en-phone-light.png" alt="The list on a phone, in one column: the buttons, a notice that this is sample data, a link to the one late task, then the team." width="240"></a> |
-| The whole plan, upright. | The person above, the card below. | One column, the late task one press away. |
+<a href="docs/screens/lang-card-en-desktop-light.png"><img src="docs/screens/lang-card-en-desktop-light.png" alt="A developer at a desk with a speech bubble, Saving the cake orders. The card beside the scene has the task, its deadline and expected finish, tokens, actions, and what to improve." width="600"></a>
+
+**A visit:** one person's card, with the task, the deadline and the numbers.
+
+<a href="docs/screens/lang-list-en-desktop-light.png"><img src="docs/screens/lang-list-en-desktop-light.png" alt="A plain page with two columns: the team, with what each person is doing, and the tasks with deadline, owner, reviewer and estimate. The late task comes first, on red." width="600"></a>
+
+**The list:** the same data as a plain page, without 3D.
+
+<a href="docs/screens/lang-office-en-phone-light.png"><img src="docs/screens/lang-office-en-phone-light.png" alt="The same office upright on a phone: the whole plan is in view, with the menu at the top and two zoom buttons at the bottom." width="140"></a>
+<a href="docs/screens/lang-card-en-phone-light.png"><img src="docs/screens/lang-card-en-phone-light.png" alt="On a phone the person stands in the upper half with a speech bubble, and the card with the task and the numbers fills the lower half." width="140"></a>
+<a href="docs/screens/lang-list-en-phone-light.png"><img src="docs/screens/lang-list-en-phone-light.png" alt="The list on a phone, in one column: the buttons, a notice that this is sample data, a link to the one late task, then the team." width="140"></a>
+
+**On a phone:** the office, a visit and the list.
 
 Pictures in Hebrew and in the dark scheme stand in [docs/screens](docs/screens).
 
