@@ -71,6 +71,7 @@ const both = (people, filter, scale = 1) => [false, true].map((rtl) => draw(peop
 console.log(JSON.stringify({
   long: both(some(8, "working", () => ({ name: "Accessibilityandcompatibilityspecialistofeverything", doing: "Donaudampfschifffahrtsgesellschaftskapitaensmuetzenabzeichenverleihung" })), "all"),
   free: both(some(60, "idle", (i) => ({ dept: "Department number " + i % 12 })), "all"),
+  short: [2, 3, 5].map((each) => both(some(13 * each, "idle", (i) => ({ dept: "Division " + "ABCDEFGHIJKLM"[i % 13] })), "all")),
   resting: both(some(90, "idle", (i) => ({ dept: "D" + i % 3, name: i % 2 ? "Tester" : "Mobile tester" })), "resting"),
   nobody: [1, 1.3, 1.5, 2].map((scale) => both(some(8, "idle", () => ({})), "all", scale)),
 }));
@@ -95,6 +96,18 @@ def test_and_more_under_free_counts_people(wall):
         written = sum(int(one[0].split()[-1]) for one in texts if one[0].startswith("Department number"))
         left = [int(one[0].split()[1]) for one in texts if re.fullmatch(r"and \d+ more", one[0])]
         assert len(left) == 1 and written > 0 and written + left[0] == 60
+
+
+def test_the_last_line_of_the_free_departments_is_filled_as_far_as_it_goes(wall):
+    """It held only "and 8 more", with room for three departments (the pictures of 2026-12-31). One department more would not have fitted."""
+    end, between = 5.94, 0.2                       # where the second part ends, and what a department takes beside its words
+    for sizes in wall["short"]:
+        for rtl, texts in enumerate(sizes):
+            _, x, y, wide = next(one for one in texts if re.fullmatch(r"and \d+ more", one[0]))
+            groups = [one for one in texts if one[0].startswith("Division")]
+            assert len({round(one[2], 3) for one in groups}) >= 2 and any(abs(one[2] - y) < 0.01 for one in groups), groups
+            start = 6 - x if rtl else x
+            assert start + wide <= end + 0.01 and start + groups[0][3] + between + wide > end - 0.03, (start, wide, groups[0][3])
 
 
 def test_two_roles_with_one_name_are_both_counted(wall):

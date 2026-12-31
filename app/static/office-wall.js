@@ -305,8 +305,8 @@ export function drawWall(ctx, { people, tasks, filter, from = -1, along = 0, now
     const sizes = names.map(([text]) => pen.measure(ctx, text) / S + 0.2);
     const people_ = (from_) => names.slice(from_).reduce((sum, one) => sum + one[2], 0), end = second.u + second.w;
     for (let i = 0; i < names.length; i++) {
-      const full = x + sizes[i] > end && x > second.u + 0.1;
-      if (full && line_ < most) { x = second.u + 0.03; line_ += 1; }
+      let full = x + sizes[i] > end && x > second.u + 0.1;
+      if (full && line_ < most) { x = second.u + 0.03; line_ += 1; full = false; }       // (the new line is empty)
       // In the last line somebody stands only where the rest fits as well, or "and n more", whole, after them.
       pen.setFont(ctx, 400, small * S);
       const fits = x + sizes.slice(i).reduce((a, b) => a + b, 0) <= end, cy = y + step * (line_ + 0.5);
