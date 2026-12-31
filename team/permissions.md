@@ -104,6 +104,8 @@ of the last day. Whoever needs the whole day writes the next one.
 
 **Who uses it:** only the `manager`, and only one manager session runs at a time. Scheduled or unattended sessions use no
 permission and no row of the permit list.
+A scheduled run that works as the team is the manager of its own run only (`scheduled-work.md`). It is not that session, and it
+uses none.
 
 ## How the operator is asked
 
