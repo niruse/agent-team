@@ -37,10 +37,23 @@ class LogReader:
         if self._read is None or (self._thread and self._thread.is_alive()) or (self._not_before is not None and moment < self._not_before):
             return
         self._begun, wait = moment, not self._slow
-        self._thread = threading.Thread(target=self._ask, name="work-log", daemon=True)
-        self._thread.start()
+        thread = threading.Thread(target=self._ask, name="work-log", daemon=True)
+        try:
+            thread.start()
+        except RuntimeError as exc:       # the computer has no thread left to give
+            self._fail(exc)
+            return
+        self._thread = thread
         if wait:
-            self._thread.join(WAIT)
+            thread.join(WAIT)
+
+    def _fail(self, exc: Exception) -> None:
+        if not self._failed:
+            if isinstance(exc, SourceError):
+                log.warning("store: the work log could not be read: %s (status %s); the last one that was read is used", exc, exc.status)
+            else:
+                log.error("store: unexpected error while reading the work log", exc_info=exc)
+        self._failed, self._not_before = True, self._monotonic() + PAUSE
 
     def _ask(self) -> None:
         began = time.monotonic()
@@ -48,12 +61,7 @@ class LogReader:
             now = self._now()
             found, problems = runs.read(self._read(now - runs.RECENT), now)
         except Exception as exc:       # whatever it is, the board does not need to know
-            if not self._failed:
-                if isinstance(exc, SourceError):
-                    log.warning("store: the work log could not be read: %s (status %s); the last one that was read is used", exc, exc.status)
-                else:
-                    log.exception("store: unexpected error while reading the work log")
-            self._failed, self._not_before = True, self._monotonic() + PAUSE
+            self._fail(exc)
         else:
             self._found, self._problems, self._failed, self._not_before = found, problems, False, None
         self._slow = time.monotonic() - began > WAIT

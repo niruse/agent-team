@@ -88,6 +88,7 @@ COMPUTER: dict[str, str] = {
 }
 PARALLEL = "parallel-coordinator"      # the role that PARALLEL_WORK switches on (README, "Work side by side")
 AT_WORK = ("working", "meeting", "blocked")
+KEPT_OFF = ("computer_off", "parallel_off")       # the two problems that say: the file is at work, a switch keeps the role off
 _DEPARTMENT_OF = {name.casefold(): key for key, pair in DEPARTMENTS.items() for name in (key, *pair)}
 _RENAMED = {old.casefold(): new for key, pairs in FORMER.items() for pair in pairs for old, new in zip(pair, DEPARTMENTS[key])}
 

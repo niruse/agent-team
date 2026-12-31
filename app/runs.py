@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from . import board, strings, view
 
@@ -70,42 +70,51 @@ def _counts(run: Run, now: datetime) -> bool:
     return now - run.last <= RECENT and run.last - now <= AHEAD
 
 
+def is_ours(name: object, now: datetime) -> bool:
+    """The name of a file of the log, of a day that has come. Tomorrow's passes: a clock may be a little fast. Later ones
+    would stand in front of the real files for ever, since the newest names are read first."""
+    return isinstance(name, str) and FILE.fullmatch(name) is not None and name[:10] <= (now + timedelta(days=1)).astimezone(timezone.utc).date().isoformat()
+
+
 def _kept(runs: list[Run], now: datetime) -> tuple[list[Run], bool]:
-    """What is needed to say who works, in the order of the starts: the newest open runs and the last ended one of each
-    agent. True when there were too many open ones. Done once for each read, not for every visitor."""
-    runs = sorted((run for run in runs if _counts(run, now)), key=lambda run: (run.start, run.id))
+    """What is needed to say who works, the latest news last: the newest open runs, and for each agent the one that ended
+    last, which with two at once is not always the one that started last. True when there were too many open ones. Done once for each read, not for every visitor."""
+    runs = sorted((run for run in runs if _counts(run, now)), key=lambda run: (run.last, run.start, run.id))
     going = [run for run in runs if run.end is None]
     ended = {run.who: run for run in runs if run.end and run.who}
-    return sorted([*going[-MAX_OPEN:], *ended.values()], key=lambda run: (run.start, run.id)), len(going) > MAX_OPEN
+    return sorted([*going[-MAX_OPEN:], *ended.values()], key=lambda run: (run.last, run.start, run.id)), len(going) > MAX_OPEN
 
 
 def read(files: object, now: datetime) -> tuple[list[Run], list[dict]]:
     """(the runs that count, the problems): one problem for each file that has a fault, however many."""
     found: dict[str, Run] = {}
+    stands_in: dict[str, str] = {}       # the first file with this run
+    faulty: set[str] = set()
     problems = []
     records = [file for file in files if isinstance(file, dict)] if isinstance(files, list) else []
-    named = sorted((file for file in records if isinstance(file.get("name"), str) and FILE.fullmatch(file["name"])),
+    named = sorted((file for file in records if is_ours(file.get("name"), now)),
                    key=lambda file: file["name"], reverse=True)
     if len(named) < len(records) or len(named) > MAX_FILES:
         problems.append(board.problem("runs", "", "runs_left_out"))
     for file in named[:MAX_FILES]:
         name = file["name"]
-        state, faulty = board.read_state(file.get("description")), False
+        state = board.read_state(file.get("description"))
         lines = state.get("runs") if state else None
         if not isinstance(lines, list) or len(lines) > MAX_LINES:
-            lines, faulty = [], True
+            lines = []
+            faulty.add(name)
         for line in lines:
             try:
                 run = _run(line)
             except ValueError:
-                faulty = True
+                faulty.add(name)
                 continue
             other = found.setdefault(run.id, run)
+            first = stands_in.setdefault(run.id, name)
             if other != run:       # one id, two stories: the one that has an end is the later one
-                faulty = True
+                faulty |= {first, name}
                 found[run.id] = run if run.end and not other.end else other
-        if faulty:
-            problems.append(board.problem("runs", name, "bad_run", "runs"))
+    problems += [board.problem("runs", name, "bad_run", "runs") for name in sorted(faulty, reverse=True)]
     kept, too_many = _kept(list(found.values()), now)
     if too_many:
         problems.append(board.problem("runs", "", "too_many_runs"))
@@ -115,7 +124,7 @@ def read(files: object, now: datetime) -> tuple[list[Run], list[dict]]:
 def _latest(runs: list[Run], now: datetime, open_for: timedelta) -> dict[str, tuple[Run, str]]:
     """For each agent the run that counts now, and what it says: "open", "lost" (no end was recorded) or "ended"."""
     said: dict[str, tuple[Run, str]] = {}
-    for run in runs:       # in the order of their starts
+    for run in runs:       # in the order of their news: the end, or the start of one without an end
         if run.who is None or not _counts(run, now):
             continue
         what = "ended" if run.end else "open" if now - run.start < open_for else "lost"
@@ -124,8 +133,10 @@ def _latest(runs: list[Run], now: datetime, open_for: timedelta) -> dict[str, tu
     return said
 
 
-def applied(agents: list[dict], runs: list[Run], now: datetime, open_minutes: int, lang: str) -> tuple[list[dict], list[dict]]:
-    """(the agents as the log knows them, where the log and their files differ)."""
+def applied(agents: list[dict], runs: list[Run], now: datetime, open_minutes: int, lang: str,
+            kept_off: frozenset[str] = frozenset()) -> tuple[list[dict], list[dict]]:
+    """(the agents as the log knows them, where the log and their files differ). `kept_off`: agents that a switch keeps
+    off although their file says that they are at work. The board says that already, so it is not said a second time."""
     latest, out, problems = _latest(runs, now, timedelta(minutes=open_minutes)), [], []
     s = strings.lang_strings(lang)
     for agent in agents:
@@ -144,6 +155,8 @@ def applied(agents: list[dict], runs: list[Run], now: datetime, open_minutes: in
             code = ""               # at work, and waiting or talking: no contradiction
         elif what == "open" and not code and run.task and (agent.get("task") or "none") != run.task:
             code, field = "log_differs", "task"
+        if code == "log_differs" and typed == "off":       # the log is not what is shown here
+            code = "" if agent["id"] in kept_off else "log_differs_off"
         if code:
             problems.append(board.problem("agent", agent["id"], code, field, lang))
         if typed in ("blocked", "meeting", "off"):

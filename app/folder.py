@@ -28,10 +28,10 @@ import time
 import unicodedata
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 
 from .board import MAX_DESCRIPTION, MAX_ITEMS
-from .runs import FILE, MAX_FILES
+from .runs import MAX_FILES, RECENT, is_ours
 from .sources import SourceError
 
 log = logging.getLogger("agent_team.folder")
@@ -41,6 +41,7 @@ ENDING = ".json"
 BARE_TASK_RE = re.compile(r"T-[0-9]{1,6}")
 MAX_BYTES = 4 * MAX_DESCRIPTION + 3     # the longest state the board accepts, in the widest letters, and a byte order mark
 MAX_LOOKED = 10_000                     # names looked at in one folder; of these the first MAX_ITEMS files are read
+MORE = "names were looked at and there are more; the rest is not shown"
 SECOND_LOOK = 0.05                      # seconds until a file that was empty or in use is looked at once more
 # Opening a folder and its files relative to an open folder: Linux and Mac have it, Windows does not.
 BY_HANDLE = os.open in os.supports_dir_fd and os.stat in os.supports_dir_fd and os.scandir in os.supports_fd
@@ -165,11 +166,13 @@ class FolderSource:
         """The files of the optional folder `runs` that were changed since then, the newest name first."""
         self._since = since.timestamp()
         try:
-            return self._part(RUNS)[::-1]
+            records = self._part(RUNS)[::-1]
         except FolderError as exc:
             if exc.status == 404:       # there is no work log. That the whole board is gone was said by read()
                 return []
             raise
+        # A record without a name is one that was left out (runs.py counts it): the folder has more names than are looked at.
+        return [*records, {}] if self._said.get((RUNS, MORE)) else records
 
     def _say(self, part: str, count: int, what: str) -> None:
         """One line when it begins or its number changes, not one every ten seconds."""
@@ -194,9 +197,10 @@ class FolderSource:
                 else:
                     others += 1
         self._say(part, others, "file(s) whose name does not end in .json; they are not read")
-        self._say(part, MAX_LOOKED if looked > MAX_LOOKED else 0, "names were looked at and there are more; the rest is not shown")
+        self._say(part, MAX_LOOKED if looked > MAX_LOOKED else 0, MORE)
         if part == RUNS:       # the newest count there, and their names begin with the day
-            names.sort(key=lambda name: (FILE.fullmatch(name[:-len(ENDING)]) is not None, name))
+            now = datetime.fromtimestamp(self._since, timezone.utc) + RECENT
+            names.sort(key=lambda name: (is_ours(name[:-len(ENDING)], now), name))
             return names[-MAX_FILES - 1:]       # one more than are used, so that it is seen when there are more
         self._say(part, max(0, len(names) - MAX_ITEMS), f"file(s) more than the {MAX_ITEMS} that are shown, the last ones by name")
         return sorted(names)[:MAX_ITEMS]

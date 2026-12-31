@@ -78,8 +78,16 @@ class BoardStore:
         self._good, self._good_at = fresh, self._now()
         self._work_log.refresh()               # the board is complete already: whatever happens there, it stands
         found, problems = self._work_log.latest()
-        differ = runs.applied(fresh["agents"], found, self._good_at, self.settings.open_minutes, strings.DEFAULT_LANG)[1]
+        differ = self._with_log(fresh, found, self._good_at, strings.DEFAULT_LANG)[1]
         self._log_problems(fresh["problems"] + problems + differ)
+
+    def _with_log(self, good: dict, found: list[runs.Run], now: datetime, lang: str) -> tuple[list[dict], list[dict]]:
+        """(the agents as the page shows them, where the log and their files differ): the same for the page and the server's log."""
+        s = self.settings
+        agents = [team.with_computer(team.spoken(agent, lang), s.computer_roles) for agent in good["agents"]] if s.feature_agents else []
+        agents = [team.with_parallel(agent, s.parallel_work) for agent in agents]
+        kept_off = frozenset(p["id"] for p in good["problems"] if p["code"] in team.KEPT_OFF)
+        return runs.applied(agents, found, now, s.open_minutes, lang, kept_off)
 
     def snapshot(self, lang: str | None = None) -> dict:
         """The board as the API returns it, with this service's own words in `lang`. Never raises."""
@@ -97,10 +105,8 @@ class BoardStore:
             problems = [board.problem("board", "", "source_unavailable")]
         else:
             stale = failed
-            agents = [team.with_computer(team.spoken(agent, lang), s.computer_roles) for agent in good["agents"]] if s.feature_agents else []
-            agents = [team.with_parallel(agent, s.parallel_work) for agent in agents]
             found, run_problems = self._work_log.latest()
-            agents, differ = runs.applied(agents, found, now, s.open_minutes, lang)
+            agents, differ = self._with_log(good, found, now, lang)
             working = runs.open_ones(found, now, s.open_minutes, s.feature_tasks)
             tasks = [team.with_names(task, agents, lang) for task in board.with_clock(good["tasks"], now)] if s.feature_tasks else []
             shown = {"agent": s.feature_agents, "task": s.feature_tasks}

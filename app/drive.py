@@ -15,7 +15,7 @@ from google.auth import exceptions as auth_errors
 from google.auth.transport.requests import AuthorizedSession
 from google.oauth2 import service_account
 
-from .runs import MAX_FILES
+from .runs import MAX_FILES, RECENT, is_ours
 from .sources import SourceError
 
 log = logging.getLogger("agent_team.drive")
@@ -72,7 +72,8 @@ class DriveClient:
 
     def children(self, folder_id: str, folders_only: bool = False, since: datetime | None = None) -> list[dict]:
         """One files.list for a folder (following nextPageToken). Metadata only. With `since`, for the work log: one page,
-        the newest names first, with one more than are used, so that it is seen when there are more."""
+        the newest names first, with one more than are used, so that it is seen when there are more; and a second one,
+        never a third, when other names took places in the first."""
         check_id(folder_id)
         query = f"'{folder_id}' in parents and trashed = false"
         if folders_only:
@@ -81,7 +82,7 @@ class DriveClient:
             query += f" and modifiedTime > '{since.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%S}'"
         files: list[dict] = []
         token = None
-        for _ in range(MAX_PAGES):
+        for page in range(MAX_PAGES):
             params = {
                 "q": query, "fields": FIELDS, "pageSize": MAX_FILES + 1 if since else PAGE_SIZE, "orderBy": "name desc" if since else "name",
                 "supportsAllDrives": "true", "includeItemsFromAllDrives": "true",
@@ -93,7 +94,7 @@ class DriveClient:
             if isinstance(listed, list):
                 files.extend(f for f in listed if isinstance(f, dict))
             token = data.get("nextPageToken")
-            if since:
+            if since and (page or all(is_ours(f.get("name"), since + RECENT) for f in files)):
                 return files
             if not isinstance(token, str) or not token:
                 return files
