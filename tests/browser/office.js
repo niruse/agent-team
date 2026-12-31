@@ -89,6 +89,7 @@ const countColours = async (picture) => {
   const context = await browser.newContext({
     viewport: { width, height }, colorScheme: process.env.SCHEME || 'light', locale: 'he-IL',
     reducedMotion: process.env.REDUCED === '1' ? 'reduce' : 'no-preference', forcedColors: process.env.FORCED === '1' ? 'active' : 'none', contrast: process.env.CONTRAST || 'no-preference', hasTouch: process.env.TOUCH === '1',
+    ...(process.env.SCREEN ? { screen: { width: Number(process.env.SCREEN.split('x')[0]), height: Number(process.env.SCREEN.split('x')[1]) } } : {}),       // the phone's screen, larger than the window that the browser's bars leave
     ...(process.env.DPR ? { deviceScaleFactor: Number(process.env.DPR), isMobile: true } : {}),       // DPR=3: a phone's pixel density
   });
   const page = await context.newPage();
