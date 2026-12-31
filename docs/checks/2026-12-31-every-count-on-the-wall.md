@@ -1,10 +1,22 @@
 # Release: every count on the CEO's screen, a mark for everybody late, and words when a file does not come
 
 - Kind: version
-- Tests:
+- Tests: run 52925765482 on 1efd382
 
 | Role | Commit | Verdict | Date |
 |---|---|---|---|
+| legal-advisor | 1efd382 | pass | 2026-12-31 |
+| documentation-writer | 1efd382 | pass with lows | 2026-12-31 |
+| vulnerability-researcher | 1efd382 | pass | 2026-12-31 |
+| security-defender | 1efd382 | pass with lows | 2026-12-31 |
+| usability-tester | 1efd382 | pass with lows | 2026-12-31 |
+| penetration-tester | 1efd382 | pass with lows | 2026-12-31 |
+| code-reviewers | 1efd382 | pass with lows | 2026-12-31 |
+| translator | 1efd382 | pass | 2026-12-31 |
+| performance-tester | 1efd382 | pass | 2026-12-31 |
+| accessibility-and-privacy | 1efd382 | pass with lows | 2026-12-31 |
+| mobile-tester | 1efd382 | pass | 2026-12-31 |
+| qa-tester | 1efd382 | pass with lows | 2026-12-31 |
 
 **What is new, since e948a40**
 
@@ -66,7 +78,7 @@ No package, no served library, no workflow and no setting changed, and no addres
 | Role | What it found | Now |
 |---|---|---|
 | accessibility-and-privacy | **Block:** on the CEO's screen with text of 150% and more, "and 3 more" ran off the edge and read "and 3 m" (live has it too) | Corrected: "and n more" is given its room first, and one department fewer is named where it has none. Tested for every filter, at 100, 150 and 200%, in both languages and both sets of letters |
-| accessibility-and-privacy | Without `board.css`: "Loading…" for good when the readable letters are chosen, and an empty "!" button without a name | Corrected |
+| accessibility-and-privacy | Without `board.css`: "Loading…" for good when the readable letters are chosen, and an empty "!" button without a name | The first is corrected. Of the button only the sign is gone: an empty frame without a name is still seen without `board.css` (left, see "Known") |
 | usability-tester | **Medium:** marks of people behind an open card stood in the narrow picture beside it, on others' names and on each other | Corrected: point 5 |
 | usability-tester | Another person's name tag between the visited head and its bubble; in Hebrew "and 3 more" almost on the line above it | Corrected |
 | qa-tester | Marks on one another with 60 people late; the overlap checker reported marks on names; in Hebrew "and 31 more" on the line above it | Corrected: no mark is put on another any more, and the checker was not loosened |
@@ -88,18 +100,30 @@ Found while joining, in the new pictures: on the CEO's screen the last line of t
 - The public demo has no accessibility statement and no contact yet (S1), and no privacy page (S2): decided on 2026-12-30 at 07:54 and 09:17 for the demo until 2027-01-10.
 - On Android a green run of the emulator check on the released code is enough (2026-12-31, 01:22).
 
-**On Android:** run … on …
+**On Android:** run 52925765472 on 1efd382: green at the second attempt, 17 of 17. At the first attempt one journey of 17 failed: after coming back from another app one press on "Enter the office" did nothing for 30 seconds.
+**The cause is not known.** The journey could not say whether the touch reached the page. The same journey passed on the six versions before, and nothing in this version touches that button or the way back from another app. To find out it was run three
+times more, on 1efd382 with a record of what reaches the page (0c1bb7e, runs 52927990754, 52927990750, 52927990685): 17 of 17 each time; and once more on 1efd382 itself, at the first attempt: run 52930395082, 17 of 17. So it is an open finding, not a corrected one: the record goes into the journey with the next version.
 
-**The complete runs on GitHub.** The run on 1068490 (52917562074) was cancelled before it ended, so it counts for nothing. The run on this version: to be filled.
+**The complete runs on GitHub.** The run on 1068490 (52917562074) was cancelled before it ended, so it counts for nothing. The run on this version: 52925765482 on 1efd382, 18 of 18 jobs, at the first attempt.
 
 **Known, and left for the next version**
 
+- With text at 130% and more the CEO's screen can cut how late somebody is in the middle of a number ("11…"). Found by the QA tester, live too, medium; first for the next version. In wide letters "Nothing is late or stuck" is cut as well.
+- One touch after coming back from another app was not taken on Android, once in six runs on this code; see above.
+- Without `board.css` two buttons stay beside the words that the office cannot be shown: an empty one and "Enter the office", which does nothing.
+- The gate asks nobody when only the file of a role or a skill changes, but for the manager's. Found by the security defender, older than this version, first for the next one.
+- On a first visit sideways the hint on how to walk takes the bubble's place after the card is closed.
+- In WebKit the picture is empty for a moment on the way into the CEO's room with 150% text (live too).
+- With 60 people all late the search for free places costs up to twice as much in the worst views.
+- A task's title made only of characters that draw nothing looks empty; its number is shown.
 - With 60 people late on a phone the visited person has only a small tag, while somebody else has the large bubble.
 - Where many marks crowd at one edge, one mark with a number would be calmer (the usability tester's proposal).
-- With dark contrast chosen and both `board.css` and `office.css` missing, the contrast of the link to the list was too low on 1068490; not looked at again.
+- With dark contrast chosen and both `board.css` and `office.css` missing, the contrast of the link to the list is too low (seen again on 1efd382).
 - On a slow network the menu's button is seen for some seconds before it works.
 - On the page itself nothing says that an agent's file and the work log differ, or that the log could not be read.
 - The gate does not ask for the Android run by itself, and counts a corrected older check file as a second one for the release.
 - The accessibility statement, the contact and the privacy page of the public demo, by 2027-01-10.
+
+**By hand:** the search for private words (nothing found) and the comparison with the other project (4 passed), on 1efd382.
 
 **Not checked:** a real iPhone, a real screen reader, real Windows high contrast and the private board from inside (the operator's standing decision of 2026-12-30, 15:21); a real Android phone (2026-12-31, 01:22).
