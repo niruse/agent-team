@@ -2252,6 +2252,33 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     if (still()) { Object.assign(visitor, to); glide = null; if (done) { done(); } invalidate(); return; }
     glide = { from: { ...visitor }, to, clock: 0, done }; invalidate();
   }
+  // To a person from the plan, or from far away: no flight, which showed the empty sky or the ground outside the walls on the way. What was
+  // seen last stays as a still picture over the scene until the new view is drawn, and then fades. With motion stopped it is a plain cut.
+  const FADE = 180, FAR_WAY = 8;       // milliseconds; metres at eye level
+  let veil = null, arrived = false;
+  function lift() { if (veil) { veil.remove(); veil = null; } }
+  function fadeTo(to) {
+    lift();
+    if (!still() && !firstFrame && !lost) {
+      try {
+        const box = canvas.getBoundingClientRect(), picture = document.createElement("canvas");
+        picture.width = canvas.width; picture.height = canvas.height; picture.className = "veil"; picture.setAttribute("aria-hidden", "true");
+        renderer.render(scene, camera); picture.getContext("2d").drawImage(canvas, 0, 0);       // (in one go: afterwards the browser may have emptied it)
+        ["left", "top", "width", "height"].forEach((name) => picture.style.setProperty(name, box[name] + "px"));
+        canvas.after(picture); veil = picture;
+      } catch (error) { lift(); }       // then it is a plain cut
+    }
+    walkTo = null; frameOf = null; glide = null; Object.assign(visitor, to);
+    glideEnded = performance.now(); arrived = true;
+    if (veil) { freshFrames = Math.max(freshFrames, 2); }
+    invalidate();
+  }
+  function fadeVeil() {       // the new view is drawn, also after the card changed the size of the picture
+    if (!veil || veil.fading || freshFrames) { return; }
+    const picture = veil; picture.fading = true;
+    if (!picture.animate) { lift(); return; }
+    picture.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE, fill: "forwards" }).onfinish = () => { picture.remove(); if (veil === picture) { veil = null; } };
+  }
   function facing() {       // the figure closest to the centre of the view, within 6 m and 15 degrees
     let best = null, bestAngle = 15 * Math.PI / 180;
     figures.forEach((figure) => {
@@ -2841,7 +2868,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         invalidate();
       } else { lastTime = 0; }
       if (freshFrames) { freshFrames -= 1; invalidate(); }
-    } catch (error) { scriptFault("a frame failed", error); }
+      fadeVeil();
+    } catch (error) { lift(); scriptFault("a frame failed", error); }
   }
   const inCeoRoom = () => !above() && visitor.x < 7.9 && visitor.z < 5.9;
   const above = () => visitor.y > EYE + 0.5;       // looking at the office from above, not walking in it
@@ -3013,7 +3041,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   // A phone drops the 3D context when the tab goes to the background. Coming back, the scene is
   // rebuilt in place; if the context does not return within 3 s the page says so and links to the list.
   canvas.addEventListener("webglcontextlost", (event) => {
-    event.preventDefault(); lost = true;
+    event.preventDefault(); lost = true; lift();
     lostTimer = window.setTimeout(() => { if (lost) { no3d("the 3D context was lost and did not come back"); } }, 3000);
   });
   canvas.addEventListener("webglcontextrestored", () => {
@@ -3124,7 +3152,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     facing(pose);
   }
   const api = {
-    besideCard(id) { clearCard(id, glide ? glide.time || 0.6 : SLIDE); },       // on the way to somebody the slide is a part of that movement
+    besideCard(id) { clearCard(id, arrived ? 0 : (glide ? glide.time || 0.6 : SLIDE)); arrived = false; },       // on the way to somebody the slide is a part of that movement
     cardClosed() { figures.forEach((figure) => { figure.brief = false; figure.narrow = 0; }); carded = null; slideTo({ x: 0, y: 0 }, SLIDE); },
     replan() {       // the buttons or joysticks came, went or changed sides: the whole plan stands clear of them
       const now = aroundPlan();
@@ -3144,16 +3172,18 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       if (!place) { return; }
       const side = look3d && plan.desks.concat(plan.vp ? [built.desk] : []).some((desk) => Math.hypot(desk.x - place.x, desk.desk - place.z) < 1.6) ? beside(place) : null;
       const { x, z } = side || landing(place.x + Math.sin(place.face) * 2.5, place.z + Math.cos(place.face) * 2.5, place);
+      arrived = false;
+      const go = above() || Math.hypot(x - visitor.x, z - visitor.z) > FAR_WAY ? fadeTo : jump;
       leaveGuest(); guest = { id, x, z };
       if (side) {       // the face, the hands and what they do in the picture, with room above for the words
         const figure = figures.get(id), most = 70 * Math.PI / 180, chest = place.sit ? 1.15 : 1.4;
         if (figure) { figure.gaze = Math.max(-most, Math.min(most, turnOf(Math.atan2(x - place.x, z - place.z) - place.face))); pose(figure); }
-        jump({ x, y: EYE, z, yaw: Math.atan2(x - place.x, z - place.z), pitch: -Math.atan2(EYE - chest, Math.hypot(x - place.x, z - place.z)) });
+        go({ x, y: EYE, z, yaw: Math.atan2(x - place.x, z - place.z), pitch: -Math.atan2(EYE - chest, Math.hypot(x - place.x, z - place.z)) });
         return;
       }
       // closer than that the view looks further down, so that the feet are still in it
       const feet = Math.atan2(EYE, Math.max(0.5, Math.hypot(x - place.x, z - place.z) - 0.2)), half = (camera.aspect < 1 ? 75 : 60) * Math.PI / 360;
-      jump({ x, y: EYE, z, yaw: Math.atan2(x - place.x, z - place.z), pitch: Math.max(-30 * Math.PI / 180, Math.min(-10 * Math.PI / 180, half * 0.8 - feet)) });
+      go({ x, y: EYE, z, yaw: Math.atan2(x - place.x, z - place.z), pitch: Math.max(-30 * Math.PI / 180, Math.min(-10 * Math.PI / 180, half * 0.8 - feet)) });
     },
   };
   // For page tests only (spec section 8): where everyone is, without looking at pixels. It changes nothing.

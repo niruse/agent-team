@@ -76,6 +76,7 @@ body.office { padding: 0; overflow: hidden; block-size: 100dvh; overscroll-behav
 }
 .hud .btn, #notices summary { touch-action: manipulation; }
 #stage { position: fixed; inset: 0; }
+.veil { position: fixed; pointer-events: none; }       /* what was seen last, while the view changes to somebody */
 #scene { display: block; inline-size: 100%; block-size: 100%; touch-action: none; outline-offset: -3px; }
 /* One skeleton, shaped like the scene to come: a horizon. */
 #skeleton { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); background: var(--surface); }

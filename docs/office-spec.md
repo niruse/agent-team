@@ -203,7 +203,7 @@ The `h1` (`office_title`) is visually hidden. The "updated" text and the pause b
 
 - Rows are in trouble order. The meta line is plain muted text: state word · `agent_task` · `label_deadline` and the clock time of the current task (parts that are missing are left out). A badge appears only for late, blocked ("תקוע") or unreadable ("לא קריא"); a blocked row does not repeat the state word.
 - The whole row is the link: `.row { position: relative }`, `.row__link::after { content: ""; position: absolute; inset: 0 }`, focus shown on the row with `.row:has(.row__link:focus-visible)`. No click handler on the row. Rows are separated by a 1px `--hair` rule, with no box around each row.
-- Choosing a row sets the address to `/office#a-{id}`. On that address (also when the page is opened with it): the panel closes, the view jumps to stand 2.5 m in front of the agent's place facing it (0.6 s glide), and the agent's card opens. For an `off` or unreadable agent the view does not move.
+- Choosing a row sets the address to `/office#a-{id}`. On that address (also when the page is opened with it): the panel closes, the view is taken to 2.5 m in front of the agent's place, facing it, and the agent's card opens. For an `off` or unreadable agent the view does not move. **From above, or from more than 8 m away (`FAR_WAY`), there is no flight:** the last picture stays until the new one is drawn and then fades in 180 ms (`FADE`), so the part of the scene beside the card is never empty; a flight showed the sky or the ground outside the walls on the way. A shorter way at eye level is a glide of 0.6 s. With reduced motion or "Stop motion" both are a plain cut.
 - `off` agents are not listed until `#panel-more` is pressed (`office_more_off`).
 - `.panel__note` shows `office_not_shown` only when the cap in section 9 left agents out of the scene.
 
@@ -1185,7 +1185,7 @@ For the translator to check. Names of the options are what is read aloud.
 | `view_plan_left` / `_right` / `_up` / `_down` | Move the view left / right / up / down | הזזת התצוגה שמאלה / ימינה / למעלה / למטה |
 | `view_turn_left` / `view_turn_right` | Turn left / Turn right | סיבוב שמאלה / סיבוב ימינה |
 | `view_look_up` / `view_look_down` | Look up / Look down | מבט למעלה / מבט למטה |
-| `office_keys` (changed) | Arrows: walk and turn. Shift and arrows: look around, or move the view when seen from above. Plus and minus: zoom, from above. Enter: the card of the employee in front of you. The "CEO room" button: the list of all employees. | חצים: הליכה וסיבוב. Shift וחצים: מבט סביב, ובמבט מלמעלה הזזת התצוגה. פלוס ומינוס: זום במבט מלמעלה. Enter: כרטיס העובד שמולך. הכפתור "חדר המנכ״ל": רשימת כל העובדים. |
+| `office_keys` (changed) | Arrows: walk and turn. Shift and arrows: look around, or move the view when seen from above. Plus and minus: zoom, from above. Enter: the card of the employee in front of you. The "CEO room" button: the list of all employees. In the CEO room, Page Down and Page Up: turn the pages of the screen. | חצים: הליכה וסיבוב. Shift וחצים: מבט סביב, ובמבט מלמעלה הזזת התצוגה. פלוס ומינוס: זום במבט מלמעלה. Enter: כרטיס העובד שמולך. הכפתור "חדר המנכ״ל": רשימת כל העובדים. בחדר המנכ״ל, Page Down ו־Page Up: דפדוף במסך. |
 
 The heading over "Stop motion" is `a11y_motion`, not the word of the movement button (`move_setting`), so the two are not taken for one thing.
 
@@ -1336,7 +1336,7 @@ One drag moves one step: a long pull down from tall ends at half and does not cl
 | 390 x 664 | 385 px | 263 px | 294 px |
 | 320 x 568 | 329 px | 223 px | 252 px |
 
-- **When:** together with the card, 0.25 s. When a row of the list or the wall takes the visitor to a person, the slide is part of that glide, not a second movement. With motion stopped it is a cut.
+- **When:** together with the card, 0.25 s. When a row of the list or the wall takes the visitor to a person, the slide is part of that glide, not a second movement; where there is no glide but a fade (section 6), the picture is in its place at once. With motion stopped it is a cut.
 - **Making the card taller or smaller does not move the picture**, and neither does new data or a person who walks away while the card is open. It is worked out again only when the phone is turned or the text size changes.
 - **Closing** slides back to exactly where it was, in the same time.
 - **From above** it is the same: the plan slides up until the person and the label are in the band. A person who is there already moves nothing.

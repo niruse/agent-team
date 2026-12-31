@@ -276,3 +276,37 @@ def test_a_size_told_one_frame_later_is_no_fault():
     tell = "(() => { dispatchEvent(new ErrorEvent('error', { message: %r })); return document.querySelector('[data-banner=script]').hidden; })()"
     with Office() as office:
         assert seen(office.run([{"goto": "/office"}, {"probe": tell % "ResizeObserver loop completed with undelivered notifications."}, {"probe": tell % "x is not defined"}]))[-2:] == [True, False]
+
+
+TO = "(async () => { const told = new Promise((done) => addEventListener('hashchange', done, { once: true })); location.hash = '#a-%s'; await told; const at = window.__office.visitor(), veil = document.querySelector('.veil'); return { veil: Boolean(veil), high: at.y, card: document.querySelector('#card').open }; })()"
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("who", ["accessibility-and-privacy", "advertising-specialist"])
+def test_on_the_way_from_the_plan_to_somebody_the_picture_is_never_empty(who, scheme):
+    """The view flew there, and the strip over the card showed the sky or the ground outside the walls for most of the way (the mobile tester,
+    2026-12-31). What is on the screen over the card, again and again in the first second: one colour in the sky, dozens in the office."""
+    with Office(feature_new_look=True, **whole_team()) as office:
+        looks, high, veils = seen(office.run([{"goto": "/office", "waitStill": True}, {"during": "(() => { location.hash = '#a-%s'; })()" % who, "part": [0, 64, 375, 80], "ms": 1000},
+                                              {"probe": "window.__office.visitor().y"}, {"probe": "document.querySelectorAll('.veil').length"}], viewport="375x600", TOUCH="1", SCHEME=scheme))
+    assert len(looks) >= 5 and min(looks) > 12, str(looks)
+    assert high < 2 and veils == 0
+
+
+@pytest.mark.parametrize("how", ["REDUCED", "still"])
+def test_with_motion_stopped_the_way_to_somebody_is_a_plain_cut(how):
+    env = {"REDUCED": "1"} if how == "REDUCED" else {}
+    with Office(feature_new_look=True, **whole_team()) as office:
+        there = seen(office.run([{"goto": "/office"}, keep('{"still": %s}' % ("true" if not env else "false")), {"goto": "/office", "waitStill": True}, {"probe": TO % "accessibility-and-privacy"}], viewport="375x600", TOUCH="1", **env))[-1]
+    assert there["high"] < 2 and there["card"] and not there["veil"]
+
+
+def test_at_eye_level_a_short_way_is_walked_with_the_eyes_and_a_long_one_is_not():
+    """More than 8 m the view went through the walls."""
+    look = "(() => { const at = window.__office.visitor(); return [at.x, at.z, Boolean(document.querySelector('.veil'))]; })()"
+    with Office() as office:
+        steps = [{"goto": "/office"}, {"probe": "window.__office.put(4, 13, 0)"}, {"wait": 300}, {"probe": TO % "developer"}, {"wait": 1200}, {"probe": look}, {"press": "Escape", "wait": 600},
+                 {"probe": "window.__office.put(28, 22, 0)"}, {"wait": 300}, {"probe": TO % "developer"}, {"probe": look}]
+        near, stood, far, there = [one for one in seen(office.run(steps, viewport="375x600", TOUCH="1")) if one]
+    assert not near["veil"] and far["veil"]
+    assert abs(there[0] - stood[0]) < 0.01 and abs(there[1] - stood[1]) < 0.01       # and there at once, at the same place

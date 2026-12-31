@@ -71,6 +71,16 @@ async function snapshot(page, requests) {
   }, requests.count);
 }
 
+// In the browser: how many colours a picture has (every seventh point, in steps of 8).
+const countColours = async (picture) => {
+  const image = new Image(); image.src = picture; await image.decode();
+  const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
+  const ctx = canvas.getContext('2d'); ctx.drawImage(image, 0, 0);
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data, found = new Set();
+  for (let i = 0; i < data.length; i += 28) { found.add(data[i] >> 3 << 10 | data[i + 1] >> 3 << 5 | data[i + 2] >> 3); }
+  return found.size;
+};
+
 (async () => {
   const base = process.argv[2];
   const steps = JSON.parse(process.argv[3]);
@@ -252,6 +262,14 @@ async function snapshot(page, requests) {
     }
     if (step.twice) { await page.evaluate((selector) => { const b = document.querySelector(selector); b.click(); b.click(); }, step.twice); await page.waitForTimeout(250); }
     if (step.touchSign) { const at = await page.evaluate((text) => { const sign = window.__office.signs().find((s) => s.name === text && s.rect); const box = document.querySelector('#scene').getBoundingClientRect(); return sign ? { x: box.left + (sign.rect.x + 1) / 2 * box.width, y: box.top + (1 - sign.rect.y) / 2 * box.height } : null; }, step.touchSign); if (!at) { throw new Error('sign not shown: ' + step.touchSign); } await page.touchscreen.tap(at.x, at.y); await page.waitForTimeout(100); }
+    if (step.during) {       // what is on this part of the screen while something happens: the script runs, pictures are taken without a pause for `ms`, and their colours are counted afterwards
+      const [x, y, width, height] = step.part, shots = [], started = Date.now();
+      await page.evaluate(step.during);
+      while (Date.now() - started < step.ms) { shots.push(await page.screenshot({ clip: { x, y, width, height } })); }
+      const eye = await (await browser.newContext()).newPage(), found = [];
+      for (const shot of shots) { found.push(await eye.evaluate(countColours, 'data:image/png;base64,' + shot.toString('base64'))); }
+      await eye.context().close(); out.probes = (out.probes || []).concat([found]);
+    }
     if (step.probe) { out.probes = (out.probes || []).concat([await page.evaluate(step.probe)]); }
     if (step.doubleClick) { await page.mouse.dblclick(step.doubleClick[0], step.doubleClick[1]); await page.waitForTimeout(250); }
     if (step.clickAt) { await page.mouse.click(step.clickAt[0], step.clickAt[1]); await page.waitForTimeout(250); }
@@ -298,14 +316,7 @@ async function snapshot(page, requests) {
       for (let i = 0; i < (step.tries || 1) && seen <= 12; i++) {
         if (i) { await page.waitForTimeout(100); }
         const shot = await page.screenshot({ clip: { x, y, width, height } });
-        seen = await out.eye.evaluate(async (picture) => {
-          const image = new Image(); image.src = picture; await image.decode();
-          const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
-          const ctx = canvas.getContext('2d'); ctx.drawImage(image, 0, 0);
-          const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data, found = new Set();
-          for (let i = 0; i < data.length; i += 28) { found.add(data[i] >> 3 << 10 | data[i + 1] >> 3 << 5 | data[i + 2] >> 3); }
-          return found.size;
-        }, 'data:image/png;base64,' + shot.toString('base64'));
+        seen = await out.eye.evaluate(countColours, 'data:image/png;base64,' + shot.toString('base64'));
       }
       out.probes = (out.probes || []).concat([seen]);
     }
