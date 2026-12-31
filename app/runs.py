@@ -133,11 +133,20 @@ def _latest(runs: list[Run], now: datetime, open_for: timedelta) -> dict[str, tu
     return said
 
 
+def _missing_ends(runs: list[Run], latest: dict[str, tuple[Run, str]], now: datetime, open_for: timedelta) -> set[str]:
+    """The agents who are shown by a run that has ended, while one that started after it began has no end and is past its
+    time. One that was forgotten before the newer work began stays quiet."""
+    return {run.who for run in runs if run.who in latest and run.end is None and _counts(run, now) and now - run.start >= open_for
+            and latest[run.who][1] == "ended" and run.start > latest[run.who][0].start}
+
+
 def applied(agents: list[dict], runs: list[Run], now: datetime, open_minutes: int, lang: str,
             kept_off: frozenset[str] = frozenset()) -> tuple[list[dict], list[dict]]:
     """(the agents as the log knows them, where the log and their files differ). `kept_off`: agents that a switch keeps
     off although their file says that they are at work. The board says that already, so it is not said a second time."""
-    latest, out, problems = _latest(runs, now, timedelta(minutes=open_minutes)), [], []
+    open_for = timedelta(minutes=open_minutes)
+    latest, out, problems = _latest(runs, now, open_for), [], []
+    missing = _missing_ends(runs, latest, now, open_for)
     s = strings.lang_strings(lang)
     for agent in agents:
         run, what = latest.get(agent["id"], (None, ""))
@@ -147,6 +156,8 @@ def applied(agents: list[dict], runs: list[Run], now: datetime, open_minutes: in
         if run is None or agent.get("invalid"):
             out.append(agent)
             continue
+        if agent["id"] in missing:
+            problems.append(board.problem("agent", agent["id"], "run_lost", "state", lang))
         if what == "ended" and typed == "working" and written and written > run.end and now - written <= TYPED_FIRST:
             out.append(agent)
             continue

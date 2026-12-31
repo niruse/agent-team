@@ -218,7 +218,18 @@ def test_of_two_runs_at_once_the_one_that_ended_last_counts():
         agent, answer = shown(*[line(120, 5, 1), line(90, 80, 2)][::order], updated=at(10))
         assert agent["state"] == "idle" and codes(answer) == [("developer", "log_differs")]
         agent, answer = shown(*[line(120, 5, 1), line(90, None, 2)][::order], updated=at(10))       # nor does one without an end hide it
-        assert agent["state"] == "idle" and codes(answer) == [("developer", "log_differs")]
+        assert agent["state"] == "idle" and codes(answer) == [("developer", "run_lost"), ("developer", "log_differs")]
+
+
+@pytest.mark.parametrize("started, said", [(90, True), (119, True), (120, False), (121, False), (300, False), (60, True)])
+def test_an_end_that_is_missing_is_said_also_when_another_run_ended_since(started, said):
+    """Only when it started after the run that is shown did: one that was forgotten before the newer work began stays quiet."""
+    for order in (1, -1):
+        agent, answer = shown(*[line(started, None, 1), line(120, 5, 2)][::order], state="idle", doing="Typed")
+        assert (agent["state"], agent["doing"]) == ("idle", "Typed") and codes(answer) == ([("developer", "run_lost")] if said else [])
+    answer = shown(line(started, None, 1), line(120, 5, 2), state="working", updated=at(2))[1]       # and when the next run is on its way
+    assert codes(answer) == ([("developer", "run_lost")] if said else [])
+    assert codes(shown(line(started, None, 1, who="tester"), line(120, 5, 2), state="idle")[1]) == []       # somebody else's
 
 
 def test_a_file_that_cannot_be_read_gets_no_state_from_the_log():
