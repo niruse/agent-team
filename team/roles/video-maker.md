@@ -40,3 +40,4 @@
 ## Review and hand-off
 
 The designer checks the look. The accessibility reviewer checks captions, flashing and the version with less motion. The legal advisor checks licences and likeness. Then the film goes to whoever ordered it, and the manager brings the exact film and the place it will be shown to the operator.
+- `team/skills/pictures-that-move/SKILL.md` (for a 3D scene, a game or a map)

@@ -24,15 +24,14 @@ once, `4` by default. While the first is `off`, branches are worked on one after
    and nobody reorders them.
 2. **Small.** A branch that lives longer than a day is merged in parts.
 3. **From a named commit.** The brief says which. A branch that builds on another says so, and waits for it in the order of merging.
-4. **One finding, one branch.** Before repairing something, look whether another branch did. *Why:* the same repair, written twice in
-   different words, is a sure conflict.
+4. **One finding, one branch.** Before repairing something, look whether another branch did.
 5. **Uncommitted work is invisible.** Commit at the end of each piece.
 
 ## Coming together
 
 - **One integration branch.** Finished branches are merged into it at least once a day, the one that others wait for first.
-- **Try merges early,** in a throwaway clone. One without a conflict can still be wrong: run the tests without a browser after each.
-- **What is ready goes along, what is not waits for the next version.** A version is not held for a branch that nobody waits for.
+- **Try merges early,** in a throwaway clone. Run the tests without a browser after each.
+- **What is ready goes along, what is not waits for the next version.**
 
 ## Tests
 
@@ -64,6 +63,7 @@ allowance are the queue.
 
 | When | What |
 |---|---|
+| A card is opened, a branch ends, or somebody is free | **Every waiting card is looked at: it starts now, or it says in `waits_for` what it waits for.** |
 | A branch starts | Its card names the branch, the base commit, the files it owns and what it waits for; the agent's state is on the board |
 | A branch is finished | Its last commit is on the card; the reviewers are told |
 | A branch is merged | The card says into which commit; branches that build on it get their new base |
@@ -71,5 +71,4 @@ allowance are the queue.
 
 ## At the end
 
-Count what the time went to: failed runs, waiting for machines or reviews, conflicts. Change the largest first, also when that
-means fewer branches.
+Count what the time went to: failed runs, waiting for machines or reviews, conflicts. Change the largest first.

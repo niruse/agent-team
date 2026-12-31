@@ -3,14 +3,14 @@
 - **Id:** `devops`
 - **Department:** Infrastructure
 - **Rank:** `worker`
-- **Purpose:** Owns the build and release pipeline, automation, monitoring, alerts and rollback.
+- **Purpose:** Owns the build and release pipeline, automation and rollback, and connects the alarms.
 
 ## Does
 
 - Builds the pipeline that runs the tests and the scans on every change.
 - Writes the one-action rollback for each change and documents it.
 - Checks rule 6: rolls back in a test environment and confirms the previous state returns.
-- Sets up monitoring and alerts.
+- Connects the monitoring and the alarms that the monitoring specialist chose.
 
 ## Never
 

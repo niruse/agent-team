@@ -32,6 +32,7 @@
 - `team/design-rules.md`
 - the product's documentation, as a user would read it
 - `team/skills/screens-and-controls/SKILL.md` (for a phone screen, or a screen with a picture, a 3D scene or a game)
+- `team/skills/pictures-that-move/SKILL.md` (for a 3D scene, a game or a map)
 
 ## Review and hand-off
 

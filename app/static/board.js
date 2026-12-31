@@ -37,10 +37,11 @@
   window.addEventListener("error", function (event) { scriptFault("uncaught error", event.error || event.message); });
   window.addEventListener("unhandledrejection", function (event) { scriptFault("unhandled rejection", event.reason); });
 
-  var S, board;
+  var S, board, knownPeople;
   try {
     S = JSON.parse(body.getAttribute("data-strings") || "{}");
     board = JSON.parse(body.getAttribute("data-board") || "null");
+    knownPeople = JSON.parse(body.getAttribute("data-search") || "null");
   } catch (error) {
     scriptFault("the page data could not be read", error);
     return; // the server-rendered page stays as it is
@@ -60,6 +61,7 @@
   var receivedAt = performance.now();
   var paused = false, stopped = false, slowed = false, busy = false, timer = null;
   var showAllDone = false, showAllIdle = false, focusKey = null, faultSeen = false, goodAnswer = false;
+  var field = window.peopleSearch && knownPeople ? $("#search-field") : null, found = null; // the search for people: its field, and who was found (null: nothing is searched)
   var shown = null; // what the last render showed, for the live region: {status: {id}, late: {id}, stale}
   try { paused = window.localStorage.getItem(PAUSE_KEY) === "1"; } catch (error) { paused = false; }
 
@@ -236,7 +238,7 @@
     setText($(".card__fault .post", card), text[1]); show($(".card__fault", card), fields);
   }
   function newAgent(key) {
-    return el("li", "card agent", { "data-id": key },
+    var card = el("li", "card agent", { "data-id": key },
       el("div", "card__head", {}, el("h3", "card__title", {}, el("bdi")), newBadges(false)),
       el("p", "card__doing", {}, el("bdi")),
       el("p", "card__meta", {},
@@ -250,6 +252,50 @@
       el("details", "card__more", {}, el("summary", "", {}, document.createTextNode(t("card_more")), el("span", "sr-only", {}, document.createTextNode(": "), el("bdi", "more__who"))),
         el("dl", "numbers"), el("h4", "more__h"), el("ul", "card__lessons")),
       newFault());
+    if (field) { card.insertBefore(el("p", "card__found", {}, el("span", "pre"), el("span", "found__what"), el("span", "post")), $(".card__doing", card)); }
+    return card;
+  }
+
+  // ---- the search for people (docs/search.md; the rule is in search.js) ------------------------
+  // What is typed stays in this page: it is not sent, not kept, and taken out of the address.
+  function patchFound(card, by) {
+    var line = $(".card__found", card);
+    if (!line) { return; }
+    var said = (by || []).map(function (one) { return one.kind === "doing" ? t("search_by_doing") : one.text; }), key = JSON.stringify(said);
+    show(line, said.length);
+    if (line.getAttribute("data-text") === key) { return; }
+    line.setAttribute("data-text", key);
+    var words = around(t("search_by"), "what"), what = $(".found__what", line);
+    setText($(".pre", line), words[0]); setText($(".post", line), words[1]);
+    what.replaceChildren();
+    said.forEach(function (text, n) {
+      var part = el("bdi"); setSaid(part, text);
+      if (n) { what.appendChild(document.createTextNode(", ")); }
+      what.appendChild(part);
+    });
+  }
+  function foundText(n) { return n ? countText("search_count", n) : t("search_count_none"); }
+  function startSearch() {
+    var resting = null, counted = "";
+    show($("#search"), true); show($("#search-box"), true);
+    var address = new URL(window.location.href);
+    if (address.searchParams.has("q")) {
+      address.searchParams.delete("q");
+      window.history.replaceState(window.history.state, "", address.pathname + address.search + address.hash);
+    }
+    function changed() {
+      render();
+      window.clearTimeout(resting);       // said once, when the typing rests
+      resting = window.setTimeout(function () { if (found) { counted = foundText(found.length) + (found.length ? "" : ". " + t("search_try")); tell(counted); } }, 700);
+      if (!found && counted && $("#live").textContent.indexOf(counted) >= 0) { setText($("#live"), ""); }       // a count that is no longer true is not read out later
+    }
+    field.addEventListener("input", changed);
+    field.addEventListener("keydown", function (event) {
+      if (event.isComposing) { return; }
+      if (event.key === "Enter") { field.blur(); }       // the phone's keyboard goes, the list is seen
+      if (event.key === "Escape" && field.value) { event.preventDefault(); field.value = ""; changed(); }       // Chromium does this by itself in a search field, WebKit does not
+    });
+    $("#search-clear").addEventListener("click", function () { field.value = ""; changed(); field.focus(); });
   }
   // The numbers and what to improve, as on the office's card (accessibility review, M1: the list is the office's equal).
   function returnsText(n) { return n < 3 ? t(["returns_none", "returns_one", "returns_two"][n]) : fill(t("returns_many"), "n", numberFormat.format(n)); }
@@ -494,13 +540,27 @@
     show($("section.tasks .empty"), !tasks.length);
     // employees who are free, beyond the first few, stay hidden until "show more" is pressed
     var idleSeen = 0, hiddenIdle = 0, resting = byName();
+    found = field ? window.peopleSearch.find(field.value, agents.map(function (pair) { return pair[1]; }), board.tasks || [], knownPeople) : null;
+    var by = byName(), listed = agents;
+    if (found) {       // whoever is found first, the best at the top; the others stay in the page, hidden
+      listed = found.map(function (one) { by[agents[one.at][0]] = one.by; return agents[one.at]; });
+      agents.forEach(function (pair) { if (!by[pair[0]]) { resting[pair[0]] = true; listed.push(pair); } });
+    }
     agents.forEach(function (pair) {
-      if (!pair[1].invalid && pair[1].state === "idle") {
+      if (!found && !pair[1].invalid && pair[1].state === "idle") {
         idleSeen += 1;
         if (idleSeen > IDLE_SHOWN && !showAllIdle) { resting[pair[0]] = true; hiddenIdle += 1; }
       }
     });
-    patchList($("#agents-list"), agents, newAgent, function (card, a) { patchAgent(card, a, nowMs, resting[card.getAttribute("data-id")]); });
+    patchList($("#agents-list"), listed, newAgent, function (card, a) {
+      var key = card.getAttribute("data-id");
+      patchAgent(card, a, nowMs, resting[key]); patchFound(card, by[key]);
+    });
+    if (field) {
+      setText($("#search-count"), found ? foundText(found.length) : ""); show($("#search-count"), found);
+      show($("#search-try"), found && !found.length); show($("#search-all"), false); show($("#search-clear"), field.value);
+      show($("#search-hint"), !field.value);       // room for whoever is found, on a phone on its side too; hidden it still describes the field
+    }
     var moreIdle = $("#idle-more");
     setText(moreIdle, hiddenIdle ? countText("agents_more_idle", hiddenIdle) : ""); show(moreIdle, hiddenIdle > 0);
 
@@ -539,7 +599,7 @@
   // ---- refresh ---------------------------------------------------------------------------
   function sameFeatures(a, b) {
     return a && b && a.agents === b.agents && a.tasks === b.tasks && a.auto_refresh === b.auto_refresh &&
-      ["office", "new_look", "a11y_menu", "tall_sheets"].every(function (name) { return Boolean(a[name]) === Boolean(b[name]); });
+      ["office", "new_look", "a11y_menu", "tall_sheets", "search"].every(function (name) { return Boolean(a[name]) === Boolean(b[name]); });
   }
   // Three different things can go wrong and they are told apart: the server cannot be reached or
   // answers with an error (offline banner, keep trying); the answer is not a board (a fault,
@@ -616,6 +676,7 @@
     if (!document.hidden && features.auto_refresh && !paused && !stopped) { tick(); }
   });
 
+  if (field) { startSearch(); }
   render();
   schedule();
 })();

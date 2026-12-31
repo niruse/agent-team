@@ -72,6 +72,7 @@ memory.
 - the product manager's spec
 - the repository's `README.md`, `docs/architecture.md` when it exists, and existing code
 - the skill `team/skills/planning-something-new/SKILL.md`, when something new is planned
+- the skill `team/skills/before-you-build/SKILL.md`, before a plan is handed to the builders
 
 ## Review and hand-off
 

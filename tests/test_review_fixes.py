@@ -12,7 +12,7 @@ from starlette.testclient import TestClient
 from app import board, security, sources, strings, view
 from app.config import Settings
 from app.main import create_app
-from tests.conftest import DEMO_AGENTS, DEMO_TASKS, he, he_settings, said, Clock, FakeDrive, NOW, agent_file, desc, live_settings, make_client, task_file
+from tests.conftest import DEMO_AGENTS, DEMO_ORDER, DEMO_TASKS, he, he_settings, said, Clock, FakeDrive, NOW, agent_file, desc, live_settings, make_client, task_file
 from tests.test_page import Page
 
 ROOT = Path(__file__).parent.parent
@@ -40,8 +40,7 @@ def test_d1_the_default_app_is_the_same_at_any_time_of_day(monkeypatch, moment):
     assert {t["id"]: (t["overdue"], t["late_min"]) for t in data["tasks"]} == {
         f"T-{n}": (n == 103, 7 if n == 103 else 0) for n in range(101, 101 + DEMO_TASKS)}
     page = Page(client.get("/").text)
-    assert [c["attrs"]["data-id"] for c in page.find("li", cls="task")] == [
-        "T-103", "T-104", "T-102", "T-109", "T-105", "T-110", "T-111", "T-106", "T-108", "T-107", "T-101"]
+    assert [c["attrs"]["data-id"] for c in page.find("li", cls="task")] == DEMO_ORDER
     assert page.find("span", cls="badge--late")[0]["text"] == "באיחור של 7 דקות"
     assert page.one("p", cls="summary")["text"] == "משימה אחת באיחור"
 

@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from app import sources, strings, team
-from tests.conftest import he, agent_file, task_file
+from tests.conftest import he, agent_file, task_file, quiet_demo
 from tests.test_browser import PLAYWRIGHT, USABLE, FOUND_VERSION, PLAYWRIGHT_VERSION, Server, iso
 
 ROOT = Path(__file__).parent.parent
@@ -622,7 +622,7 @@ def turn(before, after):
 
 @pytest.mark.parametrize("how, viewport", [("touchDrag", "390x844"), ("mouseDrag", "1280x800")])
 def test_at_eye_level_the_view_turns_toward_the_drag(how, viewport):
-    """The operator's report: "the movement of the screen is inverted". Fails on 5d8f8e9 by its first assertion for
+    """The operator's report, 2026-12-29: a drag turned the view the other way. Fails on 5d8f8e9 by its first assertion for
     the finger (the view turned right). The mouse case passes there: the mouse already turned this way, and the
     report was about a finger; it is here so that the two stay the same."""
     with Office() as office:
@@ -879,7 +879,7 @@ def test_the_screen_wall_is_not_drawn_from_where_it_cannot_be_read():
 
 
 def test_the_looking_joystick_turns_the_view_and_the_walking_one_follows_it():
-    """The operator's report: "a joystick for moving the screen is missing". It did not exist in 5d8f8e9, so this
+    """The operator's report, 2026-12-29: there was no joystick for looking around. It did not exist in 5d8f8e9, so this
     cannot fail there by its own assertion: it stops at the question that offers the joysticks."""
     with Office() as office:
         result = office.run([
@@ -1158,7 +1158,7 @@ def test_a_long_press_on_the_scene_selects_nothing():
     assert result["snaps"]["held"]["selection"] == "" and result["snaps"]["held"]["card"] is None
 
 
-# ---- the operator's phone: "cannot pass here", open floor beside the desks that could not be walked on ----
+# ---- the operator's phone: open floor beside the desks that could not be walked on ----
 
 @pytest.mark.parametrize("count, departments", [(4, 3), (10, 4), (12, 4), (28, 9)])
 def test_what_stops_the_visitor_is_exactly_what_is_drawn(count, departments):
@@ -1327,10 +1327,17 @@ def test_z6_from_the_entrance_no_sign_hides_a_persons_head(board, viewport):
 PRESENT = [role for role in sources.DEMO_TEAM if team.COMPUTER.get(role) != "all" and role != team.PARALLEL]       # a role that waits for a computer is off (rule 21), and so is the coordinator (PARALLEL_WORK)
 
 
-def whole_team(extra=0):
-    """The demo board, whatever its size, in the language of the test; `extra` more people who are free."""
-    board = sources.demo_files(datetime.now(timezone.utc), SPOKEN["lang"])
+def whole_team(extra=0, of=None):
+    """The demo board on a quiet day, whatever its size, in the language of the test; `extra` more people who are free,
+    or, when it is less than nothing, so many fewer. `of`: only so many of the team, before anybody is added, for what
+    depends on the number. Left out are always those on a break who joined last."""
+    board = quiet_demo(datetime.now(timezone.utc), SPOKEN["lang"])
     board["agents"] = [a for a in board["agents"] if a["name"] in PRESENT]
+    fewer = (len(PRESENT) - of if of is not None else 0) + max(0, -extra)
+    if fewer:
+        free = [a["name"] for a in board["agents"] if json.loads(a["description"])["state"] == "idle"][-fewer:]
+        assert len(free) == fewer
+        board["agents"] = [a for a in board["agents"] if a["name"] not in free]
     more = [agent_file(name=f"extra-{i}", role=f"{say('state_idle')} {i}", dept=json.loads(board["agents"][-1]["description"])["dept"],
                        state="idle", task=None, doing="", updated=iso(-60)) for i in range(extra)]
     return {"agents": board["agents"] + more, "tasks": board["tasks"]}
@@ -1395,7 +1402,10 @@ def test_somebody_on_a_break_is_named_when_the_visitor_comes_to_them():
         steps += [{"probe": f"(() => {{ window.location.hash = '#a-{name}'; }})()", "wait": 150}, {"press": "Escape", "wait": 100, "snap": name}]
     with Office(**board) as office:
         result = office.run(steps, REDUCED="1")
-    assert [name for name in free if not figure(result["snaps"][name], name)["rect"]] == []
+    drawn = {f["id"] for f in result["snaps"][free[0]]["figures"]}
+    assert len(drawn) == min(by_look(40, 60), len(PRESENT))       # the others are in the list only
+    free = [name for name in free if name in drawn]
+    assert len(free) >= 20 and [name for name in free if not figure(result["snaps"][name], name)["rect"]] == []
     crowd = result["snaps"][free[0]]["figures"]
     for name in free:                                   # and the visitor is not put down inside a colleague
         at = result["snaps"][name]["visitor"]
@@ -1425,7 +1435,7 @@ def test_z2_after_visiting_anybody_of_the_whole_team_the_visitor_can_walk_away(e
 
 @both_languages
 def test_with_45_people_only_those_on_a_break_are_counted_instead_of_drawn(_spoken):
-    board = whole_team(TO_45)
+    board = whole_team(7, of=38)                                                              # twelve of them in one department: ten blocks of desks
     states = states_of(board)
     with Office(**board) as office:
         result = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 900, "snap": "panel"}])
@@ -1493,7 +1503,7 @@ def test_a_tap_on_the_person_just_visited_opens_that_persons_card(extra, viewpor
 @both_languages
 def test_a_real_touch_on_people_in_the_crowd_opens_their_own_cards(_spoken):
     """The same by the browser's own touch, in both languages (names and signs have other sizes and places in each)."""
-    board = whole_team()
+    board = whole_team(of=38)                     # everybody has a figure, in the look that draws 40 too
     chosen = ["sales", "librarian", "devops", "manager", "backend-developer", "accessibility-and-privacy"]
     steps = [{"goto": "/office"}]
     for who in chosen:
@@ -1530,7 +1540,7 @@ def test_somebody_visited_in_a_narrow_place_is_in_view_from_head_to_feet(viewpor
     for name in names:
         steps += [{"probe": f"(() => {{ window.location.hash = '#a-{name}'; }})()", "wait": 200}, {"press": "Escape", "wait": 200, "snap": name},
                   {"probe": f"(() => {{ const f = window.__office.figures().find((one) => one.id === '{name}'); return window.__office.point(f.x, 0, f.z).y; }})()"}]
-    with Office(**whole_team()) as office:
+    with Office(**whole_team(of=38)) as office:
         result = office.run(steps, viewport=viewport, REDUCED="1")
     feet = result["probes"][1::2]
     for name, y in zip(names, feet):

@@ -6,7 +6,7 @@ from collections import Counter
 import pytest
 
 from app import sources, strings
-from tests.conftest import NOW
+from tests.conftest import DEMO_OFF, DEMO_STATES, NOW
 from tests.test_app import make_client
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -35,11 +35,13 @@ def test_the_manager_is_shown_as_the_vp():
     assert names == {"en": "VP", "he": "סמנכ״ל"}
 
 
-def test_most_of_the_demo_team_is_on_a_break_and_some_of_every_other_state_is_there():
+def test_most_of_the_demo_team_is_at_work_and_some_of_every_other_state_is_there():
+    """The operator, 2026-12-31: on the plan only part of the roles could be seen. Most stood in the break corner, without a name."""
     data = board()
     states = Counter(a["state"] for a in data["agents"])
-    assert (states["working"], states["blocked"], states["meeting"]) == (8, 1, 3)
-    assert states["idle"] == len(ROLES) - 14 and [a["id"] for a in data["agents"] if a["state"] == "off"] == ["parallel-coordinator", "video-maker"]       # PARALLEL_WORK, and rule 21
+    assert states == DEMO_STATES and states["working"] >= 0.6 * len(ROLES) and states["idle"] <= 0.25 * len(ROLES)
+    assert states["blocked"] == 1 and 3 <= states["meeting"] <= 5
+    assert [a["id"] for a in data["agents"] if a["state"] == "off"] == DEMO_OFF == ["parallel-coordinator", "video-maker"]       # PARALLEL_WORK, and rule 21
     assert [t["id"] for t in data["tasks"] if t["overdue"]] == ["T-103"]
 
 
@@ -47,7 +49,10 @@ def test_the_demo_tasks_fit_the_demo_people():
     data = board()
     tasks, people = {t["id"]: t for t in data["tasks"]}, {a["id"]: a for a in data["agents"]}
     assert not data["problems"] and all(not item["faults"] and not item["invalid"] for item in data["agents"] + data["tasks"])
+    working = [a for a in people.values() if a["state"] == "working"]
+    assert len({a["task"] for a in working}) == len({a["doing"] for a in working}) == len(working) and len({t["title"] for t in tasks.values()}) == len(tasks)
     for task in tasks.values():
+        assert 10 <= task["estimate_min"] <= 120, task["id"]
         assert task["owner"] in people and task["reviewer"] in people and task["owner"] != task["reviewer"], task["id"]
     for agent in people.values():
         if agent["state"] in ("idle", "off"):

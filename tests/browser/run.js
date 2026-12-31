@@ -50,7 +50,7 @@ async function snapshot(page, requests) {
   const steps = JSON.parse(process.argv[3]);
   const browser = await engine.launch();
   const [width, height] = (process.env.VIEWPORT || '390x844').split('x').map(Number);   // for screenshots
-  const context = await browser.newContext({ viewport: { width, height }, colorScheme: process.env.SCHEME || 'light', locale: 'he-IL' });
+  const context = await browser.newContext({ viewport: { width, height }, colorScheme: process.env.SCHEME || 'light', locale: 'he-IL', javaScriptEnabled: process.env.NOSCRIPT !== '1', hasTouch: process.env.TOUCH === '1' });
   const page = await context.newPage();
   const out = { snaps: {}, console: [], failed: [] };
   const requests = { count: 0 };
@@ -66,6 +66,8 @@ async function snapshot(page, requests) {
     if (step.control) { const r = await context.request.get(base + '/__control?do=' + step.control); if (!r.ok()) throw new Error('control ' + step.control); }
     if (step.waitPoll) { await page.waitForResponse((r) => new URL(r.url()).pathname === '/api/board', { timeout: 30000 }); await page.waitForTimeout(300); }
     if (step.click) { await page.click(step.click); await page.waitForTimeout(200); }
+    if (step.type) { await page.locator(step.type[0]).pressSequentially(step.type[1]); await page.waitForTimeout(100); }
+    if (step.press) { await page.keyboard.press(step.press); await page.waitForTimeout(100); }
     if (step.wait) { await page.waitForTimeout(step.wait); }
     if (step.fontSize) { await page.evaluate((size) => { document.documentElement.style.fontSize = size; }, step.fontSize); await page.waitForTimeout(200); }
     if (step.probe) { out.probes = (out.probes || []).concat([await page.evaluate(step.probe)]); }

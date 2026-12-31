@@ -1,6 +1,6 @@
 # Design rules
 
-Every screen passes these rules before it ships.
+Every screen passes these rules before it ships (from rule 19 on: every new or changed one).
 
 - The **designer** reads them before each task.
 - The **tester** checks each one, yes or no, against screenshots at phone and desktop widths.
@@ -8,7 +8,8 @@ Every screen passes these rules before it ships.
 Source: the ideas of rules 1 to 10 come from part 1 of the video series "How to unslop your UI" by Gokhan Kurt, as
 described in an article by JP Caparas (https://news.sulat.com/2026/12/26/unslop-your-ui/, 26 December
 2026). The words here are ours. Rules 11 to 18 come from a summary of parts 2 and 3 and are **not yet
-verified against the original**.
+verified against the original**. The topics of rules 19 to 30 come from Vercel's Web Interface Guidelines
+(https://github.com/vercel-labs/web-interface-guidelines, MIT); the words are ours, and nothing of theirs is installed.
 
 ## How a design starts
 
@@ -59,6 +60,23 @@ Limits:
 16. Long lists are capped, with "show more".
 17. Filters and tabs live in the URL.
 18. Nothing moves on hover.
+
+## Forms, waiting and finding the way
+
+For new screens, and for a screen when it is changed. The screens from before 2026-12-31 were not checked against these.
+
+19. **Every field has a label that stays.** An example inside the field is an extra and never the label.
+20. **A field helps to fill it:** the right keyboard on a phone, the device's own suggestions and password store, and pasting always works.
+21. **Enter sends a form of single lines.** In a field for long text it begins a new line.
+22. **A mistake is told beside its field,** with how to correct it. The focus goes to the first one, and nothing that was typed is lost.
+23. **The button that sends is not greyed out while something is missing:** pressed, it shows what is missing (22). While it sends, it says so, keeps its word, and does not send twice.
+24. **What cannot be undone is asked first, by its name** ("Delete the invoice of May?"). Where it can be undone, "Undo" is better than a question.
+25. **Work that is not saved is not lost without a word** when somebody leaves the page.
+26. **Back leads to the same place:** the same filter, and the list where it stood.
+27. **What leads somewhere is a link, what does something is a button.** A link can be opened in a new tab and copied.
+28. **A very short wait shows nothing.** A sign of waiting that does appear stays long enough not to flicker.
+29. **Dates, numbers and money are written as the visitor's language does.** Digits that stand under each other have one width.
+30. **Every screen is drawn four times:** with nothing, with one, with very many, and with very long words.
 
 ## At the end of every screen
 

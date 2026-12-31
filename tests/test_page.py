@@ -7,7 +7,7 @@ from pathlib import Path
 from app import strings
 from app.config import Settings
 from app.drive import DriveError
-from tests.conftest import DEMO_AGENTS, DEMO_TASKS, he, he_settings, said, Clock, FakeDrive, agent_file, banners, live_settings, make_client, task_file
+from tests.conftest import DEMO_AGENTS, DEMO_ORDER, DEMO_STATES, DEMO_TASKS, he, he_settings, said, Clock, FakeDrive, agent_file, banners, live_settings, make_client, task_file
 
 APP = Path(__file__).parent.parent / "app"
 CSS = (APP / "static" / "board.css").read_text(encoding="utf-8")
@@ -91,7 +91,8 @@ def test_no_inline_script_or_style_anywhere():
     for settings in (he_settings(), he_settings(feature_auto_refresh=False), he_settings(feature_agents=False)):
         p = page(settings)
         scripts = p.find("script")
-        assert [re.sub("^/static/r-[0-9a-f]{12}/", "", one["attrs"]["src"]) for one in scripts] == ["a11y-first.js", "board.js", "sheets.js", "a11y.js"] and {one["text"] for one in scripts} == {""}
+        searched = ["search.js"] if settings.feature_agents else []
+        assert [re.sub("^/static/r-[0-9a-f]{12}/", "", one["attrs"]["src"]) for one in scripts] == ["a11y-first.js", *searched, "board.js", "sheets.js", "a11y.js"] and {one["text"] for one in scripts} == {""}
         assert p.find("style") == []
         for element in p.elements:
             assert "style" not in element["attrs"], element["tag"]
@@ -272,10 +273,9 @@ def test_demo_banner():
 def test_sorting_agents_and_tasks():
     p = page()
     states = [e["attrs"]["data-state"] for e in p.find("li", cls="agent")]
-    assert states == ["working"] * 8 + ["blocked"] + ["meeting"] * 3 + ["idle"] * (DEMO_AGENTS - 14) + ["off"] * 2
+    assert states == [state for state in ("working", "blocked", "meeting", "idle", "off") for _ in range(DEMO_STATES[state])]
     # overdue first, then blocked, doing, review, todo, done
-    assert [e["attrs"]["data-id"] for e in p.find("li", cls="task")] == [
-        "T-103", "T-104", "T-102", "T-109", "T-105", "T-110", "T-111", "T-106", "T-108", "T-107", "T-101"]
+    assert [e["attrs"]["data-id"] for e in p.find("li", cls="task")] == DEMO_ORDER
 
 
 def test_overdue_card():

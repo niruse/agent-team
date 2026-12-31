@@ -1,0 +1,601 @@
+{
+ "agents": [
+  {
+   "id": "storage-specialist",
+   "role": "Storage specialist",
+   "dept": "Infrastructure",
+   "dept_key": "08 infrastructure",
+   "state": "idle",
+   "task": null,
+   "doing": ""
+  },
+  {
+   "id": "database-specialist",
+   "role": "Database specialist",
+   "dept": "Knowledge",
+   "dept_key": "04 knowledge",
+   "state": "working",
+   "task": "T-002",
+   "doing": "Counting the loaves"
+  },
+  {
+   "id": "legal-advisor",
+   "role": "Legal advisor",
+   "dept": "Legal",
+   "dept_key": "05 legal",
+   "state": "off",
+   "task": null,
+   "doing": "Reading secretly"
+  },
+  {
+   "id": "manager",
+   "role": "VP",
+   "dept": "Management",
+   "dept_key": "03 management",
+   "state": "meeting",
+   "task": null,
+   "doing": ""
+  },
+  {
+   "id": "qa-tester",
+   "role": "QA tester",
+   "dept": "Review",
+   "dept_key": "01 review",
+   "state": "blocked",
+   "task": "T-0031",
+   "doing": "Waiting for a key"
+  },
+  {
+   "id": "ai-specialist",
+   "role": "AI specialist",
+   "dept": "Knowledge",
+   "dept_key": "04 knowledge",
+   "state": "idle",
+   "task": null,
+   "doing": ""
+  },
+  {
+   "id": "trainer",
+   "role": "Trainer",
+   "dept": "Knowledge",
+   "dept_key": "04 knowledge",
+   "state": "idle",
+   "task": null,
+   "doing": ""
+  },
+  {
+   "id": "baker",
+   "role": "Baker",
+   "dept": "Yard",
+   "dept_key": "99 Yard",
+   "state": "working",
+   "task": "T-002",
+   "doing": "Kneading, grain by grain",
+   "also": {
+    "role": [
+     "אופה"
+    ],
+    "dept": [
+     "חצר"
+    ]
+   }
+  },
+  {
+   "id": "constructor",
+   "role": "Café <b>Zoë</b>",
+   "dept": "",
+   "dept_key": "",
+   "state": "idle",
+   "task": null,
+   "doing": ""
+  },
+  {
+   "id": "support",
+   "role": "Support",
+   "dept": null,
+   "dept_key": "",
+   "state": "working",
+   "task": "T-002",
+   "doing": "Hidden words",
+   "invalid": true
+  }
+ ],
+ "tasks": [
+  {
+   "id": "T-002",
+   "title": "Oven temperature \"כיכר\""
+  },
+  {
+   "id": "T-0031",
+   "title": "Payment page"
+  },
+  {
+   "id": "T-002",
+   "title": "second with the same number"
+  },
+  {
+   "id": "T-0031x",
+   "title": null
+  },
+  {
+   "id": "T-9",
+   "title": "broken",
+   "invalid": true
+  }
+ ],
+ "cases": [
+  {
+   "why": "by name, no reason is shown",
+   "q": "Storage",
+   "found": [
+    "storage-specialist"
+   ],
+   "by": {
+    "storage-specialist": []
+   }
+  },
+  {
+   "why": "without case",
+   "q": "sToRaGe",
+   "found": [
+    "storage-specialist"
+   ]
+  },
+  {
+   "why": "the Hebrew name on an English page",
+   "q": "אחסון",
+   "found": [
+    "storage-specialist"
+   ],
+   "by": {
+    "storage-specialist": []
+   }
+  },
+  {
+   "why": "without vowel points",
+   "q": "אַחְסוּן",
+   "found": [
+    "storage-specialist"
+   ]
+  },
+  {
+   "why": "a quotation mark in an abbreviation: any of them, or none",
+   "q": "סמנכ\"ל",
+   "found": [
+    "manager"
+   ],
+   "by": {
+    "manager": []
+   }
+  },
+  {
+   "why": "gershayim",
+   "q": "סמנכ״ל",
+   "found": [
+    "manager"
+   ]
+  },
+  {
+   "why": "none",
+   "q": "סמנכל",
+   "found": [
+    "manager"
+   ]
+  },
+  {
+   "why": "a geresh and an apostrophe are left out",
+   "q": "צ'אטבוט",
+   "found": [
+    "ai-specialist"
+   ],
+   "by": {
+    "ai-specialist": [
+     "צ׳אטבוט"
+    ]
+   }
+  },
+  {
+   "why": "a final letter is the same letter",
+   "q": "מסד נתון",
+   "found": [
+    "database-specialist"
+   ]
+  },
+  {
+   "why": "a key word, and it is the reason",
+   "q": "backup",
+   "found": [
+    "storage-specialist"
+   ],
+   "by": {
+    "storage-specialist": [
+     "backup"
+    ]
+   }
+  },
+  {
+   "why": "a key word in the other language",
+   "q": "גיבוי",
+   "found": [
+    "storage-specialist"
+   ],
+   "by": {
+    "storage-specialist": [
+     "גיבוי"
+    ]
+   }
+  },
+  {
+   "why": "a lawyer, by what one looks for",
+   "q": "licence",
+   "found": [
+    "legal-advisor"
+   ],
+   "by": {
+    "legal-advisor": [
+     "licence"
+    ]
+   }
+  },
+  {
+   "why": "in Hebrew",
+   "q": "חוזה",
+   "found": [
+    "legal-advisor"
+   ],
+   "by": {
+    "legal-advisor": [
+     "חוזה"
+    ]
+   }
+  },
+  {
+   "why": "a department",
+   "q": "infrastr",
+   "found": [
+    "storage-specialist"
+   ],
+   "by": {
+    "storage-specialist": [
+     "Infrastructure"
+    ]
+   }
+  },
+  {
+   "why": "a department in the other language",
+   "q": "תשתיות",
+   "found": [
+    "storage-specialist"
+   ],
+   "by": {
+    "storage-specialist": [
+     "תשתיות"
+    ]
+   }
+  },
+  {
+   "why": "a state",
+   "q": "stuck",
+   "found": [
+    "qa-tester"
+   ],
+   "by": {
+    "qa-tester": [
+     "Stuck"
+    ]
+   }
+  },
+  {
+   "why": "a state in the other language",
+   "q": "תקוע",
+   "found": [
+    "qa-tester"
+   ],
+   "by": {
+    "qa-tester": [
+     "תקוע"
+    ]
+   }
+  },
+  {
+   "why": "what they are doing now",
+   "q": "kneading",
+   "found": [
+    "baker"
+   ],
+   "by": {
+    "baker": [
+     "Kneading, grain by grain"
+    ]
+   }
+  },
+  {
+   "why": "the title of their task, for everybody on it",
+   "q": "oven",
+   "found": [
+    "database-specialist",
+    "baker"
+   ],
+   "by": {
+    "baker": [
+     "T-002 Oven temperature \"כיכר\""
+    ]
+   }
+  },
+  {
+   "why": "the number of the task, whose one letter says nothing; the first of two with one number counts",
+   "q": "T-002",
+   "found": [
+    "database-specialist",
+    "baker"
+   ],
+   "by": {
+    "database-specialist": [
+     "T-002 Oven temperature \"כיכר\""
+    ]
+   }
+  },
+  {
+   "why": "not of a second one with the same number",
+   "q": "second",
+   "found": []
+  },
+  {
+   "why": "what somebody who is off was doing is not shown, so not found",
+   "q": "secretly",
+   "found": []
+  },
+  {
+   "why": "nothing of an unreadable file but its name",
+   "q": "hidden",
+   "found": []
+  },
+  {
+   "why": "its name",
+   "q": "support",
+   "found": [
+    "support"
+   ],
+   "by": {
+    "support": []
+   }
+  },
+  {
+   "why": "part of a word counts, and a name goes before what they are doing",
+   "q": "rain",
+   "found": [
+    "trainer",
+    "baker"
+   ]
+  },
+  {
+   "why": "the beginning of a word goes before its middle",
+   "q": "ai",
+   "found": [
+    "ai-specialist",
+    "trainer",
+    "qa-tester",
+    "baker"
+   ]
+  },
+  {
+   "why": "all of several words have to match, wherever they stand",
+   "q": "backup infrastructure",
+   "found": [
+    "storage-specialist"
+   ],
+   "by": {
+    "storage-specialist": [
+     "backup",
+     "Infrastructure"
+    ]
+   }
+  },
+  {
+   "why": "one that does not match is enough",
+   "q": "backup lawyer",
+   "found": []
+  },
+  {
+   "why": "both in the name",
+   "q": "specialist storage",
+   "found": [
+    "storage-specialist"
+   ],
+   "by": {
+    "storage-specialist": []
+   }
+  },
+  {
+   "why": "one letter wrong",
+   "q": "storege",
+   "found": [
+    "storage-specialist"
+   ],
+   "by": {
+    "storage-specialist": []
+   }
+  },
+  {
+   "why": "one letter missing",
+   "q": "databse",
+   "found": [
+    "database-specialist"
+   ]
+  },
+  {
+   "why": "one letter too many",
+   "q": "storrage",
+   "found": [
+    "storage-specialist"
+   ]
+  },
+  {
+   "why": "two that changed places",
+   "q": "stroage",
+   "found": [
+    "storage-specialist"
+   ]
+  },
+  {
+   "why": "a wrong letter in a key word",
+   "q": "licemce",
+   "found": [
+    "legal-advisor"
+   ],
+   "by": {
+    "legal-advisor": [
+     "licence"
+    ]
+   }
+  },
+  {
+   "why": "a wrong letter in Hebrew",
+   "q": "אחסןן",
+   "found": [
+    "storage-specialist"
+   ]
+  },
+  {
+   "why": "two letters wrong are too many",
+   "q": "stirege",
+   "found": []
+  },
+  {
+   "why": "a short word is not forgiven",
+   "q": "dizk",
+   "found": []
+  },
+  {
+   "why": "a number is not forgiven",
+   "q": "T-0032",
+   "found": []
+  },
+  {
+   "why": "a wrong letter is forgiven only when nobody is found without: not the grain",
+   "q": "train",
+   "found": [
+    "trainer"
+   ]
+  },
+  {
+   "why": "what the board itself calls a role that the team does not know",
+   "q": "אופה",
+   "found": [
+    "baker"
+   ],
+   "by": {
+    "baker": []
+   }
+  },
+  {
+   "why": "and a department",
+   "q": "חצר",
+   "found": [
+    "baker"
+   ],
+   "by": {
+    "baker": [
+     "חצר"
+    ]
+   }
+  },
+  {
+   "why": "accents",
+   "q": "cafe zoe",
+   "found": [
+    "constructor"
+   ],
+   "by": {
+    "constructor": []
+   }
+  },
+  {
+   "why": "only signs: nothing is searched",
+   "q": "\" - ?!",
+   "found": null
+  },
+  {
+   "why": "nothing",
+   "q": "",
+   "found": null
+  },
+  {
+   "why": "only a space",
+   "q": "   ",
+   "found": null
+  },
+  {
+   "why": "a pattern is only text",
+   "q": ".*",
+   "found": null
+  },
+  {
+   "why": "longer than 50 letters: the rest is not looked at",
+   "q": "storage                                           nonsense",
+   "found": [
+    "storage-specialist"
+   ]
+  },
+  {
+   "why": "no such person",
+   "q": "zebra crossing",
+   "found": []
+  },
+  {
+   "why": "a short word at the beginning of a word goes before one in the middle, a key word before a name",
+   "q": "law",
+   "found": [
+    "legal-advisor"
+   ]
+  },
+  {
+   "why": "a plural of a key word",
+   "q": "licences",
+   "found": [
+    "legal-advisor"
+   ],
+   "by": {
+    "legal-advisor": [
+     "licence"
+    ]
+   }
+  },
+  {
+   "why": "a Hebrew plural",
+   "q": "אופים",
+   "found": [
+    "baker"
+   ]
+  },
+  {
+   "why": "a Hebrew plural of a word that ends in he",
+   "q": "חקירות",
+   "found": []
+  },
+  {
+   "why": "an English ending",
+   "q": "kneadings",
+   "found": [
+    "baker"
+   ]
+  },
+  {
+   "why": "the ninth word and those after it are not looked at",
+   "q": "ak ake aker ba bak bake baker ke zz",
+   "found": [
+    "baker"
+   ]
+  },
+  {
+   "why": "a word that is written twice counts once",
+   "q": "baker baker baker baker baker baker baker baker zz",
+   "found": []
+  },
+  {
+   "why": "one sign that stands for a sentence, fifty times",
+   "q": "ﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺﷺ",
+   "found": []
+  }
+ ]
+}

@@ -3,18 +3,24 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from datetime import datetime, timezone
 
 import pytest
 from starlette.testclient import TestClient
 
-from app import sources, strings
+from app import sources, strings, team
 from app.config import Settings
 from app.main import create_app
 from app.store import BoardStore
 
 NOW = datetime(2026, 12, 29, 5, 0, 0, tzinfo=timezone.utc)   # 07:00 in Israel
 DEMO_AGENTS, DEMO_TASKS = len(sources.DEMO_TEAM), len(sources.demo_files(NOW)["tasks"])       # the demo board grows with the team
+DEMO_OFF = [role for role in sources.DEMO_TEAM if role == team.PARALLEL or team.COMPUTER.get(role) == "all"]       # switches keep them off (rule 21, PARALLEL_WORK)
+DEMO_STATES = Counter("off" if role in DEMO_OFF else sources.DEMO_AT_WORK.get(role, ("idle",))[0] for role in sources.DEMO_TEAM)
+_DEADLINES = {task["name"][:5]: json.loads(task["description"])["deadline"] for task in sources.demo_files(NOW)["tasks"]}
+# As the list shows them: the late one, the stuck one, those in work by their deadline, the one in review, the finished one.
+DEMO_ORDER = ["T-103", "T-104", *sorted(_DEADLINES.keys() - {"T-103", "T-104", "T-107", "T-101"}, key=lambda task: (_DEADLINES[task], task)), "T-107", "T-101"]
 FOLDER_ID = "board-folder-id-0001"
 ACCOUNT = {"client_email": "board-reader@users.noreply.github.com", "private_key": "not-a-real-key",
            "token_uri": "https://oauth2.googleapis.com/token"}
@@ -96,6 +102,17 @@ class FakeDrive:
         if self.error:
             raise self.error
         return {"agents": self.agents if agents else [], "tasks": self.tasks if tasks else []}
+
+
+def quiet_demo(now: datetime, lang: str) -> dict[str, list[dict]]:
+    """The demo board on a quiet day: twelve at work and everybody else on a break. For the tests about a crowd in the break
+    corner; on the demo itself most people are at their desks."""
+    files, agents = sources.demo_files(now, lang), []
+    for agent in files["agents"]:
+        if agent["name"] in sources.DEMO_JOBS or agent["name"] == "business-analyst":
+            agent = {**agent, "description": json.dumps({**json.loads(agent["description"]), "state": "idle", "task": None, "doing": ""}, ensure_ascii=False)}
+        agents.append(agent)
+    return {"agents": agents, "tasks": [task for task in files["tasks"] if int(task["name"][2:5]) < sources.DEMO_FIRST_JOB]}
 
 
 def live_settings(**over) -> Settings:

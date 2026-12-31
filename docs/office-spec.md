@@ -742,7 +742,7 @@ z=24 +--------------[entrance]--------+------+
 - Route: the cross aisles `z = 8` and `z = 18` run on through the doors to the lane `x = 31`. A place whose way leaves the lane at `z` up to 13 uses the north door (anchor `(31, 8)`), the others the south door (anchor `(31, 18)`). For a group: along the lane to the `z` of the group's turning point (in the same table), to that point, to the middle of the group, and out to the place; the point is chosen so that the way passes 0.34 or more from everybody's middle. For a stool: along the lane to the table's `z`, to `(32.2, z)`, and round the table on an eight-point ring of radius 1.4.
 - The sign stands over the wall between the two doors, at `(30, 13)`. A tap on it walks to `(31, 13)`.
 
-**Desks.** 36 roles are 35 desks in the nine cells and one in the VP room; 60 people are 59 and one, and the cells hold 72. A cell holds eight; the largest department has exactly eight today. If the departments ever need more than nine cells, the smallest departments with at most four people share a cell two by two, one row of desks each and each with its own sign over its row; only if that is not enough does the rule of section 9 leave someone out.
+**Desks.** 56 roles are 55 desks in the nine cells and one in the VP room; 60 people are 59 and one, and the cells hold 72. A cell holds eight; the largest department has exactly eight today. If the departments ever need more than nine cells, the smallest departments with at most four people share a cell two by two, one row of desks each and each with its own sign over its row; only if that is not enough does the rule of section 9 leave someone out.
 
 **New strings**, added to the strings module in every language in the same change:
 
@@ -991,7 +991,7 @@ Reused: `state_*`, `task_late`, `task_late_soon`, `label_deadline`, `office_wall
 
 ## 19. The whole team in the office (T-026)
 
-The demo board holds everybody who has a file in `team/roles/`, so most of the people are on a break at the same time. Where this section differs from sections 2, 3, 6, 9, 13 and 15, this section holds. It describes today's look; the larger break corner and the VP room of section 16.12 belong to the new one.
+The demo board holds everybody who has a file in `team/roles/`; most are at work and some are on a break. Where this section differs from sections 2, 3, 6, 9, 13 and 15, this section holds. It describes today's look; the larger break corner and the VP room of section 16.12 belong to the new one.
 
 - **The break corner** has 40 standing places in the room as it is. Between the two halves a way is kept from the door to the counter: 1.7 m between the people's middles, about 1.2 m between their shoulders. A person's place is its spot number; one whose number is above 39 takes the first place that nobody has. The same rule holds in the meeting hall, with 36 places.
 - **A crowded room.** From 7 people on, somebody in the break corner or in the meeting hall who is neither late nor blocked has a name only where the name fits within 24 px of its own place, from above and at eye level. Everybody else, and everybody late or blocked wherever they are, always has a label, and those are placed first, together with whoever is closer than 5 m. The person the visitor was just taken to is named before anybody else. A figure without a name can be tapped and opens its card.
@@ -1140,7 +1140,7 @@ from above            from above, zoomed in      at eye level
 - **With joysticks chosen:** at eye level the looking stick has this corner and the arrows are not shown. From above, "−" and "+" stand over the looking stick on an upright phone and beside it, toward the middle, on one held sideways; the stick moves over the plan.
 - **Sideways without sticks** the group is in the same corner. It ends at least 60 px below the top row at 331 px of height.
 - Walking needs no new button: a single tap on the floor or on a sign walks, and the arrow keys walk.
-- **Keyboard,** with the focus on the scene: "+" and "−" zoom from above; Shift with an arrow moves the plan from above, and at eye level looks up, down or turns by the same steps. The plain arrows walk and turn as now. They work only while the scene has the focus. `office_keys` is extended.
+- **Keyboard,** with the focus on the scene: "+" and "−" zoom from above; Shift with an arrow moves the plan from above, and at eye level looks up, down or turns by the same steps. A key that is held down makes at most one step in 400 ms, on the buttons and with motion stopped too (each repeat was a step, and the view flashed; WCAG 2.3.1); separate presses all count. The plain arrows walk and turn as now. They work only while the scene has the focus. `office_keys` is extended.
 - Hidden, like the sticks, while a sheet or card is open.
 
 ### 20.8 Where the choice is kept
@@ -1502,7 +1502,7 @@ One sheet, `#menu`, built like the others and with the heights and signs of sect
 - **At rest** only a ring and its mark (four arrows, an eye), with nothing behind them, so the office is seen through. The lines are double, light beside dark, which gives at least 3:1 on any background: thin, but never faint.
 - **Touched:** the pad fills and the knob shows, at once; back 0.3 s after letting go.
 - "Half" and "full" fill the pad at rest too, to 50% and 100%.
-- **To start with they stand at the bottom,** one in each corner, 8 px from the edges or as far as the phone's safe area asks, upright and sideways (the operator, on his iPhone, 2026-12-30: "in most games they are at the bottom").
+- **To start with they stand at the bottom,** one in each corner, 8 px from the edges or as far as the phone's safe area asks, upright and sideways (the operator, on an iPhone, 2026-12-30; most games do the same).
 - **The visitor can move them:** "Move the joysticks" in the menu, group Movement. The menu closes, the picture and both joysticks stay, and a bar at the top has "Higher", "Lower", "Put them back" and "Done". A joystick is dragged to its place. Without dragging: a tap on a free place brings a joystick there, in the left half of the picture that of the left side and in the right half the other; "Higher" and "Lower" move both by a tenth of their way; with the keyboard each joystick takes the arrow keys, 16 px a press, and a screen reader hears the value that changed: the height, or how far from the left. Escape is "Done". Outside this mode nothing moves them.
 - **It never leaves the window or lies on another control:** it slides round the buttons and the other joystick, to the nearest free place, 6 px from them. If the window or the buttons change, the same rule finds its place again.
 - **Kept** with the display choices (`place` in `office-display`), apart for an upright and a sideways window, as shares of the way it can go, so that a corner stays a corner in every window. "Put them back" forgets the place for the way the phone is held now, "Reset the display" both. The other hand changes the two places.

@@ -28,6 +28,14 @@ sentence, and how to build what makes it true.
    can be shared, say so beside it.
 8. **Reset removes it,** and the text says that too.
 
+## What people told us
+
+9. **Write what was wrong with the thing, not how somebody felt.** A remark about body, health, mood, family or money is
+   private, also without a name: "the operator" of a public repository is one person whom others can find. Not
+   how somebody felt, but what the page did: "the list jumped back to its beginning".
+10. **No word-for-word quotes** of the operator or a user in a public file, a commit message or a test, unless they asked
+    for it. A test branch is public too.
+
 ## Check
 
 - Count at the server, not in the page: a browser does not report every request to the page

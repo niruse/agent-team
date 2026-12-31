@@ -14,7 +14,7 @@ The pictures show the demo board: the people, the tasks and the shop are invente
 
 **The office in 3D, from above:** who is at a desk, in a meeting or on a break, and who is late or stuck.
 
-<a href="docs/screens/lang-ceo-en-desktop-light.png"><img src="docs/screens/lang-ceo-en-desktop-light.png" alt="A large dark screen on a wall: 1 late, 1 stuck, 8 working, 3 in a meeting, 26 free, 2 off, four filters, a large red card for the late task, who is working on what, and a button to all employees. The menu is open beside it." width="600"></a>
+<a href="docs/screens/lang-ceo-en-desktop-light.png"><img src="docs/screens/lang-ceo-en-desktop-light.png" alt="A large dark screen on a wall: 1 late, 1 stuck, 40 working, 4 in a meeting, 9 free, 2 off, four filters, a large red card for the late task, who is working on what, and a button to all employees. The menu is open beside it." width="600"></a>
 
 **The CEO's room:** what needs attention, who works on what, and who is free.
 
@@ -22,7 +22,7 @@ The pictures show the demo board: the people, the tasks and the shop are invente
 
 **A visit:** one person's card, with the task, the deadline and the numbers.
 
-<a href="docs/screens/lang-list-en-desktop-light.png"><img src="docs/screens/lang-list-en-desktop-light.png" alt="A plain page with two columns: the team, with what each person is doing, and the tasks with deadline, owner, reviewer and estimate. The late task comes first, on red." width="600"></a>
+<a href="docs/screens/lang-list-en-desktop-light.png"><img src="docs/screens/lang-list-en-desktop-light.png" alt="A plain page with two columns: the team, with a search field and what each person is doing, and the tasks with deadline, owner, reviewer and estimate. The late task comes first, on red." width="600"></a>
 
 **The list:** the same data as a plain page, without 3D.
 
@@ -79,7 +79,7 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
   "stale": false,
   "snapshot_at": "2026-12-29T04:59:55+00:00",
   "features": {"agents": true, "tasks": true, "auto_refresh": true, "office": true, "new_look": false, "a11y_menu": true, "view_buttons": true,
-               "clear_view": true, "tall_sheets": true},
+               "clear_view": true, "tall_sheets": true, "search": true},
   "refresh_seconds": 10,
   "agents": [{"id": "developer", "role": "...", "dept": "...", "state": "working", "task": "T-002",
               "doing": "...", "updated": "2026-12-29T06:40:00+02:00", "rank": "worker", "tokens": 200507,
@@ -97,6 +97,8 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
 - `mode`: `live` or `demo`. `stale: true`: the source could not be read and the last good snapshot is shown.
 - Agent `role` and `dept` are in the language asked for (see "Languages"). `dept_key`: the department's key, the
   same in every language; sorting by it gives the order in which the departments stand in the office.
+- Agent `also` (only with `FEATURE_SEARCH`, and only when there is something): what the board's own file calls the role or the
+  department where the page shows another word, `{"role": ["..."], "dept": ["..."]}`. The search finds these too.
 - Task `owner_name` and `reviewer_name`: the person's name in the language asked for, as the agent on the board is
   called, then as the table of the team calls that id, then the id itself.
 - Agent `state`: `idle`, `working`, `blocked`, `meeting`, `off`. Task `status`: `todo`, `doing`, `review`, `done`, `blocked`.
@@ -148,9 +150,17 @@ in the browser tab's title. Finished tasks are last, newest first, and only five
 "show more" is pressed. In the same way only three of the employees who are free are shown at first;
 everybody else always is.
 
+**Find somebody.** The field above the team filters while you type: by name, field, department, state, what somebody is doing now, the title of
+their task, and key words of each role ("backup" leads to the storage specialist). English and Hebrew both work, whatever the page's language;
+a plural leads to the same person, and one wrong letter is forgiven in a word of five letters or more, when nothing is found without. The best come first, and a card says what it was
+found by when that is not the name. What is typed stays in the page: it is not sent, not kept and not logged. Without script there is no field,
+since no form may be sent from these pages (`form-action 'none'`); the whole list is there, and an address such as `/?q=backup` filters it on the
+server. The service does not log such an address, but the browser's history keeps it, and the host sees it like every address. With script the page takes `q` out of the address
+as soon as it has read it. The rule: `docs/search.md`.
+
 In demo mode the board is made-up sample data: the whole team of `team/roles/`, building a web shop
 for a bakery. A test compares the two, so a new role file needs its line in `ROLES`
-(`app/team.py`), with its department and its name in every language.
+(`app/team.py`), with its department and its name in every language, and one in `WORDS`, with the words to find it by.
 
 Lateness follows the server's rule (the deadline has passed and the task is not done) on the page's
 own clock, so a task turns late on time even while refresh is paused, switched off or failing.
@@ -302,6 +312,7 @@ CSP and strings as the list page; the two pages link to each other. The list pag
 | `FEATURE_VIEW_BUTTONS` | `on` | Feature flag. `off`: the office has no buttons for zooming, moving the plan and turning; keys, fingers and the mouse still do. |
 | `FEATURE_CLEAR_VIEW` | `on` | Feature flag. `off`: the office has its rows of buttons at the top and the bottom again, instead of one menu, see-through joysticks and the rule that keeps the picture free. |
 | `FEATURE_TALL_SHEETS` | `on` | Feature flag. `off`: on a phone a sheet (the card, the list, the settings, the accessibility menu) has one height and no button for it, and the person in the office is not moved clear of the card. The sign "More below" stays. |
+| `FEATURE_SEARCH` | `on` | Feature flag. `off`: the list page has no search for people, `?q=` is ignored, and nothing of the search is loaded. The search also needs `FEATURE_AGENTS`. |
 | `FEATURE_WORK_LOG` | `on` | Feature flag. `off`: who is at work is taken only from the agents' own files, and the board's folder `runs` is not read. |
 | `WORK_LOG_OPEN_MINUTES` | `60` | How many minutes a run in the work log counts as work while its end is missing. Minimum 10, maximum 480. |
 | `DEFAULT_LANG` | `en` | The language before a visitor chooses one: `en` or `he`. |
@@ -515,7 +526,7 @@ python3 tools/release_check.py --install-hook
 
 The release adds one file in `docs/checks/` that says which role checked which commit ([the form](docs/checks/README.md)).
 A version needs every checking role; a small fix, declared as one with its reason, needs the QA tester and the
-roles its files call for (`team/runbook.md`, step 7); documentation only needs none, but a change to the rules, the toolbox or the packages document is never that. To ask without pushing:
+roles its files call for (`team/runbook.md`, step 7); documentation only needs none, but a change under `team/` (the rules, the roles, the skills) or to the packages document is never that. To ask without pushing:
 `python3 tools/release_check.py`. The check file also names a full run of the tests that passed. The gate asks GitHub about it, so it needs
 a network connection, and stops a release without such a run. The hook is a copy in `.git/hooks` and runs the checker that is on the server's
 `main`, so a branch that is checked out cannot change either (a new table takes effect one release later). In a
@@ -531,7 +542,7 @@ file says, and `git push --no-verify` goes round it.
   (Render: the service > Events > Rollback). No data to migrate: the service keeps nothing on disk.
 - **One part misbehaves:** set its flag to `off` (`FEATURE_AGENTS`, `FEATURE_TASKS`,
   `FEATURE_AUTO_REFRESH`, `FEATURE_OFFICE`, `FEATURE_NEW_LOOK`, `FEATURE_LANG_SWITCH`, `FEATURE_A11Y_MENU`,
-  `FEATURE_VIEW_BUTTONS`, `FEATURE_TALL_SHEETS`, `FEATURE_CLEAR_VIEW`) and save. The rest keeps working.
+  `FEATURE_VIEW_BUTTONS`, `FEATURE_TALL_SHEETS`, `FEATURE_CLEAR_VIEW`, `FEATURE_SEARCH`) and save. The rest keeps working.
 - **The work log misbehaves:** set `FEATURE_WORK_LOG=off`; the agents' own files count again.
 - **The source misbehaves:** set `BOARD_SOURCE=demo`; the page shows sample data and says so.
 - **In git:** `git revert <commit>` undoes one change with a new commit.
@@ -615,7 +626,7 @@ visitor sees only the id). The page script writes its own faults to the browser 
 ```
 app/clock.py      the one place the system clock is read
 app/config.py     settings from the environment
-app/team.py       the names of roles and departments in every language, for the real board and the demo
+app/team.py       the names of roles and departments in every language, and the words to find a role by, for the real board and the demo
 app/sources.py    the board source interface, the demo source, the registry
 app/drive.py      the Drive source (metadata only)
 app/runs.py       who works now, from the work log
@@ -623,6 +634,7 @@ app/logreader.py  reads the work log beside the board, so that it never slows th
 app/folder.py     the source for a folder on this computer (reads only, follows no link)
 app/board.py      records -> board model, defensive parsing, overdue
 app/store.py      cached snapshot, stale fallback
+app/search.py     who a word leads to; app/static/search.js is the same rule in the browser (docs/search.md)
 app/view.py       the first render of the page (sorting, relative times, durations)
 app/security.py   rate limit, headers, hosts, token gate helpers
 app/strings.py    every user-facing string, in every language
@@ -646,6 +658,7 @@ tools/board_file.py  writes one file of a board in a folder, whole and in one st
 tools/toolbox.py  may an outside tool be switched on (see "The toolbox")
 tools/permissions.py   may a permission be used now (`team/permissions.md`); it answers "ask" to everything while `IN_FORCE` in it is off
 tools/lock.py     regenerates the hashed lock files
+tools/roles.py    is every role in every place, and how to add one
 tools/worklog.py  the work log: who worked on what, and for how long (docs/work-log.md)
 tools/hooks/claude-code.json   its two hooks, to be put in place by hand
 tools/package_wait.py  how long a new version waits before those two tools accept it
@@ -678,15 +691,15 @@ active.
 
 | Department | Roles |
 |---|---|
-| Management and product | [VP](team/roles/manager.md), [Product manager](team/roles/product-manager.md), [Architect](team/roles/architect.md), [HR manager](team/roles/hr-manager.md), [Expert advisor](team/roles/expert-advisor.md), [Parallel work coordinator](team/roles/parallel-coordinator.md) (off until `PARALLEL_WORK` is `on`) |
-| Development | [Backend developer](team/roles/backend-developer.md), [Frontend developer](team/roles/frontend-developer.md), [UI/UX designer](team/roles/ui-ux-designer.md), [Game designer](team/roles/game-designer.md), [Database specialist](team/roles/database-specialist.md), [Mobile developer](team/roles/mobile-developer.md), [Integrations specialist](team/roles/integrations-specialist.md), [Reverse engineer](team/roles/reverse-engineer.md) |
-| Infrastructure | [Infrastructure specialist](team/roles/infrastructure-specialist.md), [DevOps](team/roles/devops.md), [System administrator](team/roles/sysadmin.md), [Cloud specialist](team/roles/cloud-specialist.md), [Network specialist](team/roles/network-specialist.md), [Storage specialist](team/roles/storage-specialist.md) |
-| Review (veto) | [QA tester](team/roles/qa-tester.md), [Code reviewers](team/roles/code-reviewers.md), [Usability tester](team/roles/usability-tester.md), [Performance tester](team/roles/performance-tester.md), [Mobile tester](team/roles/mobile-tester.md), [Accessibility and privacy](team/roles/accessibility-and-privacy.md) |
-| Security (veto) | [Security defender](team/roles/security-defender.md), [Penetration tester](team/roles/penetration-tester.md), [Vulnerability researcher](team/roles/vulnerability-researcher.md) |
-| Support | [Documentation writer](team/roles/documentation-writer.md), [Support](team/roles/support.md), [Translator](team/roles/translator.md) |
+| Management and product | [VP](team/roles/manager.md), [Product manager](team/roles/product-manager.md), [Architect](team/roles/architect.md), [HR manager](team/roles/hr-manager.md), [Expert advisor](team/roles/expert-advisor.md), [Parallel work coordinator](team/roles/parallel-coordinator.md) (off until `PARALLEL_WORK` is `on`), [Release manager](team/roles/release-manager.md), [Requirements interviewer](team/roles/requirements-interviewer.md) |
+| Development | [Backend developer](team/roles/backend-developer.md), [Frontend developer](team/roles/frontend-developer.md), [UI/UX designer](team/roles/ui-ux-designer.md), [Game designer](team/roles/game-designer.md), [Mobile developer](team/roles/mobile-developer.md), [Integrations specialist](team/roles/integrations-specialist.md), [Reverse engineer](team/roles/reverse-engineer.md), [Game developer](team/roles/game-developer.md) |
+| Infrastructure | [Infrastructure specialist](team/roles/infrastructure-specialist.md), [DevOps](team/roles/devops.md), [System administrator](team/roles/sysadmin.md), [Cloud specialist](team/roles/cloud-specialist.md), [Network specialist](team/roles/network-specialist.md), [Storage specialist](team/roles/storage-specialist.md), [Monitoring specialist](team/roles/monitoring-specialist.md), [Smart home specialist](team/roles/smart-home-specialist.md) |
+| Review (veto) | [QA tester](team/roles/qa-tester.md), [Code reviewers](team/roles/code-reviewers.md), [Usability tester](team/roles/usability-tester.md), [Performance tester](team/roles/performance-tester.md), [Mobile tester](team/roles/mobile-tester.md), [Accessibility and privacy](team/roles/accessibility-and-privacy.md), [Game tester](team/roles/game-tester.md) (no veto) |
+| Security (veto) | [Security defender](team/roles/security-defender.md), [Penetration tester](team/roles/penetration-tester.md), [Vulnerability researcher](team/roles/vulnerability-researcher.md), [Incident responder](team/roles/incident-responder.md) (no veto) |
+| Support | [Documentation writer](team/roles/documentation-writer.md), [Support](team/roles/support.md), [Translator](team/roles/translator.md), [Content writer](team/roles/content-writer.md), [Community manager](team/roles/community-manager.md) |
 | Legal | [Legal advisor](team/roles/legal-advisor.md) |
-| Knowledge | [Librarian](team/roles/librarian.md) |
-| Business | [Business analyst](team/roles/business-analyst.md), [Finance officer](team/roles/finance-officer.md), [Sales](team/roles/sales.md), [Marketing](team/roles/marketing.md), [Advertising specialist](team/roles/advertising-specialist.md), [Video and 3D maker](team/roles/video-maker.md) (dormant until the operator asks) |
+| Knowledge | [Librarian](team/roles/librarian.md), [Data analyst](team/roles/data-analyst.md), [Data engineer](team/roles/data-engineer.md), [AI specialist](team/roles/ai-specialist.md), [Trainer](team/roles/trainer.md), [Database specialist](team/roles/database-specialist.md), [Prompt writer](team/roles/prompt-writer.md) |
+| Business | [Business analyst](team/roles/business-analyst.md), [Finance officer](team/roles/finance-officer.md), [Sales](team/roles/sales.md), [Marketing](team/roles/marketing.md), [Advertising specialist](team/roles/advertising-specialist.md), [Video and 3D maker](team/roles/video-maker.md) (dormant until the operator asks), [Voice and sound designer](team/roles/sound-designer.md), [Brand designer](team/roles/brand-designer.md) |
 
 ### How the team works
 
@@ -722,8 +735,10 @@ checking role runs in its own field. The steps are in
 Markdown that any AI, or a person, can read. The first ones are
 [screens and controls](team/skills/screens-and-controls/SKILL.md),
 [privacy in texts](team/skills/privacy-in-texts/SKILL.md),
+[pictures that move](team/skills/pictures-that-move/SKILL.md),
 [tests that hold anywhere](team/skills/tests-that-hold-anywhere/SKILL.md),
 [planning something new](team/skills/planning-something-new/SKILL.md),
+[before you build](team/skills/before-you-build/SKILL.md),
 [parallel work](team/skills/parallel-work/SKILL.md) and
 [a README with pictures](team/skills/readme-with-pictures/SKILL.md).
 
@@ -928,6 +943,8 @@ empty by default, for example `COMPUTER_ROLES=video-maker,mobile-tester`.
 | `accessibility-and-privacy` | For part of the work | A Windows computer (real high contrast, a screen reader) and a real phone with its screen reader | Every other line of its checklist; lines A17 and A18 are written as emulated or "not checked" |
 | `reverse-engineer` | For part of the work | The device itself, and a computer near it with Bluetooth or on the same network, to record what it sends | Reading files, apps and recordings that were already made |
 | `storage-specialist` | For part of the work | Access to the machine that holds the disks, for local disks and network storage | Cloud storage, plans, and the design of backups |
+| `ai-specialist` | For part of the work | A computer with a strong graphics card, to run and measure models that stay on the operator's own machine | Comparing models that run in the cloud, instructions, examples and measurements |
+| `smart-home-specialist` | For part of the work | Access to the home network, for devices and files that cannot be reached from outside | Writing automations and dashboards, trying them on made-up states, and reading what an approved connection shows |
 
 On the board: a role that needs a computer for all its work and is not in the list is shown as "Off", with
 "Needs a computer, not enabled", whatever its board file says, and is never counted as working. If the file says

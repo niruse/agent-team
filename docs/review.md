@@ -406,7 +406,7 @@ nearest within 16 m. `app/static/office.js` (start position, field of view), spe
 
 - **O7.** `returns` has no upper limit: 1,000,000,000,000 is accepted and shown.
 - **O8.** The movement setting is inside the "all employees" sheet, reachable only through the CEO room button; nothing on the scene says where it is (design rule 15).
-- **O9.** `docs/office-spec.md` section 11 says the owner has another, private walk-through and lists what was disliked in it. Nothing is copied and nothing identifies it, but a public file does not need to mention it.
+- **O9.** `docs/office-spec.md` section 11 mentions a private project. Nothing is copied and nothing identifies it, but a public file does not need to mention it.
 - **O10.** In the dark scheme the floor, walls and desks are almost the same tone, so the room is harder to read than in light.
 
 ## Design rules on the overlays
@@ -783,7 +783,7 @@ Answer: yes, with that one reservation.
 ## Not checked, and the user touches it (rule 16)
 
 1. **A real iPhone.** Everything above is Playwright's WebKit for Linux with a phone profile.
-2. **Real finger drags and pinches in WebKit:** the browser's own part in them, as described above. This is the area the operator's first complaint was about.
+2. **Real finger drags and pinches in WebKit:** the browser's own part in them, as described above. This is the area of the operator's first report.
 3. **The single press of the CEO room button on the operator's phone:** the cause of the original failure was never reproduced in any engine here.
 4. **The browser's bars, the home indicator and the notch:** whether the bottom buttons and joysticks sit clear of them, and what happens when the bars hide and show while dragging.
 5. **Both joysticks with two real thumbs** (done here with made events only).

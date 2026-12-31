@@ -136,6 +136,13 @@ const countColours = async (picture) => {
     if (step.force) { await page.click(step.force, { force: true }); await page.waitForTimeout(250); }       // also a button that says it can do no more
     if (step.click && await reach(step.click, (s) => page.click(s))) { await page.click(step.click); await page.waitForTimeout(250); }
     if (step.press) { for (const key of [].concat(step.press)) { await page.keyboard.press(key); await page.waitForTimeout(120); } }
+    if (step.repeat) {          // a key that is held down: the system repeats it, here so many times; the last of several keys is the one that repeats
+      const [held, times] = step.repeat, all = held.split('+');
+      for (const key of all.slice(0, -1)) { await page.keyboard.down(key); }
+      for (let i = 0; i < times; i++) { await page.keyboard.down(all[all.length - 1]); }
+      for (const key of all.reverse()) { await page.keyboard.up(key); }
+      await page.waitForTimeout(150);
+    }
     if (step.hold) { await page.keyboard.down(step.hold[0]); await page.waitForTimeout(step.hold[1]); await page.keyboard.up(step.hold[0]); await page.waitForTimeout(150); }
     if (step.focus) { await page.focus(step.focus); }
     if (step.tapFigure) { const at = await page.evaluate((id) => window.__office.screen(id), step.tapFigure); await page.mouse.click(at.x, at.y); await page.waitForTimeout(300); }

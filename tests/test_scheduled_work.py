@@ -140,3 +140,8 @@ def test_the_readme_says_what_waits_and_what_a_full_task_does_without_the_page()
     assert "only prepares that once it is connected,** and you do the last step" in readme
     assert "none of them code, a setting, a rule or public" in readme
     assert "what always waits for you still waits" in readme
+
+
+def test_a_scheduled_run_never_merges_a_proposal_that_permits_or_forbids():
+    text = " ".join((ROOT / "team" / "scheduled-work.md").read_text(encoding="utf-8").split())
+    assert "never merged by a scheduled run: it is read, the answer is prepared and waits" in text

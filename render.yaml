@@ -39,6 +39,8 @@ services:
         value: "on"
       - key: FEATURE_CLEAR_VIEW
         value: "on"
+      - key: FEATURE_SEARCH
+        value: "on"
       # Who works now is read from the board's folder "runs" (README, "FEATURE_WORK_LOG"); "off": only from the agents' own files.
       - key: FEATURE_WORK_LOG
         value: "on"
@@ -102,6 +104,8 @@ services:
       - key: FEATURE_TALL_SHEETS
         value: "on"
       - key: FEATURE_CLEAR_VIEW
+        value: "on"
+      - key: FEATURE_SEARCH
         value: "on"
       # Who works now is read from the board's folder "runs" (README, "FEATURE_WORK_LOG"); "off": only from the agents' own files.
       - key: FEATURE_WORK_LOG

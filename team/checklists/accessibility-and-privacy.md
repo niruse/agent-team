@@ -32,10 +32,11 @@ behind. Aim: WCAG 2.2 AA, plus the local standard the project names (in Israel: 
 | A17 | A person has used the main journey with a real screen reader and a real phone. | Record who, which reader, which device, when. | "Not checked": rule 16 |
 | A18 | In Windows high contrast (forced colours) every text, control, focus mark, state and icon is still seen, and a canvas has its plain-page equal. | Emulate forced colours in an engine that supports it, with a dark and a light theme, on every page and open sheet; look at the screenshots. Record whether it was also seen on a real Windows machine. | Block; seen only by emulation is written so |
 | A19 | With the browser's own zoom at 200% and 400%, everything can be read and used, with no sideways scroll except where the content needs two dimensions. | Zoom the browser itself, on a desktop window 1280 px wide, on every page and open sheet. Larger text or a narrow window is not the same check. | Block; "not run" if only imitated |
+| A20 | Nothing flashes more than three times in a second (WCAG 2.3.1), also not when a key or a button is held down. | Hold each one that changes a large part of the picture; count the changes from light to dark in a second. | Block |
 
 ## The accessibility menu (rule 20)
 
-The menu is an addition. Do lines A1 to A19 first, **with the menu untouched**: a "no" there is not
+The menu is an addition. Do lines A1 to A20 first, **with the menu untouched**: a "no" there is not
 repaired by an option in the menu.
 
 | # | Check | How | If not |

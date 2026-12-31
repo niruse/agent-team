@@ -32,6 +32,7 @@
 - the technical plan
 - `team/skills/screens-and-controls/SKILL.md` (for a phone screen, or a screen with a picture, a 3D scene or a game)
 - `team/skills/tests-that-hold-anywhere/SKILL.md` (before writing or reviewing a test)
+- `team/skills/before-you-build/SKILL.md` (before writing code)
 
 ## Review and hand-off
 

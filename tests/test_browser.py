@@ -25,7 +25,7 @@ from app import sources, strings
 from app.main import create_app
 from app.sources import SourceError
 from app.store import BoardStore
-from tests.conftest import he, FakeDrive, agent_file, live_settings, task_file
+from tests.conftest import he, FakeDrive, agent_file, live_settings, task_file, quiet_demo
 
 ROOT = Path(__file__).parent.parent
 RUNNER = ROOT / "tests" / "browser" / "run.js"
@@ -127,8 +127,8 @@ class Server:
         self.server.should_exit = True
         self.thread.join(timeout=10)
 
-    def run(self, steps: list[dict], viewport: str = "390x844") -> dict:
-        env = {**os.environ, "PLAYWRIGHT_PATH": PLAYWRIGHT, "VIEWPORT": viewport, "SCHEME": "light"}
+    def run(self, steps: list[dict], viewport: str = "390x844", **extra: str) -> dict:
+        env = {**os.environ, **extra, "PLAYWRIGHT_PATH": PLAYWRIGHT, "VIEWPORT": viewport, "SCHEME": "light"}
         done = subprocess.run(["node", str(RUNNER), f"http://127.0.0.1:{self.port}", json.dumps(steps)],
                               capture_output=True, text=True, timeout=180, env=env)
         assert done.returncode == 0, done.stderr[-2000:]
@@ -237,9 +237,9 @@ def test_letters_that_are_not_on_the_machine_stop_the_test(monkeypatch):
 
 @pytest.mark.parametrize("letters", ["", "DejaVu Sans"], ids=["these letters", "wide letters"])
 def test_the_whole_team_on_a_phone_leaves_the_tasks_within_reach(monkeypatch, letters):
-    """The list page with the demo board: everybody who does something, three of those who are free, a button for the rest."""
+    """The list page with the demo board on a quiet day: everybody who does something, three of those who are free, a button for the rest."""
     monkeypatch.setenv("LETTERS", letters)
-    board = sources.demo_files(datetime.now(timezone.utc), "he")
+    board = quiet_demo(datetime.now(timezone.utc), "he")
     with Server(feature_auto_refresh=False) as server:
         server.source.agents, server.source.tasks = board["agents"], board["tasks"]
         result = server.run([{"goto": "/", "snap": "start"}, {"click": "#idle-more", "snap": "all"}, {"click": "#refresh-now", "wait": 800, "snap": "later"}])

@@ -78,6 +78,7 @@ If any task is overdue, the summary line (which shows nothing else, and is hidde
 ```
 
 - Line 1: role (`--fs-md`, weight 600) at inline start. A badge at inline end only when the agent is `blocked` ("תקוע") or the record is unreadable ("לא קריא"). An unreadable record of an id the team's table knows still has its name, in the page's language; any other shows its id.
+- While somebody searches (`docs/search.md`): between the name and `doing` one muted line, `search_by`, when they were not found by the name.
 - Line 2: `doing`, `--fs-base`, whole, on as many lines as it needs. (It was cut at two lines, and nothing on the page opened the rest.)
 - Line 3 (`--fs-sm`, `--muted`): state as plain text (`working`, `meeting`, `idle`, `off`; weight 600, text colour) · "Needs a computer" (`computer_on` / `computer_off`, only for such a role) · rank (`rank_manager` / `rank_worker`) · department · task id (omitted when `task` is null) · relative `updated`. The separators are CSS `::after` content. Result: "בעבודה · צוות · פיתוח · משימה T-002 · לפני דקה".
 - "More details" (`card_more`, a `<details>`): tokens, actions, returns and "To improve"; hidden when the record has none of them.

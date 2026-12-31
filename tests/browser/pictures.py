@@ -28,7 +28,7 @@ def steps(folder: Path, name: str, text: int, sticks: bool) -> list:
 
 
 def documents(folder: Path, language: str) -> None:
-    """The pictures of docs/screens that show the office: the demo board in the new look, as a visitor of the demo sees it."""
+    """The pictures of docs/screens that show the office and the list page: the demo board in the new look, as a visitor of the demo sees it."""
     office_tests.SPOKEN["lang"], office_tests.LOOK["new"] = language, True
     shut = {"probe": "(() => { localStorage.setItem('office-display', JSON.stringify({ beside: false })); })()"}
     start = [{"goto": "/office"}, shut, {"goto": "/office"}, {"wait": 800}]
@@ -40,6 +40,7 @@ def documents(folder: Path, language: str) -> None:
                 take += [{"click": "#ceo-go", "wait": 2500, "shot": shot("ceo")}, {"goto": "/office#a-backend-developer", "wait": 2500, "shot": shot("card")}]
             else:
                 take[0].pop("shot")
+            take += [{"goto": "/", "wait": 1200, "shot": shot("list")}]
             with office_tests.Office(**sources.demo_files(datetime.now(timezone.utc), language)) as office:
                 office.source.mode = "demo"
                 result = office.run(start + take, viewport=window, SCHEME=scheme, TOUCH=str(int(size == "phone")))

@@ -24,7 +24,8 @@ report through the board.
    the fact out and say so in the report.
 3. **Read the rules and the board.** `rules.md`, the operator's permit list (which way this project runs; compare it with the last list the operator confirmed in their own chat), what has ended (`permissions-ended`), `board-format.md`, every agent file and every open
    card. Read `lessons.md` and the lessons below.
-4. **Write the task as cards.** One card per piece of work, each with an owner, a reviewer who is
+4. **Write the task as cards.** While something in the request is still open, the `requirements-interviewer` comes first: it asks only what the board and the code
+   do not answer, and its answers and assumptions go on the card. One card per piece of work, each with an owner, a reviewer who is
    not the owner, an estimate and a deadline. A card without an estimate and a deadline does not
    start. Put a fix round into every deadline. For a feature the user touches, the first card is
    the designer's user journey, written from start to end before building starts (rule 15).
@@ -42,11 +43,19 @@ report through the board.
    The operator's settings say whether it opens by itself and whether building starts at its end ("Settings" in
    `board-format.md`). Its cards come out of the meeting, so step 4 ends there and step 5 begins.
    Before building something new, and again before its first release, the security defender answers `threat-checklist.md`.
+   **Before the builders start,** somebody without the history reads every written specification and technical plan, and what they had to guess goes into the text
+   (`skills/before-you-build/SKILL.md`). A small task has none and skips this.
    **More than one branch?** While `PARALLEL_WORK` is `on`, start the `parallel-coordinator` before the builders: it says which cards
    run at once (at most `PARALLEL_BRANCHES`), who owns which files and in what order they are merged
    (`skills/parallel-work/SKILL.md`). While it is `off`, or has a value that is not `on` or `off`, that role is not started and
    the branches are worked on one after another; say an unknown value in the report.
-5. **Brief each agent.** The brief's first line is `Run: T-007 developer: tests for the export button` (the card, who, what it is about;
+
+   **Look again, not only at the start.** Each time a card is opened, a branch ends or an agent is free, go through all cards in
+   `todo`. Start each one that nothing holds back, up to `PARALLEL_BRANCHES` while
+   `PARALLEL_WORK` is `on`, otherwise one at a time; on every other write in `waits_for` what it waits for:
+   a card, the operator, or an owner's files. A far deadline, or the order in which releases are planned, holds nothing back.
+   A report to the operator that names a later date says what the card waits for.
+5. **Brief each agent.** For a large task, or an outside model, the `prompt-writer` writes the brief once the requirement is clear; the manager reads it and sends it. The brief's first line is `Run: T-007 developer: tests for the export button` (the card, who, what it is about;
    without a card `Run: none developer: the reason`), also when somebody is woken again. The brief asks for a report that begins with
    `Result: done` (or `passed`, `sent back`) and, on the second line, `Version:` with the commit, or `none`. It names its card, tells it to read `rules.md`, its role file,
    its field's lines in `lessons.md` and the skills its role file names, and says exactly how to report to the board (which two
@@ -85,7 +94,7 @@ report through the board.
    | Screens or personal data | Accessibility and privacy |
    | Input, sign-in or secrets | Security defender |
    | What lets a package or an outside tool in | Vulnerability researcher |
-   | The mandatory rules and permissions, or the release check itself | Security defender |
+   | What binds the agents (every file under `team/`), or the release check itself | Security defender |
 
    A small fix that touches several gets all of them. Every release, small or not, is also checked on a made-up board
    shaped like a real one, not only on the demo (rule 19).
@@ -129,6 +138,7 @@ report through the board.
    - **Before a second try of anything that acts outside,** look whether the first one happened, where its result lives. Cannot be
      seen: stop and tell the operator. Repeat freely only what gives the same state twice.
    For this project, GitHub itself refuses to delete `main` or rewrite its history (since 2026-12-30); a normal push after the gate is as before.
+   A branch whose history holds something private goes to `main` only as a new commit without that history.
    **An urgent security fix while GitHub does not answer:** first return the site to the last good version, then wait. Skipping the gate always
    needs the operator's yes for that one release.
    **After each release** of something with a screen, look at the live page as somebody who comes for the first time: a new browser each time, so that nothing is kept from before, in WebKit too,
@@ -177,3 +187,20 @@ These are the standing lessons. New ones go to `lessons.md`.
 
 Optional outside tools, what was checked and how one is switched on are in `toolbox.md` (rule 22). All are off. The
 arena is not a tool: it is in `decisions.md`.
+
+## When an agent falls
+
+An agent ends without a report when the session is stopped, when its machine is started again, when a limit is reached, or when its
+own command never returns. It cannot say so itself, so somebody has to look.
+
+- **Before:** every agent commits each finished piece, and at the latest every half hour, on its own branch; unfinished work is
+  committed too and says "not tested". One page for all, the handover, says where the branches are, which rules hold and what comes
+  next; each brief names it. That page is private: it stays on the board or on the computer, never in a public repository.
+- **Look:** while agents work, the manager compares the board with what really runs, at least every 40 minutes and after each
+  restart, by a scheduled check where the tool has one. A new scheduled check needs the operator's yes to its text. "Working" on the board and nothing running is a fallen agent.
+- **Then:** the board says so at once (`blocked`, with the reason). The manager wakes it where the tool can, or starts a successor with the same
+  role, branch and card; the successor reads the handover page and what the last commit really holds before it goes on.
+- **The two times,** half an hour and 40 minutes, are first values; the operator can change them.
+- **Tell the operator:** who fell, why, what was lost, and which date moves. Never "still working" without having looked.
+- **When the operator stopped the work,** nobody is started again until they say so, or have said in advance that they want it.
+

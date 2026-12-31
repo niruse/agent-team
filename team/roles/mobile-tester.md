@@ -36,6 +36,7 @@
 - the user journeys in the designer's spec
 - the last review, for what was left unchecked on phones
 - `team/skills/screens-and-controls/SKILL.md` (for a phone screen, or a screen with a picture, a 3D scene or a game)
+- `team/skills/pictures-that-move/SKILL.md` (for a 3D scene, a game or a map)
 
 ## Review and hand-off
 

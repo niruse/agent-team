@@ -56,6 +56,16 @@
   }
   // The page says by what it was last used: the focus that comes back from a sheet closed by a finger has no ring (usability, N6).
   document.addEventListener("keydown", function () { byKey = true; root.removeAttribute("data-by"); }, true);
+  // A key that is held down repeats about 30 times a second, and each repeat was a step: the view turned 900 degrees and flashed 12 times in a second
+  // (WCAG 2.3.1). Whatever changes the picture in steps takes a repeat only 400 ms after the last step; separate presses all count.
+  var STEP = 400, stepped = -1e6;
+  document.addEventListener("keydown", function (event) {
+    var at = event.target, scene = at.id === "scene", arrow = /^Arrow/.test(event.key);
+    var step = (event.key === "Enter" && at.closest && at.closest("button, summary, #scene")) || (arrow && (at.type === "radio" || (scene && event.shiftKey))) || (scene && /^(PageUp|PageDown|[ +=\u2212-])$/.test(event.key));
+    if (!step) { return; }
+    if (event.repeat && performance.now() - stepped < STEP) { event.preventDefault(); event.stopImmediatePropagation(); return; }
+    stepped = performance.now();
+  }, true);
   document.addEventListener("pointerdown", function () { byKey = false; set(root, "data-by", "finger"); }, true);
   document.addEventListener("click", function (event) {
     var button = event.target.closest ? event.target.closest("[data-tall]") : null;

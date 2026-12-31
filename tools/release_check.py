@@ -50,10 +50,11 @@ DOCS = ("*.md", "docs/*")
 PACKAGES = ("tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md",
             "tests/android/machine.env", "tests/android/terms.py", "tests/android/emulator.sh", "tests/android/alone.py", "tests/android/adb.py",
             "tests/browser/playwright.sha512", "tests/browser/vendor/*")      # what decides which packages and outside tools are let in
-GATE = ("team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/scheduled-work.md", "team/roles/manager.md", "tools/permissions.py", "tools/worklog.py", "tools/release_check.py", "tools/hooks/*",
+GATE = ("team/*",       # rules, permissions, roles, skills, checklists, lessons: every agent reads them as its orders, and a new file there is guarded from its first day
+        "tools/permissions.py", "tools/worklog.py", "tools/release_check.py", "tools/hooks/*",
         "tools/parts.py", "tests/conftest.py", "pytest.ini",       # these three decide which tests there are: one left out there is missing from the full run, and it is green
         "tests/android/alone.py", "tests/android/emulator.sh")       # what the team may do alone, and what stops a release; the last two cut the phone's network off and prove it
-BINDING = ("team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/scheduled-work.md", "team/roles/manager.md", "team/toolbox.md", "docs/packages.md")       # documents that permit or forbid: a change in one is never "documentation only"
+BINDING = ("team/*", "docs/packages.md")       # documents that permit or forbid: a change in one is never "documentation only"
 RECORDS = ("docs/checks/*", "docs/review*.md")       # what the checkers themselves write: it never calls for a check
 
 # A small fix: what it touches, the role that must also check it, and the files that say so.
@@ -64,7 +65,7 @@ FIX = {
     "Screens or personal data": ("accessibility-and-privacy", (*SCREENS, *DATA)),
     "Input, sign-in or secrets": ("security-defender", INPUT),
     "What lets a package or an outside tool in": ("vulnerability-researcher", PACKAGES),
-    "The mandatory rules and permissions, or the release check itself": ("security-defender", GATE),
+    "What binds the agents (every file under `team/`), or the release check itself": ("security-defender", GATE),
 }
 OF_THE_APP = {role for role, patterns in FIX.values() if any(pattern.startswith("app/") for pattern in patterns)}
 # A version: every checking role, with the files it answers for (a change there makes an older verdict too old).

@@ -9,9 +9,9 @@
 
 - Writes product pages, posts, and store or repository descriptions, as drafts.
 - Checks how people find the project: search, titles, descriptions.
-- Suggests a name or a launch plan.
+- Suggests a launch plan; the brand designer proposes the name.
 - Follows the personal-text rule in `team/roles/documentation-writer.md` and the design rules.
-- Persuades; the documentation writer explains.
+- Persuades; the documentation writer explains. The content writer writes the pages that inform and looks after search; marketing writes what persuades.
 
 ## Never
 

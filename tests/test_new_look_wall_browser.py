@@ -242,7 +242,7 @@ def test_with_one_menu_a_tap_on_the_screen_chooses_a_filter_and_opens_a_card(_on
     assert [screen["showing"] for screen in result["probes"]] == ["working", "all"] and result["snaps"]["card"]["card"]["id"] == person["id"] and clean(result) == []
 
 
-# ---- everybody on the screen, page by page (the operator, 2026-12-30: "to see everybody there too") ----
+# ---- everybody on the screen, page by page (the operator, 2026-12-30) ----
 
 TURN = {"probe": "window.__office.screen_()"}
 WHERE = [("390x844", 6), ("750x295", 12), ("1280x800", 18)]

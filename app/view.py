@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timedelta
 
-from . import strings
+from . import search, strings
 from .clock import israel, system_clock
 
 log = logging.getLogger("agent_team.view")
@@ -156,7 +156,7 @@ def _agent(s: dict, key: str, a: dict, now: datetime) -> dict:
         "computer": s[f"computer_{a['computer']}"] if a.get("computer") and not invalid else "",
         "dept": a.get("dept") or "", "task": a.get("task") or "",
         "updated": a.get("updated") or "", "updated_rel": rel(s, updated, now),
-        "updated_abs": absolute(s, updated), "quiet": quiet, "fault": _fault(s, a), "capped": False,
+        "updated_abs": absolute(s, updated), "quiet": quiet, "fault": _fault(s, a), "capped": False, "found_by": [],
     }
 
 
@@ -236,8 +236,8 @@ def count_text(s: dict, name: str, n: int) -> str:
     return s[f"{name}_one"] if n == 1 else fill(s[name], n=n)
 
 
-def build(board: dict, lang: str = strings.DEFAULT_LANG) -> dict:
-    """Everything board.html prints. `board` is BoardStore.snapshot()."""
+def build(board: dict, lang: str = strings.DEFAULT_LANG, asked: str = "") -> dict:
+    """Everything board.html prints. `board` is BoardStore.snapshot(), `asked` what somebody searches for."""
     s = strings.lang_strings(lang)
     now = _parse(board.get("generated_at")) or system_clock()
     features = board["features"]
@@ -263,7 +263,14 @@ def build(board: dict, lang: str = strings.DEFAULT_LANG) -> dict:
         return max(0, len(cards_) - most)
 
     done_hidden = cap([t for t in tasks if t["done"]], DONE_SHOWN)
-    idle_hidden = cap([a for a in agents if a["state"] == "idle"], IDLE_SHOWN)
+    found = search.find(asked, sorted(board["agents"], key=_agent_rank), board["tasks"]) if asked else None
+    idle_hidden = cap([a for a in agents if a["state"] == "idle"], IDLE_SHOWN) if found is None else 0
+    if found is not None:       # whoever is found first, the best at the top; the others stay in the page, hidden
+        for one in found:
+            agents[one["at"]]["found_by"] = [s["search_by_doing"] if by["kind"] == "doing" else by["text"] for by in one["by"]]
+        first = {one["at"] for one in found}
+        others = [{**card, "capped": True} for at, card in enumerate(agents) if at not in first]
+        agents = [agents[one["at"]] for one in found] + others
 
     late = sum(1 for t in tasks if t["overdue"])
     unreadable = sum(1 for item in agents + tasks if item["invalid"])
@@ -300,6 +307,8 @@ def build(board: dict, lang: str = strings.DEFAULT_LANG) -> dict:
         "summary_late": count_text(s, "summary_late", late) if late else "",
         "done_more": count_text(s, "tasks_more_done", done_hidden) if done_hidden else "",
         "idle_more": count_text(s, "agents_more_idle", idle_hidden) if idle_hidden else "",
+        "found": None if found is None else count_text(s, "search_count", len(found)), "found_none": found == [],
+        "found_by": around(s["search_by"], "what"),
         "sections": sections,
         "empty_all": sections == 2 and not agents and not tasks,
         "agent_task": around(s["agent_task"], "id"),

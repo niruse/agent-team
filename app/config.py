@@ -55,6 +55,7 @@ class Settings:
     feature_view_buttons: bool = True    # zooming, moving and turning by buttons in the office
     feature_clear_view: bool = True      # the office with one menu instead of rows of buttons on the picture
     feature_tall_sheets: bool = True     # a sheet on a phone has two heights, and the person stands above the card
+    feature_search: bool = True          # the search for people on the list page
     default_lang: str = strings.DEFAULT_LANG
     feature_work_log: bool = True        # who works now is read from the board's folder `runs` (runs.py)
     open_minutes: int = OPEN_DEFAULT
@@ -218,6 +219,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         feature_view_buttons=_flag(env, "FEATURE_VIEW_BUTTONS", True, notes),
         feature_clear_view=_flag(env, "FEATURE_CLEAR_VIEW", True, notes),
         feature_tall_sheets=_flag(env, "FEATURE_TALL_SHEETS", True, notes),
+        feature_search=_flag(env, "FEATURE_SEARCH", True, notes),
         default_lang=lang or strings.DEFAULT_LANG,
         feature_work_log=_flag(env, "FEATURE_WORK_LOG", True, notes),
         open_minutes=_number(env, "WORK_LOG_OPEN_MINUTES", OPEN_DEFAULT, OPEN_MIN, OPEN_MAX, notes),

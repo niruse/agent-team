@@ -30,6 +30,7 @@
 - the technical plan
 - the repository's `README.md`
 - `team/skills/tests-that-hold-anywhere/SKILL.md` (before writing or reviewing a test)
+- `team/skills/before-you-build/SKILL.md` (before writing code)
 
 ## Review and hand-off
 

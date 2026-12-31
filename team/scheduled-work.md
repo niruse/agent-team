@@ -68,6 +68,8 @@ It is short on purpose: a light run reads this page and nothing else.
      `sent back` in its first line and what failed. The operator would rather read a marked report than none.
    - Light, when no second agent can be started: the report goes to the operator with `not checked` in its
      first line and the reason.
+   - Full: a proposal from outside (an issue, a pull request) that touches `team/`, the release check, a workflow or a test's limit is
+     never merged by a scheduled run: it is read, the answer is prepared and waits, and it is named in the report for the operator.
    - Full: a change that a required reviewer did not pass is not merged and not released. It stays open and is
      named in the report. When no second agent can be started, a full run changes nothing.
 6. **Report.** The first line says how the run worked, in one of these forms:

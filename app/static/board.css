@@ -112,6 +112,21 @@ h2, .card { scroll-margin-block-start: var(--s6); }
 .empty--board { padding-block: var(--s5); }
 .empty__title { font-size: var(--fs-md); color: var(--text); font-weight: 600; }
 
+/* the search for people */
+.search { display: grid; gap: var(--s1); margin-block-end: var(--s4); }
+.search__label { font-weight: 600; }
+.search__row { display: flex; gap: var(--s2); margin-block: var(--s1); }
+.search__field {
+  flex: 1 1 auto; inline-size: 0; min-inline-size: 0; min-block-size: var(--target); padding-inline: var(--s3);
+  background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-sm);
+  font: inherit; -webkit-appearance: none; appearance: none;
+}
+.search__field::-webkit-search-cancel-button { display: none; }       /* there is one X, ours: it has a finger's size and a name */
+.search__clear { flex: none; }
+.search__hint, .search__try, .card__found { font-size: var(--fs-sm); color: var(--muted); overflow-wrap: anywhere; }
+.search__count { font-weight: 600; }
+#search-all { justify-self: start; }
+
 /* cards */
 .card {
   background: var(--surface); border: 1px solid var(--hair);

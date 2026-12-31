@@ -280,7 +280,7 @@ def test_tags_and_signs_grow_with_the_text_and_cover_nothing(lang, viewport):
 
 
 def test_the_ceo_wall_has_fewer_and_larger_tiles_with_larger_text(lang):
-    with Office(**whole_team()) as office:
+    with Office(**whole_team(of=38)) as office:
         result = office.run([{"goto": "/office"}, {"click": "#ceo-go", "wait": 1200, "snap": "usual"}, {"press": "Escape"}, {"probe": "window.officeA11y.choose('text', 150)", "wait": 300, "snap": "large"}])
     usual, large = (result["snaps"][name]["wall"] for name in ("usual", "large"))
     assert usual["people"] == 38 and usual["besides"] == 0 and large["people"] == 19 and large["besides"] == 19 and clean(result) == []
@@ -307,6 +307,21 @@ def test_the_large_cursor_is_only_offered_where_there_is_one():
 
 VIEW = """({ mode: window.__office.viewMode(), at: window.__office.visitor(), names: [...document.querySelectorAll('.view .btn')].filter((b) => b.checkVisibility()).map((b) => b.dataset.view), off: [...document.querySelectorAll('.view .btn')].filter((b) => b.checkVisibility() && b.getAttribute('aria-disabled') === 'true').map((b) => b.dataset.view),
   labels: [...document.querySelectorAll('.view .btn')].filter((b) => b.checkVisibility()).map((b) => b.getAttribute('aria-label')), focus: document.activeElement.dataset.view || document.activeElement.id })"""
+
+
+# A clock of the test's own: each repeat of a held key comes a thirtieth of a second after the last, however busy the machine is.
+HELD = {"probe": "(() => { let now = performance.now(); performance.now = () => now; addEventListener('keydown', () => { now += 1000 / 30; }, true); })()"}
+
+
+@pytest.mark.parametrize("env", [{}, {"REDUCED": "1"}], ids=["usual", "stopped motion"])
+@pytest.mark.parametrize("focus, key", [("#scene", "Shift+ArrowLeft"), ('[data-view="left"]', "Enter")], ids=["the keys", "the button"])
+def test_a_held_key_turns_the_view_three_times_a_second_at_most(env, focus, key):
+    """Each of the 30 repeats was a turn of 30 degrees over the whole picture (WCAG 2.3.1)."""
+    yaw = {"probe": "window.__office.visitor().yaw"}
+    with Office() as office:
+        result = office.run([{"goto": "/office"}, {"click": "#view-toggle", "wait": 1300}, {"focus": focus}, yaw, HELD, {"repeat": [key, 30]}, {"wait": 1200}, yaw], viewport="640x480", **env)
+    before, after = [one for one in result["probes"] if one is not None]
+    assert 1 <= round((after - before) / 0.5236, 2) <= 3 and clean(result) == []
 
 
 def press(way: str, touch: bool = False) -> dict:

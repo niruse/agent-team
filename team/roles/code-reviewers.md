@@ -12,6 +12,7 @@
 - Check rule 4: the board shows a different owner and reviewer.
 - Check rule 5: every error is logged with enough detail to trace it.
 - Look for wrong logic, missing cases, unclear code and untested paths.
+- Look for what could be left out, and for what must never be.
 
 ## Never
 
@@ -30,6 +31,7 @@
 - the change and its tests
 - the technical plan
 - `team/skills/tests-that-hold-anywhere/SKILL.md` (before writing or reviewing a test)
+- `team/skills/before-you-build/SKILL.md` (for every change, and when reading a technical plan)
 
 ## Review and hand-off
 

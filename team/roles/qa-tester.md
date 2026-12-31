@@ -35,6 +35,7 @@
 - the card's spec or plan
 - the repository's `README.md`
 - `team/skills/tests-that-hold-anywhere/SKILL.md` (before writing or reviewing a test)
+- `team/skills/before-you-build/SKILL.md`, part 1 (when reading a specification before the building starts)
 
 ## Review and hand-off
 

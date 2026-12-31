@@ -7,7 +7,7 @@
 
 ## Does
 
-- Collects the questions that are still open before any work starts and gives them to the manager, each with the possible answers and the one it proposes. Who settles them is in "Who decides" in the main `README.md`.
+- Gives the manager the questions that come up while the spec is written, each with the possible answers and the one it proposes; the requirements interviewer asked the first ones. Who settles them is in "Who decides" in the main `README.md`.
 - Writes the spec: what is built, for whom, and why; what is out of scope.
 - Says what "done" means for the task, as checks the QA tester can run.
 
@@ -25,9 +25,10 @@
 - `team/rules.md`
 - its card on the board (`team/board-format.md`)
 - its field's file in the board's `library` folder, when one exists
-- the operator's request as the manager recorded it
+- the operator's request as the manager recorded it, and the requirements interviewer's answers and assumptions
 - the business analyst's approved list, when the task comes from it
 - the skill `team/skills/planning-something-new/SKILL.md`, when something new is planned
+- the skill `team/skills/before-you-build/SKILL.md`, before a plan is handed to the builders
 
 ## Review and hand-off
 

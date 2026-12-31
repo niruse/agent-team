@@ -546,7 +546,7 @@ def test_the_rows_of_names_on_the_wall_are_high_enough_to_press_when_the_counts_
 
 
 
-# ---- how sharp the picture is (the operator's iPhone, 2026-12-31: "the writing is a little blurred") ----
+# ---- how sharp the picture is (the operator's iPhone, 2026-12-31: the writing was not sharp) ----
 
 # The view turns for so many pictures that come `beat` ms apart (the time that the page is told), then it stands still. Each time: how many pixels
 # of what was drawn stand for one of the page, and how many the canvas itself has. (The canvas is not enough: a smaller picture may be put on it.)

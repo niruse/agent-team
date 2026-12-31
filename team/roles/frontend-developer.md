@@ -32,8 +32,10 @@
 - `team/design-rules.md`
 - the repository's `README.md`
 - `team/skills/screens-and-controls/SKILL.md` (for a phone screen, or a screen with a picture, a 3D scene or a game)
+- `team/skills/pictures-that-move/SKILL.md` (for a 3D scene, a game or a map)
 - `team/skills/privacy-in-texts/SKILL.md` (for a text about what is kept, sent or logged, or a choice the visitor makes)
 - `team/skills/tests-that-hold-anywhere/SKILL.md` (before writing or reviewing a test)
+- `team/skills/before-you-build/SKILL.md` (before writing code)
 
 ## Review and hand-off
 

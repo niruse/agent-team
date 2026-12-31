@@ -100,7 +100,7 @@ def test_no_template_holds_a_text_of_its_own(path):
     assert template_literals(path.read_text(encoding="utf-8")) == []
 
 
-@pytest.mark.parametrize("name", ["board.js", "office.js", "office-look.js", "office-wall.js", "a11y.js", "a11y-first.js", "sheets.js", "clear-view.js"])
+@pytest.mark.parametrize("name", ["board.js", "search.js", "office.js", "office-look.js", "office-wall.js", "a11y.js", "a11y-first.js", "sheets.js", "clear-view.js"])
 def test_no_script_holds_a_text_of_its_own(name):
     assert script_literals((APP / "static" / name).read_text(encoding="utf-8")) == []
 
@@ -283,6 +283,7 @@ def test_the_names_of_keys_count_only_whole():
 def test_the_demo_is_all_in_one_language(lang, path):
     text = client().get(f"{path}?lang={lang}").text
     text = re.sub(r'<nav class="lang".*?</nav>', "", text, flags=re.S)                    # the names of the languages
+    text = re.sub(r' data-search="[^"]*"', "", text)       # what the search knows, in every language on purpose; nothing of it is shown as it stands
     if lang == "en":
         assert not HEBREW.search(text)
     else:

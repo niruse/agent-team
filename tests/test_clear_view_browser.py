@@ -7,7 +7,7 @@ import pytest
 
 from app import sources
 from tests import test_office_browser as office_tests
-from tests.conftest import agent_file, task_file
+from tests.conftest import agent_file, task_file, quiet_demo
 from tests.test_axe_browser import board, faults, keep, lang  # noqa: F401  (`lang`: the page's language, a fixture)
 from tests.test_browser import FOUND_VERSION, PLAYWRIGHT_VERSION, USABLE, iso
 from tests.test_office_browser import (  # noqa: F401  (these run once more here, with one menu instead of the rows)
@@ -446,8 +446,8 @@ def test_journey_9_changing_how_to_move_and_using_both_joysticks(lang, look):
 # ---- the phone review of the release before (2026-12-30) ----
 
 def full_demo():
-    """The demo board with everybody on it: the break corner is as full as it gets."""
-    files = sources.demo_files(datetime.now(timezone.utc), office_tests.SPOKEN["lang"])
+    """The demo board with everybody on it, on a quiet day: the break corner is as full as it gets."""
+    files = quiet_demo(datetime.now(timezone.utc), office_tests.SPOKEN["lang"])
     return {"agents": files["agents"], "tasks": files["tasks"]}
 
 

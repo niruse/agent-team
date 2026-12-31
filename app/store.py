@@ -84,7 +84,7 @@ class BoardStore:
     def _with_log(self, good: dict, found: list[runs.Run], now: datetime, lang: str) -> tuple[list[dict], list[dict]]:
         """(the agents as the page shows them, where the log and their files differ): the same for the page and the server's log."""
         s = self.settings
-        agents = [team.with_computer(team.spoken(agent, lang), s.computer_roles) for agent in good["agents"]] if s.feature_agents else []
+        agents = [team.with_computer(team.spoken(agent, lang, search=s.feature_search), s.computer_roles) for agent in good["agents"]] if s.feature_agents else []
         agents = [team.with_parallel(agent, s.parallel_work) for agent in agents]
         kept_off = frozenset(p["id"] for p in good["problems"] if p["code"] in team.KEPT_OFF)
         return runs.applied(agents, found, now, s.open_minutes, lang, kept_off, s.feature_tasks)
@@ -122,7 +122,8 @@ class BoardStore:
                          "auto_refresh": s.feature_auto_refresh,
                          "office": s.feature_office and s.feature_agents,
                          "new_look": s.feature_new_look, "a11y_menu": s.feature_a11y_menu, "view_buttons": s.feature_view_buttons,
-                         "clear_view": s.feature_clear_view, "tall_sheets": s.feature_tall_sheets},
+                         "clear_view": s.feature_clear_view, "tall_sheets": s.feature_tall_sheets,
+                         "search": s.feature_search and s.feature_agents},
             "refresh_seconds": s.cache_seconds if s.feature_auto_refresh else 0,
             "agents": agents,
             "tasks": tasks,

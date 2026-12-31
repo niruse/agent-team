@@ -76,4 +76,4 @@ It ends when all four are true; otherwise it is "stopped", with the reason:
 - Every card has an owner, a reviewer, an estimate and a deadline.
 
 What comes out: the spec, `docs/architecture.md` in the project, the decisions, the cards. *Check:* somebody who was not
-at the table reads the spec and says what they would build. If that is not what was meant, it is not finished.
+at the table reads the spec (`team/skills/before-you-build/SKILL.md`). If they would build something else, it is not finished.

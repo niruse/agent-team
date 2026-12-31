@@ -18,7 +18,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import language, security, strings, view
+from . import language, search, security, strings, view
 from .config import Settings, load_settings
 from .store import BoardStore
 
@@ -92,10 +92,10 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
         log.warning("start: VIEW_TOKEN is set but CLIENT_IP_HEADER is not; behind a proxy every visitor "
                     "then shares one address for the rate limit and for the wrong-token count")
 
-    log.info("start: source=%s token_gate=%s proxy_secret=%s agents=%s tasks=%s auto_refresh=%s office=%s new_look=%s clear_view=%s tall_sheets=%s cache=%ss hosts=%s",
+    log.info("start: source=%s token_gate=%s proxy_secret=%s agents=%s tasks=%s auto_refresh=%s office=%s new_look=%s clear_view=%s tall_sheets=%s search=%s cache=%ss hosts=%s",
              settings.board_source, "on" if settings.view_token else "off", "on" if settings.proxy_secret else "off",
              settings.feature_agents, settings.feature_tasks, settings.feature_auto_refresh, settings.feature_office,
-             settings.feature_new_look, settings.feature_clear_view, settings.feature_tall_sheets,
+             settings.feature_new_look, settings.feature_clear_view, settings.feature_tall_sheets, settings.feature_search,
              settings.cache_seconds, len(settings.allowed_hosts) or "any")
 
     def refuse(request: Request, status: int, headers: dict | None = None, extra: str = "") -> Response:
@@ -223,13 +223,17 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
             return refuse(request, 400)
         return language.remember(request, lang, next if next in PAGES else "/")
 
-    def page_context(request: Request) -> dict:
+    known_json = json.dumps(search.tables(), ensure_ascii=False, separators=(",", ":"))       # the same for every page and visitor
+
+    def page_context(request: Request, searches: bool = False) -> dict:       # `searches`: the page shows who `?q=` finds
         lang = language.of_page(request, settings)
         board = store.snapshot(lang)
+        asked = search.asked(request.query_params.get(search.PARAM)) if searches and board["features"]["search"] else ""
         return {
             "s": strings.lang_strings(lang), "lang": lang, "direction": strings.DIRECTION[lang],
             "languages": language.options(lang, settings, request.url.path), "carried": language.carried(request, settings),
-            "features": board["features"], "view": view.build(board, lang),
+            "features": board["features"], "view": view.build(board, lang, asked),
+            "asked": asked, "search_max": search.MAX_LENGTH, "search_json": known_json if board["features"]["search"] else "",
             # For the page script, as data attributes (escaped by the template; nothing inline runs).
             "strings_json": json.dumps(strings.page_strings(lang), ensure_ascii=False),
             "board_json": json.dumps(board, ensure_ascii=False),
@@ -244,7 +248,7 @@ def create_app(settings: Settings | None = None, store: BoardStore | None = None
 
     @app.api_route("/", methods=["GET", "HEAD"])
     def page(request: Request):
-        return templates.TemplateResponse(request, "board.html", page_context(request))
+        return templates.TemplateResponse(request, "board.html", page_context(request, searches=True))
 
     return app
 

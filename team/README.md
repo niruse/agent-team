@@ -71,19 +71,22 @@ Three things hold the rest together:
 
 Every role has a file in `roles/`; the table lists them all by department. Rank is `manager` for
 `manager`, `product-manager` and `architect`, and `worker` for everyone else. Review and security
-have a veto, and so does the translator, on language.
+have a veto (but for the `incident-responder` and the `game-tester`), and so does the translator, on language.
 
 | Department | Roles |
 |---|---|
-| Management and product | `manager`, `product-manager`, `architect`, `hr-manager`, `expert-advisor` (on call, serves all departments), `parallel-coordinator` (off by default) |
-| Development | `backend-developer`, `frontend-developer`, `ui-ux-designer`, `game-designer`, `database-specialist`, `mobile-developer`, `integrations-specialist`, `reverse-engineer` |
-| Infrastructure | `infrastructure-specialist`, `devops`, `sysadmin`, `cloud-specialist`, `network-specialist`, `storage-specialist` |
-| Review (veto) | `qa-tester`, `code-reviewers`, `usability-tester`, `performance-tester`, `mobile-tester`, `accessibility-and-privacy` |
-| Security (veto) | `security-defender`, `penetration-tester`, `vulnerability-researcher` |
-| Support | `documentation-writer`, `support`, `translator` |
+| Management and product | `manager`, `product-manager`, `architect`, `hr-manager`, `expert-advisor` (on call, serves all departments), `parallel-coordinator` (off by default), `release-manager`, `requirements-interviewer` |
+| Development | `backend-developer`, `frontend-developer`, `ui-ux-designer`, `game-designer`, `mobile-developer`, `integrations-specialist`, `reverse-engineer`, `game-developer` |
+| Infrastructure | `infrastructure-specialist`, `devops`, `sysadmin`, `cloud-specialist`, `network-specialist`, `storage-specialist`, `monitoring-specialist`, `smart-home-specialist` |
+| Review (veto) | `qa-tester`, `code-reviewers`, `usability-tester`, `performance-tester`, `mobile-tester`, `accessibility-and-privacy`, `game-tester` (no veto) |
+| Security (veto) | `security-defender`, `penetration-tester`, `vulnerability-researcher`, `incident-responder` (no veto) |
+| Support | `documentation-writer`, `support`, `translator`, `content-writer`, `community-manager` |
 | Legal | `legal-advisor` |
-| Knowledge | `librarian` |
-| Business | `business-analyst`, `finance-officer`, `sales`, `marketing`, `advertising-specialist`, `video-maker` (dormant) |
+| Knowledge | `librarian`, `data-analyst`, `data-engineer`, `ai-specialist`, `trainer`, `database-specialist`, `prompt-writer` |
+| Business | `business-analyst`, `finance-officer`, `sales`, `marketing`, `advertising-specialist`, `video-maker` (dormant), `sound-designer`, `brand-designer` |
+
+To add a role: its file, one line in `app/team.py`, and `python3 tools/roles.py --write`, which fills the tables and says what is
+still missing. A new role needs the operator's yes.
 
 ## Skills
 
@@ -95,9 +98,11 @@ project, take the folder `skills/` along, and the files of `team/` that they nam
 | Skill | For |
 |---|---|
 | `screens-and-controls` | Phone screens, and every screen with a picture, a 3D scene or a game |
+| `pictures-that-move` | A 3D scene, a game or a map: sharp at rest, calm in motion, everybody to be found |
 | `privacy-in-texts` | Sentences about what is kept, sent or logged, and choices nobody outside should see |
 | `tests-that-hold-anywhere` | Writing and reviewing tests |
 | `planning-something-new` | Planning a new project, or a change of structure, as a meeting |
+| `before-you-build` | A plan read by somebody without the history, and the least code that does it |
 | `parallel-work` | Several branches at once: when to split, who owns what, how they come together |
 | `readme-with-pictures` | The README of something people see: what stands at the top, and pictures that stay true |
 

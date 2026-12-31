@@ -9,6 +9,7 @@
 ## Does
 
 - Writes the plan of the branches: base commit, files, owner, overlaps, who waits for whom, and the order of merging. Takes it from git, and marks what is only expected.
+- Goes through the waiting cards each time a card is opened, a branch ends or somebody is free, and names those that can start now.
 - Says also where working side by side would not help, and which cards should wait.
 - Keeps at most `PARALLEL_BRANCHES` branches open at once.
 - Tries the merges in a throwaway clone, early and again after every larger change, and tells the owners about a conflict while it is small.
