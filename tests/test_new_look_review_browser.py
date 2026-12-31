@@ -657,3 +657,14 @@ def test_the_still_picture_goes_within_a_second_whatever_else_moves(moving, view
         found = seen(office.run([{"goto": "/office", "waitStill": True}, *walk, {"probe": look}], viewport=viewport, TOUCH="1"))[-1]
     assert found["there"] == 1 and found["drawing"] and (moving == "a key is held" or found["walkers"]), found       # it was there, and something did move all the time
     assert found["after"] == 0, found
+
+
+def test_a_look_at_the_board_takes_no_picture_away_from_a_movement_that_ends():
+    """Nothing new on the board is one picture; the two that follow a movement come all the same, however often the board is looked at just then."""
+    count = """(async () => { const scene = document.querySelector('#scene'), real = window.requestAnimationFrame.bind(window), key = (type) => scene.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowLeft', key: 'ArrowLeft', bubbles: true })), pause = (ms) => new Promise((done) => setTimeout(done, ms));
+      const turns = []; window.requestAnimationFrame = (draw) => real((time) => { draw(time); turns.push(window.__office.visitor().yaw); }); const out = [];
+      for (const looks of [false, true]) { turns.length = 0; scene.focus(); key('keydown'); await pause(400); key('keyup'); if (looks) { for (let i = 0; i < 3; i++) { window.__office.look(); } } await pause(1500); const last = turns[turns.length - 1]; out.push(turns.filter((yaw) => yaw === last).length); }
+      turns.length = 0; window.__office.look(); await pause(800); out.push(turns.length); return out; })()"""
+    with Office() as office:
+        plain, looked, alone = seen(office.run([{"goto": "/office"}, {"probe": "(() => { localStorage.setItem('board-refresh-paused', '1'); })()"}, {"goto": "/office", "waitStill": True}, {"click": "#quick", "wait": 1500}, {"waitStill": 20000}, {"wait": 1500}, {"probe": count}]))[-1]
+    assert plain >= 3 and looked >= 3 and alone == 1, (plain, looked, alone)

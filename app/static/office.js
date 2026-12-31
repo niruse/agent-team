@@ -3071,7 +3071,10 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   }
 
   // ---- keeping the scene in step with the data ----
+  let shownAs = "";       // everything of the board that the scene shows, as it was at the last look
   function sync() {
+    const now_ = JSON.stringify([plan.places, plan.rooms, plan.notShown, model.people.map((p) => [p.id, p.name, p.state, p.late, p.doing, p.task, p.dept, p.dept_key, p.rank, p.computer, p.invalid])]), same = now_ === shownAs && !firstSync;
+    shownAs = now_;
     buildFurniture(); drawWall();
     const wanted = plan.places;
     figures.forEach((figure) => {
@@ -3091,7 +3094,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     });
     if (firstSync && !startedAbove) { startedAbove = true; resize(); const spot = whereLeft(); if (spot && spot.wall) { ceoView(true); } else if (spot) { Object.assign(visitor, spot); } else { toOverview(true); } }
     firstSync = false;
-    invalidate();
+    if (same) { next(); } else { invalidate(); }       // (a look at the board that brings nothing new is one picture; pictures that still have to follow another one are neither taken away nor added)
   }
   let startedAbove = false;
   // The language is changed by loading the page again: whoever walks about stays where they are (usability review). Kept in this
@@ -3131,7 +3134,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       inTones = tones(); inLetters = letters();
       if (still() && sliding) { slide = sliding.to; sliding = null; }
       if (still()) { settle(); if (glide) { const { to, done } = glide; Object.assign(visitor, to); glide = null; if (done) { done(); } } }
-      if (!repaint && !write) { invalidate(); return; }
+      if (!repaint && !write) { next(); return; }       // (what ended a movement has asked for its pictures itself, in `settle`)
       fontName = "";
       const framed = unmoved() && frameOf.name === "ceo";
       if (repaint) { recolor(); } else { rewrite(); }
@@ -3364,6 +3367,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     texts: () => ({ scale: scale(), tags: [...figures.values()].filter((f) => f.tagShown).map((f) => ({ id: f.id, px: f.tag.sprite.scale.y / viewWidth * camera.aspect * (canvas.clientHeight || stageHigh()), lines: f.tag.tall > 72 ? 2 : 1 })), font: TEXT_FONT(), colors: Object.fromEntries(Object.entries(colors).map(([name, tone]) => [name, tone.css])) }),
     viewMode: () => viewMode(),
     under: (x, y) => { updateCamera(); camera.updateMatrixWorld(); const found = under(x, y); return found.id || (found.sign ? "a sign" : ""); },       // whose a press there would be
+    look: () => sync(),
     made: () => ({ ...made }),
     stray: () => [...figures.values()].filter((f) => !f.rect && [f.bubble, f.tag, f.mark].some((one) => one && one.sprite.visible)
       || (f.tagShown && Math.hypot(f.tag.sprite.position.x - f.x, f.tag.sprite.position.z - f.z) > 12)).map((f) => f.id),       // names that are drawn and have no place, or stand far from their person
