@@ -2,10 +2,14 @@
 
 - Kind: fix
 - Reason: on the operator's iPhone the office was drawn at a third of the screen's sharpness, and the writing on the CEO's screen was blurred
-- Tests:
+- Tests: run 52954536443 on 7553672
 
 | Role | Commit | Verdict | Date |
 |---|---|---|---|
+| performance-tester | 7553672 | pass | 2026-12-31 |
+| mobile-tester | 7553672 | pass | 2026-12-31 |
+| accessibility-and-privacy | 7553672 | pass | 2026-12-31 |
+| qa-tester | 7553672 | pass | 2026-12-31 |
 
 **What changed**
 
@@ -25,8 +29,10 @@
 **Where it came from.** The operator, on a real iPhone (2026-12-31, 10:49). What made the average so high on that phone is not known; it was not the low power mode. None of the emulated phones had shown it, because they had two pixels for one and their pictures were looked at made smaller; the mobile tester
 looks at three for one now, at true size, and at the size of the drawing buffer.
 
-**On Android:** run … on …
+**On Android:** run 52954536578 on 7553672, 17 of 17, first attempt. On e9765da (52948397469) the longest a touch waited was 47 ms; on the version before this one 18 ms (52946734627).
 
 **Known:** how quick the full sharpness is on a real iPhone while walking is not known. Where it is too dear, it is lowered in motion only.
+
+**By hand:** the comparison with the other project, 4 passed. One new test can be red by chance (a picture of the page's own every 5 seconds falls into its counting); its correction comes with the next version.
 
 **Not checked:** a real iPhone, a real screen reader, real Windows high contrast and the private board from inside (the operator's standing decision of 2026-12-30, 15:21); a real Android phone (2026-12-31, 01:22).
