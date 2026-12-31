@@ -7,8 +7,10 @@ Needs node and Playwright, as the browser tests do. Made-up people only. It chec
 """
 import argparse
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 
+from app import sources
 from tests import test_office_browser as office_tests
 from tests.test_axe_browser import keep
 from tests.test_clear_view_browser import BY_STICK
@@ -38,7 +40,7 @@ def documents(folder: Path, language: str) -> None:
                 take += [{"click": "#ceo-go", "wait": 2500, "shot": shot("ceo")}, {"goto": "/office#a-backend-developer", "wait": 2500, "shot": shot("card")}]
             else:
                 take[0].pop("shot")
-            with office_tests.Office(**office_tests.whole_team()) as office:
+            with office_tests.Office(**sources.demo_files(datetime.now(timezone.utc), language)) as office:
                 office.source.mode = "demo"
                 result = office.run(start + take, viewport=window, SCHEME=scheme, TOUCH=str(int(size == "phone")))
                 if (size, scheme) == ("phone", "light"):

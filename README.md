@@ -14,7 +14,7 @@ The pictures show the demo board: the people, the tasks and the shop are invente
 
 **The office in 3D, from above:** who is at a desk, in a meeting or on a break, and who is late or stuck.
 
-<a href="docs/screens/lang-ceo-en-desktop-light.png"><img src="docs/screens/lang-ceo-en-desktop-light.png" alt="A large dark screen on a wall: 1 late, 1 stuck, 8 working, 3 in a meeting, 26 free, four filters, a large red card for the late task, and who is working on what. The menu is open beside it." width="600"></a>
+<a href="docs/screens/lang-ceo-en-desktop-light.png"><img src="docs/screens/lang-ceo-en-desktop-light.png" alt="A large dark screen on a wall: 1 late, 1 stuck, 8 working, 3 in a meeting, 26 free, 2 off, four filters, a large red card for the late task, who is working on what, and a button to all employees. The menu is open beside it." width="600"></a>
 
 **The CEO's room:** what needs attention, who works on what, and who is free.
 

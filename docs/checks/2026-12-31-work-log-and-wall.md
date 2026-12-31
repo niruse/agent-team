@@ -89,6 +89,8 @@ No package, no served library and no workflow changed.
 - Performance: the fade kept its picture in memory; WebKit held 220 MB after a hundred quick visits. It is given back at once.
 - Performance: fetching the largest script early took the line from what the first picture needs. It is still asked for with the page, but waits its turn.
 - `docs/work-log.md` says that the log is made for AI agents and not for following people at work, and that the files in `runs` stay on the board until somebody removes them.
+- QA: the pictures of the office were taken with the tests' own team, without the two roles that are off; the CEO's screen said 38 employees there and 40 on the live demo. `tests/browser/pictures.py` takes the demo board
+  itself now, and all 22 pictures are taken again. The README's text for the picture of the CEO's room names the button to all employees.
 - Documents: where a difference is said, when a run is seen, what the service reads from a folder, and the keys for the screen's pages.
 
 **Tests by the one who joined it,** on this machine and not the complete set: the tests without a browser, of everything that was joined, but for the searches through the history. The test that holds the order of the switch
@@ -102,7 +104,7 @@ and the log was seen to fail when the order was turned round. The search for pri
 - a private board, from inside, and with it the folder `runs` of a real board
 - a real Android phone. On an emulator it was checked: see above
 - the two hooks of the work log, in a real session. They are switched off and installed nowhere
-- a board in a folder with `runs`, on a real Windows and a real Mac: run … on … (the tests of `test/folder...` try the folder `runs` now: Hebrew, Windows line ends, links, a file that another program keeps)
+- a board in a folder with `runs`, on a real Windows and a real Mac: run … on … counts, on the final commit (run 52884063453 on 0d3de4f was green on Windows, and its Mac part was cancelled; the tests of `test/folder...` try the folder `runs` now: Hebrew, Windows line ends, links, a file that another program keeps)
 
 The first four are covered by the operator's standing decision of 2026-12-30, 15:21, for this project; the Android phone by the decision of 2026-12-31, 01:22. The hooks are in the released
 version already, by the operator's decision of 2026-12-31, 01:23, and this version changes nothing in them, so there is nothing new to decide. Whatever else was not checked waits for the operator (rule 16).
