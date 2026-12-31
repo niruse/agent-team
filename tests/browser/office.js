@@ -262,10 +262,10 @@ const countColours = async (picture) => {
     }
     if (step.twice) { await page.evaluate((selector) => { const b = document.querySelector(selector); b.click(); b.click(); }, step.twice); await page.waitForTimeout(250); }
     if (step.touchSign) { const at = await page.evaluate((text) => { const sign = window.__office.signs().find((s) => s.name === text && s.rect); const box = document.querySelector('#scene').getBoundingClientRect(); return sign ? { x: box.left + (sign.rect.x + 1) / 2 * box.width, y: box.top + (1 - sign.rect.y) / 2 * box.height } : null; }, step.touchSign); if (!at) { throw new Error('sign not shown: ' + step.touchSign); } await page.touchscreen.tap(at.x, at.y); await page.waitForTimeout(100); }
-    if (step.during) {       // what is on this part of the screen while something happens: the script runs, pictures are taken without a pause for `ms`, and their colours are counted afterwards
+    if (step.during) {       // what is on this part of the screen while something happens: the script runs, pictures are taken without a pause for `ms` and five at least (a busy machine takes few), and their colours are counted afterwards
       const [x, y, width, height] = step.part, shots = [], started = Date.now();
       await page.evaluate(step.during);
-      while (Date.now() - started < step.ms) { shots.push(await page.screenshot({ clip: { x, y, width, height } })); }
+      while (Date.now() - started < step.ms || shots.length < 5) { shots.push(await page.screenshot({ clip: { x, y, width, height } })); }
       const eye = await (await browser.newContext()).newPage(), found = [];
       for (const shot of shots) { found.push(await eye.evaluate(countColours, 'data:image/png;base64,' + shot.toString('base64'))); }
       await eye.context().close(); out.probes = (out.probes || []).concat([found]);

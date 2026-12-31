@@ -873,8 +873,8 @@ The operator, 2026-12-30: on this screen too he wants to see everybody. "All" op
 
 - **The same people in the same order as the list:** late first, the latest at the top, then stuck, then the rest; those who are off too. Both read `model.people`, so they cannot differ.
 - **One row for each person:** the role, and at the end how late, "Stuck" or the state. A role is not cut: where it has no room beside the state it takes two lines, the state beside the second. Where "10 minutes late" does not fit it says "Late"; a number cut in half would say nothing. A tap opens the card, and after it is closed the same page is there.
-- **A page is what the visitor has in front of them:** six people in the first part; in a wide window twelve more in the second. On a phone the second part goes on with whoever comes next, and turning the page moves on by six, so nobody is passed over. With large text two, and five in the second part; the counts then give their row to the people.
-- **Buttons on the screen itself:** "Previous" and "39 more", with an arrow the way one reads, 0.3 high, and between them "1–6 of 45". They stand in the same place on every page. From the first page "Previous" leads to the overview; on the last there is no "more". A tap on a filter, "All" too, starts from its beginning.
+- **A page is what the visitor has in front of them:** six people in the first part; in a wide window twelve more in the second; in a low window sideways the columns of the second part that are wholly in the picture and under no control. On a phone the second part goes on with whoever comes next, and turning the page moves on by six, so nobody is passed over. With large text two, and five in the second part; the counts then give their row to the people.
+- **Buttons on the screen itself:** "Previous" and "39 more", with an arrow the way one reads, 0.3 high, and between them "1–6 of 45". They stand in the same place on every page. On the first page it says "Overview" in the place of "Previous", since that is where it leads; on the last there is no "more". A tap on a filter, "All" too, starts from its beginning.
 - **By keyboard** in this room, with the scene in focus: Page Down and Page Up. What is shown is read aloud ("Employees 7–12 of 45"; back before the first page "The overview"); the people themselves are read in the list.
 - **No swipe.** A drag there looks round, and a page that turned when somebody wanted to look aside would be wrong half the time.
 - **No movement:** a page is there at once, for everybody.
@@ -949,6 +949,7 @@ Worked out for the first part (not measured in a browser):
 | `wall_free` | Free · {n} | פנויים · {n} |
 | `wall_everybody` | All employees · {n} | כל העובדים · {n} |
 | `wall_page_back` | Previous | הקודמים |
+| `wall_page_first` | Overview | לסקירה |
 | `wall_page_next` / `_one` | {n} more / 1 more | עוד {n} / עוד אחד |
 | `wall_range` | {range} of {n} | {range} מתוך {n} |
 | `wall_range_said` (only read aloud) | Employees {range} of {n} | עובדים {range} מתוך {n} |
@@ -1071,7 +1072,7 @@ Saved in this browser only. Keyboard shortcut: Alt+A.
 
 - **Tags and signs** are 24 and 18 to 30 px high at 100% and grow by the factor. A tag is never wider than 90% of the view: a longer role goes on two lines. From 115% on, the crowded-room rule of 16.6 holds in every room, its 24 px multiplied too: whoever is neither late nor blocked has a tag only where it fits near its own place. Late and blocked people and the person being visited always have theirs. Whoever has no tag can be tapped and is in the list.
 - **Bubbles:** the picture is made larger, not stretched, up to three lines of `doing` from 150% on, and at most 82% of the view's width as today. From 150% on, the three nearest people have a bubble instead of six.
-- **The CEO wall** is laid out again with every text and button height multiplied, by at most 1.5: beyond that the first part cannot hold the counts, the filter and one card. From 130% on, the filter's four buttons stand two by two and the counts may take two rows. What no longer fits goes in this order: the free departments, the bubbles of the first part, the second line of a card; each time with "and n more". The large card for what needs the CEO never goes. The list has the full 200%.
+- **The CEO wall** is laid out again with every text and button height multiplied, by at most 1.5: beyond that the first part cannot hold the counts, the filter and one card. From 130% on, the filter's four buttons stand two by two and the counts take two rows when one is not enough; with usual text they first get smaller. No count is left out. What no longer fits goes in this order: the free departments, the bubbles of the first part, the second line of a card; each time with "and n more". The large card for what needs the CEO never goes. The list has the full 200%.
 - **The buttons on the scene** grow with the text, and their rows wrap. The scene keeps at least 40% of the screen's height free of controls: when a size would take more, the buttons' text stays at the largest size that does not. From 130% on the movement button says "Movement" without the current choice. The sheets and cards always get the whole size.
 
 ### 20.5 The two contrast sets

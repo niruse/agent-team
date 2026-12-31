@@ -12,11 +12,15 @@ export const working = (p) => !p.invalid && (p.state === "working" || p.state ==
 // before the first part of the screen: a page is what is written there, and the second part goes on with whoever comes next.
 const PAGE = { usual: { rows: 3, cols: 2, side: 6 }, large: { rows: 2, cols: 1, side: 5 } }, NEAR = 0.03, TURN = 0.3;
 const pageOf = (scale) => (scale >= 1.3 ? PAGE.large : PAGE.usual);
-export const perPage = ({ scale, whole }) => { const page = pageOf(scale); return page.cols * (page.rows + (whole ? page.side : 0)); };
+// `beside`: how many columns of the second part are before the visitor as well, 0 to `sideColumns`.
+export const sideColumns = (scale) => pageOf(scale).cols;
+export const perPage = ({ scale, beside }) => { const page = pageOf(scale); return page.cols * page.rows + Math.min(beside, page.cols) * page.side; };
+// Where a column of the second part is on the screen.
+export const sideColumn = (scale, i) => { const { cols } = pageOf(scale), w = (WIDE - FIRST - 2 * IN - GAP * (cols - 1)) / cols, u = FIRST + IN + i * (w + GAP); return { u0: u, u1: u + w, v0: IN, v1: HIGH - IN }; };
 export const chosen = { all: () => true, late: needs, working, resting: (p) => !working(p) };
 
 // `say`: the words of office.js (t, fill, countText, lateText, stateWord, clock, number); `pen`: its ways to write on a canvas (setFont, measure, wrap, drawLine).
-export function drawWall(ctx, { people, tasks, filter, from = -1, whole, now, rtl, colors, look, looksOf, moodOf, scale, highlight, say, pen }) {
+export function drawWall(ctx, { people, tasks, filter, from = -1, along = 0, now, rtl, colors, look, looksOf, moodOf, scale, highlight, say, pen }) {
   const S = ctx.canvas.width / WIDE, k = Math.min(1.5, scale), large = scale >= 1.3, hits = [], c = (name) => colors[name].css;
   const at = (u, w) => (rtl ? WIDE - u - w : u) * S;
   const block = (u, v, w, h, fill, edge, thick = 0.008, radius = 0.045) => {
@@ -145,17 +149,21 @@ export function drawWall(ctx, { people, tasks, filter, from = -1, whole, now, rt
   let top = IN, size = 0.12 * k;
   const words = counts.map(([name, n]) => say.count("wall_n_" + name, n)), widths = () => { pen.setFont(ctx, 600, size * S); return words.map((text, i) => pen.measure(ctx, text) / S + (counts[i][2] ? 0.12 : 0.02)); };
   const space = 0.1, total = () => widths().reduce((a, b) => a + b, 0) + space * (words.length - 1);
-  const two = large && total() > first;       // with large text the counts may take two rows
-  while (!two && total() > first && size > 0.085) { size *= 0.96; }
+  // Every count is there: smaller in one row, and when that is not enough in two (with large text at once), a little closer together.
+  while (!large && total() > first && size > 0.085) { size *= 0.96; }
+  const two = total() > first, step_ = two && !large ? 0.155 : 0.2 * k;
+  const rows = () => widths().reduce(([n, u], w) => (u > 0 && u + w > first + 0.01 ? [n + 1, w + space] : [n, u + w + space]), [1, 0])[0];
+  if (two && !large) { size = 0.11; }
+  while (two && rows() > 2 && size > 0.06) { size *= 0.96; }
   let u = IN, row = 0;
   widths().forEach((w, i) => {
-    if (u > IN && u + w > IN + first + 0.01) { if (row || !two) { return; } row = 1; u = IN; }
-    const v = top + row * 0.2 * k, mark = counts[i][2];
-    if (mark) { block(u, v + 0.01, w, 0.18 * k, mark); }
-    line(words[i], u + (mark ? 0.06 : 0), v + 0.1 * k, w, size, { weight: 600, tint: mark ? "w-mark-text" : "w-text", least: size });
+    if (u > IN && u + w > IN + first + 0.01) { row += 1; u = IN; }
+    const v = top + row * step_, mark = counts[i][2];
+    if (mark) { block(u, v + 0.01, w, step_ - 0.02 * k, mark); }
+    line(words[i], u + (mark ? 0.06 : 0), v + step_ / 2, w, size, { weight: 600, tint: mark ? "w-mark-text" : "w-text", least: size });
     u += w + space;
   });
-  if (!brief) { hits.push({ kind: "list", u: IN, v: top, w: first, h: 0.2 * k * (row + 1) }); top += 0.2 * k * (row + 1) + GAP; }
+  if (!brief) { hits.push({ kind: "list", u: IN, v: top, w: first, h: step_ * (row + 1) }); top += step_ * (row + 1) + GAP; }
   // ---- the filter ----
   const high = large ? 0.34 : 0.44, cols = large ? 2 : 4, fsize = 0.12 * k;
   pen.setFont(ctx, 700, fsize * S);
@@ -231,11 +239,14 @@ export function drawWall(ctx, { people, tasks, filter, from = -1, whole, now, rt
     press("person", u, v, w, h, { id: p.id });
   };
   if (paging) {
-    const page = pageOf(scale), step = perPage({ scale, whole }), high_ = (room - TURN - GAP - NEAR * (page.rows - 1)) / page.rows, side = (all - NEAR * (page.side - 1)) / page.side, many = page.rows * page.cols;
-    const put = (list, u, v, w, h) => { const cw = (w - GAP * (page.cols - 1)) / page.cols; list.forEach((p, i) => row_(p, u + (i % page.cols) * (cw + GAP), v + Math.floor(i / page.cols) * (h + NEAR), cw, h)); };
-    put(people.slice(from, from + many), IN, top, first, high_); put(people.slice(from + many, from + many + page.side * page.cols), second.u, IN, second.w, side);
+    const page = pageOf(scale), step = perPage({ scale, beside: along }), high_ = (room - TURN - GAP - NEAR * (page.rows - 1)) / page.rows, side = (all - NEAR * (page.side - 1)) / page.side, many = page.rows * page.cols;
+    const put = (list, u, v, w, h) => { const cw = (w - GAP * (page.cols - 1)) / page.cols; list.forEach((p, i) => p && row_(p, u + (i % page.cols) * (cw + GAP), v + Math.floor(i / page.cols) * (h + NEAR), cw, h)); };
+    put(people.slice(from, from + many), IN, top, first, high_); 
+    // One column of the second part in view: it goes on downwards, so that what is seen is a page without a gap.
+    const others = people.slice(from + many, from + many + page.side * page.cols), across = along > 0 && along < page.cols ? Array.from({ length: page.side * page.cols }, (_, i) => others[(i % page.cols) * page.side + Math.floor(i / page.cols)]) : others;
+    put(across, second.u, IN, second.w, side);
     const last = Math.min(people.length, from + step), left = people.length - last, y = bottom - TURN, w = (first - 2 * GAP) * 0.36, range = say.range(from + 1, last, people.length);
-    button(say.t("wall_page_back"), IN, y, w, TURN, "back", from ? Math.max(0, from - step) : -1, -1);
+    button(say.t(from ? "wall_page_back" : "wall_page_first"), IN, y, w, TURN, "back", from ? Math.max(0, from - step) : -1, -1);
     line(range, IN + w + GAP, y + TURN / 2, first - 2 * w - 2 * GAP, 0.12 * k, { tint: "w-muted", least: 0.09 });
     if (left) { button(say.count("wall_page_next", left), IN + first - w, y, w, TURN, "next", from + step); }
     return hits;

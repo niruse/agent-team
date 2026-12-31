@@ -139,7 +139,7 @@ function directionOf(text) {       // by the majority of its letters; a text wit
 const turnOf = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const isolated = (text) => (directionOf(text) === "rtl" ? "\u2067" : "\u2066") + text + "\u2069";       // a name inside a sentence of the page keeps its own direction
 // The same for a text that is drawn: WebKit does not follow those signs on a canvas ("13–18" came out as "18–13" in Hebrew), but it does follow these.
-const drawnApart = (text) => { const mark = directionOf(text) === "rtl" ? "\u200F" : "\u200E"; return mark + text + mark; };
+const drawnApart = (text) => (directionOf(text) === "rtl" ? "\u202B" : "\u202A") + text + "\u202C";
 function parts(ms) {
   const out = {};
   partsFormat.formatToParts(new Date(ms)).forEach((part) => { out[part.type] = part.value; });
@@ -1510,11 +1510,32 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     };
   }
   const rangeText = (a, b, n, key = "wall_range") => fill(fill(t(key), "range", "\u200E" + (a === b ? numberFormat.format(a) : numberFormat.format(a) + "–" + numberFormat.format(b)) + "\u200E"), "n", numberFormat.format(n));
-  // Both parts of the screen are before the visitor in a wide window, the first part in any other (as in screenPose).
+  // Both parts of the screen are before the visitor in a wide window, the first part in any other (as in screenPose). In a low window
+  // there is more to see beside it: a column of the second part belongs to the page when all of it is in the picture and under no control.
   const wholeScreen = () => (canvas.clientWidth || stageWide()) >= 900 && (canvas.clientHeight || stageHigh()) >= 460;
+  let besideKey = "", besideNow = 0;
+  function besides() {
+    const most = newWall.sideColumns(scale());
+    if (wholeScreen()) { return most; }
+    if (SHEETS.some(over) || arriving) { return besideNow; }       // (the page stays what it was while a sheet is open)
+    const box = canvas.getBoundingClientRect(), W = box.width, H = box.height, controls = controlBoxes(true), key = JSON.stringify([W, H, scale(), controls]);
+    if (key === besideKey || !W || !H) { return besideNow; }
+    besideKey = key; besideNow = 0;
+    if (H >= 460) { return 0; }
+    const { pose } = screenPose(), probe = camera.clone();
+    probe.clearViewOffset(); probe.fov = eyeLens(); probe.aspect = W / H; probe.updateProjectionMatrix(); probe.position.set(pose.x, pose.y, pose.z); probe.rotation.set(pose.pitch, pose.yaw, 0); probe.updateMatrixWorld(); probe.matrixWorldInverse.copy(probe.matrixWorld).invert();
+    const at = (u, v) => { const p = new THREE.Vector3(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z).project(probe); return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H }; };
+    for (let i = 0; i < most; i++) {
+      const { u0, u1, v0, v1 } = newWall.sideColumn(scale(), i), spots = [at(u0, v0), at(u1, v0), at(u0, v1), at(u1, v1)], xs = spots.map((p) => p.x), ys = spots.map((p) => p.y);
+      const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
+      if (left < 0 || right > W || top < 0 || bottom > H || controls.some((r) => r.left - box.left < right && r.right - box.left > left && r.top - box.top < bottom && r.bottom - box.top > top)) { break; }
+      besideNow = i + 1;
+    }
+    return besideNow;
+  }
   function turnScreen(to) {
     wallFrom = to; drawScreen(); invalidate();
-    if (to >= 0) { const many = model.people.length; tell(rangeText(to + 1, Math.min(many, to + newWall.perPage({ scale: scale(), whole: wholeScreen() })), many, "wall_range_said")); } else { tell(t("wall_overview_said")); }
+    if (to >= 0) { const many = model.people.length; tell(rangeText(to + 1, Math.min(many, to + newWall.perPage({ scale: scale(), beside: besides() })), many, "wall_range_said")); } else { tell(t("wall_overview_said")); }
   }
   function drawScreen() {
     if (!wall) {
@@ -1525,12 +1546,12 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       scene.add(mesh); wall = { ...made, mesh, hits: [], drawn: 0 };
     }
     const nowMs = now(), minute = (iso) => (parse(iso) > nowMs ? 1 : 0);       // only what changes a word on it draws it again
-    const whole = wholeScreen(), many = newWall.perPage({ scale: scale(), whole });
+    const beside = besides(), many = newWall.perPage({ scale: scale(), beside });
     if (wallFrom >= model.people.length) { wallFrom = Math.max(-1, Math.floor((model.people.length - 1) / many) * many); }       // somebody left: the last page there is
-    const key = JSON.stringify([showing, showing === "all" && [wallFrom, whole], ways(), model.people.map((p) => [p.id, p.name, p.state, p.late, p.dept, p.doing, p.task]), model.tasks.map((task) => [task.id, task.title, task.status, task.deadline, task.expected, minute(task.expected), minute(task.deadline), finishText(task, nowMs), task.owner_name])]) + colors.bg.css;
+    const key = JSON.stringify([showing, showing === "all" && [wallFrom, beside], ways(), model.people.map((p) => [p.id, p.name, p.state, p.late, p.dept, p.doing, p.task]), model.tasks.map((task) => [task.id, task.title, task.status, task.deadline, task.expected, minute(task.expected), minute(task.deadline), finishText(task, nowMs), task.owner_name])]) + colors.bg.css;
     if (key === wallKey) { return; }
     wallKey = key; wall.drawn += 1; wall.people = model.people.length; wall.names = model.people.map((p) => p.name); wall.besides = 0; wall.words = [];
-    wall.hits = newWall.drawWall(wall.ctx, { people: model.people, tasks: model.tasks, filter: showing, from: wallFrom, whole, now: nowMs, rtl: RTL, colors, look: plan.look, looksOf: newLook.looksOf, moodOf: newLook.moodOf, scale: scale(), highlight: ways().links ? "accent" : "", ...wallWords(nowMs) });
+    wall.hits = newWall.drawWall(wall.ctx, { people: model.people, tasks: model.tasks, filter: showing, from: wallFrom, along: beside, now: nowMs, rtl: RTL, colors, look: plan.look, looksOf: newLook.looksOf, moodOf: newLook.moodOf, scale: scale(), highlight: ways().links ? "accent" : "", ...wallWords(nowMs) });
     wall.texture.needsUpdate = true;
     // WebKit goes on showing the old picture until another frame is drawn: a press on "39 more" seemed to do nothing for up to 4.5 seconds,
     // was repeated, and a page was passed over (the mobile tester, 2026-12-31). So whatever draws the screen anew is followed by more frames.
@@ -3249,7 +3270,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       return false;
     }),
     stopped: (x, z, room) => blocked(x, z, room),
-    screen_: () => (wall && wall.hits ? { drawn: wall.drawn, showing, from: wallFrom, everybody: model.people.map((p) => p.id), words: wall.words, hits: wall.hits.map((hit) => { const at = (u, v) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z), a = at(hit.u, hit.v), b = at(hit.u + hit.w, hit.v + hit.h); return { kind: hit.kind, id: hit.id || hit.filter || "", left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), top: a.y, bottom: b.y }; }),
+    screen_: () => (wall && wall.hits ? { drawn: wall.drawn, showing, from: wallFrom, everybody: model.people.map((p) => p.id), words: wall.words, hits: wall.hits.map((hit) => { const at = (u, v) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z), a = at(hit.u, hit.v), b = at(hit.u + hit.w, hit.v + hit.h); return { kind: hit.kind, id: hit.id || hit.filter || "", to: hit.to, left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), top: a.y, bottom: b.y }; }),
       corners: [[0, 0], [3.2, 0], [0, 2], [3.2, 2], [6, 0], [6, 2]].map(([u, v]) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z)) } : null),
     texts: () => ({ scale: scale(), tags: [...figures.values()].filter((f) => f.tagShown).map((f) => ({ id: f.id, px: f.tag.sprite.scale.y / viewWidth * camera.aspect * (canvas.clientHeight || stageHigh()), lines: f.tag.tall > 72 ? 2 : 1 })), font: TEXT_FONT(), colors: Object.fromEntries(Object.entries(colors).map(([name, tone]) => [name, tone.css])) }),
     viewMode: () => viewMode(),
