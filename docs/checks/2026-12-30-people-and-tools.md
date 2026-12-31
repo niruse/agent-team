@@ -1,24 +1,24 @@
 # Release: the people of the office, a board in a folder, a work log, checks on Android, and work side by side
 
 - Kind: version
-- Tests:
+- Tests: run 52860486533 on f135468
 
 | Role | Commit | Verdict | Date |
 |---|---|---|---|
-| qa-tester | - | | |
-| code-reviewers | - | | |
-| usability-tester | - | | |
-| mobile-tester | - | | |
-| performance-tester | - | | |
-| accessibility-and-privacy | - | | |
-| translator | - | | |
-| security-defender | - | | |
-| penetration-tester | - | | |
-| vulnerability-researcher | - | | |
-| documentation-writer | - | | |
-| legal-advisor | - | | |
+| qa-tester | f135468 | pass with lows | 2026-12-31 |
+| code-reviewers | f135468 | pass | 2026-12-31 |
+| usability-tester | f135468 | pass with lows | 2026-12-31 |
+| mobile-tester | f135468 | pass with lows | 2026-12-31 |
+| performance-tester | f135468 | pass with lows | 2026-12-31 |
+| accessibility-and-privacy | f135468 | pass with lows | 2026-12-31 |
+| translator | f135468 | pass with lows | 2026-12-31 |
+| security-defender | f135468 | pass with lows | 2026-12-31 |
+| penetration-tester | f135468 | pass with lows | 2026-12-31 |
+| vulnerability-researcher | f135468 | pass | 2026-12-31 |
+| documentation-writer | f135468 | pass with lows | 2026-12-31 |
+| legal-advisor | f135468 | pass with lows | 2026-12-31 |
 
-**On Android:** run … on … (`.github/workflows/android.yml`; the journeys run in the look that both sites have). From this version on it is needed, on the released code, and it is the
+**On Android:** run 52860491090 on f135468, green, 17 of 17 (`.github/workflows/android.yml`; the journeys run in the look that both sites have). From this version on it is needed, on the released code, and it is the
 whole Android check a version needs. The gate does not ask for it yet, so the manager looks. An earlier one, 52831946111 on efad905, was green, 17 of 17.
 
 **What is new, since b3e5eb5**
@@ -101,7 +101,7 @@ No package of the service and no served library changed. New on GitHub's machine
 
 - 52847474194 on a187414: three tests failed, in both engines, all in English and in the wider letters of GitHub's machine. In a low window the list did not show two people whole; at 320 x 568 its filters
   took more than one line; at 667 x 331 the person of an open card did not keep the bubble. The page was corrected
-  and no limit of the tests was raised: the filters stand closer together, the bubble moves aside and its words get smaller only at the last. One part was stopped after 45 minutes with nothing wrong in it: the system packages of
+  and no limit of the tests was raised: the filters stand closer together, the bubble moves aside and its words get smaller only at the last. One part was cancelled after 37 minutes, with nothing found wrong in it, because a later commit was pushed to the same branch; it was slow before that: the system packages of
   its browser alone had taken 16. A part may take 75 now.
 
 **Found by the mobile tester in WebKit, on the live version too, and corrected:** after the phone was turned the office stayed empty until the next look at the board, some seconds later.
@@ -117,7 +117,7 @@ ever cut, on no phone and at no text size. A test measures it.
 **Tests by the one who merged,** on this machine and not the complete set: the tests without a browser of the parts that
 were joined, not all of them again after the last merge. The new tests of the gate's lists, of the
 package documents and of the two ways to replace a file ran with them; those of the package documents were seen to fail on the old code. The search for private words, and the comparison with the
-other project, run by hand on the released commit: …
+other project, run by hand on f135468: nothing found, in the files and in the 198 commits; 4 passed.
 
 **Not checked**
 
