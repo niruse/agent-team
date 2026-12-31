@@ -367,5 +367,15 @@ def test_after_another_app_the_office_is_still_there_and_takes_a_touch(phone, lo
         phone.page.wait("document.visibilityState === 'hidden'", 20)
         phone.adb.return_to_browser()
         phone.page.wait(f"document.visibilityState === 'visible' && document.querySelector('#scene').checkVisibility() && {STILL}", 40)
+        # When it does not work the log has to say which it was: no touch reached the page, one came down beside, or the page had it and did nothing.
+        phone.page.js("""(() => { window.__touched = []; ['pointerdown', 'pointerup', 'pointercancel', 'click'].forEach((name) => window.addEventListener(name, (e) =>
+          window.__touched.push([name, Math.round(e.clientX), Math.round(e.clientY), ((e.target.closest && e.target.closest('[id]')) || {}).id || '', e.isTrusted]), true)); })()""")
+        state = """(() => { const about = window.__office.stats(), r = (document.querySelector('#quick') || document.querySelector('#view-toggle')).getBoundingClientRect(); return JSON.stringify({
+          touched: window.__touched, button: [r.left, r.top, r.right, r.bottom].map(Math.round), window: [innerWidth, innerHeight], seen: document.visibilityState,
+          pictureLost: about.lost, pictureBack: about.restored, without3d: !document.querySelector('#no-3d').hidden }); })()"""
+        before = phone.page.js(state)
         look.change_view(phone)
-        phone.page.wait(f"!{VISITOR}.above", 30)
+        try:
+            phone.page.wait(f"!{VISITOR}.above", 30)
+        except AssertionError as error:
+            raise AssertionError(f"{error}\nbefore the press: {before}\nnow: {phone.page.js(state)}") from None
