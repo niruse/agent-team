@@ -266,7 +266,7 @@ For page tests: the script exposes one read-only handle, `window.__office`, with
 | Frame rate | at least 30 frames a second while something moves |
 | Shadows | none; no shadow maps, no blob shadows |
 | Lights | one hemisphere light and one directional light; Lambert material, flat shaded |
-| Pixel ratio | `min(devicePixelRatio, 2)`; if the average frame over 60 frames is slower than 33 ms, drop to 1.5, then to 1 |
+| Pixel ratio | `min(devicePixelRatio, 3)`, above 2 only as far as the whole picture stays under 4.5 million pixels. **Whoever stands still always sees all of it.** Only while the view moves, and only where that is really slow, the picture is drawn smaller (2, then 1.5, then 1, its edges smoothed) and put on the whole canvas, whose own size stays: slow is a middle value above 42 ms of 30 moving pictures, without the first 3 seconds and without gaps of 250 ms and more. After 90 quick pictures (36 ms) it goes up again |
 | Antialiasing | on only when `devicePixelRatio < 2` |
 | Rendering | only when something changes (the view moves, a figure walks or changes pose, data or colours change). A still scene draws no frames. Nothing is drawn while `document.hidden`. |
 | Geometry | desks, monitors, chairs and dividers as instanced meshes (one draw call each); walls merged into one mesh; all figures share their geometries and one material |
@@ -627,7 +627,7 @@ Standing height 1.73. Chunkier than today so a figure reads from above: bigger h
 
 ### 16.7 Budget
 
-The limits of section 9 stand, and now hold for every number of people: 30,000 triangles in view, **220 draw calls also at the cap of 60 figures**, 33 ms a frame, pixel ratio capped at 2, frames only when something changes.
+The limits of section 9 stand, and now hold for every number of people: 30,000 triangles in view, **220 draw calls also at the cap of 60 figures**, 33 ms a frame, the pixel ratio of section 9, frames only when something changes.
 
 **The cap is 60 drawn people** in the new look, and 40 in today's look: it rests on the lighter figures of 16.5.
 

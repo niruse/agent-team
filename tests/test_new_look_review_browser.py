@@ -544,3 +544,70 @@ def test_the_rows_of_names_on_the_wall_are_high_enough_to_press_when_the_counts_
     pitch = min(b["top"] - a["top"] for a, b in zip(first[::2], first[2::2]))
     assert pitch >= 24 and all(one["bottom"] - one["top"] >= 24 for one in page["hits"] if one["kind"] == "filter"), pitch
 
+
+
+# ---- how sharp the picture is (the operator's iPhone, 2026-12-31: "the writing is a little blurred") ----
+
+# The view turns for so many pictures that come `beat` ms apart (the time that the page is told), then it stands still. Each time: how many pixels
+# of what was drawn stand for one of the page, and how many the canvas itself has. (The canvas is not enough: a smaller picture may be put on it.)
+TURNING = """(async () => { const scene = document.querySelector('#scene'), real = window.__raf || (window.__raf = window.requestAnimationFrame.bind(window)), one = () => new Promise(real), key = (type) => scene.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowLeft', key: 'ArrowLeft', bubbles: true }));
+  const look = () => { const s = window.__office.stats(); return { drawn: s.pixelRatio, canvas: scene.width / scene.clientWidth, high: scene.height / scene.clientHeight, level: s.level }; };
+  const beats = %s, out = []; scene.focus();
+  for (const [beat, pictures] of beats) {
+    let clock = performance.now() + 1e6; window.requestAnimationFrame = (draw) => real(() => draw(clock += beat));
+    key('keydown'); const during = []; for (let i = 0; i < pictures; i++) { await one(); during.push(look()); } key('keyup');
+    for (let i = 0; i < 200 && window.__office.stats().drawing; i++) { await one(); }
+    out.push({ during: during[during.length - 1], sizes: [...new Set(during.map((d) => d.canvas))], rest: look(), drawing: window.__office.stats().drawing }); }
+  return out; })()"""
+
+
+def turned(beats, viewport="844x390", **env):
+    with Office(feature_new_look=True, **whole_team()) as office:
+        result = office.run([{"goto": "/office", "waitStill": True}, {"click": "#quick", "wait": 1300}, {"waitStill": 20000}, {"probe": TURNING % json.dumps(beats)}], viewport=viewport, TOUCH="1", **{"DPR": "3", **env})
+    assert clean(result) == []
+    return seen(result)[-1]
+
+
+def test_thirty_pictures_a_second_are_no_reason_to_blur_the_office():
+    """An average above 33 ms was taken for slowness, and the office stayed at a third of the screen's pixels for good."""
+    steady, = turned([[34, 150]])
+    for one in (steady["during"], steady["rest"]):
+        assert one["drawn"] == one["canvas"] == 3 and one["level"] == 0, steady
+    assert not steady["drawing"]
+
+
+def test_a_few_long_stops_are_no_slowness():
+    """A poll, a rebuild, the tab behind: three stops of half a second and more among 60 quick pictures made an average of 45 ms."""
+    beats = [[16, 25], [700, 1], [16, 25], [180, 2], [16, 30], [900, 1], [16, 40]]
+    for one in turned(beats):
+        assert one["during"]["drawn"] == one["rest"]["drawn"] == 3 and one["during"]["level"] == 0, one
+
+
+def test_a_slow_phone_moves_with_fewer_pixels_and_rests_with_all_of_them():
+    slow, quick, again = turned([[60, 80], [16, 700], [34, 40]])
+    assert slow["during"]["drawn"] < 3 and slow["sizes"] == [3], slow                     # (the canvas keeps its size: another one empties it)
+    assert slow["rest"]["drawn"] == slow["rest"]["canvas"] == 3 and not slow["drawing"], slow
+    assert quick["during"]["drawn"] == again["during"]["drawn"] == 3, (quick, again)      # what was lowered by itself is raised by itself
+
+
+@pytest.mark.parametrize("viewport, dpr, most", [("844x390", "3", 3), ("390x844", "3", 3), ("1024x1366", "3", 2), ("1280x800", "2", 2), ("1280x800", "1", 1)])
+def test_the_resting_picture_has_the_pixels_of_the_screen(viewport, dpr, most):
+    rest = turned([[16, 5]], viewport=viewport, DPR=dpr)[0]["rest"]
+    assert abs(rest["canvas"] - most) < 0.01 and abs(rest["high"] - most) < 0.01 and rest["drawn"] == most, rest
+    width, height = map(int, viewport.split("x"))
+    assert width * height * rest["canvas"] ** 2 <= max(4.6e6, 4 * width * height)
+
+
+PAIR = """(async () => { const scene = document.querySelector('#scene'), real = window.requestAnimationFrame.bind(window), one = () => new Promise(real), key = (type) => scene.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowLeft', key: 'ArrowLeft', bubbles: true }));
+  let clock = performance.now() + 1e6, kept = null; const take = () => { const small = document.createElement('canvas'); small.width = 211; small.height = 97; const c = small.getContext('2d', { willReadFrequently: true }); c.imageSmoothingQuality = 'high'; c.drawImage(scene, 0, 0, 211, 97); kept = { points: [...c.getImageData(0, 0, 211, 97).data], drawn: window.__office.stats().pixelRatio, at: window.__office.visitor(), whole: %s ? scene.toDataURL() : '' }; };
+  window.requestAnimationFrame = (draw) => real(() => { draw(clock += 60); take(); }); scene.focus(); key('keydown'); for (let i = 0; i < 80; i++) { await one(); } const low = kept; key('keyup');
+  while (window.__office.stats().drawing) { await one(); } window.__office.put(low.at.x, low.at.z, low.at.yaw, low.at.pitch); await one(); while (window.__office.stats().drawing) { await one(); } const full = kept; await one();
+  const off = low.points.map((v, i) => Math.abs(v - full.points[i])); return { low: low.drawn, full: full.drawn, mean: off.reduce((a, b) => a + b, 0) / off.length, far: off.filter((v) => v > 40).length / off.length, pictures: [low.whole, full.whole] }; })()"""
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_picture_with_fewer_pixels_is_the_same_picture(scheme):
+    """The same tones, and every name and mark at the same place: nobody sees the change but in how fine it is."""
+    with Office(feature_new_look=True, **whole_team()) as office:
+        found = seen(office.run([{"goto": "/office", "waitStill": True}, {"click": "#quick", "wait": 1300}, {"waitStill": 20000}, {"probe": PAIR % "false"}], viewport="844x390", DPR="3", TOUCH="1", SCHEME=scheme))[-1]
+    assert found["low"] < found["full"] == 3 and found["mean"] < 1.5 and found["far"] < 0.004, {**found, "pictures": None}
