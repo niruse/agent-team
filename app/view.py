@@ -295,6 +295,7 @@ def build(board: dict, lang: str = strings.DEFAULT_LANG) -> dict:
             "offline": label_rest(s["banner_offline"]),
             "auth": label_rest(s["banner_auth"]),
             "script": label_rest(s["banner_script"]),
+            "a11y": label_rest(s["live_a11y_failed"]),
         },
         "summary_late": count_text(s, "summary_late", late) if late else "",
         "done_more": count_text(s, "tasks_more_done", done_hidden) if done_hidden else "",
