@@ -240,8 +240,9 @@ An unreadable agent's card has only the head with its badge: the name the team's
 
 | State | What is shown |
 |---|---|
-| Loading the 3D | The link and the button are in the HTML from the server. In the canvas's box, one skeleton: the upper 45% `--bg`, the lower 55% `--surface` (a horizon, the shape of the scene to come) with the plain text `office_loading`. The canvas is `hidden` until its first frame is drawn, then the two are swapped once. The scene waits for the stylesheets, whose colours, letters and sizes it is built with, 3 s at most (`STYLE_WAIT`). One that is still missing then is asked for once more, and the scene is painted and framed again when it comes; when the colours never come, the next row holds. |
+| Loading the 3D | The link and the button are in the HTML from the server. In the canvas's box, one skeleton: the upper 45% `--bg`, the lower 55% `--surface` (a horizon, the shape of the scene to come) with the plain text `office_loading`. The canvas is `hidden` until its first frame is drawn, then the two are swapped once. The scene waits for the stylesheets, whose colours, letters and sizes it is built with, 3 s at most (`STYLE_WAIT`), and half a second where the colours and letters are there and only another one is missing. One that is still missing then is asked for once more, and the scene is painted and framed again when it comes; when the colours never come, the next row holds. |
 | WebGL missing, the library fails to load, the context cannot be created, or a lost context is not restored within 3 s | The skeleton is replaced by one line, `office_no_3d`, followed by the link `nav_list` to `/`. The `#ceo-go` button is hidden. No automatic redirect. The same line and link are in a `<noscript>`. |
+| `a11y-first.js` or `a11y.css` does not load, and the visitor has saved choices | The notice `live_a11y_failed`, on the list and the error pages too. Without saved choices nothing is said: nothing is missing. It goes when the file comes after all. |
 | The script throws, at start or inside a frame | The banner `banner_script`, and the details go to `console.error`. Never a frozen or blank canvas with no message. |
 | Stale, demo, offline, no permission, too many requests, unreadable or faulty records | The same banners, strings and rules as `docs/design.md` section 8, in a `#banners` block at the top. The scene keeps the last data; nothing is dimmed. |
 | Refresh paused or off | As on the list page. Figures stay where they are. |
@@ -301,6 +302,8 @@ For page tests: the script exposes one read-only handle, `window.__office`, with
 | `office_dept_none` | No department | ללא מחלקה |
 | `office_loading` | Loading the office… | טוען את המשרד… |
 | `office_no_3d` | The 3D office cannot be shown here. | אי אפשר להציג כאן את המשרד בתלת־ממד. |
+| `live_no_3d` (read aloud with it) | The 3D office cannot be shown here. The list view has the same data. | אי אפשר להציג כאן את המשרד בתלת־ממד. אותם נתונים מופיעים בתצוגת הרשימה. |
+| `live_a11y_failed` (a notice on every page, and read aloud) | Your accessibility options could not be loaded. Try reloading the page. | התאמות הנגישות שלך לא נטענו. נסו לטעון את הדף מחדש. |
 | `state_meeting` | In a meeting | בישיבה |
 | `card_close` | Close | סגירה |
 | `label_tokens` | Tokens | טוקנים |
@@ -949,7 +952,7 @@ Worked out for the first part (not measured in a browser):
 | `wall_free` | Free · {n} | פנויים · {n} |
 | `wall_everybody` | All employees · {n} | כל העובדים · {n} |
 | `wall_page_back` | Previous | הקודמים |
-| `wall_page_first` | Overview | לסקירה |
+| `wall_page_first` | Overview | מבט כללי |
 | `wall_page_next` / `_one` | {n} more / 1 more | עוד {n} / עוד אחד |
 | `wall_range` | {range} of {n} | {range} מתוך {n} |
 | `wall_range_said` (only read aloud) | Employees {range} of {n} | עובדים {range} מתוך {n} |
@@ -1577,7 +1580,7 @@ What it comes to, with the medium joystick (calculated):
 - When the tag of somebody late or stuck stands further from them than its own height, a thin line leads to them.
 - From above a press on a figure, seated or standing, is that person's, also at a sign's edge and up to 12 px beside them. A sign looks for a place on nobody first.
 - From above a sign stands over its own room or department, or it waits. The rooms' signs hang at their doors at eye level only.
-- **The person of an open card** keeps the bubble over the head, also in front of somebody late or stuck who is more than 3 m further away: a small tag beside the head read as another's. Beside the buttons it moves aside and stays over the head, and where that is not enough its words get smaller. Where the whole bubble has no room over a card on a short phone, it is the name alone with how late, so that the face stays in sight. Once the card is closed the same holds for that person, for as long as the visitor stands there; and nobody else's "!" stands between this face and its bubble: it waits.
+- **The person of an open card** keeps the bubble over the head, also in front of somebody late or stuck who is more than 3 m further away: a small tag beside the head read as another's. Beside the buttons it moves aside and stays over the head, and where that is not enough its words get smaller. Where the whole bubble has no room over a card on a short phone, it is the name alone with how late, so that the face stays in sight. Once the card is closed the same holds for that person, for as long as the visitor stands there; and nobody else's "!" stands on this face or between it and its bubble. It moves aside, with a line to its own head where that is far. **A late or stuck person in the picture always has a mark**, however many there are: where no free place is left it stands on another name, never on the visited face.
 - The bubble of the person ahead is written at 13 px or larger; a longer sentence ends in "…", and the card has it whole.
 - A name moves at most 24 px to find a free place; the person ahead and late or stuck people up to 96 px. Otherwise it is not shown. No name covers a face.
 - **The setting "Names":** *Automatic* is the above. *Few* is half of the numbers. *All* drops the numbers and the share but not the overlaps. *Late and stuck only* also shows the person ahead. Who has no name can be tapped and is in "All employees".

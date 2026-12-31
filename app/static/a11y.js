@@ -2,6 +2,27 @@
 // do is in the styles and in office.js; what holds now is worked out in a11y-first.js. Its texts are in the page.
 (function () {
   "use strict";
+  // What the visitor chose is shown by two files. Where one of them did not load, whoever has chosen something is told, on the page and aloud;
+  // whoever has not misses nothing. (The office and the list put it among their notices: they answer the event. It goes when the file comes after all.)
+  var note = document.querySelector('[data-banner="a11y"]');
+  function chosenBefore() {
+    try {
+      var kept = JSON.parse(window.localStorage.getItem("office-a11y") || "{}") || {};
+      return kept.text > 100 || Boolean(kept.contrast) || Object.keys(kept).some(function (name) { return kept[name] === true; });
+    } catch (error) { return false; }
+  }
+  function works() {
+    return Boolean(window.officeA11y) && Array.prototype.some.call(document.querySelectorAll('link[rel="stylesheet"][href$="/a11y.css"]'), function (link) {
+      try { return Boolean(link.sheet && link.sheet.cssRules.length); } catch (error) { return false; }
+    });
+  }
+  function check() {
+    var failed = chosenBefore() && !works();
+    if (!note || note.hidden === !failed) { return; }
+    if (document.dispatchEvent(new CustomEvent("a11y:failed", { cancelable: true, detail: failed }))) { note.hidden = !failed; }
+  }
+  function begin() { check(); document.addEventListener("load", function () { window.setTimeout(check, 0); }, true); }       // (a file that the office asks for once more)
+  if (document.readyState === "complete") { begin(); } else { window.addEventListener("load", begin); }
   var ways = window.officeA11y, button = document.getElementById("a11y-open"), sheet = document.getElementById("a11y");
   if (!ways || !button || !sheet || !sheet.showModal) { return; }
   var said = document.getElementById("a11y-said"), number = document.getElementById("a11y-size-now"), from = null, pressedOutside = false;

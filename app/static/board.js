@@ -25,7 +25,7 @@
     if (telling === null) { telling = window.setTimeout(function () { telling = null; setText($("#live"), news.splice(0).join(". ")); }, 60); }
   }
   // Connection lost, access ended, a fault in the page: said once when the banner appears, and once when it goes.
-  var NEWS = { offline: "", auth: "", script: "live_fixed" };       // what is said when it goes; when it appears, its own words
+  var NEWS = { offline: "", auth: "", a11y: "", script: "live_fixed" };       // what is said when it goes; when it appears, its own words
   function turn(name, on) {
     var banner = $('[data-banner="' + name + '"]');
     if (!banner || banner.hidden === !on) { return; }
@@ -33,6 +33,7 @@
     if (!(name in NEWS)) { return; }
     if (on) { tell(banner.textContent.trim().replace(/\.$/, "")); } else if (NEWS[name]) { tell(t(NEWS[name])); }
   }
+  document.addEventListener("a11y:failed", function (event) { event.preventDefault(); turn("a11y", event.detail); });       // (a11y.js)
   window.addEventListener("error", function (event) { scriptFault("uncaught error", event.error || event.message); });
   window.addEventListener("unhandledrejection", function (event) { scriptFault("unhandled rejection", event.reason); });
 

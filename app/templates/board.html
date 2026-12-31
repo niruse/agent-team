@@ -43,7 +43,8 @@
 {{ banner("script", view.banners.script, false) }}
 {{ banner("offline", view.banners.offline, false) }}
 {{ banner("auth", view.banners.auth, false) }}
-<p class="banner banner--stale" data-banner="stale"{% if not view.banners.stale.show %} hidden{% endif %}><strong class="banner__label">{{ view.banners.stale.label }}</strong><span class="banner__rest"><span class="pre">{{ view.banners.stale.pre }}</span><time dir="ltr" datetime="{{ view.banners.stale.iso }}">{{ view.banners.stale.time }}</time><span class="post">{{ view.banners.stale.post }}</span></span></p>
+{% if a11y_menu %}{{ banner("a11y", view.banners.a11y, false) }}
+{% endif %}<p class="banner banner--stale" data-banner="stale"{% if not view.banners.stale.show %} hidden{% endif %}><strong class="banner__label">{{ view.banners.stale.label }}</strong><span class="banner__rest"><span class="pre">{{ view.banners.stale.pre }}</span><time dir="ltr" datetime="{{ view.banners.stale.iso }}">{{ view.banners.stale.time }}</time><span class="post">{{ view.banners.stale.post }}</span></span></p>
 {{ banner("demo", view.banners.demo, view.banners.demo.show) }}
 {{ banner("problems", view.banners.problems, view.banners.problems.show) }}
 {{ banner("faults", view.banners.faults, view.banners.faults.show) }}

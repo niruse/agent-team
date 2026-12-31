@@ -340,3 +340,63 @@ def test_a_stylesheet_that_never_comes_leaves_words_and_a_way_on(look):
     with Office() as office:
         found = seen(office.run([{"goto": "/office"}, {"wait": 4500}, {"probe": state}], BLOCK="office.css"))[-1]
     assert found == {"words": True, "link": "/", "waiting": False, "scene": False}
+
+
+# ---- a file that does not come (2026-12-31) ----
+
+CHOSEN = {"probe": """(() => { localStorage.setItem('office-a11y', '{"text": 130, "links": true}'); })()"""}
+HEARD = "(() => { const note = document.querySelector('[data-banner=a11y]'), live = document.querySelector('#live'), menu = document.querySelector('#menu-open'); return { hidden: note.hidden, words: note.textContent.trim(), live: live ? live.textContent : null, role: note.getAttribute('role'), button: menu ? menu.getAttribute('aria-label') + ' ' + document.querySelector('#alert').getAttribute('aria-label') + ' ' + document.querySelector('#alert').textContent : null, fault: (document.querySelector('[data-banner=script]') || { hidden: true }).hidden }; })()"
+
+
+@pytest.mark.parametrize("path", ["/office", "/", "/nothing"], ids=["office", "list", "error page"])
+@pytest.mark.parametrize("missing", ["a11y.css", "a11y-first.js"])
+def test_whoever_chose_something_is_told_when_it_could_not_be_loaded(lang, missing, path):
+    words = say("live_a11y_failed")
+    with Office() as office:
+        plain, chosen = [office.run([{"goto": "/"}, *first, {"goto": path}, {"wait": 3500}, {"probe": HEARD}], BLOCK=missing, viewport="390x844")["probes"][-1] for first in ([], [CHOSEN])]
+        right = office.run([{"goto": "/"}, CHOSEN, {"goto": path}, {"wait": 1000}, {"probe": HEARD}], viewport="390x844")["probes"][-1]
+    assert plain["hidden"] and right["hidden"] and plain["fault"] and chosen["fault"]                    # nothing is missing for whoever chose nothing
+    assert not chosen["hidden"] and chosen["words"] == words
+    assert chosen["role"] == "alert" if chosen["live"] is None else words.rstrip(".") in chosen["live"]
+    assert path != "/office" or words.rstrip(".") in chosen["button"], chosen                               # on the picture too, not only behind the menu's number
+
+
+@pytest.mark.parametrize("env", [{"BLOCK": "office.css"}, {"BLOCK": "board.css"}, {"NOWEBGL": "1"}, {"BLOCK": "vendor/three"}], ids=["colours", "letters", "no WebGL", "library"])
+def test_without_the_office_it_is_said_what_is_there_instead(lang, env):
+    state = "({ live: document.querySelector('#live').textContent, fault: document.querySelector('[data-banner=script]').hidden, words: document.querySelector('#stage').innerText })"
+    with Office() as office:
+        found = seen(office.run([{"goto": "/office"}, {"wait": 4500}, {"probe": state}], **env))[-1]
+    assert say("live_no_3d").rstrip(".") in found["live"] and say("banner_script").split(":")[0] not in found["live"] and found["fault"], found
+    assert say("office_no_3d").split(".")[0] in found["words"] and say("office_loading") not in found["words"]
+
+
+def test_a_missing_file_that_has_nothing_to_do_with_the_scene_does_not_hold_it_back():
+    """The failure was over before the page listened, so it waited its three seconds (the QA tester on 40204a3)."""
+    clock = {"probe": "(async () => { while (document.querySelector('#scene').hidden) { await new Promise((done) => setTimeout(done, 20)); } return performance.now(); })()"}
+    with Office() as office:
+        usual, missing = [min(seen(office.run([{"goto": "/office"}, clock], **env))[-1] for _ in range(2)) for env in ({}, {"BLOCK": "sheets.css"})]
+    assert missing - usual < 1800, (usual, missing)
+
+
+@pytest.mark.parametrize("viewport", ["390x844", "667x331", "844x390"])
+def test_on_a_full_board_nobody_late_or_stuck_goes_without_a_mark(viewport):
+    """49 people, 30 of them late: after a card was closed some near the one just visited had no mark at all (the QA tester on 40204a3)."""
+    ids = [f"p{i:02}" for i in range(49)]
+    agents = [agent_file(name=one, role=f"Role number {i}", dept=f"D{i % 7}", state="working" if i < 30 else ("blocked" if i < 34 else "idle"), task=f"T-9{i:02}", doing="x", updated=iso(-60)) for i, one in enumerate(ids)]
+    tasks = [task_file(name=f"T-9{i:02} x", owner=ids[i], deadline=iso(-600 - i), updated=iso(-60)) for i in range(30)]
+    probe = """(async () => { const pause = (ms) => new Promise((done) => setTimeout(done, ms)), card = document.querySelector('#card'), out = [];
+      const still = async () => { for (let i = 0, last = ''; i < 60; i++) { await pause(50); await new Promise(requestAnimationFrame); const now = JSON.stringify([window.__office.visitor(), window.__office.slide()]); if (now === last && i > 8) { break; } last = now; } await pause(120); };
+      const look = (id, open) => { const v = window.__office.view(); out.push({ id, open, names: v.names, people: v.people }); };
+      for (const id of %s) { location.hash = '#a-' + id; await still(); look(id, true); card.close(); await still(); look(id, false); }
+      return out; })()""" % json.dumps(ids[:30:4] + ids[34:36])
+    width, height = map(int, viewport.split("x"))
+    with Office(feature_new_look=True, agents=agents, tasks=tasks) as office:
+        found = seen(office.run([{"goto": "/office"}, {"probe": WALKED}, {"goto": "/office"}, {"probe": probe}], viewport=viewport, TOUCH="1"))[-1]
+    assert len(found) == 20
+    for one in found:
+        need = [p for p in one["people"] if (p["late"] or p["stuck"]) and p["face"]["left"] >= 0 and p["face"]["right"] <= width and p["face"]["top"] >= 0 and p["face"]["bottom"] <= height]
+        named = {n["id"]: n for n in one["names"]}
+        assert [p["id"] for p in need if p["id"] not in named] == [], (one["id"], one["open"], len(need))
+        face = next(p["face"] for p in one["people"] if p["id"] == one["id"])
+        eyes = {"left": face["left"], "right": face["right"], "top": face["top"], "bottom": (face["top"] + face["bottom"]) / 2}
+        assert not named[one["id"]]["full"] or [n["id"] for n in one["names"] if n["mark"] and n["id"] != one["id"] and over(eyes, n)] == [], (one["id"], one["open"])

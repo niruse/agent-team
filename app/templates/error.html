@@ -20,7 +20,8 @@
 <h1>{{ s.error_title }}</h1>
 <div class="top__actions">{% set a11y_word = true %}{% include "a11y_button.html" %}{% include "lang.html" %}</div>
 </header>
-<main id="main"><p class="error__text">{{ message }}</p>{% if home %}<p><a class="btn btn--link" href="{{ home }}">{{ s.nav_list }}</a></p>{% endif %}</main>
+{% if a11y_menu %}<p class="banner" data-banner="a11y" role="alert" hidden>{{ s.live_a11y_failed }}</p>
+{% endif %}<main id="main"><p class="error__text">{{ message }}</p>{% if home %}<p><a class="btn btn--link" href="{{ home }}">{{ s.nav_list }}</a></p>{% endif %}</main>
 {% include "a11y.html" %}
 </body>
 </html>

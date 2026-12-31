@@ -29,10 +29,10 @@ function summarise() {
   let count = "{n}";
   try { count = t("notices_count"); } catch (error) { /* a fault before the strings were read */ }
   // One notice: its short label, whole. The two that share one general label say their own words instead.
-  const generic = (banner) => ["problems", "faults"].includes(banner.getAttribute("data-banner")) || !banner.querySelector(".banner__label");
+  const generic = (banner) => ["problems", "faults", "a11y"].includes(banner.getAttribute("data-banner")) || !banner.querySelector(".banner__label");
   const short = (banner) => (generic(banner) ? say(banner, ".banner__rest") : say(banner, ".banner__label").replace(/:$/, ""));
   if (clearRule) {       // the notices stand in the menu; its button has their number, and what cannot wait is said on the picture
-    const alert = ["offline", "auth", "script", "stale"].map((name) => open.find((banner) => banner.getAttribute("data-banner") === name)).find(Boolean);
+    const alert = ["offline", "auth", "script", "a11y", "stale"].map((name) => open.find((banner) => banner.getAttribute("data-banner") === name)).find(Boolean);
     const now = { count: open.length, alert: alert ? short(alert).replace(/\.$/, "") : "" }, same = now.count === noticed.count && now.alert === noticed.alert;
     show(box, open.length); noticed = now;
     open.forEach((banner) => setAttr(banner, "data-alert", banner === alert ? noticed.alert : null));       // it stays readable while the others wait behind their number
@@ -64,7 +64,7 @@ function tell(text) {
   if (telling === null) { telling = window.setTimeout(() => { telling = null; speak(news.splice(0).join(". ")); }, 60); }
 }
 // Connection lost, access ended, a fault in the page: said once when the banner appears, and once when it goes.
-const NEWS = { offline: "", auth: "", script: "live_fixed" };       // what is said when it goes; when it appears, its own words
+const NEWS = { offline: "", auth: "", a11y: "", script: "live_fixed" };       // what is said when it goes; when it appears, its own words
 function turn(name, on) {
   const banner = $('[data-banner="' + name + '"]');
   if (!banner || banner.hidden === !on) { return; }
@@ -72,6 +72,7 @@ function turn(name, on) {
   if (!(name in NEWS)) { return; }
   if (on) { tell(banner.textContent.trim().replace(/\.$/, "")); } else if (NEWS[name]) { tell(t(NEWS[name])); }
 }
+document.addEventListener("a11y:failed", (event) => { event.preventDefault(); turn("a11y", event.detail); summarise(); });       // (a11y.js)
 // (A browser says "ResizeObserver loop …" when a size is told one frame later. Nothing is broken, so nobody is told so.)
 window.addEventListener("error", (event) => { if (!/^ResizeObserver loop/.test(event.message || "")) { scriptFault("uncaught error", event.error || event.message); } });
 window.addEventListener("unhandledrejection", (event) => scriptFault("unhandled rejection", event.reason));
@@ -380,7 +381,9 @@ function route(from, to) {
 const PAUSE_KEY = "board-refresh-paused";
 const MAX_INTERVAL_MS = 5 * 60 * 1000;
 // What the accessibility menu and the device ask for, worked out in one place (a11y-first.js; docs/office-spec.md, section 20.6).
-const ways = () => window.officeA11y.holds();
+// Where that file did not load, the office stands all the same, by what the device asks for.
+const asks = (query) => window.matchMedia(query).matches, plainWays = () => ({ text: 100, contrast: "", dark: asks("(prefers-color-scheme: dark)"), still: asks("(prefers-reduced-motion: reduce)"), device: {} });
+const ways = () => (window.officeA11y ? window.officeA11y.holds() : plainWays());
 const still = () => ways().still;
 let features = board ? board.features : {};
 // The CEO's screen and the list show everybody, or a part (new look, section 16.14). Kept in the address, so that it can be
@@ -683,7 +686,7 @@ function tick() {
 
 // ---- the sheets: only one is ever open; closing gives the focus back and clears the address ----------
 const SHEETS = [panel, card, settings, $("#a11y")].filter(Boolean);
-if ($("#a11y")) { window.officeA11y.open = (from) => openSheet($("#a11y"), from); }
+if ($("#a11y") && window.officeA11y) { window.officeA11y.open = (from) => openSheet($("#a11y"), from); }
 // A sheet rises under the finger that opened it. It takes no press until it is up, that finger has
 // lifted and 0.6 s have passed: a press counts only if the finger went down after that moment.
 // (Review X1: a second tap where the button was chose the row that had come up under it.)
@@ -1134,7 +1137,7 @@ function fitSticks() {
 // The buttons on the scene grow with the text, as long as the scene keeps 40% of the height free of them.
 function fitButtons() {
   if (clearRule) { return; }
-  const room = $(".huds"), sizes = window.officeA11y.sizes, wanted = ways().text;
+  const room = $(".huds"), sizes = window.officeA11y ? window.officeA11y.sizes : [100], wanted = ways().text;
   room.style.removeProperty("--hud"); setAttr(room, "data-tight", null);
   // (the notices somebody has opened are not counted: they lie on the scene until they are closed, and would make themselves smaller)
   const opened = () => ($("#notices").open ? $("#banners").offsetHeight : 0);
@@ -1279,7 +1282,9 @@ if (viewInMenu) { viewInMenu.addEventListener("click", (event) => { const button
 // ---- the scene ------------------------------------------------------------------------------------
 function no3d(why, error) {
   if (error) { console.error("office: " + why, error); }
-  show($("#skeleton"), false); show(canvas, false); show($("#no-3d"), true); show(ceoButton, false);
+  show($("#skeleton"), false); $("#skeleton").replaceChildren();       // (its words too: without office.css "hidden" may not be enough)
+  if (S.live_no_3d) { tell(S.live_no_3d); }
+  show(canvas, false); show($("#no-3d"), true); show(ceoButton, false);
   show(viewButton, false); show(moveButton, Boolean(clearRule)); ["#menu-move", "#menu-names", "#menu-show", "#display-reset"].forEach((part) => show($(part), false)); show(stickPad.closest(".pads"), false); show(viewBox, false); show(moveAsk, false);
   world = null;
   if (clearRule) { clearView(); }
@@ -1996,6 +2001,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     // On a phone the whole plan has no room for the names of a crowd: its room's sign counts them.
     const small = built && W < 700 && viewMode() === "whole", crowded = ({ figure }) => small && figure.phase === "still" && (plan.rooms[figure.place.kind] || 0) >= CROWD;
     const row = seen.filter((one) => one.there).sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? b.late - a.late : a.distance - b.distance));
+    // Whose bubble stays, whoever is far behind: the person of the open card, and once it is closed the one the visitor was brought to.
+    const held = above() ? null : carded || (guest && guest.id);
     const hits = (list, x, y, w, h) => list.some((r) => Math.abs(r.x - x) < r.halfWidth + w && Math.abs(r.y - y) < r.halfHeight + h);
     // The nearest free place to (x, y), at most `far` px from it; null when there is none.
     const free = (x, y, w, h, far, faces) => {
@@ -2013,8 +2020,14 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       }
       return best;
     };
+    // The nearest place to the side that is under no control and not on the visited face or its bubble; names and other marks may be under it.
+    const onNames = (x, y, w, h, kept) => {
+      const shut = placed.filter((r) => r.page || r.held).concat(kept);
+      for (let i = 0; i <= Math.ceil(W / 12); i++) { for (const way of [1, -1]) { const cx = x + way * i * 24 / W; if (Math.abs(cx) + w <= 0.99 && !hits(shut, cx, y, w, h)) { return { x: cx, y }; } } }
+      return { x, y };
+    };
     const put = (one, sprite, x, y, w, h) => {
-      placed.push({ x, y, halfWidth: w, halfHeight: h });
+      placed.push({ x, y, halfWidth: w, halfHeight: h, held: held === one.figure.id });
       sprite.position.copy(one.base).addScaledVector(right, (x - one.at.x) * one.depth * viewWidth / 2).addScaledVector(up, (y - h - one.at.y) * one.depth * viewHeight / 2);
       sprite.visible = true; one.figure.rect = { x, y, halfWidth: w, halfHeight: h };
     };
@@ -2027,9 +2040,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const down = 0.33 * one.figure.sit, high = new THREE.Vector3(one.figure.x, 1.75 - down, one.figure.z).project(camera), low = new THREE.Vector3(one.figure.x, 0.2, one.figure.z).project(camera);
       return { id: one.figure.id, x: (high.x + low.x) / 2, y: (high.y + low.y) / 2, halfWidth: 0.38 / (one.depth * viewWidth) * 2, halfHeight: Math.abs(high.y - low.y) / 2 };
     });
-    // Whose bubble stays, whoever is far behind: the person of the open card, and once it is closed the one the visitor was brought to.
-    const held = above() ? null : carded || (guest && guest.id);
-    let bubbles = 0, neck = null;       // (from the middle of that face up to the bubble: nobody else's "!" stands in there)
+    let bubbles = 0, neck = null, guarded = null;       // (from the middle of that face up to the bubble: nobody else's "!" stands in there)
     row.forEach((one) => {
       const { figure, p, at, depth } = one, first = one === ahead, must = first || one.late >= 0 || one.stuck, far = clearRule.MOVE[must ? "must" : "name"] * F;
       if (!must && (one.distance < 1.2 || crowded(one) || !most.others)) { return; }
@@ -2054,7 +2065,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
           units = w / figure.bubble.w; high = h;
           if (room(w, h) && bubbleReadable(figure, w * W) && at.y + 2 * h <= topLimit && !hits(placed, x, at.y + h, w, h) && !hits(faces, x, at.y + h, w, h)) {
             bubbles += 1; count(w, h); figure.bubble.sprite.scale.set(wide, tall, 1); put(one, figure.bubble.sprite, x, at.y + h, w, h); figure.bubbleShown = true;
-            if (mine) { neck = { x: one.face.x, y: (one.face.y + at.y) / 2, halfWidth: one.face.halfWidth, halfHeight: Math.max(0, at.y - one.face.y) / 2 }; }
+            if (mine) { neck = { x: one.face.x, y: (one.face.y + at.y) / 2, halfWidth: one.face.halfWidth, halfHeight: Math.max(0, at.y - one.face.y) / 2 }; guarded = one.face; }
             return;
           }
         }
@@ -2069,9 +2080,10 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       }
       if (one.late < 0 && !one.stuck) { return; }
       drawMark(figure, p);
-      const mw = 24 * F / W, mh = 24 * F / H, my = Math.max(bottomLimit + mh, Math.min(topLimit - mh, at.y + mh)), mark = free(side(at.x, mw), my, mw, mh, far, others);
-      if (mark && neck && hits([neck], mark.x, mark.y, mw, mh)) { return; }
-      if (mark) { figure.mark.sprite.scale.set(24 * F / W * viewWidth, 24 * F / H * viewHeight, 1); put(one, figure.mark.sprite, mark.x, mark.y, mw, mh); figure.markShown = true; }
+      const mw = 24 * F / W, mh = 24 * F / H, my = Math.max(bottomLimit + mh, Math.min(topLimit - mh, at.y + mh)), mx = side(at.x, mw), kept = neck ? [neck, guarded] : [];
+      // Whoever is late or stuck never goes without a mark: aside from the visited face, then further away with a line, then on another name.
+      const mark = free(mx, my, mw, mh, far, others.concat(kept)) || free(mx, my, mw, mh, 2 * far, others.concat(kept)) || onNames(mx, my, mw, mh, kept);
+      if (mark) { drawLead(one, { ...mark, w: mw, h: mh }, { W, H, viewHeight, right, up }); figure.mark.sprite.scale.set(24 * F / W * viewWidth, 24 * F / H * viewHeight, 1); put(one, figure.mark.sprite, mark.x, mark.y, mw, mh); figure.markShown = true; }
     });
   }
   const homeOf = (label) => (above() && label.over ? label.over : label.home);
@@ -3349,7 +3361,7 @@ function stylesThere() {       // true: they are; false: not yet, after STYLE_WA
     if (styled()) { done(true); return; }
     let failed = false;
     styleLinks.forEach((link) => link.addEventListener("error", () => { failed = true; }, { once: true }));
-    const until = performance.now() + STYLE_WAIT, look = window.setInterval(() => { if (styled() || failed || performance.now() > until) { window.clearInterval(look); done(styled()); } }, 50);
+    const until = performance.now() + (coloured() ? STYLE_WAIT / 6 : STYLE_WAIT), look = window.setInterval(() => { if (styled() || failed || performance.now() > until) { window.clearInterval(look); done(styled()); } }, 50);
   });
 }
 // What is read from the stylesheets is read again.
@@ -3365,7 +3377,10 @@ function awaitStyles() {
   missing.forEach((link) => {
     const again = link.cloneNode();
     [link, again].forEach((one) => one.addEventListener("load", came, { once: true }));
-    again.addEventListener("error", () => { if (!hasRules(link)) { scriptFault("a stylesheet did not load", again.href); if (!coloured()) { no3d("the colours of the scene did not load"); } } }, { once: true });
+    again.addEventListener("error", () => { 
+      if (hasRules(link)) { return; }
+      if (!coloured()) { no3d("the colours of the scene did not load", again.href); } else if (/\/a11y\.css$/.test(again.href)) { console.error("office: a stylesheet did not load", again.href); } else { scriptFault("a stylesheet did not load", again.href); }       // (a11y.js speaks for its own)
+     }, { once: true });
     link.after(again);
   });
 }
