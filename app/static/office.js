@@ -72,7 +72,8 @@ function turn(name, on) {
   if (!(name in NEWS)) { return; }
   if (on) { tell(banner.textContent.trim().replace(/\.$/, "")); } else if (NEWS[name]) { tell(t(NEWS[name])); }
 }
-window.addEventListener("error", (event) => scriptFault("uncaught error", event.error || event.message));
+// (A browser says "ResizeObserver loop …" when a size is told one frame later. Nothing is broken, so nobody is told so.)
+window.addEventListener("error", (event) => { if (!/^ResizeObserver loop/.test(event.message || "")) { scriptFault("uncaught error", event.error || event.message); } });
 window.addEventListener("unhandledrejection", (event) => scriptFault("unhandled rejection", event.reason));
 
 let S = {}, board = null;
@@ -228,7 +229,7 @@ const EXIT = { x: 15, z: 23.8 };
 let newWall = null;      // the CEO's screen of the new look (office-wall.js)
 let built = null;       // the plan of the new look (office-look.js, PLAN) once it is loaded; without it, the plan written here
 const NORTH = Math.PI, SOUTH = 0;          // a figure's yaw: 0 faces south (+z), PI faces north
-const MAX_FIGURES = 40, MAX_NEW = 60, MOST_WHOLE = 24;       // the new look's lighter figures (section 16.5) allow 60, of whom 24 at most are drawn whole
+const MAX_FIGURES = 40, MAX_NEW = 60, MOST_WHOLE = 24, MOST_WALKING = 12, MOST_OVER = 4;       // the new look's lighter figures (section 16.5) allow 60, of whom 24 at most are drawn whole
 const CROWD = 7;       // from this many people on, a room's sign speaks for those whose name tags do not fit
 // Where people stand in the two shared rooms: a person's place is its spot number, so it does not move
 // when others come and go. The break corner keeps a free way 1.7 m wide from its door to the counter.
@@ -289,8 +290,10 @@ function layout(people) {
   // The nine blocks are full: whoever needs a desk now sits at any free one, or at the desk of somebody who is away from it.
   const taken = new Set(desks.map((desk) => desk.x + "," + desk.seat));
   const spare = zones.flatMap((zone) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => seatOf(zone.cell, k))).filter((seat) => !taken.has(seat.x + "," + seat.seat));
+  // In the new look the free desk is theirs in every state, in the order of their names: who starts or stops working moves no furniture.
+  if (built) { people.filter((p) => homeless.has(p.id)).sort((a, b) => byCode(a.id, b.id)).slice(0, spare.length).forEach((p) => { deskOf[p.id] = { ...spare.shift(), id: p.id, dept: deptIndex[deptOf(p)] || 0, lit: p.state === "working" }; desks.push(deskOf[p.id]); }); }
   const away = people.filter((p) => deskOf[p.id] && ["idle", "meeting", "off"].includes(p.state)).reverse();
-  people.filter((p) => homeless.has(p.id) && !["idle", "meeting", "off"].includes(p.state)).forEach((p) => {
+  people.filter((p) => homeless.has(p.id) && !deskOf[p.id] && !["idle", "meeting", "off"].includes(p.state)).forEach((p) => {
     const lit = p.state === "working";
     if (spare.length) { deskOf[p.id] = { ...spare.shift(), id: p.id, dept: deptIndex[deptOf(p)] || 0, lit }; desks.push(deskOf[p.id]); return; }
     const lender = away.shift();
@@ -1259,7 +1262,9 @@ ceoButton.addEventListener("click", once(() => {
 }));
 const everyoneButton = $("#everyone");
 if (everyoneButton) { everyoneButton.addEventListener("click", () => openSheet(panel, clearRule ? home : everyoneButton)); }
-if ($("#show")) { $("#show").addEventListener("change", (event) => setShow(event.target.value)); }
+if ($("#show")) { $("#show").addEventListener("change", (event) => setShow(event.target.value));
+  // (WebKit brings the small circle into sight, not the words round it: in a low window with large text they were under the foot)
+  $("#show").addEventListener("focusin", (event) => event.target.closest("label").scrollIntoView({ block: "nearest", inline: "nearest" })); }
 
 document.addEventListener("a11y:change", () => {
   fitButtons(); fitSticks(); countBelow();
@@ -1492,15 +1497,22 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   }
 
   // The CEO room's screen wall: one picture, redrawn only when what it shows changes.
-  let wallKey = "";
+  let wallKey = "", wallFrom = -1;       // `wallFrom`: with "All", the first person of the page of everybody; -1: the overview
   // With larger text there are fewer and larger tiles; the list beside the wall has everybody.
   const wallGrid = () => (scale() > 1 ? { cols: 5, rows: 4, k: 1.45 } : { cols: 7, rows: 6, k: 1 });
   // What the new wall needs from here: the words, and the ways to write on a canvas.
   function wallWords(nowMs) {
     return {
-      say: { t, fill, countText, lateText, stateWord, number: (n) => numberFormat.format(n), time: parse, clock: (iso) => clock(parse(iso), nowMs), finish: (task) => finishText(task, nowMs), count: (name, n) => (n === 1 && t(name + "_one") !== name + "_one" ? t(name + "_one") : fill(t(name), "n", numberFormat.format(n))) },
+      say: { t, fill, countText, lateText, stateWord, number: (n) => numberFormat.format(n), range: (a, b, n) => rangeText(a, b, n), time: parse, clock: (iso) => clock(parse(iso), nowMs), finish: (task) => finishText(task, nowMs), count: (name, n) => (n === 1 && t(name + "_one") !== name + "_one" ? t(name + "_one") : fill(t(name), "n", numberFormat.format(n))) },
       pen: { setFont, measure, wrap, drawLine: (ctx, text, start, y, whole) => { wall.words.push([text, start, y, measure(ctx, text)]); drawLine(ctx, text, start, y, whole); } },       // (the words are kept for the tests: a picture cannot be read)
     };
+  }
+  const rangeText = (a, b, n) => fill(fill(t("wall_range"), "range", "\u2066" + (a === b ? numberFormat.format(a) : numberFormat.format(a) + "–" + numberFormat.format(b)) + "\u2069"), "n", numberFormat.format(n));
+  // Both parts of the screen are before the visitor in a wide window, the first part in any other (as in screenPose).
+  const wholeScreen = () => (canvas.clientWidth || stageWide()) >= 900 && (canvas.clientHeight || stageHigh()) >= 460;
+  function turnScreen(to) {
+    wallFrom = to; drawScreen(); invalidate();
+    if (to >= 0) { const many = model.people.length; tell(rangeText(to + 1, Math.min(many, to + newWall.perPage({ scale: scale(), whole: wholeScreen() })), many)); }
   }
   function drawScreen() {
     if (!wall) {
@@ -1511,10 +1523,12 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       scene.add(mesh); wall = { ...made, mesh, hits: [], drawn: 0 };
     }
     const nowMs = now(), minute = (iso) => (parse(iso) > nowMs ? 1 : 0);       // only what changes a word on it draws it again
-    const key = JSON.stringify([showing, ways(), model.people.map((p) => [p.id, p.name, p.state, p.late, p.dept, p.doing, p.task]), model.tasks.map((task) => [task.id, task.title, task.status, task.deadline, task.expected, minute(task.expected), minute(task.deadline), finishText(task, nowMs), task.owner_name])]) + colors.bg.css;
+    const whole = wholeScreen(), many = newWall.perPage({ scale: scale(), whole });
+    if (wallFrom >= model.people.length) { wallFrom = Math.max(-1, Math.floor((model.people.length - 1) / many) * many); }       // somebody left: the last page there is
+    const key = JSON.stringify([showing, showing === "all" && [wallFrom, whole], ways(), model.people.map((p) => [p.id, p.name, p.state, p.late, p.dept, p.doing, p.task]), model.tasks.map((task) => [task.id, task.title, task.status, task.deadline, task.expected, minute(task.expected), minute(task.deadline), finishText(task, nowMs), task.owner_name])]) + colors.bg.css;
     if (key === wallKey) { return; }
     wallKey = key; wall.drawn += 1; wall.people = model.people.length; wall.names = model.people.map((p) => p.name); wall.besides = 0; wall.words = [];
-    wall.hits = newWall.drawWall(wall.ctx, { people: model.people, tasks: model.tasks, filter: showing, now: nowMs, rtl: RTL, colors, look: plan.look, looksOf: newLook.looksOf, moodOf: newLook.moodOf, scale: scale(), highlight: ways().links ? "accent" : "", ...wallWords(nowMs) });
+    wall.hits = newWall.drawWall(wall.ctx, { people: model.people, tasks: model.tasks, filter: showing, from: wallFrom, whole, now: nowMs, rtl: RTL, colors, look: plan.look, looksOf: newLook.looksOf, moodOf: newLook.moodOf, scale: scale(), highlight: ways().links ? "accent" : "", ...wallWords(nowMs) });
     wall.texture.needsUpdate = true;
   }
   const SCREEN_Z = 0.16;
@@ -1531,7 +1545,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   function pressScreen(hit) {
     if (!hit) { return; }
     if (hit.kind === "person") { openCard(hit.id, canvas); return; }
-    if (hit.kind === "filter") { setShow(hit.filter); return; }
+    if (hit.kind === "page") { turnScreen(hit.to); return; }
+    if (hit.kind === "filter") { wallFrom = -1; setShow(hit.filter); drawScreen(); invalidate(); return; }
     if (hit.kind === "free") { setShow("resting"); }
     openSheet(panel, clearRule ? canvas : everyoneButton || canvas);
   }
@@ -1984,19 +1999,21 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const down = 0.33 * one.figure.sit, high = new THREE.Vector3(one.figure.x, 1.75 - down, one.figure.z).project(camera), low = new THREE.Vector3(one.figure.x, 0.2, one.figure.z).project(camera);
       return { id: one.figure.id, x: (high.x + low.x) / 2, y: (high.y + low.y) / 2, halfWidth: 0.38 / (one.depth * viewWidth) * 2, halfHeight: Math.abs(high.y - low.y) / 2 };
     });
-    let bubbles = 0;
+    // Whose bubble stays, whoever is far behind: the person of the open card, and once it is closed the one the visitor was brought to.
+    const held = above() ? null : carded || (guest && guest.id);
+    let bubbles = 0, neck = null;       // (from the middle of that face up to the bubble: nobody else's "!" stands in there)
     row.forEach((one) => {
       const { figure, p, at, depth } = one, first = one === ahead, must = first || one.late >= 0 || one.stuck, far = clearRule.MOVE[must ? "must" : "name"] * F;
       if (!must && (one.distance < 1.2 || crowded(one) || !most.others)) { return; }
       figure.ahead = first;
-      const others = inNeed.filter((other) => other.id !== figure.id && !(carded === figure.id && !above() && other.depth > depth + FAR_BEHIND)), faces = seen.filter((other) => other === one || other.depth < one.depth + 0.1).map((other) => other.face).concat(others);
+      const others = inNeed.filter((other) => other.id !== figure.id && !(held === figure.id && other.depth > depth + FAR_BEHIND)), faces = seen.filter((other) => other === one || other.depth < one.depth + 0.1).map((other) => other.face).concat(others);
       const room = (w, h) => first || (most.names > 0 && most.space >= w * h);
       const count = (w, h) => { most.names -= 1; most.space -= w * h; };
       // a full bubble for whoever is near; in a low window only for the person ahead
       if (one.distance >= 1.2 && one.distance <= FULL_NEAR && bubbles < (most.kind === "low" ? 1 : (F >= 1.5 ? 3 : FULL_MOST)) && (first || most.kind !== "low")) {
         // (the person of an open card: where the whole bubble has no place, for the buttons or the picture's edge, the one with the name alone)
         // Asked once, when the picture has come to rest; it holds until the card is closed or the phone is turned.
-        const mine = carded === figure.id, tries = mine && !figure.brief && !sliding && !glide ? [[false, 0], [true, 0], [true, "fit"]] : [[Boolean(figure.brief), figure.narrow || 0]];
+        const mine = held === figure.id, tries = mine && !figure.brief && !sliding && !glide ? [[false, 0], [true, 0], [true, "fit"]] : [[Boolean(figure.brief), figure.narrow || 0]];
         // How far to the sides it is free at this height, round the head: beside the buttons the bubble moves aside, and at the last its words are smaller.
         const span = (h) => placed.filter((r) => Math.abs(r.y - at.y - h) < r.halfHeight + h).reduce(([from, to], r) => (r.x < at.x ? [Math.max(from, r.x + r.halfWidth), to] : [from, Math.min(to, r.x - r.halfWidth)]), [-0.98, 0.98]);
         let units = 1, high = 0;
@@ -2009,6 +2026,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
           units = w / figure.bubble.w; high = h;
           if (room(w, h) && bubbleReadable(figure, w * W) && at.y + 2 * h <= topLimit && !hits(placed, x, at.y + h, w, h) && !hits(faces, x, at.y + h, w, h)) {
             bubbles += 1; count(w, h); figure.bubble.sprite.scale.set(wide, tall, 1); put(one, figure.bubble.sprite, x, at.y + h, w, h); figure.bubbleShown = true;
+            if (mine) { neck = { x: one.face.x, y: (one.face.y + at.y) / 2, halfWidth: one.face.halfWidth, halfHeight: Math.max(0, at.y - one.face.y) / 2 }; }
             return;
           }
         }
@@ -2024,6 +2042,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       if (one.late < 0 && !one.stuck) { return; }
       drawMark(figure, p);
       const mw = 24 * F / W, mh = 24 * F / H, my = Math.max(bottomLimit + mh, Math.min(topLimit - mh, at.y + mh)), mark = free(side(at.x, mw), my, mw, mh, far, others);
+      if (mark && neck && hits([neck], mark.x, mark.y, mw, mh)) { return; }
       if (mark) { figure.mark.sprite.scale.set(24 * F / W * viewWidth, 24 * F / H * viewHeight, 1); put(one, figure.mark.sprite, mark.x, mark.y, mw, mh); figure.markShown = true; }
     });
   }
@@ -2518,6 +2537,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   function leaveGuest() {
     const figure = guest && figures.get(guest.id);
     guest = null;
+    if (figure && figure.id !== carded) { figure.brief = false; figure.narrow = 0; }
     if (figure && figure.gaze) { figure.gaze = 0; pose(figure); }
   }
   // Arrived: when somebody is near but outside the view, the view turns to the nearest one (review B1: a walk to a desk could
@@ -2678,6 +2698,10 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const way = event.shiftKey ? { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[event.code] : null;
     const zoom = above() ? { "+": "in", "=": "in", "-": "out", "\u2212": "out" }[event.key] : null;
     if (way || zoom) { event.preventDefault(); press(way || zoom); return; }
+    if (["PageDown", "PageUp"].includes(event.code) && wall && newWall && inCeoRoom()) {       // the screen's pages
+      const hit = wall.hits.find((one) => one.kind === "page" && (event.code === "PageUp" ? one.id === "back" : one.id !== "back"));
+      event.preventDefault(); if (hit) { turnScreen(hit.to); } return;
+    }
     if (MOVE_KEYS.includes(event.code)) { keys.add(event.code); walkTo = null; event.preventDefault(); invalidate(); }
     if (event.code === "Enter" || event.code === "Space") {
       event.preventDefault();
@@ -2705,6 +2729,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     camera.aspect = width / height; camera.fov = eyeLens(); camera.updateProjectionMatrix();
     viewWidth = 2 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect;       // how wide the view is, per metre of distance
     if (look3d) { setLens(); }
+    if (newWall && wall) { drawScreen(); }       // (a page of everybody is as long as what is before the visitor)
   }
   function step(dt) {
     let moving = false;
@@ -2752,9 +2777,13 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   function chooseWhole() {
     const open = card.open ? card.getAttribute("data-id") : "", all = [...figures.values()].map((figure) => ({ figure, away: Math.hypot(figure.x - visitor.x, visitor.y - EYE, figure.z - visitor.z) })).sort((a, b) => a.away - b.away);
     const chosen = new Set(all.filter(({ figure }) => figure.id === open || (guest && guest.id === figure.id)).map(({ figure }) => figure));
-    all.filter(({ figure }) => figure.phase !== "still").forEach(({ figure }) => { if (chosen.size < MOST_WHOLE) { chosen.add(figure); } else if (!chosen.has(figure)) { snap(figure); } });
+    // Whoever walks out is still there while others walk in: each one who walks leaves one whole figure fewer.
+    const going = all.filter(({ figure }) => figure.leaving);
+    going.slice(Math.max(0, MAX_NEW + MOST_OVER - (figures.size - going.length))).forEach(({ figure }) => snap(figure));       // in a full office only the nearest few are seen walking out
+    const walking = all.filter(({ figure }) => figure.phase !== "still" && figures.has(figure.id)), most = Math.max(MOST_WALKING, MOST_WHOLE - walking.length);
+    walking.forEach(({ figure }) => { if (chosen.size < most) { chosen.add(figure); } else if (!chosen.has(figure)) { snap(figure); } });
     all.forEach(({ figure, away }) => {
-      if (chosen.size >= MOST_WHOLE || away > (figure.whole3d ? WHOLE_LEAVE : WHOLE_NEAR)) { return; }
+      if (chosen.size >= most || !figures.has(figure.id) || away > (figure.whole3d ? WHOLE_LEAVE : WHOLE_NEAR)) { return; }
       const seen = spotAt.set(figure.x, 1, figure.z).project(camera);
       if (seen.z < 1 && Math.abs(seen.x) < 1.2 && Math.abs(seen.y) < 1.6) { chosen.add(figure); }
     });
@@ -3181,7 +3210,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       return false;
     }),
     stopped: (x, z, room) => blocked(x, z, room),
-    screen_: () => (wall && wall.hits ? { drawn: wall.drawn, showing, words: wall.words, hits: wall.hits.map((hit) => { const at = (u, v) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z), a = at(hit.u, hit.v), b = at(hit.u + hit.w, hit.v + hit.h); return { kind: hit.kind, id: hit.id || hit.filter || "", left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), top: a.y, bottom: b.y }; }),
+    screen_: () => (wall && wall.hits ? { drawn: wall.drawn, showing, from: wallFrom, everybody: model.people.map((p) => p.id), words: wall.words, hits: wall.hits.map((hit) => { const at = (u, v) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z), a = at(hit.u, hit.v), b = at(hit.u + hit.w, hit.v + hit.h); return { kind: hit.kind, id: hit.id || hit.filter || "", left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), top: a.y, bottom: b.y }; }),
       corners: [[0, 0], [3.2, 0], [0, 2], [3.2, 2], [6, 0], [6, 2]].map(([u, v]) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z)) } : null),
     texts: () => ({ scale: scale(), tags: [...figures.values()].filter((f) => f.tagShown).map((f) => ({ id: f.id, px: f.tag.sprite.scale.y / viewWidth * camera.aspect * (canvas.clientHeight || stageHigh()), lines: f.tag.tall > 72 ? 2 : 1 })), font: TEXT_FONT(), colors: Object.fromEntries(Object.entries(colors).map(([name, tone]) => [name, tone.css])) }),
     viewMode: () => viewMode(),

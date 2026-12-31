@@ -281,7 +281,7 @@ For page tests: the script exposes one read-only handle, `window.__office`, with
 | `office_title` | The office | המשרד |
 | `nav_office` | The office in 3D | המשרד בתלת־ממד |
 | `nav_list` | List view | תצוגת רשימה |
-| `office_keys` | Arrows: walk and turn. Shift and arrows: look around, or move the view when seen from above. Plus and minus: zoom, from above. Enter: the card of the employee in front of you. The "CEO room" button: the list of all employees. | חצים: הליכה וסיבוב. Shift וחצים: מבט סביב, ובמבט מלמעלה הזזת התצוגה. פלוס ומינוס: זום במבט מלמעלה. Enter: כרטיס העובד שמולך. הכפתור "חדר המנכ״ל": רשימת כל העובדים. |
+| `office_keys` | Arrows: walk and turn. Shift and arrows: look around, or move the view when seen from above. Plus and minus: zoom, from above. Enter: the card of the employee in front of you. The "CEO room" button: the list of all employees. In the CEO room, Page Down and Page Up: turn the pages of the screen. | חצים: הליכה וסיבוב. Shift וחצים: מבט סביב, ובמבט מלמעלה הזזת התצוגה. פלוס ומינוס: זום במבט מלמעלה. Enter: כרטיס העובד שמולך. הכפתור "חדר המנכ״ל": רשימת כל העובדים. בחדר המנכ״ל, Page Down ו־Page Up: דפדוף במסך. |
 | `office_ceo_go` | CEO room | חדר המנכ״ל |
 | `office_ceo_back` | Back to the office | חזרה למשרד |
 | `office_everyone` | All employees | כל העובדים |
@@ -608,7 +608,7 @@ Standing height 1.73. Chunkier than today so a figure reads from above: bigger h
 
   The emblem is under 7 px at that distance on a phone. The department is still not told by colour alone: it is the zone and its sign, and the word on the card.
 - **When each is used.** The whole figure within 8 m of the visitor, and back to the simple one only beyond 9 m, so nobody flickers at the border. **At most 24 whole figures at a time:** the nearest ones that are in view; the rest are simple even when nearer than 8 m. Without this limit up to 56 people stand within 8 m in a full break corner, and the scene would pass 32,000 triangles.
-- **Whoever walks, stands up or sits down has moving legs and arms at any distance**, also from above: they are drawn whole, before the nearest are counted in, within the same 24. Nobody ever glides. If more than 24 move at once, those farthest from the visitor are put in their place at once.
+- **Whoever walks, stands up or sits down has moving legs and arms at any distance**, also from above: they are drawn whole, before the nearest are counted in, within the same 24. Nobody ever glides. Each one who moves leaves one whole figure fewer, down to 12: whoever leaves is still there while others come in. If more than 12 move at once, those farthest from the visitor are put in their place at once.
 - **So that the change is not noticed:** both figures share place, facing, pose, colours and outline, so only small facets and the eyes change; a figure changes whole, in one frame, with no fading. While the visitor stands still and nobody moves, nothing changes. A person whose card is open, and the one being visited, are always whole.
 
 ### 16.6 Labels and signs over the richer scene
@@ -646,7 +646,7 @@ The first draft of this section came to 251 calls at 40 people, because each fig
 | Labels and signs | sprites: one per figure at most, and 13 signs | up to 73 | about 180 | about 180 |
 | **Total** | | **about 110** | **about 24,500** | **about 27,900** |
 
-With everybody late as well it is about 29,200, still inside the limit. With ten people walking, the view from above is about 25,700. These are calculated, before the neck and the mouth, which add at most 480 from above and 860 at eye level. Measured with them, with 60 people, from 50 points in and around a full break corner: at most 27,510; with all 60 blocked, from 54 points among the desks: 26,690. Draw calls have wide room, triangles do not: every further desk costs 142, so nothing is added to the scene without taking something out.
+With everybody late as well it is about 29,200, still inside the limit. With ten people walking, the view from above is about 25,700. These are calculated, before the neck and the mouth, which add at most 480 from above and 860 at eye level. Measured with them, with 60 people, from 50 points in and around a full break corner: at most 27,510; with all 60 blocked, from 54 points among the desks: 26,690. Measured on 2026-12-31 with 60 people in six departments, all of them late, from six points and in motion: 28,270 at rest, 29,330 while everybody walks to the break corner, 29,710 while half of them are replaced by others (in a full office at most four more than the 60 are seen walking out). Draw calls have wide room, triangles do not: every further desk costs 142, so nothing is added to the scene without taking something out.
 
 **More people than the cap** (60). The figures drawn are chosen in trouble order as in section 9, so the ones left out are idle. They are counted on the break corner's sign and listed in the panel like everyone else. For them the note `office_not_shown` is not needed and is not shown; it stays for anyone left out who is not idle.
 
@@ -835,6 +835,7 @@ first part (3.2 m)                       second part (2.8 m)
    - **Nobody late or stuck:** the same card in `--w-card`, with "Nothing is late or stuck" and under it the nearest deadline of an open task: time, title, role. The layout does not jump, and the calm state still says something useful.
    - **The finish line** follows the rule under "The expected finish" below.
 4. **People at work**, as bubbles, next to that card and on into the second part.
+   Beside the card, under one of them, stands **the button to everybody**, "All employees · 45" ("Everybody, page by page", below).
 5. **Free**, in the second part, 0.5 high: "Free · 28", then the departments with their numbers, largest first, in running text of 0.11, each with a small head in the department's colour before its name. At most four lines; the rest is "and 3 more". With six free people or fewer their roles are written instead of numbers.
 
 Names never run out of their place: one line, smaller down to 0.11, then "…". Minimum text height is 0.12 in the first part and 0.11 in the second.
@@ -845,10 +846,10 @@ A person at work is a card in `--w-work`: the face (the same skin, hair and shir
 
 | At work | First part, beside the card | Second part, above "Free" |
 |---|---|---|
-| none | "Nobody is working now", muted; from 130% text, where the first card fills the first part, it stands at the top of the second | only "Free", which may use the rest of the height |
-| 1 | one large card, 1.55 x 1.05: bubble of up to five lines | only "Free" |
-| 2 to 6 (so also 5) | two cards, 1.55 x 0.5, bubble of two lines | up to four cards, two by two, 1.3 x 0.62, bubble of two lines |
-| 7 or more (so also 12) | the same two cards | five rows the full width, 0.22 high, without a face: role in bold, then one line of `doing`; when there are more than seven at work the fifth row says "and 6 more" and a tap on it chooses "Working" |
+| none | "Nobody is working now", muted; from 130% text, where the first card and the button to everybody fill the first part, it stands at the top of the second | only "Free", which may use the rest of the height |
+| 1 | one card, 1.55 x 0.75, over the button to everybody: bubble of up to four lines | only "Free" |
+| 2 to 5 | the same card | up to four cards, two by two, 1.3 x 0.62, bubble of two lines |
+| 6 or more (so also 12) | the same card | five rows the full width, 0.22 high, without a face: role in bold, then one line of `doing`; when there are more than six at work the fifth row says "and 6 more" and a tap on it chooses "Working" |
 
 A long sentence is cut at a word with "…". **A tap anywhere on the card, the bubble or the row opens that person's card**, which has the sentence whole; there is no second kind of window.
 
@@ -865,6 +866,20 @@ Four choices, one always chosen: **All**, **Needs me** (late or stuck), **Workin
 - **The list** ("All employees") has the same four as a row of radio buttons at its top, 44 px high, real HTML, for keyboard and screen readers. Wall and list always show the same choice. With "Not working" chosen, those who are off are listed without `#panel-more`.
 - **Remembered:** the choice is in the address (`?show=late`, `working`, `resting`; nothing for All), so it can be shared, and on the device (`localStorage`, inside try/catch). The address wins, then the device, then All. The address changes without a page load and keeps its other parts.
 - The filter changes only the wall and the list. Nobody disappears from the office, and the late and stuck counts stay in view whatever is chosen.
+
+#### Everybody, page by page
+
+The operator, 2026-12-30: on this screen too he wants to see everybody. "All" opens as the overview above, because the first question is whether anything needs him. **"All employees · 45" on it leads to everybody**, one press away:
+
+- **The same people in the same order as the list:** late first, the latest at the top, then stuck, then the rest; those who are off too. Both read `model.people`, so they cannot differ.
+- **One line for each person:** the role, and at the end how late, "Stuck" or the state. Where "10 minutes late" does not fit it says "Late"; a number cut in half would say nothing. A tap opens the card, and after it is closed the same page is there.
+- **A page is what the visitor has in front of them:** six people in the first part; in a wide window twelve more in the second. On a phone the second part goes on with whoever comes next, and turning the page moves on by six, so nobody is passed over. With large text two, and five in the second part; the counts then give their row to the people.
+- **Buttons on the screen itself:** "Previous" and "39 more", with an arrow the way one reads, 0.3 high, and between them "1–6 of 45". They stand in the same place on every page. From the first page "Previous" leads to the overview; on the last there is no "more". A tap on a filter, "All" too, starts from its beginning.
+- **By keyboard** in this room, with the scene in focus: Page Down and Page Up. What is shown is read aloud ("7–12 of 45"); the people themselves are read in the list.
+- **No swipe.** A drag there looks round, and a page that turned when somebody wanted to look aside would be wrong half the time.
+- **No movement:** a page is there at once, for everybody.
+- When the phone is turned, the page begins with the same person. When people leave and the page is empty, the last page there is.
+- **Adding and taking off people** comes with hiring, when the site can write; until then the manager is told. In the row of filters about half a metre can be had for "Add" by drawing the four closer together (worked out, not built).
 
 #### The expected finish
 
@@ -932,6 +947,10 @@ Worked out for the first part (not measured in a browser):
 | `field_expected` | expected finish | סיום צפוי |
 | `wall_nobody` | Nobody is working now | אף אחד לא בעבודה עכשיו |
 | `wall_free` | Free · {n} | פנויים · {n} |
+| `wall_everybody` | All employees · {n} | כל העובדים · {n} |
+| `wall_page_back` | Previous | הקודמים |
+| `wall_page_next` / `_one` | {n} more / 1 more | עוד {n} / עוד אחד |
+| `wall_range` | {range} of {n} | {range} מתוך {n} |
 
 Reused: `state_*`, `task_late`, `task_late_soon`, `label_deadline`, `office_wall_more`, `office_wall_more_one`, `office_everyone`, `office_dept_none`.
 
@@ -971,7 +990,7 @@ The demo board holds everybody who has a file in `team/roles/`, so most of the p
 - **A crowded room.** From 7 people on, somebody in the break corner or in the meeting hall who is neither late nor blocked has a name only where the name fits within 24 px of its own place, from above and at eye level. Everybody else, and everybody late or blocked wherever they are, always has a label, and those are placed first, together with whoever is closer than 5 m. The person the visitor was just taken to is named before anybody else. A figure without a name can be tapped and opens its card.
 - **The two rooms' signs say how many are there** (`office_room_count`) from one person on. The number is everybody the board says is there, those beyond the cap included. The sign of a crowded room is placed before the names inside it, so it is not pushed away by them.
 - **More than 40 people.** The ones left out are those last in trouble order: the ones on a break. When only they are left out the list says `office_more_break`; otherwise `office_not_shown`. The list always holds everybody.
-- **More departments than the nine blocks hold.** Whoever is working or blocked and has no desk of their own sits at a free desk in another block, or at the desk of somebody who is away from it. Nobody who works is missing from the scene.
+- **More departments than the nine blocks hold.** Whoever is working or blocked and has no desk of their own sits at a free desk in another block, or at the desk of somebody who is away from it. Nobody who works is missing from the scene. In the new look the free desk stays theirs in every state, so a change of state builds no furniture again.
 - **The screen wall** has 42 tiles. With more people the last one says how many there are besides (`office_wall_more`). A name that is wider than its tile is written smaller, on two lines, and never runs into the next tile.
 - **Visiting somebody in a crowd** puts the visitor at least 0.5 m from everybody else and, where such a place exists, with nobody within 0.35 m of the line between the two.
 - **A tap opens what is seen under the finger:** a name tag (and from above a sign) first, because it is drawn over everything; then the nearest of the bodies, bubbles and signs that are really there, so nobody and no sign standing behind takes the tap; and only when there is none, the person whose place is within a finger's width (22 px, or their 0.8 m of floor), so somebody alone or far away is easy to press.
@@ -1514,7 +1533,7 @@ NAME_SHARE     = 0.10       // of the picture, names and signs together, at eye 
 | Step | What changes |
 |---|---|
 | 0 | Accessibility, Menu, alert and quick button with their words. Only from 600 px of width and 460 of height |
-| 1 | Signs without words. The quick button keeps its word on an upright phone, and in a low window until it was pressed once there (`quick` in `office-display`), if that makes a joystick at most one size smaller: its sign alone was taken for "sign in" |
+| 1 | Signs without words. The quick button keeps its word on an upright phone, and in a low window until it was pressed once there (`quick` in `office-display`), if that makes a joystick at most one size smaller: its sign alone was taken for "sign in". Where that costs more, as at 667 x 300 with joysticks, its word is never shown |
 | 2, 3, 4 | Joysticks 104, 96, 88 px. (Tapping: the view buttons in one line) |
 | 5 | The quick button goes into the menu |
 | 6 | Joysticks and view buttons wait; tapping, dragging and keys still work |
@@ -1555,7 +1574,7 @@ What it comes to, with the medium joystick (calculated):
 - When the tag of somebody late or stuck stands further from them than its own height, a thin line leads to them.
 - From above a press on a figure, seated or standing, is that person's, also at a sign's edge and up to 12 px beside them. A sign looks for a place on nobody first.
 - From above a sign stands over its own room or department, or it waits. The rooms' signs hang at their doors at eye level only.
-- **The person of an open card** keeps the bubble over the head, also in front of somebody late or stuck who is more than 3 m further away: a small tag beside the head read as another's. Beside the buttons it moves aside and stays over the head, and where that is not enough its words get smaller. Where the whole bubble has no room over a card on a short phone, it is the name alone with how late, so that the face stays in sight.
+- **The person of an open card** keeps the bubble over the head, also in front of somebody late or stuck who is more than 3 m further away: a small tag beside the head read as another's. Beside the buttons it moves aside and stays over the head, and where that is not enough its words get smaller. Where the whole bubble has no room over a card on a short phone, it is the name alone with how late, so that the face stays in sight. Once the card is closed the same holds for that person, for as long as the visitor stands there; and nobody else's "!" stands between this face and its bubble: it waits.
 - The bubble of the person ahead is written at 13 px or larger; a longer sentence ends in "…", and the card has it whole.
 - A name moves at most 24 px to find a free place; the person ahead and late or stuck people up to 96 px. Otherwise it is not shown. No name covers a face.
 - **The setting "Names":** *Automatic* is the above. *Few* is half of the numbers. *All* drops the numbers and the share but not the overlaps. *Late and stuck only* also shows the person ahead. Who has no name can be tapped and is in "All employees".

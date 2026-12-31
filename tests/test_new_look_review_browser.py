@@ -179,8 +179,9 @@ def test_every_filter_of_the_list_is_whole_when_it_is_chosen(lang, choice, lette
         assert one["moves"] <= 0 and one["page"] <= 0 and one["sheet"] <= 0, (sizes[i // 4], one)
 
 
-# For each of these people in turn, the card opened: the name over the head, the face, and the card.
-VISITS = """(async () => { const pause = (ms) => new Promise((done) => setTimeout(done, ms)), card = document.querySelector('#card'), out = []; const still = async () => { for (let i = 0, last = ''; i < 60; i++) { await pause(50); const now = JSON.stringify([window.__office.visitor(), window.__office.slide()]); if (now === last && i > 8) { break; } last = now; } await pause(120); };
+# For each of these people in turn, the card opened: the name over the head, the face, and the card. Still is what stays the same
+# over drawn pictures, not over time: on a busy machine one picture takes longer than the whole wait.
+VISITS = """(async () => { const pause = (ms) => new Promise((done) => setTimeout(done, ms)), card = document.querySelector('#card'), out = []; const still = async () => { for (let i = 0, last = ''; i < 60; i++) { await pause(50); await new Promise(requestAnimationFrame); const now = JSON.stringify([window.__office.visitor(), window.__office.slide()]); if (now === last && i > 8) { break; } last = now; } await pause(120); };
   for (const id of %s) { location.hash = '#a-' + id; await still(); const v = window.__office.view(), name = v.names.find((n) => n.id === id), one = v.people.find((p) => p.id === id), box = card.getBoundingClientRect(), f = window.__office.figures().find((g) => g.id === id);
     out.push({ id, name: name && { full: name.full, mark: name.mark, left: name.left, right: name.right, top: name.top, bottom: name.bottom }, face: one.face, text: f.bubble && f.bubble.w, away: Math.hypot(f.x - window.__office.visitor().x, f.z - window.__office.visitor().z), sheet: { top: box.top, left: box.left, right: box.right, bottom: box.bottom } }); card.close(); await pause(500); }
   return out; })()"""
@@ -234,3 +235,44 @@ def test_coming_back_from_another_app_draws_the_office_again():
     with Office() as office:
         rest, back, shown = seen(office.run([{"goto": "/office"}, {"probe": "(() => { localStorage.setItem('board-refresh-paused', '1'); })()"}, {"goto": "/office", "wait": 2000}, {"probe": count}], viewport="390x844"))[-1]
     assert rest == 0 and back >= 2 and shown >= 2
+
+
+WALKED = "(() => { localStorage.setItem('office-display', '{\"walked\": true}'); })()"
+
+
+def test_the_person_just_visited_keeps_the_bubble_and_nobody_elses_mark_stands_under_it(lang):
+    """The "!" of somebody stuck at the other end stood between a head and its bubble; and once the card was closed, a small tag was on the colleague's head.
+    The hint on how to walk is over: it stands where a bubble would be, and while it does a tag with a line to the head is right."""
+    probe = """(async () => { const pause = (ms) => new Promise((done) => setTimeout(done, ms)), card = document.querySelector('#card'), out = [];
+      const look = (id, open) => { const v = window.__office.view(), f = window.__office.figures().find((g) => g.id === id), at = window.__office.visitor(); out.push({ id, open, names: v.names, face: v.people.find((p) => p.id === id).face, away: Math.hypot(f.x - at.x, f.z - at.z) }); };
+      const still = async () => { for (let i = 0, last = ''; i < 60; i++) { await pause(50); await new Promise(requestAnimationFrame); const now = JSON.stringify([window.__office.visitor(), window.__office.slide()]); if (now === last && i > 8) { break; } last = now; } await pause(120); };
+      for (const id of %s) { location.hash = '#a-' + id; await still(); look(id, true); card.close(); await still(); look(id, false); }
+      return out; })()"""
+    with Office(feature_new_look=True, **whole_team()) as office:
+        who = seen(office.run([{"goto": "/office"}, {"probe": "window.__office.figures().map((f) => f.id)"}], viewport="667x331"))[-1][:14]
+        found = seen(office.run([{"goto": "/office"}, {"probe": WALKED}, {"goto": "/office"}, {"probe": probe % json.dumps(who)}], viewport="667x331", TOUCH="1"))[-1]
+    assert len(found) == 2 * len(who)
+    for one in found:
+        own, face = next(n for n in one["names"] if n["id"] == one["id"]), one["face"]
+        assert own["full"] or one["away"] < 1.2, (one["id"], one["open"])
+        gap = {"left": face["left"], "right": face["right"], "top": own["bottom"], "bottom": (face["top"] + face["bottom"]) / 2}
+        assert not own["full"] or [n["id"] for n in one["names"] if n["mark"] and over(gap, n)] == [], (one["id"], one["open"])
+
+
+@pytest.mark.parametrize("viewport", ["568x320", "750x295"])
+@pytest.mark.parametrize("text", [150, 200])
+def test_in_a_low_window_the_filter_with_the_focus_is_whole(lang, viewport, text):
+    """WebKit brought the small circle into sight and left the words under "More below" (the accessibility review of 9f741de)."""
+    state = """(() => { const r = document.activeElement.closest('label').getBoundingClientRect(); return { value: document.activeElement.value, top: r.top - document.querySelector('#panel .sheet__head').getBoundingClientRect().bottom, bottom: document.querySelector('#panel .sheet__rest').getBoundingClientRect().top - r.bottom }; })()"""
+    with Office(feature_new_look=True, **whole_team()) as office:
+        steps = [{"goto": "/office"}, keep('{"text": %d}' % text), {"goto": "/office"}, {"probe": "(() => { document.querySelector('#everyone').click(); })()", "wait": 750}, {"focus": "#show input:checked"}, {"probe": state}]
+        found = seen(office.run(steps + [one for _ in range(3) for one in ({"press": "ArrowDown"}, {"probe": state})], viewport=viewport, TOUCH="1", NOWEBGL="1"))
+    assert [one["value"] for one in found] == ["all", "late", "working", "resting"]
+    assert all(one["top"] >= -1 and one["bottom"] >= -1 for one in found), found
+
+
+def test_a_size_told_one_frame_later_is_no_fault():
+    """Chromium says so when the phone is turned back with a card open, and the page said that something was wrong with it."""
+    tell = "(() => { dispatchEvent(new ErrorEvent('error', { message: %r })); return document.querySelector('[data-banner=script]').hidden; })()"
+    with Office() as office:
+        assert seen(office.run([{"goto": "/office"}, {"probe": tell % "ResizeObserver loop completed with undelivered notifications."}, {"probe": tell % "x is not defined"}]))[-2:] == [True, False]
