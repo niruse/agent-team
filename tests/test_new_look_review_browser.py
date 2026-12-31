@@ -643,3 +643,17 @@ def test_the_picture_after_a_movement_is_seen_sharp_within_half_a_second():
     rounds = [found[i:i + 3] for i in range(0, len(found), 3)]
     assert len(rounds) == 3 and all(one[0]["moving"] < 3 for one in rounds)
     assert [i for i, one in enumerate(rounds) if one[1] != one[2]] == []
+
+
+@pytest.mark.parametrize("moving", ["a key is held", "somebody walks"])
+@pytest.mark.parametrize("viewport", ["390x844", "667x331"])
+def test_the_still_picture_goes_within_a_second_whatever_else_moves(moving, viewport):
+    """It lay over the new view, the card of one person beside the place of another, for as long as anybody walked or a key was held (the accessibility reviewer on b2c01c6)."""
+    hold = "document.querySelector('#scene').dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft', key: 'ArrowLeft', bubbles: true }));" if moving == "a key is held" else ""
+    look = """(async () => { const told = new Promise((done) => addEventListener('hashchange', done, { once: true })); location.hash = '#a-designer'; await told; const there = document.querySelectorAll('.veil').length; %s
+      await new Promise((done) => setTimeout(done, 1000)); const v = window.__office.stats(), walkers = window.__office.figures().filter((f) => f.phase !== 'still').length; return { there, after: document.querySelectorAll('.veil').length, drawing: v.drawing, walkers }; })()""" % hold
+    walk = [{"control": "developer_idle", "waitPoll": True, "wait": 300}] if moving != "a key is held" else []
+    with Office() as office:
+        found = seen(office.run([{"goto": "/office", "waitStill": True}, *walk, {"probe": look}], viewport=viewport, TOUCH="1"))[-1]
+    assert found["there"] == 1 and found["drawing"] and (moving == "a key is held" or found["walkers"]), found       # it was there, and something did move all the time
+    assert found["after"] == 0, found

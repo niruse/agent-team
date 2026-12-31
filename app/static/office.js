@@ -2333,7 +2333,12 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     invalidate();
   }
   function fadeVeil() {       // the new view is drawn, also after the card changed the size of the picture
-    if (!veil || veil.fading || freshFrames) { return; }
+    if (!veil || veil.fading) { return; }
+    // Three pictures of its own size, counted here: whether anything else still moves is no matter. (It waited for all to be at rest, and lay
+    // over the new view for as long as somebody walked or a key was held.)
+    if (veil.size !== sizeSet) { veil.size = sizeSet; veil.drawn = 0; }
+    veil.drawn += 1;
+    if (veil.drawn < 3) { return; }
     const picture = veil; picture.fading = true;
     if (!picture.animate) { lift(); return; }
     picture.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE, fill: "forwards" }).onfinish = () => lift(picture);
