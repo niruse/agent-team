@@ -74,8 +74,8 @@ A missing tool, a missing Python or an error in the tool stops nothing: only a b
 
 ## What the board shows
 
-Who works now, on the list and in the office: the table is in `team/board-format.md`, "How the service reads it". A run is seen when the manager's
-turn ends and the board is read again. `FEATURE_WORK_LOG=off` shows what the agents' files say, as before.
+Who works now, on the list and in the office: the table is in `team/board-format.md`, "How the service reads it". A run is seen once the manager
+has brought it to the board (at the latest at the end of the turn, when the hooks are on) and the board is read again. `FEATURE_WORK_LOG=off` shows what the agents' files say, as before.
 `WORK_LOG_OPEN_MINUTES` sets after how long a run without an end no longer counts as work.
 
 ## Limits

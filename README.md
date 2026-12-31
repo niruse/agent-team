@@ -118,6 +118,7 @@ redirect (`/api/board/` is a 404). There are no interactive API docs.
 - `runs`: the runs of the work log that have no end, of the last two days, at most 100. With `FEATURE_TASKS` off, `task` and `did` are `null`. `recorded: false`: the end should have come by now
   (`WORK_LOG_OPEN_MINUTES`). An agent's `state`, `task`, `doing` and `updated` follow the log where it knows better
   (`team/board-format.md`, "How the service reads it"), and a difference is an entry in `problems`.
+  What is wrong with the log itself stands there too, with the kind `runs` and, as `id`, the name of the file, or nothing when it is about the whole log.
 - With a feature off, its list is empty and its problems are left out. Storage ids never appear.
 
 ## The board format: what an agent record may hold
@@ -246,12 +247,12 @@ CSP and strings as the list page; the two pages link to each other. The list pag
   the visibility of the joysticks, how many names, "Hide everything", and the language. In a wide window it stands open beside the scene.
 - **The operator's room.** "CEO room" in the menu jumps there. In today's look a screen wall shows everyone and
   the list of all employees opens, the ones in trouble first. In the new look the screen says what needs attention, who is working
-  on what and who is free, and the list has its own button, "All employees". A row, a tap on a figure, or Enter on the
+  on what and who is free, and the list has its own button, "All employees". A button on the screen itself leads to everybody, page by page. A row, a tap on a figure, or Enter on the
   canvas opens that employee's card: what they are doing, rank and department, their tasks, tokens,
   actions, how often their work was returned, and what to improve.
 - **Moving.** Mouse: click to walk, drag to look, wheel to zoom from above. Keyboard, with the focus on the scene: arrows or
   WASD to walk and turn, Shift with an arrow to look around (from above: to move the plan), `+` and `-` to zoom from
-  above, Enter for the card of the figure in front. **View buttons**, at the bottom on the side of the main hand (in the menu when the window is very small), do the same by single presses: from
+  above, Enter for the card of the figure in front; in the CEO room of the new look, Page Down and Page Up for the screen's pages. **View buttons**, at the bottom on the side of the main hand (in the menu when the window is very small), do the same by single presses: from
   above `+` and `−` zoom, and arrows move the plan once it is zoomed in; at eye level arrows turn and look up or down.
   With joysticks the looking stick takes the place of the arrows. `FEATURE_VIEW_BUTTONS` switches the buttons off. Touch: tap to walk (the walk finds its way round
   desks and through doors) and drag to look, or two on-screen joysticks, one that walks and one that
@@ -406,8 +407,8 @@ set `BOARD_PATH` to the copy. What goes in the files is in `team/board-format.md
 - **Who can read it:** `OPEN_BOARD=on` lets everybody who reaches the address read the board. Started as above, that is
   this computer only, but every program on it and every other user of it. `ALLOWED_HOSTS` keeps websites in your browser away from it;
   for a board in a folder these names are also the default. Do not add `--host 0.0.0.0`: then the whole network could reach it.
-- **What the service does with the folder:** it only reads, only the `.json` files in `agents` and `tasks`, at most 500 of each
-  and none longer than 4,000 characters. It follows no link. (On Windows one gap stays: a folder swapped for a link and back again in the middle of a read.) A file that it cannot read is shown as faulty and the rest stays.
+- **What the service does with the folder:** it only reads, only the `.json` files in `agents` and `tasks`, at most 500 of each,
+  and, when it is there, the work log in `runs`, the newest 100 files (with `FEATURE_WORK_LOG=off` not at all). It takes none longer than 4,000 characters. It follows no link. (On Windows one gap stays: a folder swapped for a link and back again in the middle of a read.) A file that it cannot read is shown as faulty and the rest stays.
 - **Not on Render's free plan.** The disk there is erased at each start, so a board in a folder would be gone after every
   sleep and every release. There, use Drive.
 - **Moving a Drive board to a folder** has no ready tool. The state stands in the description of each Drive file, and a
