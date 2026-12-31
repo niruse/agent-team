@@ -2,13 +2,15 @@
 
 - Kind: fix
 - Reason: documents and pictures only; the README had no pictures of the screens, and three documents were not exact
-- Tests:
+- Tests: run 52871922858 on 80abe2c
 
 | Role | Commit | Verdict | Date |
 |---|---|---|---|
-| documentation-writer | - | | |
+| documentation-writer | 80abe2c | pass with lows | 2026-12-31 |
+| security-defender | 80abe2c | pass with lows | 2026-12-31 |
+| qa-tester | 80abe2c | pass with lows | 2026-12-31 |
 
-**What changed.** Documents, pictures and two lists in the tests; nothing in `app/`, no package, no workflow.
+**What changed.** Documents, pictures and one more check in each of two tests (`tests/test_language.py`, `tests/test_permissions.py`); nothing in `app/`, no package, no workflow.
 
 1. The README opens with pictures of the screens, on a computer and on a phone. The operator saw that they were missing (2026-12-31, 01:52).
 2. The eight pictures of the list page are taken again in today's look.
