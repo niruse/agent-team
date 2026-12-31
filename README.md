@@ -159,7 +159,7 @@ States it shows: demo mode; stale data; server unreachable (keeps the last data 
 no permission (401/403: stops and says so); too many requests from this visitor (429: slows down and says so); a fault in the
 page itself (said as such, with details in the browser console, never as "no connection");
 unreadable records; faulty fields; an empty board; a section switched off; auto refresh off or paused
-("refresh now" button).
+("refresh now" button); accessibility options that could not be loaded (only for whoever has chosen some).
 
 **What is stored in the browser**, all of it: in `localStorage` the refresh pause and, in the office,
 the way of moving, the drag direction, which people the list shows (`office-show`) and what the visitor set for the picture (`office-display`: hand, joystick size,

@@ -832,7 +832,7 @@ first part (3.2 m)                       second part (2.8 m)
 +--------------------------------------+------------------------------+
 ```
 
-1. **Counts**, 0.20 high, text 0.12: late, stuck, working, in a meeting, free, then off and unreadable, each as number and word. A count of zero is left out. Late and stuck are filled marks and stand first. Late counts people who are also counted by their state; the others add up to everybody. The counts are always of everybody, whatever the filter.
+1. **Counts**, 0.20 high, text 0.12, in two rows of 0.155 when one is not enough: late, stuck, working, in a meeting, free, then off and unreadable, each as number and word. A count of zero is left out. Late and stuck are filled marks and stand first. Late counts people who are also counted by their state; the others add up to everybody. The counts are always of everybody, whatever the filter.
 2. **The filter**, four buttons 0.44 high, text 0.12 (next section).
 3. **What needs the CEO**, a card 1.45 x 1.05 in `--w-late` or `--w-stuck`: role (0.17, bold), "7 minutes late" or "Stuck" (0.14, bold), the task's title (two lines at most), "Deadline 14:20", and the finish line. It is the first person in trouble order. When more need the CEO, the last line says "and 2 more", and a tap on that line chooses "Needs me".
    - **Nobody late or stuck:** the same card in `--w-card`, with "Nothing is late or stuck" and under it the nearest deadline of an open task: time, title, role. The layout does not jump, and the calm state still says something useful.
