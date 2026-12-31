@@ -1507,12 +1507,12 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       pen: { setFont, measure, wrap, drawLine: (ctx, text, start, y, whole) => { wall.words.push([text, start, y, measure(ctx, text)]); drawLine(ctx, text, start, y, whole); } },       // (the words are kept for the tests: a picture cannot be read)
     };
   }
-  const rangeText = (a, b, n) => fill(fill(t("wall_range"), "range", "\u2066" + (a === b ? numberFormat.format(a) : numberFormat.format(a) + "–" + numberFormat.format(b)) + "\u2069"), "n", numberFormat.format(n));
+  const rangeText = (a, b, n, key = "wall_range") => fill(fill(t(key), "range", "\u2066" + (a === b ? numberFormat.format(a) : numberFormat.format(a) + "–" + numberFormat.format(b)) + "\u2069"), "n", numberFormat.format(n));
   // Both parts of the screen are before the visitor in a wide window, the first part in any other (as in screenPose).
   const wholeScreen = () => (canvas.clientWidth || stageWide()) >= 900 && (canvas.clientHeight || stageHigh()) >= 460;
   function turnScreen(to) {
     wallFrom = to; drawScreen(); invalidate();
-    if (to >= 0) { const many = model.people.length; tell(rangeText(to + 1, Math.min(many, to + newWall.perPage({ scale: scale(), whole: wholeScreen() })), many)); }
+    if (to >= 0) { const many = model.people.length; tell(rangeText(to + 1, Math.min(many, to + newWall.perPage({ scale: scale(), whole: wholeScreen() })), many, "wall_range_said")); }
   }
   function drawScreen() {
     if (!wall) {

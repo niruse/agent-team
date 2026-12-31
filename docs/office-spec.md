@@ -872,10 +872,10 @@ Four choices, one always chosen: **All**, **Needs me** (late or stuck), **Workin
 The operator, 2026-12-30: on this screen too he wants to see everybody. "All" opens as the overview above, because the first question is whether anything needs him. **"All employees · 45" on it leads to everybody**, one press away:
 
 - **The same people in the same order as the list:** late first, the latest at the top, then stuck, then the rest; those who are off too. Both read `model.people`, so they cannot differ.
-- **One line for each person:** the role, and at the end how late, "Stuck" or the state. Where "10 minutes late" does not fit it says "Late"; a number cut in half would say nothing. A tap opens the card, and after it is closed the same page is there.
+- **One row for each person:** the role, and at the end how late, "Stuck" or the state. A role is not cut: where it has no room beside the state it takes two lines, the state beside the second. Where "10 minutes late" does not fit it says "Late"; a number cut in half would say nothing. A tap opens the card, and after it is closed the same page is there.
 - **A page is what the visitor has in front of them:** six people in the first part; in a wide window twelve more in the second. On a phone the second part goes on with whoever comes next, and turning the page moves on by six, so nobody is passed over. With large text two, and five in the second part; the counts then give their row to the people.
 - **Buttons on the screen itself:** "Previous" and "39 more", with an arrow the way one reads, 0.3 high, and between them "1–6 of 45". They stand in the same place on every page. From the first page "Previous" leads to the overview; on the last there is no "more". A tap on a filter, "All" too, starts from its beginning.
-- **By keyboard** in this room, with the scene in focus: Page Down and Page Up. What is shown is read aloud ("7–12 of 45"); the people themselves are read in the list.
+- **By keyboard** in this room, with the scene in focus: Page Down and Page Up. What is shown is read aloud ("Employees 7–12 of 45"); the people themselves are read in the list.
 - **No swipe.** A drag there looks round, and a page that turned when somebody wanted to look aside would be wrong half the time.
 - **No movement:** a page is there at once, for everybody.
 - When the phone is turned, the page begins with the same person. When people leave and the page is empty, the last page there is.
@@ -951,6 +951,7 @@ Worked out for the first part (not measured in a browser):
 | `wall_page_back` | Previous | הקודמים |
 | `wall_page_next` / `_one` | {n} more / 1 more | עוד {n} / עוד אחד |
 | `wall_range` | {range} of {n} | {range} מתוך {n} |
+| `wall_range_said` (only read aloud) | Employees {range} of {n} | עובדים {range} מתוך {n} |
 
 Reused: `state_*`, `task_late`, `task_late_soon`, `label_deadline`, `office_wall_more`, `office_wall_more_one`, `office_everyone`, `office_dept_none`.
 
