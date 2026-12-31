@@ -1,6 +1,7 @@
 # Release: pictures in the README, and corrected documents
 
-- Kind: version
+- Kind: fix
+- Reason: documents and pictures only; the README had no pictures of the screens, and three documents were not exact
 - Tests:
 
 | Role | Commit | Verdict | Date |
