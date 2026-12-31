@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app import board
+from app import board, team
 from tests.conftest import NOW, agent_file, task_file
 
 
@@ -83,6 +83,21 @@ def test_missing_state_is_a_problem():
     file = {"name": "designer", "description": '{"role": "מעצב"}'}
     result = board.build_board([file], [])
     assert codes(result) == [("missing_field", "state")] and result["agents"][0]["role"] == "מעצב"
+
+
+@pytest.mark.parametrize("unseen", ["\u200b", "\u2060", "\u00ad", "\u3164", "\u200d\u200c", " \u200b\u2060 \u00ad", "\ufe0f", "\u200b" * 60])
+def test_a_role_of_which_nothing_is_seen_counts_as_missing(unseen):
+    """The penetration tester, 2026-12-31: such a person had an empty name on the page. The id is shown."""
+    agent = one_agent(role=unseen, role_he=unseen)["agents"][0]
+    assert not agent["role"] and not agent["names"]["role_he"]
+    made_up = team.spoken(one_agent(name="stranger", role=unseen, role_he=unseen)["agents"][0], "he")
+    assert (made_up["role"] or made_up["id"]) == "stranger"                         # as the pages write a name
+    assert one_agent(role=unseen + "מפתח")["agents"][0]["role"] == "מפתח"          # and it takes no room from what is seen
+
+
+@pytest.mark.parametrize("role", ["می\u200cخواهم", "क्\u200dष", "\U0001f469\u200d\U0001f4bb", "\u2764\ufe0f"])
+def test_what_joins_letters_and_emoji_stays(role):
+    assert one_agent(role=role)["agents"][0]["role"] == role
 
 
 def test_wrong_types_do_not_crash():

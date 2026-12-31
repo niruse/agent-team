@@ -160,7 +160,7 @@ def test_what_lets_a_package_or_a_tool_in_is_the_vulnerability_researchers(repo,
     assert code == 1 and f"vulnerability-researcher: checked {first[:7]}, and since then changed: {name}" in said and said.count("MISSING") == 1
 
 
-@pytest.mark.parametrize("name", ["team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "tools/permissions.py", "tools/worklog.py", "tools/release_check.py", "tools/hooks/pre-push", "tools/hooks/claude-code.json"])
+@pytest.mark.parametrize("name", ["team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/scheduled-work.md", "team/roles/manager.md", "tools/permissions.py", "tools/worklog.py", "tools/release_check.py", "tools/hooks/pre-push", "tools/hooks/claude-code.json"])
 def test_the_rules_and_the_gate_itself_are_the_security_defenders(repo, name):
     """T5 of the review of 2f8303d: a small fix there asked only the QA tester, and an older verdict of the defender stayed valid."""
     first = repo.change({name: "a", "app/main.py": "b"})           # both of the defender's lines at once: asked once
@@ -178,7 +178,7 @@ def test_the_rules_and_the_gate_itself_are_the_security_defenders(repo, name):
     assert "since then changed: app/main.py" in repo.gate()[1]
 
 
-@pytest.mark.parametrize("name", ["team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "team/toolbox.md", "docs/packages.md"])
+@pytest.mark.parametrize("name", ["team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/scheduled-work.md", "team/roles/manager.md", "team/toolbox.md", "docs/packages.md"])
 def test_a_document_that_permits_or_forbids_is_not_documentation_only(repo, name):
     repo.change({name: "b", "README.md": "b"})
     code, said = repo.gate()
@@ -299,10 +299,10 @@ def test_the_table_is_the_one_in_the_runbook():
 
 def test_no_entry_of_the_lists_gets_lost():
     """Several branches add to these lists, and a merge that takes one side drops the other's. Whoever adds or removes one does it here too."""
-    assert set(gate.GATE) == {"team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "tools/permissions.py",
+    assert set(gate.GATE) == {"team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/scheduled-work.md", "team/roles/manager.md", "tools/permissions.py",
                               "tools/worklog.py", "tools/release_check.py", "tools/hooks/*", "tools/parts.py", "tests/conftest.py", "pytest.ini",
                               "tests/android/alone.py", "tests/android/emulator.sh"}
-    assert set(gate.BINDING) == {"team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/roles/manager.md", "team/toolbox.md", "docs/packages.md"}
+    assert set(gate.BINDING) == {"team/rules.md", "team/permissions.md", "team/board-format.md", "team/decisions.md", "team/runbook.md", "team/scheduled-work.md", "team/roles/manager.md", "team/toolbox.md", "docs/packages.md"}
     assert set(gate.PACKAGES) == {"tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md",
                                   "tests/android/machine.env", "tests/android/terms.py", "tests/android/emulator.sh", "tests/android/alone.py", "tests/android/adb.py",
                                   "tests/browser/playwright.sha512", "tests/browser/vendor/*"}

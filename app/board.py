@@ -43,12 +43,15 @@ TASK_NAME_RE = re.compile(r"^(T-\d{1,6})(?:\s+(.*))?$", re.DOTALL)
 # Control characters, line and paragraph separators, the byte order mark, and every character that
 # changes text direction (marks, embeddings, overrides, isolates, the Arabic letter mark).
 CONTROL_RE = re.compile("[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]")
+# Characters that draw nothing (zero width, soft hyphen, fillers, variation selectors, tags). At the start of a text they are dropped,
+# so a text of nothing else is empty, as one of spaces is. Inside and at the end they stay: words and emoji are joined with some of them.
+UNSEEN_RE = re.compile("^[\\s\u00ad\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200d\u2060-\u2065\u206a-\u206f\u2800\u3164\ufe00-\ufe0f\uffa0\ufff0-\ufffb\U000e0000-\U000e0fff]+")
 SURROGATE_RE = re.compile("[\ud800-\udfff]")   # half of a pair: cannot be sent as UTF-8 at all
 
 
 def clean(value: str) -> str:
-    """Text that is safe to send and to show: no lone surrogates, no control or direction characters."""
-    return CONTROL_RE.sub(" ", SURROGATE_RE.sub("\ufffd", value)).strip()
+    """Text that is safe to send and to show: no lone surrogates, no control or direction characters, and empty when nothing in it is seen."""
+    return UNSEEN_RE.sub("", CONTROL_RE.sub(" ", SURROGATE_RE.sub("\ufffd", value))).strip()
 
 
 def shorten(text: str, limit: int) -> str:
