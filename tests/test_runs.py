@@ -92,7 +92,7 @@ def test_after_some_time_without_an_end_it_no_longer_counts_as_work(minutes, ope
 
 
 def test_an_end_that_was_not_recorded_is_said_in_the_visitors_language():
-    for lang, text in (("en", "Started 05:30, its end is not recorded"), ("he", "התחיל ב-05:30, הסוף לא נרשם")):
+    for lang, text in (("en", "Started 05:30, end not recorded"), ("he", "התחלה: 05:30, הסוף לא נרשם")):
         agent, answer = shown(line(90), lang=lang)       # 07:00 in Israel, less an hour and a half
         assert (agent["state"], agent["doing"], agent["task"]) == ("idle", text, "T-007")
         assert answer["problems"][0]["message"] == strings.t("problem_run_lost", lang)
@@ -206,7 +206,7 @@ def test_a_role_that_a_switch_keeps_off_is_one_problem_and_the_same_in_the_serve
         assert [record.getMessage() for record in caplog.records] == [f"board: agent {role!r}: {code} (field: state)"]
 
 
-@pytest.mark.parametrize("lang, words", [("en", "it is shown as off"), ("he", "מוצג כלא פעיל")])
+@pytest.mark.parametrize("lang, words", [("en", "and so it is shown"), ("he", "וכך הוא מוצג")])
 def test_an_agent_whose_file_says_off_is_not_said_to_be_shown_by_the_log(lang, words):
     agent, answer = shown(line(5), lang=lang, state="off")
     assert agent["state"] == "off" and words in answer["problems"][0]["message"] and answer["problems"][0]["code"] == "log_differs_off"
@@ -532,7 +532,7 @@ def test_from_the_tool_that_writes_the_log_to_the_page(home, tmp_path, capsys):
         assert not any(p["code"] == "bad_run" for p in answer["problems"])
         return answer["agents"][0]
     assert (agent(5)["state"], agent(5)["task"], agent(5)["doing"]) == ("working", "T-007", "Tests for the export button")
-    assert agent(70)["state"] == "idle" and "its end is not recorded" in agent(70)["doing"]
+    assert agent(70)["state"] == "idle" and "end not recorded" in agent(70)["doing"]
     assert worklog.main(["end", name, "done"], env, now + timedelta(minutes=30)) == 0
     assert agent(70)["state"] == "idle" and "recorded" not in agent(70)["doing"]
 
