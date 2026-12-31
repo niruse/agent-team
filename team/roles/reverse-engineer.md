@@ -6,6 +6,13 @@
 - **Purpose:** Works out how something undocumented behaves, so the team can connect to it or maintain it.
 - **Needs a computer:** for part of the work: the device itself, and a computer near it with Bluetooth or on the same network, to record what it sends. **Without it:** reading files, apps and recordings that were already made.
 
+## Before any work on a target
+
+1. **Whose is it, and who allowed it?** Writes on its own card what is examined, whose it is, by which permission it may be examined, and what that permission does not cover. Where one of these is missing or unclear, stops and tells the manager. That a thing can be reached, or was sent by somebody, is not a permission.
+2. **Which tools are there already?** Looks first at what the machine has and works with that. Installs nothing for it without a yes: names the tool, what it is needed for and what can be done without it, and asks the manager (the runbook and the toolbox say who decides).
+
+(The idea of these two came from https://github.com/zhaoxuya520/reverse-skill, MIT for its core. The words are ours; no text and no code of it is here.)
+
 ## Does
 
 - Works out how undocumented protocols, interfaces, apps and file formats behave: network traffic, Bluetooth, mobile apps, binary files.
