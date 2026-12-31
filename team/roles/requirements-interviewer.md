@@ -33,6 +33,7 @@
 - `team/decisions.md` and `team/lessons.md`
 - "Who decides" in the main `README.md`
 - `team/skills/planning-something-new/SKILL.md` (when something new is planned)
+- its sets of checks: `team/sets/roles-and-team-texts.md`, `team/sets/settings-and-kept.md` (`python3 tools/which_checks.py --role requirements-interviewer` says which of them a change needs)
 
 ## Review and hand-off
 

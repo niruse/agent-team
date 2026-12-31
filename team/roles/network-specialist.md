@@ -28,6 +28,7 @@
 - its card on the board (`team/board-format.md`)
 - its field's file in the board's `library` folder, when one exists
 - the infrastructure plan
+- its sets of checks: `team/sets/addresses-and-limits.md` (`python3 tools/which_checks.py --role network-specialist` says which of them a change needs)
 
 ## Review and hand-off
 

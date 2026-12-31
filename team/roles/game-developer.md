@@ -37,6 +37,7 @@
 - `team/skills/pictures-that-move/SKILL.md` (for a 3D scene, a game or a map)
 - `team/skills/before-you-build/SKILL.md` (before writing code)
 - `team/skills/tests-that-hold-anywhere/SKILL.md` (before writing or reviewing a test)
+- its sets of checks: `team/sets/controls-and-touch.md`, `team/sets/keys-and-flashing.md`, `team/sets/movement.md`, `team/sets/names-and-labels.md`, `team/sets/settings-and-kept.md`, `team/sets/sharpness.md`, `team/sets/tests.md` (`python3 tools/which_checks.py --role game-developer` says which of them a change needs)
 
 ## Review and hand-off
 

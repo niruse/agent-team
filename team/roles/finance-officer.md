@@ -31,6 +31,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the current cost list
 - the services' official price and limit pages
+- its sets of checks: `team/sets/privacy-in-texts.md`, `team/sets/releases.md`, `team/sets/roles-and-team-texts.md`, `team/sets/settings-and-kept.md` (`python3 tools/which_checks.py --role finance-officer` says which of them a change needs)
 
 ## Review and hand-off
 

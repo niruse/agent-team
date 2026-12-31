@@ -7,7 +7,11 @@ What the operator rejected or corrected, what else went wrong and could come bac
 - Every role reads the lines of its field, and the lines marked "all", before starting.
 - A lesson that repeats twice becomes either a proposal to the operator for a mandatory rule, or a
   line in a skill or in the role's file.
-- A lesson that no longer helps is removed. The table holds 30 lines at most.
+- A lesson that no longer helps is removed. The table holds 30 lines at most; when it is full, a line goes that a rule, a skill or a test
+  holds. A line that a set names by its day goes only together with a change of that pointer, to what holds it now
+  (`python3 tools/which_checks.py --check` says when one is left behind). Git keeps the old ones.
+- **From 2027 on each line names where it is held:** a question of a set, as set `movement`, 1, or a test, as `tests/test_sets.py`.
+  A test fails when it names neither.
 - A fault that a review or a test run found goes in as well, when it could come back in another project.
 - Generic wording only. Private details stay on the private board (rule 13).
 
@@ -20,7 +24,9 @@ The operator should never have to say the same thing twice, in this project or i
    (`skills/<name>/SKILL.md`), in general words, with its reason and how to check it. If no skill fits, a new one is
    made, and every role it concerns names it under "Reads before starting". Somebody who works in that field writes
    the line; somebody else reads it.
-3. **When a test can hold it:** the test too, seen to fail on the fault (rule 17).
+3. **When it should be asked again at such a change:** a question in the set of that kind (`sets/<kind>.md`), with its reason and how it is
+   checked. That is where it is met next time: `python3 tools/which_checks.py` brings it up.
+4. **When a test can hold it:** the test too, seen to fail on the fault (rule 17).
 
 The report to the operator says where the correction now stands. A skill cannot change or loosen a rule; only the
 operator changes the rules.
@@ -29,14 +35,12 @@ operator changes the rules.
 
 | Date | Field | What was rejected | Why | What we do now |
 |---|---|---|---|---|
-| 2026-12-29 | Testing | A screen that passed every test and did not work on a real phone. | The tests ran in one desktop browser engine only. | Test in two engines, one of them WebKit, and walk the journey by touch (rules 14 and 15). |
 | 2026-12-29 | Frontend | A 3D space the visitor could not move through properly. | The collision shapes were bigger than what is drawn, so open floor was blocked. | Collision shapes match what is drawn, and a test walks the paths a visitor would take. |
 | 2026-12-29 | Writing | A short personal text. | Too many hands: first it was over-processed and joked, then it was cut until it was bland. Nobody asked the one question that mattered. | One agent, one plain and warm version. Ask first when something only the operator knows is missing. |
 | 2026-12-29 | Management | Work that started without a deadline. | The deadline was missing at the start. | No task starts without an estimate and a deadline, and the operator is told the deadline at the start. |
 | 2026-12-29 | All | Estimates that slipped. | Fix rounds were not counted. | Every estimate includes a fix round, and is compared with the actual time of earlier work in the same field. |
 | 2026-12-29 | All | A release that left text in the wrong language after the language was switched. | It was checked only on sample data, which had every text in both languages, and no role owned the language check. | A check on sample data proves the sample. Check also on made-up data shaped like a real board: one language only, missing fields, long texts, more people than the sample (rule 19). |
 | 2026-12-30 | Design | A 3D view on a phone held sideways where buttons, joysticks and name tags covered about a quarter of the picture. | Each control was added alone, and nobody counted them together. | Only what is needed now stays on the picture, and a test measures the covered part (`screens-and-controls`, 4 to 6). |
-| 2026-12-30 | Design | A window on a phone that did not show whether there was more to read. | It ended neatly at the edge, and nothing marked the end. | Cut content says so, and every list reaches its last line by finger (`screens-and-controls`, 7 and 8). |
 | 2026-12-30 | Design | Joysticks in a fixed place that did not suit the hand, a closing button that was hard to find, and a main action shown only by a sign. | The designer decided for every hand and every reader. | Controls at the thumbs that can be moved and reset; an X in one corner; a word on the main button (`screens-and-controls`, 1 to 3). |
 | 2026-12-30 | Frontend | A tap that opened the neighbour of the person tapped, and a drag that went the unexpected way. | Tried with a mouse, in a scene with few people. | Tests tap each one in the most crowded place; the drag direction can be inverted (`screens-and-controls`, 9 and 10). |
 | 2026-12-30 | Management | A limit written into the code, and product questions put to the operator in a project that runs on its own. | The first number was taken for final, and asking felt safer than deciding. | Numbers are settings from the start. The team decides, writes the reason and reports ("Who decides" in the main `README.md`). |
@@ -58,3 +62,6 @@ operator changes the rules.
 | 2026-12-31 | Management | Eight agents that ended at once and stood still for a quarter of an hour; two of them had an hour of work that was committed nowhere. | One stop of the session ends all that run under it, and a stopped agent cannot be woken. Nothing looked whether the board's "working" was true. | Commit at least every half hour, one handover page, and a check of who really runs every 40 minutes (`runbook.md`, "When an agent falls"). |
 | 2026-12-31 | Privacy | A reason for a change that spoke about a person and not about the thing. | The search before each push looked for names and addresses, not for such sentences. | Reasons are written about the thing, not the person (`privacy-in-texts`, 9 and 10), and the search looks for such sentences too. |
 | 2026-12-31 | Accessibility | A view that flashed twelve times in a second when two keys were held down. | Every check pressed a key once. Keyboards repeat a held key about thirty times in a second. | Held keys and buttons are tested, and flashing has its own line in the checklist (A20). |
+| 2026-12-31 | Management | Conclusions that were written down and did not come up again when the same kind of change was made next. | A lesson was a line in a table that is read at the start of a task. Nothing brought it up at the change it was about, and no role had a part of its own to look at. | Each kind of change has a set of questions, with the tests that hold them and the roles that look; a tool brings them up for a change (`sets/index.md`, `tests/test_sets.py`). |
+| 2026-12-31 | Language | One thing that had two names on the same screens, and a reader who was addressed in two ways. | Each text was translated alone, and nobody listed the words for each thing. | Each thing has one word in each language and the reader one form of address (set `texts-and-languages`, 5). |
+| 2026-12-31 | Language | A count that was wrong for one or for none, and a label that was half a sentence. | Only the usual number was looked at, and the label was read together with its value. | Every count is shown with 0, 1, 2 and 11, and every label is read alone (set `texts-and-languages`, 6). |

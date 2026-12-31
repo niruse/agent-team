@@ -36,6 +36,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the product manager's spec
 - `team/threat-checklist.md`
+- its sets of checks: `team/sets/files-from-outside.md`, `team/sets/packages-and-outside-code.md`, `team/sets/roles-and-team-texts.md` (`python3 tools/which_checks.py --role ai-specialist` says which of them a change needs)
 
 ## Review and hand-off
 

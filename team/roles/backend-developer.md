@@ -31,6 +31,7 @@
 - the repository's `README.md`
 - `team/skills/tests-that-hold-anywhere/SKILL.md` (before writing or reviewing a test)
 - `team/skills/before-you-build/SKILL.md` (before writing code)
+- its sets of checks: `team/sets/addresses-and-limits.md`, `team/sets/files-from-outside.md`, `team/sets/packages-and-outside-code.md`, `team/sets/privacy-in-texts.md`, `team/sets/settings-and-kept.md`, `team/sets/tests.md`, `team/sets/texts-and-languages.md` (`python3 tools/which_checks.py --role backend-developer` says which of them a change needs)
 
 ## Review and hand-off
 

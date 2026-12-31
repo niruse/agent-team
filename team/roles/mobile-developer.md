@@ -33,6 +33,7 @@
 - `team/skills/screens-and-controls/SKILL.md` (for a phone screen, or a screen with a picture, a 3D scene or a game)
 - `team/skills/tests-that-hold-anywhere/SKILL.md` (before writing or reviewing a test)
 - `team/skills/before-you-build/SKILL.md` (before writing code)
+- its sets of checks: `team/sets/addresses-and-limits.md`, `team/sets/controls-and-touch.md`, `team/sets/movement.md`, `team/sets/names-and-labels.md`, `team/sets/settings-and-kept.md`, `team/sets/tests.md`, `team/sets/texts-and-languages.md` (`python3 tools/which_checks.py --role mobile-developer` says which of them a change needs)
 
 ## Review and hand-off
 

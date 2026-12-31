@@ -28,6 +28,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the product's documentation and demo
 - the list of what was already approved or rejected
+- its sets of checks: `team/sets/controls-and-touch.md`, `team/sets/names-and-labels.md`, `team/sets/privacy-in-texts.md` (`python3 tools/which_checks.py --role business-analyst` says which of them a change needs)
 
 ## Review and hand-off
 

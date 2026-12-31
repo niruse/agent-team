@@ -342,10 +342,20 @@ def test_a_sheet_is_dragged_and_a_touch_outside_closes_it_and_nothing_else(phone
         page.wait("new Promise((done) => { const at = document.querySelector('#panel').scrollTop; setTimeout(() => done(document.querySelector('#panel').scrollTop === at), 300); })")
         assert page.js(f"[{OPEN}, scrollY]") == ["panel", 0]              # the page behind it does not move
         assert box["top"] > 40, "no room beside the sheet to touch"
+        was = page.js("JSON.stringify([(window.__office.screen_() || {}).showing, (window.__office.screen_() || {}).from])") if look.wall else None        # (today's look has no wall)
         phone.tap(box["x"], box["top"] / 2)
         # In the new look closing the list lets the visitor glide back, and that begins a moment later: so it is waited for.
         page.wait(f"!{OPEN} && {STILL} && {VISITOR}.inCeoRoom && Math.hypot({VISITOR}.x - {before['x']}, {VISITOR}.z - {before['z']}) < 0.01", 10)
-        assert page.js(f"new Promise((done) => setTimeout(() => done({STILL} && Math.hypot({VISITOR}.x - {before['x']}, {VISITOR}.z - {before['z']}) < 0.01), 700))"), "it walks away after the touch"
+        # The page's own refresh draws a picture every few seconds, so "still" is waited for and not asked at one instant.
+        # A touch that went through the closing sheet would change the wall's filter or the view: both are compared with before
+        # (the view only in the new look: there `before` was taken with the list closed).
+        page.js("new Promise((done) => setTimeout(() => done(true), 700))")
+        page.wait(STILL, 5)
+        now = page.js("JSON.stringify([(window.__office.screen_() || {}).showing, (window.__office.screen_() || {}).from])") if look.wall else None
+        at = page.js(f"[{VISITOR}.x, {VISITOR}.z]")
+        same_view = f" && Math.abs({VISITOR}.yaw - {before['yaw']}) < 0.001 && Math.abs({VISITOR}.pitch - {before['pitch']}) < 0.001" if look.wall else ""
+        calm = page.js(f"!{OPEN} && !window.__office.stats().walking && Math.hypot({VISITOR}.x - {before['x']}, {VISITOR}.z - {before['z']}) < 0.01{same_view}")
+        assert calm and now == was, f"it walks away or changes something after the touch: the visitor stands at {at}, before {[before['x'], before['z']]}; the wall was {was} and is {now}"
 
 
 def test_the_back_button_closes_the_sheet_and_then_leaves_the_office(phone, look):

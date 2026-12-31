@@ -68,6 +68,8 @@ report through the board.
    write on the board exactly what it prints (`docs/work-log.md`). Write its `tokens`, `actions` and `returns` to
    its agent file, and its `lessons`. Compare its estimate with the actual time, and use the
    difference when giving the next estimate in that field.
+   **Before a builder hands over,** it runs `python3 tools/which_checks.py`, answers the questions, and runs the quick tests that it names; its report says which
+   were not answered with yes and which did not run. A reviewer starts from its own part (`--role <id>`) and does not stop there.
 7. **Send the work to an independent reviewer.** The reviewer did not write the work and did not see
    it being made. Give it the result and the rules, not the builder's reasoning. Anything with a
    screen also goes to the usability tester, who does not read the code and walks the written user

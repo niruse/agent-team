@@ -29,6 +29,7 @@
 - the file of the role that asked, under `team/roles/`
 - that field's file in the board's `library` folder, when one exists
 - the question, with its evidence and the files it names
+- its sets of checks: `team/sets/roles-and-team-texts.md` (`python3 tools/which_checks.py --role expert-advisor` says which of them a change needs)
 
 ## Review and hand-off
 

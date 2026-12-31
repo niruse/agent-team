@@ -33,6 +33,7 @@
 - its field's file in the board's `library` folder, when one exists
 - `team/design-rules.md`
 - `team/skills/privacy-in-texts/SKILL.md` (before a sentence about what is kept or sent)
+- its sets of checks: `team/sets/privacy-in-texts.md`, `team/sets/texts-and-languages.md` (`python3 tools/which_checks.py --role content-writer` says which of them a change needs)
 
 ## Review and hand-off
 

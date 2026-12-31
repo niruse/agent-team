@@ -29,6 +29,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the repository's `README.md` and `docs/`
 - the open issues
+- its sets of checks: `team/sets/privacy-in-texts.md`, `team/sets/releases.md`, `team/sets/texts-and-languages.md` (`python3 tools/which_checks.py --role support` says which of them a change needs)
 
 ## Review and hand-off
 

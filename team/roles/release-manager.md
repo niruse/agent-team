@@ -33,6 +33,7 @@
 - `team/runbook.md` (steps 7 to 11)
 - `docs/checks/README.md`
 - "Release" and "Roll back" in the main `README.md`
+- its sets of checks: `team/sets/releases.md` (`python3 tools/which_checks.py --role release-manager` says which of them a change needs)
 
 ## Review and hand-off
 

@@ -32,6 +32,7 @@
 - its field's file in the board's `library` folder, when one exists
 - the infrastructure plan
 - the current storage, backup and retention settings
+- its sets of checks: `team/sets/files-from-outside.md`, `team/sets/settings-and-kept.md` (`python3 tools/which_checks.py --role storage-specialist` says which of them a change needs)
 
 ## Review and hand-off
 

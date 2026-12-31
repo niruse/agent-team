@@ -36,6 +36,7 @@
 - its field's file in the board's `library` folder, when one exists
 - `team/design-rules.md`
 - the order, and the designer's spec for the look
+- its sets of checks: `team/sets/keys-and-flashing.md`, `team/sets/movement.md`, `team/sets/releases.md`, `team/sets/sharpness.md`, `team/sets/texts-and-languages.md` (`python3 tools/which_checks.py --role video-maker` says which of them a change needs)
 
 ## Review and hand-off
 

@@ -55,6 +55,7 @@
 - the whole board
 - the skill `team/skills/planning-something-new/SKILL.md`, when something new is planned
 - the skill `team/skills/parallel-work/SKILL.md`, when `PARALLEL_WORK` is `on` and more than one branch is open
+- its sets of checks: `team/sets/privacy-in-texts.md`, `team/sets/releases.md`, `team/sets/roles-and-team-texts.md` (`python3 tools/which_checks.py --role manager` says which of them a change needs)
 
 ## Review and hand-off
 

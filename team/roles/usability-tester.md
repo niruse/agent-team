@@ -33,6 +33,7 @@
 - the product's documentation, as a user would read it
 - `team/skills/screens-and-controls/SKILL.md` (for a phone screen, or a screen with a picture, a 3D scene or a game)
 - `team/skills/pictures-that-move/SKILL.md` (for a 3D scene, a game or a map)
+- its sets of checks: `team/sets/controls-and-touch.md`, `team/sets/keys-and-flashing.md`, `team/sets/movement.md`, `team/sets/names-and-labels.md`, `team/sets/releases.md`, `team/sets/sharpness.md`, `team/sets/texts-and-languages.md` (`python3 tools/which_checks.py --role usability-tester` says which of them a change needs)
 
 ## Review and hand-off
 
