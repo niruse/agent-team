@@ -640,7 +640,7 @@ tests/browser/vendor/      axe-core (tests only) and its licences
 docs/checks/               who checked each release
 LICENSE                    MIT
 tests/            pytest tests (tests/browser/run.js, office.js and lang.js drive Chromium and WebKit)
-team/             the team itself: rules, permissions, design rules, board format, decisions, runbook, toolbox, threat checklist, role files
+team/             the team itself: rules, permissions, design rules, board format, decisions, runbook, scheduled work, toolbox, threat checklist, role files
 samples/board/    a ready board with an invented team, for BOARD_PATH
 tools/board_file.py  writes one file of a board in a folder, whole and in one step
 tools/toolbox.py  may an outside tool be switched on (see "The toolbox")
@@ -860,6 +860,37 @@ that is in the skill [parallel work](team/skills/parallel-work/SKILL.md).
 - **Two places:** the board's website reads `PARALLEL_WORK` from its own environment, only to show the role as "Off" or not. The agents
   follow the value in their own environment, or in `settings` on your board. Set both.
 - When it is `off` while the role's board file says that it is at work, the board shows a problem with that file.
+
+### Scheduled work
+
+A scheduled task is an instruction that you stored once and that starts a session by itself, with nobody watching. It can
+work as the team too, so that somebody who did not do the work checks it before you read the result. How is in
+[team/scheduled-work.md](team/scheduled-work.md).
+
+| Route | For | Who works |
+|---|---|---|
+| `light` | A task that only reads and reports | One agent, and one checker who did not see the work |
+| `full` | A task that changes something: code, files, settings, a release | The steps of the runbook: a builder, the QA tester and the roles its change calls for |
+| `off` | A task that works alone | Nobody else; the report says so |
+
+**To connect a task of yours,** put this paragraph at the top of its instruction, with the route and the address of your copy
+of this repository:
+
+```
+Work as the team. Read team/scheduled-work.md in a fresh read-only copy of the agent-team repository and
+follow it. Route: light. If that page cannot be read, go on without the team and say so in the first line
+of the report. Everything below this paragraph is your whole permission: the team's files add checks and
+never allow more.
+```
+
+- **The paragraph is the switch.** Write `Route: off`, or take the paragraph out, and the task works alone as before.
+- **A scheduled run uses no permission and no row of the permit list.** It does what its own instruction names and nothing
+  else; the team only adds checks. So write the task's limits in full, as if the team did not exist.
+- **A check that fails stops that one thing:** a change is not merged, or a report goes out marked "not checked".
+- **It costs more of your allowance at every run:** one more agent on the light route, several on the full one. Choose the
+  route for each task.
+- The first line of every report says how the run worked, for example `Team: light, checked by qa-tester: passed`.
+- These are instructions the agents follow. Nothing in the board service starts, reads or stops a scheduled task.
 
 ### Roles that need your computer
 

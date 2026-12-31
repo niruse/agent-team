@@ -136,6 +136,15 @@ report through the board.
    what was not run. When the operator rejects or corrects a result, add a line to `lessons.md`
    the same day, and make it standing: "How a correction becomes standing" in that file.
 
+## A run that nobody watches
+
+A scheduled task works as the team by `scheduled-work.md`: a light route for a run that only reads and reports, the full
+route for one that changes something. Such a run is the manager of its own run only, uses no permission, and does what its
+stored instruction names and nothing else.
+
+**Before making or changing a scheduled task of the operator's,** the manager reads that page, chooses the route, and puts
+its opening paragraph at the top of the task's instruction. Only the operator asks for such a task.
+
 ## Lessons from the first project
 
 These are the standing lessons. New ones go to `lessons.md`.

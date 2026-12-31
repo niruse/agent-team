@@ -107,6 +107,8 @@ Three more settings say how a project runs. A row is one line in the same place 
 - A row needs no last day. It is confirmed by its number and ended by "stop" like a permission.
 - **Before each push and each deploy the endings are read again.** `all` ends these rows too.
 - Scheduled or unattended sessions use no permission and no row of the permit list.
+  A scheduled run does what its own stored instruction names and nothing else. How it works as the team, and who checks it,
+  is in `scheduled-work.md`.
 - **A list in the older form (a table) that was confirmed before keeps counting** until the operator has moved it into such lines, or says
   "stop". A missing folder of endings does not end it: that folder belongs to the numbered lines. When it is moved, the folder is made with
   the first line, and the table no longer counts. If the operator says stop while the list has the older form, the folder is made at once

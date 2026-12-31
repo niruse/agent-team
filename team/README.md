@@ -47,6 +47,8 @@ Three things hold the rest together:
 - The optional outside tools in `toolbox.md` are all off. The manager switches one on for a task or a project (rule 22).
 - An agent is a session that wakes when it is given a task, works to the end and stops. Nobody is
   "in the office" between tasks.
+- A scheduled task can work as the team too, without anybody watching: `scheduled-work.md`. It is connected by one
+  paragraph in the task itself, and that paragraph is its switch.
 
 ## Files
 
@@ -58,6 +60,7 @@ Three things hold the rest together:
 | `board-format.md` | The board: folders, the JSON of an agent, a task and a meeting, the operator's settings, who may write what and when. |
 | `decisions.md` | What counts as a decision, how the arena decides it, when to consult the expert advisor, and the decisions recorded so far. |
 | `runbook.md` | How a manager session runs the team, step by step, starting with the size of the task; lessons from the first project. |
+| `scheduled-work.md` | How a scheduled task, which nobody watches, works as the team: two routes, the steps of a run, and the paragraph that connects a task. |
 | `toolbox.md` | The optional outside tools, each with its check result, its limit and how it is switched on. |
 | `threat-checklist.md` | Fifteen questions about what could go wrong, before building something new and before its first release. |
 | `lessons.md` | What the operator rejected or corrected, why, and what the team does now. |
