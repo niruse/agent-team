@@ -4,6 +4,32 @@ A small read-only web page that shows an AI agent team's task board as a live li
 team, what each agent is doing right now, and every task with its owner, reviewer, estimate and
 deadline. A task that is past its deadline is the one loud thing on the page.
 
+Demo (sample data only): https://agent-team-demo.onrender.com
+
+## What it looks like
+
+The pictures show the demo board: the people, the tasks and the shop are invented. A picture opens large when you press it.
+
+<a href="docs/screens/lang-office-en-desktop-light.png"><img src="docs/screens/lang-office-en-desktop-light.png" alt="The office from above: desks in departments, a CEO room with a screen, a VP room, a meeting hall and a coffee corner. Each person has a name tag; one is marked late in red and one stuck in orange." width="100%"></a>
+
+The office in 3D, from above: who is at a desk, in a meeting or on a break, and who is late or stuck.
+
+| The CEO's room | A visit | The list |
+|---|---|---|
+| <a href="docs/screens/lang-ceo-en-desktop-light.png"><img src="docs/screens/lang-ceo-en-desktop-light.png" alt="A large dark screen on a wall: 1 late, 1 stuck, 8 working, 3 in a meeting, 26 free, four filters, a large red card for the late task, and who is working on what. The menu is open beside it." width="250"></a> | <a href="docs/screens/lang-card-en-desktop-light.png"><img src="docs/screens/lang-card-en-desktop-light.png" alt="A developer at a desk with a speech bubble, Saving the cake orders. The card beside the scene has the task, its deadline and expected finish, tokens, actions, and what to improve." width="250"></a> | <a href="docs/screens/lang-list-en-desktop-light.png"><img src="docs/screens/lang-list-en-desktop-light.png" alt="A plain page with two columns: the team, with what each person is doing, and the tasks with deadline, owner, reviewer and estimate. The late task comes first, on red." width="250"></a> |
+| What needs attention, who works on what, and who is free. | One person's card: the task, the deadline, the numbers. | The same data as a plain page, without 3D. |
+
+On a phone:
+
+| The office | A visit | The list |
+|---|---|---|
+| <a href="docs/screens/lang-office-en-phone-light.png"><img src="docs/screens/lang-office-en-phone-light.png" alt="The same office upright on a phone: the whole plan is in view, with the menu at the top and two zoom buttons at the bottom." width="240"></a> | <a href="docs/screens/lang-card-en-phone-light.png"><img src="docs/screens/lang-card-en-phone-light.png" alt="On a phone the person stands in the upper half with a speech bubble, and the card with the task and the numbers fills the lower half." width="240"></a> | <a href="docs/screens/lang-list-en-phone-light.png"><img src="docs/screens/lang-list-en-phone-light.png" alt="The list on a phone, in one column: the buttons, a notice that this is sample data, a link to the one late task, then the team." width="240"></a> |
+| The whole plan, upright. | The person above, the card below. | One column, the late task one press away. |
+
+Pictures in Hebrew and in the dark scheme stand in [docs/screens](docs/screens).
+
+## In short
+
 - The board lives in a **board source**. Today that is a folder in Google Drive; the agents write
   to it and this service only reads it. The source is replaceable (see "Add a board source").
   It can also be a folder on your own computer (see "On your own computer, without a Google account").
@@ -14,8 +40,6 @@ deadline. A task that is past its deadline is the one loud thing on the page.
   once per `CACHE_SECONDS`.
 - The pages speak English (the default) and Hebrew, with a switch on every page; phone first, light
   and dark, with no front-end libraries on the list page. See "Languages".
-
-Demo (sample data only): https://agent-team-demo.onrender.com
 
 More: `docs/design.md` (the page design and its strings), `docs/design-changes.md` (the audit that
 led to the current look), `docs/review.md` (the reviewer's findings on the first version),
@@ -682,8 +706,9 @@ Markdown that any AI, or a person, can read. The first ones are
 [screens and controls](team/skills/screens-and-controls/SKILL.md),
 [privacy in texts](team/skills/privacy-in-texts/SKILL.md),
 [tests that hold anywhere](team/skills/tests-that-hold-anywhere/SKILL.md),
-[planning something new](team/skills/planning-something-new/SKILL.md) and
-[parallel work](team/skills/parallel-work/SKILL.md).
+[planning something new](team/skills/planning-something-new/SKILL.md),
+[parallel work](team/skills/parallel-work/SKILL.md) and
+[a README with pictures](team/skills/readme-with-pictures/SKILL.md).
 
 **Models.** All roles run on the default model and the expert advisor on a stronger one; the operator can
 replace either, with another vendor's model too ([the table](team/README.md#models)).
