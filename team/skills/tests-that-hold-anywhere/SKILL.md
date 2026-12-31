@@ -25,6 +25,9 @@ Fourteen tests passed on one machine and failed on another. The page was right o
    on the screen.
 9. **Never loosen a test to make it pass** before you can say why it failed. If the test was wrong, say so in the
    commit; if the page was wrong, repair the page.
+10. **Test the first load, with each file late in turn.** Hold a stylesheet, a script or a picture back for a second or two and look
+    at the page then. A script that reads colours or sizes from a stylesheet waits for it: engines differ in what runs first,
+    and what is kept from the last visit hides the fault.
 
 **Check before handing over:** can you name, for each new test, the fault it catches? Did you see it catch it? Did it run
 in both engines (rule 14), and is what did not run written down as "not run"?

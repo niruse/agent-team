@@ -14,6 +14,7 @@ what the project is.
 2. **A computer and a phone.** The most telling screen comes first and large. Every main screen is there, and each device at least once.
    *Check:* go through the main screens one by one.
 3. **Current.** When the look changes, the pictures are taken again in the same version, with one command where possible.
+   Take all of them in one go, from the same data that the visitor sees.
    *Check:* lay each picture beside the running page. A line that is missing in the picture counts too.
 4. **Invented data only,** and the text says so. No real name, address, account or browser window (rule 13).
    *Check:* read every word in every picture.

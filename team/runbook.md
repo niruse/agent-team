@@ -131,6 +131,8 @@ report through the board.
    For this project, GitHub itself refuses to delete `main` or rewrite its history (since 2026-12-30); a normal push after the gate is as before.
    **An urgent security fix while GitHub does not answer:** first return the site to the last good version, then wait. Skipping the gate always
    needs the operator's yes for that one release.
+   **After each release** of something with a screen, look at the live page as somebody who comes for the first time: a new browser each time, so that nothing is kept from before, in WebKit too,
+   several first loads, and at the picture itself, not only at the answer of the server. A fault that shows once in seven first loads is a fault.
 11. **Report at the end:** what was done, what was not checked, and what is still open. In a project that runs
    "on its own", also what the team decided, why, and how to change it. Say plainly
    what was not run. When the operator rejects or corrects a result, add a line to `lessons.md`
