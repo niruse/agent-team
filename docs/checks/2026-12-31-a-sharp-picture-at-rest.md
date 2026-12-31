@@ -16,6 +16,10 @@
 
 **Blocked and corrected (b2c01c6).** On 273f230 the mobile tester saw the blurred picture stay for 0.8 to 4.7 seconds after a movement, in WebKit, 6 of 6 times. The full run on that commit (52935863843) does not count for this one.
 
+**Blocked again and corrected (765bb88).** The rule of point 4 first held up the still picture that covers a change of place: it waited for all movement to end and lay over the new view, the card of one person beside the place of another, for as long as anybody walked or a key was held (more than 20 seconds). Accessibility, the mobile tester and QA found it independently on 259bbb6. It counts three pictures of its own now. A look at the board that brings nothing new asks for one picture, as before this fix: a test's limit of two had been raised to three for it, and was put back.
+
+**The touch on Android (259bbb6, run 52943039701, 16 of 17).** A journey compared a new press with the record of the one before it, because it did not wait for the new one. Now it waits for each touch, times it from Android's making it to the page's having it, and writes the times into the log. A touch that never comes, or takes more than 2 seconds, is a failure.
+
 **Where it came from.** The operator, on a real iPhone (2026-12-31, 10:49). What made the average so high on that phone is not known; it was not the low power mode. None of the emulated phones had shown it, because they had two pixels for one and their pictures were looked at made smaller; the mobile tester
 looks at three for one now, at true size, and at the size of the drawing buffer.
 
