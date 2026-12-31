@@ -1316,6 +1316,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   const keys = new Set();
   let colors = {}, statics = null, furniture = null, wall = null, labels = [];
   let figures = new Map(), figureMaterial = null, geometries = null;
+  let freshFrames = 0;       // how many pictures more follow a resting one (`invalidate`)
   let frame = 0, lastTime = 0, firstFrame = true, glide = null, glideEnded = -1e6, walkTo = null, remembered = null;
   let guest = null;       // whom the visitor was just taken to, and where from: named before anybody else while standing there
   let lost = false, restored = 0;
@@ -1557,7 +1558,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   function drawScreen() {
     if (!wall) {
       // A screen with three pixels for one shows the whole of it 2,300 pixels wide, more than the usual picture has.
-      const wide = Math.max(canvas.clientWidth || stageWide(), canvas.clientHeight || stageHigh()) * pixelRatio > 2400 ? Math.min(3072, renderer.capabilities.maxTextureSize) : 2048;
+      // (by the longer side of the screen, not of the window: a phone may be turned later)
+      const wide = Math.max(window.screen.width, window.screen.height, canvas.clientWidth || stageWide()) * pixelRatio > 2400 ? Math.min(3072, renderer.capabilities.maxTextureSize) : 2048;
       const made = canvasTexture(wide, Math.round(wide / 3));
       made.texture.generateMipmaps = true; made.texture.minFilter = THREE.LinearMipmapLinearFilter; made.texture.anisotropy = 4;
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(6, 2), new THREE.MeshBasicMaterial({ map: made.texture }));
@@ -1572,9 +1574,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     wallKey = key; wall.drawn += 1; wall.people = model.people.length; wall.names = model.people.map((p) => p.name); wall.besides = 0; wall.words = [];
     wall.hits = newWall.drawWall(wall.ctx, { people: model.people, tasks: model.tasks, filter: showing, from: wallFrom, along: beside, now: nowMs, rtl: RTL, colors, look: plan.look, looksOf: newLook.looksOf, moodOf: newLook.moodOf, scale: scale(), highlight: ways().links ? "accent" : "", ...wallWords(nowMs) });
     wall.texture.needsUpdate = true;
-    // WebKit goes on showing the old picture until another frame is drawn: a press on "39 more" seemed to do nothing for up to 4.5 seconds,
-    // was repeated, and a page was passed over (the mobile tester, 2026-12-31). So whatever draws the screen anew is followed by more frames.
-    freshFrames = Math.max(freshFrames, 2); invalidate();
+    invalidate();
   }
   const SCREEN_Z = 0.16, BELOW = 0.2;       // metres
   // What of the screen a finger is on: the thing drawn there, and how far away it is.
@@ -2330,7 +2330,6 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     }
     walkTo = null; frameOf = null; glide = null; Object.assign(visitor, to);
     glideEnded = performance.now(); arrived = true;
-    if (veil) { freshFrames = Math.max(freshFrames, 2); }
     invalidate();
   }
   function fadeVeil() {       // the new view is drawn, also after the card changed the size of the picture
@@ -2801,13 +2800,17 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   canvas.addEventListener("blur", () => { keys.clear(); keyboardFocus = false; invalidate(); });
 
   // ---- frames: drawn only when something changes ----
-  function invalidate() { if (!frame && !document.hidden && !lost) { frame = window.requestAnimationFrame(draw); } }
+  // WebKit may go on showing the picture before the last one until another is drawn, for seconds: the empty office after the phone was turned,
+  // the old page of the CEO's screen, the blurred picture after a movement. So there is one rule and one place for it: whatever asks for a
+  // picture, two more follow the one at which everything has come to rest.
+  function next() { if (!frame && !document.hidden && !lost) { frame = window.requestAnimationFrame(draw); } }
+  function invalidate() { freshFrames = 2; next(); }
   // Another size empties the canvas, and WebKit does not show the first picture that is drawn on the new one: after the phone was
   // turned the office stayed empty until the next look at the board (the mobile tester, 2026-12-30; like Z3 at the opening). So the
   // size is set only when it is another one, and then more than one frame is drawn, and one more a little later for a phone that is slow to turn.
-  let sizeSet = "", freshFrames = 0, laterFrame = null;
+  let sizeSet = "", laterFrame = null;
   function drawAfresh() {
-    freshFrames = 2; invalidate();
+    invalidate();
     window.clearTimeout(laterFrame); laterFrame = window.setTimeout(() => { resize(); invalidate(); }, 250);
   }
   function resize() {
@@ -2825,8 +2828,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   // empties it, and WebKit shows it empty for a moment. Slowness is what the middle one of many pictures says while the view moves. An average
   // of 60 was asked before, which a few long stops, the first second of the page or a steady 30 a second made "slow", and nothing raised it
   // again: the office stayed blurred for good on a quick phone (the operator's, 2026-12-31).
-  const SLOW = 42, QUICK = 36, STOP = 250, OPENING = 3000, JUDGED = 30, LOWER = [2, 1.5, 1];       // milliseconds for a picture (a longer gap is no drawing: a rebuild, a tab behind), after the opening; how many are looked at together; pixels for one
-  const pace = { level: 0, times: [], good: 0, patience: 3, tried: 0 };       // `patience`: so many quick rounds before it is sharper again; doubled when that was too much
+  const SLOW = 42, QUICK = 36, STOP = 250, OPENING = 3000, JUDGED = 30, LOWER = [2, 1.5, 1];       // milliseconds for a picture (a single longer gap is no drawing: a rebuild, a tab behind), after the opening; how many are looked at together; pixels for one
+  const pace = { level: 0, times: [], good: 0, patience: 3, tried: 0, stopped: false };       // `patience`: so many quick rounds before it is sharper again; doubled when that was too much
   let small = null, seenFrom = "", drawnRatio = 0, openedAt = 0;
   const levels = () => [pixelRatio, ...LOWER.filter((ratio) => ratio < pixelRatio - 0.01)];
   function judge(milliseconds) {
@@ -2934,7 +2937,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     frame = 0;
     if (!world) { return; }       // given up on in the meantime (no3d): nothing is drawn beside its words
     try {
-      const known = lastTime > 0 && time - lastTime < STOP && time - openedAt > OPENING, gap = time - lastTime, dt = Math.min(0.1, lastTime ? (time - lastTime) / 1000 : 0.016);
+      const gap = time - lastTime, stopped = gap >= STOP && !pace.stopped, known = lastTime > 0 && !stopped && time - openedAt > OPENING, dt = Math.min(0.1, lastTime ? (time - lastTime) / 1000 : 0.016);
+      if (lastTime) { pace.stopped = gap >= STOP; }       // (one long gap is a stop; one after another they are how slow it is)
       if (firstFrame) { openedAt = time; }
       lastTime = time;
       const started = performance.now();
@@ -2973,8 +2977,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
         if (document.fonts && document.fonts.ready) { document.fonts.ready.then(again, again); }
       }
       if (travelling && known) { judge(gap); }
-      if (moving || travelling) { invalidate(); } else { lastTime = 0; }       // (after the last movement one picture more, the full one)
-      if (freshFrames) { freshFrames -= 1; invalidate(); }
+      if (moving || travelling) { invalidate(); } else { lastTime = 0; if (freshFrames) { freshFrames -= 1; next(); } }       // (the first one after the last movement is the full one)
       fadeVeil();
     } catch (error) { lift(); scriptFault("a frame failed", error); }
   }
@@ -3351,7 +3354,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       return false;
     }),
     stopped: (x, z, room) => blocked(x, z, room),
-    screen_: () => (wall && wall.hits ? { drawn: wall.drawn, showing, from: wallFrom, everybody: model.people.map((p) => p.id), words: wall.words, hits: wall.hits.map((hit) => { const at = (u, v) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z), a = at(hit.u, hit.v), b = at(hit.u + hit.w, hit.v + hit.h); return { kind: hit.kind, id: hit.id || hit.filter || "", to: hit.to, left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), top: a.y, bottom: b.y }; }),
+    screen_: () => (wall && wall.hits ? { drawn: wall.drawn, wide: wall.picture.width, showing, from: wallFrom, everybody: model.people.map((p) => p.id), words: wall.words, hits: wall.hits.map((hit) => { const at = (u, v) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z), a = at(hit.u, hit.v), b = at(hit.u + hit.w, hit.v + hit.h); return { kind: hit.kind, id: hit.id || hit.filter || "", to: hit.to, left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), top: a.y, bottom: b.y }; }),
       corners: [[0, 0], [3.2, 0], [0, 2], [3.2, 2], [6, 0], [6, 2]].map(([u, v]) => toScreen(RTL ? 7 - u : 1 + u, 2.45 - v, SCREEN_Z)) } : null),
     texts: () => ({ scale: scale(), tags: [...figures.values()].filter((f) => f.tagShown).map((f) => ({ id: f.id, px: f.tag.sprite.scale.y / viewWidth * camera.aspect * (canvas.clientHeight || stageHigh()), lines: f.tag.tall > 72 ? 2 : 1 })), font: TEXT_FONT(), colors: Object.fromEntries(Object.entries(colors).map(([name, tone]) => [name, tone.css])) }),
     viewMode: () => viewMode(),

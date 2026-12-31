@@ -231,7 +231,7 @@ def test_the_office_is_there_at_once_after_the_phone_was_turned(look, card):
 
 def test_coming_back_from_another_app_draws_the_office_again():
     """While the refresh is paused nothing else did."""
-    count = "(async () => { window.__drawn = 0; const real = WebGL2RenderingContext.prototype.clear; WebGL2RenderingContext.prototype.clear = function (what) { window.__drawn += 1; return real.call(this, what); }; const pause = (ms) => new Promise((done) => setTimeout(done, ms)), out = []; await pause(300); window.__drawn = 0; await pause(400); out.push(window.__drawn); document.dispatchEvent(new Event('visibilitychange')); await pause(200); out.push(window.__drawn); window.__drawn = 0; window.dispatchEvent(new Event('pageshow')); await pause(200); out.push(window.__drawn); return out; })()"
+    count = "(async () => { window.__drawn = 0; const real = WebGL2RenderingContext.prototype.clear; WebGL2RenderingContext.prototype.clear = function (what) { window.__drawn += 1; return real.call(this, what); }; const pause = (ms) => new Promise((done) => setTimeout(done, ms)), out = []; for (let i = 0, last = -1; i < 40 && last !== window.__drawn; i++) { last = window.__drawn; await pause(700); } window.__drawn = 0; await pause(400); out.push(window.__drawn); document.dispatchEvent(new Event('visibilitychange')); await pause(200); out.push(window.__drawn); window.__drawn = 0; window.dispatchEvent(new Event('pageshow')); await pause(200); out.push(window.__drawn); return out; })()"
     with Office() as office:
         rest, back, shown = seen(office.run([{"goto": "/office"}, {"probe": "(() => { localStorage.setItem('board-refresh-paused', '1'); })()"}, {"goto": "/office", "wait": 2000}, {"probe": count}], viewport="390x844"))[-1]
     assert rest == 0 and back >= 2 and shown >= 2
@@ -584,7 +584,7 @@ def test_a_few_long_stops_are_no_slowness():
 
 
 def test_a_slow_phone_moves_with_fewer_pixels_and_rests_with_all_of_them():
-    slow, quick, again = turned([[60, 80], [16, 700], [34, 40]])
+    slow, quick, again = turned([[60, 70], [16, 220], [34, 35]], viewport="600x330")
     assert slow["during"]["drawn"] < 3 and slow["sizes"] == [3], slow                     # (the canvas keeps its size: another one empties it)
     assert slow["rest"]["drawn"] == slow["rest"]["canvas"] == 3 and not slow["drawing"], slow
     assert quick["during"]["drawn"] == again["during"]["drawn"] == 3, (quick, again)      # what was lowered by itself is raised by itself
@@ -599,8 +599,10 @@ def test_the_resting_picture_has_the_pixels_of_the_screen(viewport, dpr, most):
 
 
 PAIR = """(async () => { const scene = document.querySelector('#scene'), real = window.requestAnimationFrame.bind(window), one = () => new Promise(real), key = (type) => scene.dispatchEvent(new KeyboardEvent(type, { code: 'ArrowLeft', key: 'ArrowLeft', bubbles: true }));
-  let clock = performance.now() + 1e6, kept = null; const take = () => { const small = document.createElement('canvas'); small.width = 211; small.height = 97; const c = small.getContext('2d', { willReadFrequently: true }); c.imageSmoothingQuality = 'high'; c.drawImage(scene, 0, 0, 211, 97); kept = { points: [...c.getImageData(0, 0, 211, 97).data], drawn: window.__office.stats().pixelRatio, at: window.__office.visitor(), whole: %s ? scene.toDataURL() : '' }; };
-  window.requestAnimationFrame = (draw) => real(() => { draw(clock += 60); take(); }); scene.focus(); key('keydown'); for (let i = 0; i < 80; i++) { await one(); } const low = kept; key('keyup');
+  let clock = performance.now() + 1e6, kept = null; const take = () => { const side = 12, wide = Math.floor(scene.width / side), high = Math.floor(scene.height / side), c = document.createElement('canvas'); c.width = scene.width; c.height = scene.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(scene, 0, 0);
+    const all = x.getImageData(0, 0, c.width, c.height).data, points = new Float64Array(wide * high * 3); for (let v = 0; v < high * side; v++) { for (let u = 0; u < wide * side; u++) { const at = ((v / side | 0) * wide + (u / side | 0)) * 3, from = (v * c.width + u) * 4; for (let k = 0; k < 3; k++) { points[at + k] += all[from + k] / side / side; } } }
+    kept = { points: [...points], drawn: window.__office.stats().pixelRatio, at: window.__office.visitor(), whole: %s ? scene.toDataURL() : '' }; };
+  let turns = 0; window.requestAnimationFrame = (draw) => real(() => { draw(clock += 60); turns += 1; if (turns === 65 || turns > 65 && !window.__office.stats().drawing) { take(); } }); scene.focus(); key('keydown'); while (turns < 66) { await one(); } const low = kept; key('keyup');
   while (window.__office.stats().drawing) { await one(); } window.__office.put(low.at.x, low.at.z, low.at.yaw, low.at.pitch); await one(); while (window.__office.stats().drawing) { await one(); } const full = kept; await one();
   const off = low.points.map((v, i) => Math.abs(v - full.points[i])); return { low: low.drawn, full: full.drawn, mean: off.reduce((a, b) => a + b, 0) / off.length, far: off.filter((v) => v > 40).length / off.length, pictures: [low.whole, full.whole] }; })()"""
 
@@ -611,3 +613,33 @@ def test_the_picture_with_fewer_pixels_is_the_same_picture(scheme):
     with Office(feature_new_look=True, **whole_team()) as office:
         found = seen(office.run([{"goto": "/office", "waitStill": True}, {"click": "#quick", "wait": 1300}, {"waitStill": 20000}, {"probe": PAIR % "false"}], viewport="844x390", DPR="3", TOUCH="1", SCHEME=scheme))[-1]
     assert found["low"] < found["full"] == 3 and found["mean"] < 1.5 and found["far"] < 0.004, {**found, "pictures": None}
+
+
+def test_a_phone_that_needs_a_third_of_a_second_for_a_picture_gets_fewer_pixels():
+    """One long gap is a stop; one after another they are how slow it is (two testers on 273f230)."""
+    slow, = turned([[320, 70]], viewport="600x330")
+    assert slow["during"]["drawn"] < 3 == slow["rest"]["drawn"], slow
+
+
+@pytest.mark.parametrize("opened, turned_", [("390x664", [750, 343]), ("750x343", [390, 664])])
+def test_the_ceos_screen_is_as_fine_however_the_phone_was_held_when_the_page_opened(opened, turned_):
+    """Decided by the window it stayed at two thirds for whoever opened the page upright (the performance tester on 273f230)."""
+    wide = {"probe": "window.__office.screen_().wide"}
+    with Office(feature_new_look=True, **whole_team()) as office:
+        found = seen(office.run([{"goto": "/office", "waitStill": True}, wide, {"turn": turned_}, {"wait": 900}, wide], viewport=opened, DPR="3", TOUCH="1", SCREEN="390x844"))
+    assert found == [3072, 3072]
+
+
+def test_the_picture_after_a_movement_is_seen_sharp_within_half_a_second():
+    """WebKit kept the blurred one for up to 4.7 seconds, although the page had drawn the sharp one (the mobile tester on 273f230, 6 of 6). What is on
+    the screen half a second after the stop must be what is there once more pictures were drawn. Nothing else draws: the board's refresh is paused."""
+    go = """(async () => { const scene = document.querySelector('#scene'), real = window.__raf || (window.__raf = window.requestAnimationFrame.bind(window)), one = () => new Promise(real), key = (type) => scene.dispatchEvent(new KeyboardEvent(type, { code: '%s', key: '%s', bubbles: true }));
+      let clock = performance.now() + 1e6, last = 0; window.requestAnimationFrame = (draw) => real(() => draw(clock += 60)); scene.focus(); key('keydown'); for (let i = 0; i < 70; i++) { await one(); last = window.__office.stats().pixelRatio; } key('keyup'); return { moving: last }; })()"""
+    part, steps = {"digest": [0, 60, 750, 200]}, []
+    for way in ("ArrowLeft", "ArrowRight", "ArrowLeft"):
+        steps += [{"probe": go % (way, way), "wait": 500}, part, {"probe": "(() => { window.dispatchEvent(new Event('pageshow')); })()"}, {"wait": 1200}, part]
+    with Office(feature_new_look=True, **whole_team()) as office:
+        found = seen(office.run([{"goto": "/office"}, {"probe": "(() => { localStorage.setItem('board-refresh-paused', '1'); })()"}, {"goto": "/office", "waitStill": True}, {"click": "#quick", "wait": 1500}, {"waitStill": 20000}, *steps], viewport="750x343", DPR="3", TOUCH="1", SCHEME="dark"))
+    rounds = [found[i:i + 3] for i in range(0, len(found), 3)]
+    assert len(rounds) == 3 and all(one[0]["moving"] < 3 for one in rounds)
+    assert [i for i, one in enumerate(rounds) if one[1] != one[2]] == []
