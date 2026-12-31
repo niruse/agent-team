@@ -466,7 +466,7 @@ def crowd(late=30, people=49):
     """A full board: so many of them late, four more stuck, the rest free, in seven departments."""
     ids = [f"p{i:02}" for i in range(people)]
     agents = [agent_file(name=one, role=f"Role number {i}", dept=f"Department {i % 7}", state="working" if i < late else ("blocked" if i < late + 4 else "idle"), task=f"T-9{i:02}", doing="x", updated=iso(-60)) for i, one in enumerate(ids)]
-    return {"agents": agents, "tasks": [task_file(name=f"T-9{i:02} x", owner=ids[i], deadline=iso(-600 - i), updated=iso(-60)) for i in range(late)]}
+    return {"agents": agents, "tasks": [task_file(name=f"T-9{i:02} x", owner=ids[i], deadline=iso(-630 - 120 * i), updated=iso(-60)) for i in range(late)]}       # (two minutes apart: the order of who is later is the same at every look)
 
 
 @pytest.mark.parametrize("late", [30, 45])
