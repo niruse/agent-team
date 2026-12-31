@@ -38,10 +38,10 @@
 
 7. **Everybody on the CEO's screen, page by page** (office spec 16.14): "All employees · 45" leads to them, in the order of the list, those who are off too. Buttons on the screen turn the pages, and so do
    Page Down and Page Up. No role is cut there: it takes two lines where it has no room beside the state. What is shown is read aloud. The operator asked for it (2026-12-30).
-8. **No furniture is built again** when somebody starts or stops working, however many departments there are. While many people walk, fewer are drawn whole.
+8. **No furniture is built again** when somebody starts or stops working, however many departments there are. While many people walk, or are late or stuck, fewer are drawn whole.
 9. **The person just visited keeps the bubble** after the card is closed, and nobody else's "!" stands under it.
 10. **In a low window with large text** the filter that has the focus is whole.
-11. **A first visit on a slow network:** the office's scripts are fetched together with the page.
+11. **A first visit on a slow network:** the office's scripts are fetched together with the page, the largest one last.
 12. A size that the browser tells one frame later is no longer reported as a fault of the page.
 13. **From the plan to a person there is no flight any more:** the last picture stays until the new one is drawn and then fades, in less than a fifth of a second. A flight showed the sky or the ground
     outside the walls on the way. With motion stopped it is a plain cut. A short way at eye level is still a glide.
@@ -77,12 +77,17 @@ No package, no served library and no workflow changed.
 - 52877998040 on 61830bc, an early run: 26 cases of four tests failed, all in `tests/test_language_browser.py` and all for one cause. The Hebrew sentence about the keys now names "Page Down" and "Page Up", and the test allowed
   only the names of three other keys. The page was right. The two names count now, only whole, in one place for the browser tests and the light ones, and a light test asks every Hebrew text the same. Everything
   else in the run passed.
+- 52884063067 on 0d3de4f, an early run too: 16 of its 17 parts had passed when this was written, among them all that failed before; the last one: …
 
 **Found on 0d3de4f by the reviewers, and corrected.** Nobody blocked it.
 
 - With `FEATURE_TASKS` off, the list `runs` did not say what a run is about, but the agent's own entry still had its task and words. It takes only its state from the log now.
 - The folder `runs` was not among the tests that run on Windows and on a Mac. It is now.
-- On the CEO's screen the range "1–6 of 45" stood backwards in Hebrew in WebKit: …
+- Accessibility: on the CEO's screen a range such as "13–18" stood as "18–13" in Hebrew in WebKit, the engine of every browser on an iPhone. Text on a canvas does not follow the marks there that were used to keep the
+  numbers apart; it has others now, and names on tags too. And going back before the first page was not said aloud; "The overview" is said now.
+- Performance: with 60 people who are late and free the scene came to 30,416 triangles, above its limit of 30,000. At most 23 people are drawn whole now, and one fewer for every six who are late or stuck.
+- Performance: the fade kept its picture in memory; WebKit held 220 MB after a hundred quick visits. It is given back at once.
+- Performance: fetching the largest script early took the line from what the first picture needs. It is still asked for with the page, but waits its turn.
 - `docs/work-log.md` says that the log is made for AI agents and not for following people at work, and that the files in `runs` stay on the board until somebody removes them.
 - Documents: where a difference is said, when a run is seen, what the service reads from a folder, and the keys for the screen's pages.
 
