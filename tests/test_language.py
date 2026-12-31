@@ -16,6 +16,16 @@ ROOT = Path(__file__).parent.parent
 APP = ROOT / "app"
 HEBREW = re.compile("[\u0590-\u05ff]")
 LANGS = list(strings.STRINGS)
+KEYS, KEY_NAMES = {"Enter", "Shift", "Alt"}, ("Page Down", "Page Up")      # keys have their Latin names in Hebrew too; those of two words count only whole
+
+
+def latin_words(text: str) -> set[str]:
+    """The Latin words of a Hebrew text, but for the names of keys. tests/test_language_browser.py asks a whole page the same."""
+    for name in KEY_NAMES:
+        text = re.sub(rf"\b{name}\b", " ", text)
+    return set(re.findall("[A-Za-z]{2,}", text)) - KEYS
+
+
 TOKEN = "a-long-made-up-token-for-the-tests-only-1234"
 
 
@@ -254,6 +264,18 @@ def test_every_error_is_said_in_the_visitors_language(lang):
     assert said([limited.get("/") for _ in range(11)][-1]) == strings.t("error_rate_limited", lang)
 
 
+def test_no_hebrew_text_has_a_latin_word_but_for_these():
+    """A new text with the name of a key in it was seen only by the browser tests, half an hour later (2026-12-31). A word that belongs in one is named here, with its text."""
+    allowed = {"problem_not_json": {"JSON"}, "problem_not_object": {"JSON"}, "problem_parallel_off": {"PARALLEL", "WORK"}}
+    found = {key: latin for key, text in strings.STRINGS["he"].items() if (latin := latin_words(re.sub(r"\{\w+\}", " ", text)))}
+    assert found == allowed
+
+
+def test_the_names_of_keys_count_only_whole():
+    assert latin_words("Page Down ו־Page Up, Enter, Alt+A") == set()
+    assert latin_words("Page, Down Page, Up, PageUp, Shifts") == {"Page", "Down", "Up", "PageUp", "Shifts"}
+
+
 # --- the board's data -----------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("lang", LANGS)
@@ -265,7 +287,7 @@ def test_the_demo_is_all_in_one_language(lang, path):
         assert not HEBREW.search(text)
     else:
         shown = re.sub(r"<[^>]*>", " ", text)
-        assert set(re.findall(r"[A-Za-z]{2,}", shown)) <= {"Enter", "Shift", "Alt", "Page", "Up", "Down"}      # names of keys
+        assert latin_words(shown) == set()
 
 
 def test_the_sample_board_is_the_same_board_in_both_languages():

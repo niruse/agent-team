@@ -12,9 +12,10 @@ from app.store import BoardStore
 from app.main import create_app
 from tests.conftest import live_settings
 from tests.test_browser import FOUND_VERSION, PLAYWRIGHT, PLAYWRIGHT_VERSION, ROOT, USABLE, Server
+from tests.test_language import latin_words
 
 pytestmark = pytest.mark.skipif(not USABLE, reason=f"needs node and playwright {PLAYWRIGHT_VERSION} for Node (found: {FOUND_VERSION})")
-HEBREW, LATIN = re.compile("[\u0590-\u05ff]"), re.compile(r"[A-Za-z]{2,}")
+HEBREW = re.compile("[\u0590-\u05ff]")
 LANGS, PHONE, DESKTOP = ("en", "he"), "390x844", "1280x800"
 OTHER = {"en": "he", "he": "en"}
 
@@ -46,7 +47,7 @@ def all_in(lang, snap):
         if lang == "en":
             assert not HEBREW.search(word), word
         else:
-            assert set(LATIN.findall(word)) <= {"Enter", "Shift", "Alt"}, word
+            assert latin_words(word) == set(), word
 
 
 @pytest.mark.parametrize("viewport", [PHONE, DESKTOP])
