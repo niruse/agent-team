@@ -118,7 +118,7 @@ report through the board.
    the user touches is either checked now, or put to the operator, who decides explicitly whether
    to release without it (rule 16). The manager never makes that decision for the operator.
    In this project a version needs a green Android run (`docs/android.md`) on the released code. **That run on the emulator is the whole Android
-   check a version needs;** a real Android phone is not part of it, and the check file says "emulator". Without the run Android is "not checked" and waits
+   check a version needs;** a real Android phone is not part of it (the operator, 2026-12-31, 01:22, until they say otherwise), and the check file says "emulator". Without the run Android is "not checked" and waits
    for the operator. Open: the gate does not ask for this run yet, so the manager looks for it and names it in the check file.
 10. **Stop for the operator** before anything in the table "Stop for the operator's approval" in `rules.md`,
    in both ways of running a project, unless a permission in force covers exactly this; then follow "Each use" in

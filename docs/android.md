@@ -9,7 +9,7 @@ Two levels. The first is built and **off**. The second is only described.
 
 An emulator is a program that behaves like a phone. It is not a phone: a report says "Android emulator", never "checked on
 Android" alone, and a real phone stands as "not checked" in the report until somebody walks its list. No version of this project waits for that:
-the green run on the emulator is the whole Android check a version needs (`team/runbook.md`, step 9).
+the green run on the emulator is the whole Android check a version needs, until the operator says otherwise (2026-12-31, 01:22; `team/runbook.md`, step 9).
 
 ## The switch, and the operator's yes
 

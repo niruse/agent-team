@@ -30,6 +30,7 @@
 - the change
 - the repository's `README.md` and `docs/`
 - `team/skills/privacy-in-texts/SKILL.md` (for a text about what is kept, sent or logged, or a choice the visitor makes)
+- `team/skills/readme-with-pictures/SKILL.md` (for the README of something people see, and when its look changes)
 
 ## Review and hand-off
 

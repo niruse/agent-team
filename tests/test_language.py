@@ -323,5 +323,6 @@ def test_a_date_says_its_year_only_in_another_one_and_more_than_half_a_year_away
 
 
 def test_the_three_clocks_have_the_same_number():
+    assert f"only when it is more than {view.YEAR_AWAY} days away." in (ROOT / "docs" / "office-spec.md").read_text(encoding="utf-8")
     for script in ("board.js", "office.js"):
         assert re.findall(r"YEAR_AWAY = (\d+) \* 86400000;", (APP / "static" / script).read_text(encoding="utf-8")) == [str(view.YEAR_AWAY)], script

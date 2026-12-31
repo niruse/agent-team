@@ -96,6 +96,7 @@ project, take the folder `skills/` along, and the files of `team/` that they nam
 | `tests-that-hold-anywhere` | Writing and reviewing tests |
 | `planning-something-new` | Planning a new project, or a change of structure, as a meeting |
 | `parallel-work` | Several branches at once: when to split, who owns what, how they come together |
+| `readme-with-pictures` | The README of something people see: what stands at the top, and pictures that stay true |
 
 - A role reads the skills named under "Reads before starting" in its file, when its task is of that kind.
 - How a skill gets a new line, or a new skill is made: "How a correction becomes standing" in `lessons.md`.

@@ -876,7 +876,7 @@ A new optional task field, `expected`: date and time with its offset, like `dead
   2. `expected` present but already past: "Finish time not known", because the estimate has run out and nobody has renewed it;
   3. `expected` missing: `started` plus `estimate_min`, when that is still ahead;
   4. otherwise "Finish time not known".
-- **Where:** the finish line on the wall (the large card and the "Needs me" cards); the employee's card, in the task's line after the deadline, also where there is no 3D; and the task's card on the list page, as its last line. On both cards only cases 1 and 3 are shown; an unknown finish is said there only for a late task. A finish that is not today has its date first, as deadlines have.
+- **Where:** the finish line on the wall (the large card and the "Needs me" cards); the employee's card, in the task's line after the deadline, also where there is no 3D; and the task's card on the list page, as its last line. On both cards only cases 1 and 3 are shown; an unknown finish is said there only for a late task. A finish that is not today has its date first, as deadlines have. A date in another year has its year only when it is more than 183 days away.
 - "Still ahead" is measured on the page's clock (the server's time plus the time passed since), so the line changes on time between refreshes.
 - **In `team/board-format.md`**, one line in the table of task fields: | `expected` | Optional. Date and time of the finish as the owner honestly expects it now. The owner sets it as soon as the task will not finish by its deadline, and renews it when it changes; the deadline stays as it is. |
 
@@ -961,7 +961,7 @@ Reused: `state_*`, `task_late`, `task_late_soon`, `label_deadline`, `office_wall
 - **Mirrored with the direction:** the rows of buttons, the notices, the side column (at the end of the line: left in Hebrew, right in English), the rows of the list and the card, the bubble's lines, and the CEO room. On the screen wall the first tiles (late, then blocked) are where reading starts: the east end in Hebrew, the west end in English; the visitor stands and looks the mirror image, so the review findings about tiles and sheets (O4, U4, Y1) hold in both.
 - **Not mirrored:** the plan itself, the way the scene is dragged, and the joysticks (walking left, looking right: it is the hands that matter).
 - **Mixed text:** a role from the board inside a sentence of the page is isolated, so "מפתחת · Late" and "Developer · באיחור" read in the page's order. Ids, numbers and times stay left to right.
-- **Dates** that are not today: "29.12" in Hebrew, "29 Dec" in English.
+- **Dates** that are not today: "29.12" in Hebrew, "29 Dec" in English. The year stands there only when it is another one and more than 183 days away.
 
 ## 19. The whole team in the office (T-026)
 
