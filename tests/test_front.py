@@ -269,9 +269,10 @@ def test_static_files_have_an_address_for_every_release():
 def test_what_the_office_script_asks_for_is_asked_for_with_the_page(look):
     page, script = make_client(Settings(feature_new_look=look)).get("/office").text, (Path(security.__file__).parent / "static" / "office.js").read_text(encoding="utf-8")
     base = re.search(r'src="(/static/r-[0-9a-f]{12}/)office.js"', page)[1]
-    early = re.findall(r'<link rel="modulepreload" href="([^"]+)">', page)
+    early = re.findall(r'<link rel="modulepreload" href="([^"]+)"', page)
     asked = [base + name for name in re.findall(r'import\("\./([^"]+)"\)', script)]
     assert set(early) == (set(asked) if look else {base + "vendor/three.module.min.js"}) and len(early) == len(set(early))       # another address would be a second download
+    assert page.count('fetchpriority="low"') == 1 and 'three.module.min.js" fetchpriority="low"' in page       # (as urgent as the rest it kept the first words back on a slow network)
 
 
 def test_the_address_changes_when_a_file_does(tmp_path):

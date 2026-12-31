@@ -212,6 +212,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "wall_page_next_one": "1 more",
         "wall_range": "{range} of {n}",
         "wall_range_said": "Employees {range} of {n}",
+        "wall_overview_said": "The overview",
         # the accessibility menu and the view buttons (docs/office-spec.md section 20)
         "notices_label": "Notices",
         "menu": "Menu",
@@ -530,6 +531,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "wall_page_next_one": "עוד אחד",
         "wall_range": "{range} מתוך {n}",
         "wall_range_said": "עובדים {range} מתוך {n}",
+        "wall_overview_said": "המבט הכללי",
         # the accessibility menu and the view buttons (docs/office-spec.md section 20)
         "notices_label": "הודעות",
         "menu": "תפריט",

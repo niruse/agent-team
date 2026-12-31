@@ -37,8 +37,8 @@
 {% endif %}<link rel="stylesheet" href="{{ static('sheets.css') }}">
 {% if clear_view %}<script src="{{ static('clear-view.js') }}" defer></script>
 {% endif %}<script type="module" src="{{ static('office.js') }}"></script>
-{# What office.js asks for itself, asked for with it: on a slow network the office is there two seconds earlier. #}
-{% for name in ["vendor/three.module.min.js"] + (["office-wall.js", "office-look.js"] if features.new_look else []) %}<link rel="modulepreload" href="{{ static(name) }}">
+{# What office.js asks for itself, asked for with it. three.js, the largest file, waits for what the first picture needs. #}
+{% for name in ["vendor/three.module.min.js"] + (["office-wall.js", "office-look.js"] if features.new_look else []) %}<link rel="modulepreload" href="{{ static(name) }}"{% if loop.first %} fetchpriority="low"{% endif %}>
 {% endfor %}<script src="{{ static('sheets.js') }}" defer></script>
 {% if a11y_menu %}<script src="{{ static('a11y.js') }}" defer></script>
 {% endif %}</head>

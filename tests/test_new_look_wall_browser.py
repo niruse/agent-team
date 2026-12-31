@@ -308,11 +308,12 @@ def test_the_pages_by_keyboard_are_said_aloud(_spoken, _one_menu, env):
     heard = "document.querySelector('#live').textContent"
     with Office(**team(free=40)) as office:
         result = office.run([{"goto": "/office?show=all"}, {"click": "#ceo-go", "wait": 1500}, {"focus": "#scene"}, {"press": "PageDown", "wait": 300}, TURN, {"probe": heard}, {"press": "PageDown", "wait": 300}, TURN, {"probe": heard},
-                             {"press": ["PageUp", "PageUp", "PageUp"], "wait": 300}, TURN], viewport="390x844", **env)
-    one, said, two, said_two, back = result["probes"]
-    plain = lambda text: text.replace("\u2066", "").replace("\u2069", "")
+                             {"press": ["PageUp", "PageUp", "PageUp"], "wait": 300}, TURN, {"probe": heard}], viewport="390x844", **env)
+    one, said, two, said_two, back, said_back = result["probes"]
+    plain = lambda text: text.replace("\u200e", "")
     assert (one["from"], two["from"], back["from"]) == (0, 6, -1) and clean(result) == []
     assert say("wall_range_said").replace("{range}", "1–6").replace("{n}", "47") in plain(said) and say("wall_range_said").replace("{range}", "7–12").replace("{n}", "47") in plain(said_two)
+    assert said_back.endswith(say("wall_overview_said"))       # (going back to the overview said nothing: the last thing heard was a page that is not there any more)
 
 
 def test_turning_the_phone_keeps_the_first_person_and_a_filter_brings_the_overview_back(_one_menu):
@@ -348,3 +349,32 @@ def test_on_the_pages_of_everybody_every_role_is_whole(_spoken, _one_menu, lette
                 assert all(one[1] <= two[0] + 1 for one, two in zip(row, row[1:])), (state, row)
         # a role in two lines is written with the state beside its second line: the pieces follow one another
         assert len(screens) == pages and all(any(name in text for text in seen) for name in names), (state, [name for name in names if not any(name in text for text in seen)])
+
+
+# Every text drawn on a canvas that has one of these pieces in it, drawn once more: how much of the piece's ink is not where it is when the
+# piece is drawn alone from left to right, at the place where it belongs (0: the same picture). The string is no answer: only the picture is.
+DRAWN = """(() => { const real = CanvasRenderingContext2D.prototype.fillText; window.drawn = {};
+  const ink = (font, width, draw) => { const c = document.createElement('canvas'); c.width = Math.ceil(width); c.height = 120; const x = c.getContext('2d'); x.font = font; x.textBaseline = 'middle'; draw(x); const d = x.getImageData(0, 0, c.width, 120).data; return Array.from({ length: c.width * 120 }, (_, i) => d[i * 4 + 3]); };
+  CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) {
+    for (const piece of %s) { if (this.direction !== 'rtl' || !text.includes(piece)) { continue; }
+      const font = this.font.replace(/[0-9.]+px/, '40px'), probe = document.createElement('canvas').getContext('2d'); probe.font = font; const wide = probe.measureText(piece).width, way = 'rtl', whole = probe.measureText(text).width;
+      const now = ink(font, wide, (x) => { x.direction = way; x.textAlign = 'left'; real.call(x, text, wide - whole, 60); }), right = ink(font, wide, (x) => { x.direction = 'ltr'; x.textAlign = 'left'; real.call(x, piece, 0, 60); });
+      const off = now.reduce((sum, a, i) => sum + Math.abs(a - right[i]), 0) / right.reduce((sum, a) => sum + a, 0); if (!(piece in window.drawn) || window.drawn[piece] <= off) { window.drawn[piece] = off; } }
+    return real.call(this, text, ...rest); }; })()"""
+
+
+def test_what_is_read_from_left_to_right_is_drawn_so_in_a_hebrew_line(_one_menu, monkeypatch):
+    """WebKit drew the range of the page backwards, "18–13 מתוך 47" (the translator, 2026-12-31); and the last bracket of a name went to its front."""
+    monkeypatch.setitem(SPOKEN, "lang", "he")
+    board = team(free=40)
+    other = lambda state: agent_file(name="other", role="QA (2)", dept="Team 1", state=state, task=None, doing="", updated=iso(-60))
+
+    class Changing(Office):
+        def control(self, what):
+            if what != "stuck": return super().control(what)
+            self.source.agents = board["agents"] + [other("blocked")]       # from now on the word for stuck follows the name in the tag
+
+    with Changing(agents=board["agents"] + [other("working")], tasks=board["tasks"]) as office:
+        result = office.run([{"goto": "/office?show=all"}, {"probe": DRAWN % '["13–18", "QA (2)"]'}, {"control": "stuck", "waitPoll": True, "wait": 500}, {"click": "#ceo-go", "wait": 1500}, {"focus": "#scene"}, {"press": ["PageDown"] * 3, "wait": 300}, {"probe": "window.drawn"}], viewport="390x844")
+    drawn = result["probes"][-1]       # (the name in the tag over the head, where the word for stuck follows it)
+    assert set(drawn) == {"13–18", "QA (2)"} and max(drawn.values()) < 0.02, drawn
