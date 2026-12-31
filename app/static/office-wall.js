@@ -202,14 +202,30 @@ export function drawWall(ctx, { people, tasks, filter, from = -1, whole, now, rt
     ctx.beginPath(); ctx.moveTo(x - d, y - tip * S); ctx.lineTo(x + d, y); ctx.lineTo(x - d, y + tip * S); ctx.lineWidth = 0.022 * k * S; ctx.lineCap = ctx.lineJoin = "round"; ctx.strokeStyle = c("w-text"); ctx.stroke();
     press("page", u, v, w, h, { id, to });
   };
-  // One person in one line: the role, and at the end of the line how late, that they are stuck, or their state.
+  // One person: the role, and at the end of the line how late, that they are stuck, or their state. These pages are there to show
+  // everybody, so a role is never cut while there is a way: where it has no room beside the state it takes two lines, the first as
+  // wide as the row, the second beside the state, in letters as large as they can be (down to 8 cm on the screen, which only the narrower second part needs, and there the window is wide).
   const row_ = (p, u, v, w, h) => {
     const late = p.late >= 0, stuck = p.state === "blocked", ink = { tint: late || stuck ? "w-mark-text" : "w-text" }, size = Math.min(0.12 * k, h * 0.6);
     block(u, v, w, h, late ? "w-late" : stuck ? "w-stuck" : working(p) ? "w-work" : "w-card", working(p) && !late ? "w-work-edge" : null);
     let state = late ? say.lateText(p.late) : p.invalid ? say.t("chip_invalid") : say.stateWord(p), weight = late || stuck ? 700 : 400;
     pen.setFont(ctx, weight, size * S);
     if (late && pen.measure(ctx, state) > w * 0.46 * S) { state = say.t("tag_late"); }       // how late is on the card; a cut number says nothing
-    const wide = Math.min(w * 0.46, pen.measure(ctx, state) / S + 0.005);
+    const wide = Math.min(w * 0.46, pen.measure(ctx, state) / S + 0.005), broad = (text, bold, px) => { pen.setFont(ctx, bold, px * S); return pen.measure(ctx, text) / S + 0.005; };
+    if (broad(p.name, 700, size) > w - wide - 0.18) {
+      const parts = p.name.split(/\s+/), all_ = w - 0.12, states = late ? [say.lateText(p.late), say.t("tag_late")] : [state];
+      for (let px = Math.min(size, h * 0.42); px >= 0.08; px *= 0.96) {
+        let n = parts.length;
+        while (n > 0 && broad(parts.slice(0, n).join(" "), 700, px) > all_) { n -= 1; }
+        const rest = parts.slice(n).join(" "), room_ = all_ - (rest ? broad(rest, 700, px) + 0.06 : 0), told = n && states.find((one) => broad(one, weight, px) <= room_);
+        if (!told) { continue; }
+        const up = v + h / 2 - px * 0.54, down = v + h / 2 + px * 0.54, end = broad(told, weight, px);
+        line(parts.slice(0, n).join(" "), u + 0.06, up, all_, px, { ...ink, weight: 700, least: px, whole: p.name });
+        if (rest) { line(rest, u + 0.06, down, all_, px, { ...ink, weight: 700, least: px, whole: p.name }); }
+        line(told, u + w - 0.06 - end, down, end, px, { ...ink, weight, least: px });
+        press("person", u, v, w, h, { id: p.id }); return;
+      }
+    }
     line(state, u + w - 0.06 - wide, v + h / 2, wide, size, { ...ink, weight, least: 0.09 });
     line(p.name, u + 0.06, v + h / 2, w - wide - 0.18, size, { ...ink, weight: 700 });
     press("person", u, v, w, h, { id: p.id });

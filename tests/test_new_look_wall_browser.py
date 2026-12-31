@@ -1,9 +1,10 @@
 """The screen of the CEO's room in the new look (docs/office-spec.md, section 16.14)."""
 import pytest
 
+from app.team import LANGS, ROLES
 from tests.conftest import agent_file, task_file
 from tests.test_browser import FOUND_VERSION, PLAYWRIGHT_VERSION, USABLE, iso
-from tests.test_office_browser import CLEAR, LOOK, SPOKEN, Office, _spoken, both_languages, clean, journey, near, say  # noqa: F401
+from tests.test_office_browser import CLEAR, LOOK, SPOKEN, Office, _spoken, both_languages, clean, journey, letters, near, say  # noqa: F401
 
 pytestmark = pytest.mark.skipif(not USABLE, reason=f"needs node and playwright {PLAYWRIGHT_VERSION} for Node (found: {FOUND_VERSION})")
 SCREEN = {"probe": "window.__office.screen_()"}
@@ -311,7 +312,7 @@ def test_the_pages_by_keyboard_are_said_aloud(_spoken, _one_menu, env):
     one, said, two, said_two, back = result["probes"]
     plain = lambda text: text.replace("\u2066", "").replace("\u2069", "")
     assert (one["from"], two["from"], back["from"]) == (0, 6, -1) and clean(result) == []
-    assert say("wall_range").replace("{range}", "1–6").replace("{n}", "47") in plain(said) and say("wall_range").replace("{range}", "7–12").replace("{n}", "47") in plain(said_two)
+    assert say("wall_range_said").replace("{range}", "1–6").replace("{n}", "47") in plain(said) and say("wall_range_said").replace("{range}", "7–12").replace("{n}", "47") in plain(said_two)
 
 
 def test_turning_the_phone_keeps_the_first_person_and_a_filter_brings_the_overview_back(_one_menu):
@@ -322,3 +323,28 @@ def test_turning_the_phone_keeps_the_first_person_and_a_filter_brings_the_overvi
     assert upright["from"] == sideways["from"] == wide["from"] == 6 and [hit(one, "page", "next")["kind"] for one in (upright, sideways, wide)] == ["page"] * 3
     assert say("wall_page_next").replace("{n}", "35") in words(upright) and say("wall_page_next").replace("{n}", "23") in words(wide)
     assert [(one["showing"], one["from"]) for one in again["probes"]] == [("working", -1), ("all", -1)] and clean(again) == []
+
+
+@pytest.mark.parametrize("viewport, step", [("390x844", 6), ("1280x800", 18)])
+@both_languages
+def test_on_the_pages_of_everybody_every_role_is_whole(_spoken, _one_menu, letters, viewport, step):
+    """"Mobile…" beside "In a meeting": the pages are there to show everybody (the translator, 2026-12-31). Every role of the team in every state."""
+    names = [pair[LANGS.index(SPOKEN["lang"])] for _, pair in ROLES.values()]
+    pages = -(-len(names) // step)
+    for state in ("meeting", "blocked", "nonsense", "late"):
+        agents = [agent_file(name=f"a-{i}", role=name, dept="D", state="working" if state == "late" else state, task=f"T-9{i:02}", doing="", updated=iso(-60)) for i, name in enumerate(names)]
+        tasks = [task_file(name=f"T-9{i:02} x", owner=f"a-{i}", deadline=iso(-600), updated=iso(-60)) for i in range(len(names))] if state == "late" else []
+        with Office(agents=agents, tasks=tasks) as office:
+            screens = office.run([{"goto": "/office?show=all"}, {"click": "#ceo-go", "wait": 1500}, {"focus": "#scene"}, *[one for _ in range(pages) for one in ({"press": "PageDown", "wait": 100}, TURN)]], viewport=viewport)["probes"]
+        seen = []
+        for screen in screens:
+            assert [text for text in words(screen) if "…" in text] == [], state
+            seen.append(" ".join(words(screen)))
+            rows = {}
+            for text, start, y, wide in screen["words"]:       # nothing is written over anything on the same line
+                rows.setdefault(round(y), []).append((start - wide, start) if SPOKEN["lang"] == "he" else (start, start + wide))
+            for row in rows.values():
+                row.sort()
+                assert all(one[1] <= two[0] + 1 for one, two in zip(row, row[1:])), (state, row)
+        # a role in two lines is written with the state beside its second line: the pieces follow one another
+        assert len(screens) == pages and all(any(name in text for text in seen) for name in names), (state, [name for name in names if not any(name in text for text in seen)])
