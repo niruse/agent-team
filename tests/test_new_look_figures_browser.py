@@ -33,7 +33,7 @@ def test_sixty_people_from_everywhere_stay_inside_the_budget(scheme):
     seen = {name: (snap["stats"]["triangles"], snap["stats"]["calls"], sum(f["whole"] for f in snap["figures"])) for name, snap in result["snaps"].items()}
     print("\nSIXTY", scheme, json.dumps(seen), result["frameTime"])
     assert all(snap["stats"]["figures"] == 60 for snap in result["snaps"].values())
-    assert all(triangles <= 30000 and calls <= 220 and whole <= 24 for triangles, calls, whole in seen.values()), seen
+    assert all(triangles <= 30000 and calls <= 220 and whole <= 23 for triangles, calls, whole in seen.values()), seen
     assert seen["above"][2] == 0 and seen["in the crowd"][2] >= 8 and result["frameTime"] < 33 and clean(result) == []
 
 

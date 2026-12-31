@@ -138,6 +138,8 @@ function directionOf(text) {       // by the majority of its letters; a text wit
 // written with `%`, which keeps the minus sign: after a few turns to the left nobody was in front any more.)
 const turnOf = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const isolated = (text) => (directionOf(text) === "rtl" ? "\u2067" : "\u2066") + text + "\u2069";       // a name inside a sentence of the page keeps its own direction
+// The same for a text that is drawn: WebKit does not follow those signs on a canvas ("13–18" came out as "18–13" in Hebrew), but it does follow these.
+const drawnApart = (text) => { const mark = directionOf(text) === "rtl" ? "\u200F" : "\u200E"; return mark + text + mark; };
 function parts(ms) {
   const out = {};
   partsFormat.formatToParts(new Date(ms)).forEach((part) => { out[part.type] = part.value; });
@@ -229,7 +231,7 @@ const EXIT = { x: 15, z: 23.8 };
 let newWall = null;      // the CEO's screen of the new look (office-wall.js)
 let built = null;       // the plan of the new look (office-look.js, PLAN) once it is loaded; without it, the plan written here
 const NORTH = Math.PI, SOUTH = 0;          // a figure's yaw: 0 faces south (+z), PI faces north
-const MAX_FIGURES = 40, MAX_NEW = 60, MOST_WHOLE = 24, MOST_WALKING = 12, MOST_OVER = 4;       // the new look's lighter figures (section 16.5) allow 60, of whom 24 at most are drawn whole
+const MAX_FIGURES = 40, MAX_NEW = 60, MOST_WHOLE = 23, RINGS = 6, MOST_WALKING = 12, MOST_OVER = 4;       // the new look's lighter figures (section 16.5) allow 60, of whom 23 at most are drawn whole
 const CROWD = 7;       // from this many people on, a room's sign speaks for those whose name tags do not fit
 // Where people stand in the two shared rooms: a person's place is its spot number, so it does not move
 // when others come and go. The break corner keeps a free way 1.7 m wide from its door to the counter.
@@ -1507,12 +1509,12 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       pen: { setFont, measure, wrap, drawLine: (ctx, text, start, y, whole) => { wall.words.push([text, start, y, measure(ctx, text)]); drawLine(ctx, text, start, y, whole); } },       // (the words are kept for the tests: a picture cannot be read)
     };
   }
-  const rangeText = (a, b, n, key = "wall_range") => fill(fill(t(key), "range", "\u2066" + (a === b ? numberFormat.format(a) : numberFormat.format(a) + "–" + numberFormat.format(b)) + "\u2069"), "n", numberFormat.format(n));
+  const rangeText = (a, b, n, key = "wall_range") => fill(fill(t(key), "range", "\u200E" + (a === b ? numberFormat.format(a) : numberFormat.format(a) + "–" + numberFormat.format(b)) + "\u200E"), "n", numberFormat.format(n));
   // Both parts of the screen are before the visitor in a wide window, the first part in any other (as in screenPose).
   const wholeScreen = () => (canvas.clientWidth || stageWide()) >= 900 && (canvas.clientHeight || stageHigh()) >= 460;
   function turnScreen(to) {
     wallFrom = to; drawScreen(); invalidate();
-    if (to >= 0) { const many = model.people.length; tell(rangeText(to + 1, Math.min(many, to + newWall.perPage({ scale: scale(), whole: wholeScreen() })), many, "wall_range_said")); }
+    if (to >= 0) { const many = model.people.length; tell(rangeText(to + 1, Math.min(many, to + newWall.perPage({ scale: scale(), whole: wholeScreen() })), many, "wall_range_said")); } else { tell(t("wall_overview_said")); }
   }
   function drawScreen() {
     if (!wall) {
@@ -1864,7 +1866,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   // agent the word for it, on that colour. It keeps the same size on the screen at any distance.
   function drawTag(figure, p) {
     const late = p.late >= 0, blocked = p.state === "blocked";
-    const text = isolated(p.name) + (late ? " · " + t("tag_late") : (blocked ? " · " + t("state_blocked") : ""));
+    const text = drawnApart(p.name) + (late ? " · " + t("tag_late") : (blocked ? " · " + t("state_blocked") : ""));
     const key = text + colors.bg.css;       // (a choice in the menu makes every figure and its tag anew)
     if (figure.tag && figure.tagText === key) { return; }
     // One line, squeezed a little when the name is long; with larger or spaced text two lines, the word for late or stuck whole.
@@ -2256,7 +2258,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   // seen last stays as a still picture over the scene until the new view is drawn, and then fades. With motion stopped it is a plain cut.
   const FADE = 180, FAR_WAY = 8;       // milliseconds; metres at eye level
   let veil = null, arrived = false;
-  function lift() { if (veil) { veil.remove(); veil = null; } }
+  // (Without a size it gives its memory back at once: WebKit kept 220 MB after a hundred quick visits.)
+  function lift(picture = veil) { if (picture) { picture.width = picture.height = 0; picture.remove(); if (veil === picture) { veil = null; } } }
   function fadeTo(to) {
     lift();
     if (!still() && !firstFrame && !lost) {
@@ -2277,7 +2280,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     if (!veil || veil.fading || freshFrames) { return; }
     const picture = veil; picture.fading = true;
     if (!picture.animate) { lift(); return; }
-    picture.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE, fill: "forwards" }).onfinish = () => { picture.remove(); if (veil === picture) { veil = null; } };
+    picture.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE, fill: "forwards" }).onfinish = () => lift(picture);
   }
   function facing() {       // the figure closest to the centre of the view, within 6 m and 15 degrees
     let best = null, bestAngle = 15 * Math.PI / 180;
@@ -2799,7 +2802,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     return moving;
   }
   // Who is drawn whole and who simply (section 16.5): whoever moves, the person visited and the one whose card is open, then
-  // the nearest in view within 8 m (9 for whoever already is, so that nobody flickers at the border), 24 at most.
+  // the nearest in view within 8 m (9 for whoever already is, so that nobody flickers at the border), 23 at most.
   const WHOLE_NEAR = 8, WHOLE_LEAVE = 9, spotAt = new THREE.Vector3();
   function chooseWhole() {
     const open = card.open ? card.getAttribute("data-id") : "", all = [...figures.values()].map((figure) => ({ figure, away: Math.hypot(figure.x - visitor.x, visitor.y - EYE, figure.z - visitor.z) })).sort((a, b) => a.away - b.away);
@@ -2807,7 +2810,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     // Whoever walks out is still there while others walk in: each one who walks leaves one whole figure fewer.
     const going = all.filter(({ figure }) => figure.leaving);
     going.slice(Math.max(0, MAX_NEW + MOST_OVER - (figures.size - going.length))).forEach(({ figure }) => snap(figure));       // in a full office only the nearest few are seen walking out
-    const walking = all.filter(({ figure }) => figure.phase !== "still" && figures.has(figure.id)), most = Math.max(MOST_WALKING, MOST_WHOLE - walking.length);
+    const walking = all.filter(({ figure }) => figure.phase !== "still" && figures.has(figure.id)), rings = all.filter(({ figure }) => { const p = person(figure.id); return p && (p.late >= 0 || p.state === "blocked"); }).length;
+    const most = Math.max(MOST_WALKING, MOST_WHOLE - walking.length - Math.floor(rings / RINGS));       // the rings of so many who are late or stuck cost what makes one figure whole
     walking.forEach(({ figure }) => { if (chosen.size < most) { chosen.add(figure); } else if (!chosen.has(figure)) { snap(figure); } });
     all.forEach(({ figure, away }) => {
       if (chosen.size >= most || !figures.has(figure.id) || away > (figure.whole3d ? WHOLE_LEAVE : WHOLE_NEAR)) { return; }

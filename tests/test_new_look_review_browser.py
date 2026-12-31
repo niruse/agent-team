@@ -310,3 +310,14 @@ def test_at_eye_level_a_short_way_is_walked_with_the_eyes_and_a_long_one_is_not(
         near, stood, far, there = [one for one in seen(office.run(steps, viewport="375x600", TOUCH="1")) if one]
     assert not near["veil"] and far["veil"]
     assert abs(there[0] - stood[0]) < 0.01 and abs(there[1] - stood[1]) < 0.01       # and there at once, at the same place
+
+
+def test_the_still_picture_of_a_fade_gives_its_memory_back():
+    """WebKit kept 220 MB after a hundred quick visits: a canvas that is only taken away keeps its size (the performance tester, 2026-12-31)."""
+    hurry = """(async () => { const all = new Set(), pause = (ms) => new Promise((done) => setTimeout(done, ms));
+      new MutationObserver((list) => list.forEach((one) => one.addedNodes.forEach((node) => { if (node.className === 'veil') { all.add(node); } }))).observe(document.querySelector('#stage'), { childList: true });
+      for (const wait of [0, 60, 900]) { window.__office.put(28, 22, 0); location.hash = '#a-developer'; await new Promise((done) => addEventListener('hashchange', done, { once: true })); await pause(wait); document.querySelector('#card').close(); await pause(30); }
+      await pause(900); return [...all].map((one) => [one.isConnected, one.width, one.height]); })()"""
+    with Office() as office:
+        found = seen(office.run([{"goto": "/office"}, {"click": "#quick", "wait": 1300}, {"probe": hurry}]))[-1]
+    assert len(found) == 3 and all(one == [False, 0, 0] for one in found), found

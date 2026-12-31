@@ -122,6 +122,18 @@ def test_more_people_than_the_desk_blocks_hold_and_all_of_them_on_their_feet(wha
     assert after["peak"][1] >= 10 and after["peak"][0] <= 30000, after
 
 
+def test_sixty_people_who_are_late_and_free_stay_inside_the_budget():
+    """All of them stand in the break corner, each with a ring: 30,086 with 24 whole figures (the performance tester on 0d3de4f), 30,416 from the first of these places. And 23 were not enough."""
+    spots = [(35, 23, 0.31), (30, 23.6, -0.55), (31.2, 23, 0.8), (30.5, 16, -2.4), (31.2, 12.5, -1.6), (31.2, 1, 3.14), (31.2, 23, 0.1), (31.2, 8, -1.57), (28, 9, 0), (26, 10, -0.2), (24, 12, -0.5), (30, 12, 0.2)]
+    steps = [{"goto": "/office", "waitStill": True}, {"click": "#quick", "wait": 1300}]
+    for x, z, yaw in spots:
+        steps += [{"probe": f"window.__office.put({x}, {z}, {yaw}, -0.12)"}, {"wait": 250}, {"probe": "[window.__office.stats().triangles, window.__office.figures().filter((f) => f.whole).length]"}]
+    with Office(**everybody(SIXTY, "idle")) as office:
+        found = [one for one in office.run(steps, viewport="1280x800", SCHEME="dark")["probes"] if one]
+    print("\nLATE AND FREE", found)
+    assert len(found) == len(spots) and 12 <= max(whole for _, whole in found) <= 13 and max(triangles for triangles, _ in found) <= 30000, found
+
+
 def test_who_starts_to_work_or_goes_on_a_break_builds_no_furniture_again():
     """The code review of the new look: every change of a state built all of it again, a visible stop on a phone."""
     seen = {"probe": "({ made: window.__office.made().furniture, breaks: window.__office.stats().rooms.break })"}
