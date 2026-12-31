@@ -9,9 +9,14 @@ from tests.android import alone
 from tests.android.alone import NotAlone
 from tests.android.devtools import Page
 
-# In every page: where each finger really came down. It only listens.
-LISTEN = ("window.__downs = []; window.addEventListener('pointerdown', (e) => window.__downs.push({ x: e.clientX, y: e.clientY, kind: e.pointerType, real: e.isTrusted }), "
+# In every page: where each finger really came down, and how many milliseconds after Android made the touch the page had it (both
+# by one clock: Chrome takes over Android's own time of the touch). It only listens.
+LISTEN = ("window.__downs = []; window.addEventListener('pointerdown', (e) => window.__downs.push({ x: e.clientX, y: e.clientY, kind: e.pointerType, real: e.isTrusted, wait: Math.round(performance.now() - e.timeStamp) }), "
           "{ capture: true, passive: true });")
+TO_ARRIVE = 10       # seconds for a touch to reach the page at all
+# Seconds after which a touch that did arrive is an error. The emulator draws a moving picture 15 to 25 times a second, so this is the time of 30 frames or
+# more: no drawing explains it, and a person would have pressed again long before.
+TOO_LATE = 2
 OURS = "http://127.0.0.1:"        # the only pages this phone ever opens: its Android is old, and its known faults stay open
 OUTSIDE = "https://developer.android.com/"      # tried once, to see that it cannot be reached
 SWALLOW = "['touchend', 'click'].forEach((name) => window.addEventListener(name, (e) => { e.preventDefault(); e.stopImmediatePropagation(); }, { capture: true, passive: false })); true"
@@ -22,7 +27,7 @@ class Phone:
         self.adb = adb
         self.what = adb.prepare()
         print(f"\n{self.what}")
-        self.sideways, self.edges = False, {}
+        self.sideways, self.edges, self.waits = False, {}, []
         self.page: Page
         self.no_network()
         if os.environ.get("ANDROID_CONTROL") == alone.SUCCEEDED:          # emulator.sh asked, before it switched the network off
@@ -99,22 +104,43 @@ class Phone:
         top = edge["top"] - (now["height"] - edge["height"])          # the address bar goes away when a page is scrolled
         return (x + edge["left"]) * now["scale"], (y + top) * now["scale"]
 
-    def _came_down(self, x: float, y: float) -> None:
-        """The touch was a finger's, and where it was meant to be. Without this a wrong measure looks like a fault of the page."""
-        try:
-            down = self.page.js("window.__downs.at(-1)")
-        except RuntimeError:            # that touch already led to another page
-            return
-        if down:
-            assert down["kind"] == "touch" and down["real"] and abs(down["x"] - x) <= 3 and abs(down["y"] - y) <= 3, f"meant ({x:.0f}, {y:.0f}), came down {down}"
+    def _so_far(self) -> list:
+        """Which page this is, and how many touches it had."""
+        return self.page.js("[performance.timeOrigin, window.__downs.length]")
+
+    def _came_down(self, x: float, y: float, before: list) -> None:
+        """This touch, not the one before it, reached the page in time, was a finger's, and came down where it was meant to.
+        Android says that a touch is done before the page has it: a page that is busy has it later."""
+        until = time.monotonic() + TO_ARRIVE
+        while True:
+            try:
+                page, down = self.page.js(f"[performance.timeOrigin, window.__downs[{before[1]}] || null]")
+                if page != before[0]:            # that touch already led to another page
+                    return
+                if down:
+                    break
+            except RuntimeError:                 # it is leading there now
+                pass
+            assert time.monotonic() < until, f"meant ({x:.0f}, {y:.0f}), and no touch reached the page in {TO_ARRIVE} seconds"
+            time.sleep(0.02)
+        self.waits.append(down["wait"])
+        assert down["kind"] == "touch" and down["real"] and abs(down["x"] - x) <= 3 and abs(down["y"] - y) <= 3, f"meant ({x:.0f}, {y:.0f}), came down {down}"
+        assert down["wait"] <= TOO_LATE * 1000, f"the page had the touch at ({x:.0f}, {y:.0f}) only after {down['wait']} ms"
+
+    def how_long(self) -> str:
+        """For the log, once after each journey: how long each touch waited for the page."""
+        waits, self.waits = self.waits, []
+        return f"{len(waits)} touches, the longest wait {max(waits)} ms, half of them at most {sorted(waits)[(len(waits) - 1) // 2]} ms; in their order: {' '.join(map(str, waits))}" if waits else "no touch was timed"
 
     def tap(self, x: float, y: float) -> None:
+        before = self._so_far()
         self.adb.tap(*self.on_screen(x, y))
-        self._came_down(x, y)
+        self._came_down(x, y, before)
 
     def swipe(self, x: float, y: float, to_x: float, to_y: float, ms: int = 400) -> None:
+        before = self._so_far()
         self.adb.swipe(*self.on_screen(x, y), *self.on_screen(to_x, to_y), ms)
-        self._came_down(x, y)
+        self._came_down(x, y, before)
 
     def box(self, selector: str) -> dict:
         return self.page.wait(f"(() => {{ const e = document.querySelector({selector!r}); if (!e || !e.checkVisibility()) {{ return null; }} const r = e.getBoundingClientRect(); "
@@ -130,14 +156,14 @@ class Phone:
     @contextmanager
     def finger(self, x: float, y: float, by_x: float, by_y: float):
         """One finger comes down, moves by this much, and stays for as long as the caller needs."""
-        there = self.on_screen(x + by_x, y + by_y)
+        there, before = self.on_screen(x + by_x, y + by_y), self._so_far()
         self.adb.finger("DOWN", *self.on_screen(x, y))
         try:
             self.adb.finger("MOVE", *there)
             yield
         finally:
             self.adb.finger("UP", *there)
-        self._came_down(x, y)
+        self._came_down(x, y, before)
 
     @contextmanager
     def two_fingers(self, one: tuple, other: tuple):
