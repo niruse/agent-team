@@ -9,6 +9,14 @@ const show = (node, on) => { if (node && node.hidden === Boolean(on)) { node.hid
 // With a clear view (section 22) one menu takes the place of the rows of buttons, and clear-view.js has the rule for
 // what may lie on the picture. Without it, null.
 const clearRule = body.classList.contains("clear-view") ? window.officeClear : null;
+// Without that file nothing of the office can work: the same words and the same way on as without 3D, instead of "Loading…" for good.
+if (body.classList.contains("clear-view") && !clearRule) {
+  $("#skeleton").replaceChildren(); show($("#skeleton"), false); show($("#no-3d"), true); show($("#menu-open"), false);
+  let words = "";
+  try { words = JSON.parse(body.getAttribute("data-strings")).live_no_3d; } catch (error) { /* the words are on the page */ }
+  window.setTimeout(() => { $("#live").textContent = words; }, 60);
+  throw new Error("office: clear-view.js did not load");
+}
 let noticed = { count: 0, alert: "" }, noticesChanged = () => {};
 
 // A fault in this script is shown as one and written to the console with its details.
@@ -936,7 +944,7 @@ function clearView() {
   };
   const alertAt = () => {
     if (!noticed.alert) { return null; }
-    setText($(".hud__word", alertButton), noticed.alert); setAttr(alertButton, "aria-label", noticed.alert); show(alertButton, true);
+    setText($("span", alertButton), "!"); setText($(".hud__word", alertButton), noticed.alert); setAttr(alertButton, "aria-label", noticed.alert); show(alertButton, true);
     return onStage(controlBoxes().find((box) => box.name === "alert"));
   };
   const stage = stageBox();
@@ -1983,7 +1991,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   }
   // The order: the person ahead, the late ones with the latest first, the stuck ones, and the rest with the nearest first. A name
   // stands over its own person, or in the nearest free place not far from there, never on a control, on another name or on a face.
-  function placeNames(all, placed, most, { W, H, F, viewHeight, topLimit, bottomLimit, right, up }) {
+  function placeNames(all, placed, sheetBoxes, most, { W, H, F, viewHeight, topLimit, bottomLimit, right, up }) {
     if (most.none) { return; }       // "Hide everything"
     const seen = all.map(({ figure, distance }) => {
       const p = person(figure.id), sit = figure.sit;
@@ -2000,7 +2008,14 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const rank = (one) => (one === ahead ? 0 : (one.late >= 0 ? 1 : (one.stuck ? 2 : 3)));
     // On a phone the whole plan has no room for the names of a crowd: its room's sign counts them.
     const small = built && W < 700 && viewMode() === "whole", crowded = ({ figure }) => small && figure.phase === "still" && (plan.rooms[figure.place.kind] || 0) >= CROWD;
-    const row = seen.filter((one) => one.there).sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? b.late - a.late : a.distance - b.distance));
+    // Who can be seen: some of the figure is in the picture and not under an open sheet. Nobody else has a name or a mark: pushed into what is left
+    // of the picture it stood far from its place, among people it has nothing to do with. It comes back when the sheet closes.
+    const inSight = (one) => {
+      const top = one.at, low = new THREE.Vector3(one.figure.x, 0, one.figure.z).project(camera), half = 0.2 / (one.depth * viewWidth) * 2;       // (shoulders are 0.4 m wide)
+      const box = { left: Math.max(-1, Math.min(top.x, low.x) - half), right: Math.min(1, Math.max(top.x, low.x) + half), top: Math.min(1, top.y), bottom: Math.max(-1, low.y) };
+      return box.left < box.right && box.bottom < box.top && !sheetBoxes.some((r) => r.x - r.halfWidth <= box.left && r.x + r.halfWidth >= box.right && r.y + r.halfHeight >= box.top && r.y - r.halfHeight <= box.bottom);
+    };
+    const row = seen.filter((one) => one.there && (one === ahead || inSight(one))).sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? b.late - a.late : a.distance - b.distance));
     // Whose bubble stays, whoever is far behind: the person of the open card, and once it is closed the one the visitor was brought to.
     const held = above() ? null : carded || (guest && guest.id);
     const hits = (list, x, y, w, h) => list.some((r) => Math.abs(r.x - x) < r.halfWidth + w && Math.abs(r.y - y) < r.halfHeight + h);
@@ -2010,24 +2025,20 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       if (open(x, y)) { return { x, y }; }
       const step = far > 100 ? 16 : 6, reach = Math.ceil(far / step);
       let best = null, least = far * far + 1;
-      for (let i = -reach; i <= reach; i++) {
-        for (let j = -reach; j <= reach; j++) {
-          const away = (i * i + j * j) * step * step;
-          if (away >= least) { continue; }
-          const cx = x + i * step * 2 / W, cy = y + j * step * 2 / H;
-          if (Math.abs(cx) + w <= 0.99 && open(cx, cy)) { best = { x: cx, y: cy }; least = away; }
+      for (let ring = 1; ring <= reach && ring * ring * step * step < least; ring++) {       // outwards: the first ones found are the nearest
+        for (let i = -ring; i <= ring; i++) {
+          for (let j = -ring; j <= ring; j += Math.abs(i) === ring ? 1 : 2 * ring) {
+            const away = (i * i + j * j) * step * step;
+            if (away >= least) { continue; }
+            const cx = x + i * step * 2 / W, cy = y + j * step * 2 / H;
+            if (Math.abs(cx) + w <= 0.99 && open(cx, cy)) { best = { x: cx, y: cy }; least = away; }
+          }
         }
       }
       return best;
     };
-    // The nearest place to the side that is under no control and not on the visited face or its bubble; names and other marks may be under it.
-    const onNames = (x, y, w, h, kept) => {
-      const shut = placed.filter((r) => r.page || r.held).concat(kept);
-      for (let i = 0; i <= Math.ceil(W / 12); i++) { for (const way of [1, -1]) { const cx = x + way * i * 24 / W; if (Math.abs(cx) + w <= 0.99 && !hits(shut, cx, y, w, h)) { return { x: cx, y }; } } }
-      return { x, y };
-    };
     const put = (one, sprite, x, y, w, h) => {
-      placed.push({ x, y, halfWidth: w, halfHeight: h, held: held === one.figure.id });
+      placed.push({ x, y, halfWidth: w, halfHeight: h, page: false });       // (every box that names are tried against has the same fields: with one more in some Chromium read these lists four times slower)
       sprite.position.copy(one.base).addScaledVector(right, (x - one.at.x) * one.depth * viewWidth / 2).addScaledVector(up, (y - h - one.at.y) * one.depth * viewHeight / 2);
       sprite.visible = true; one.figure.rect = { x, y, halfWidth: w, halfHeight: h };
     };
@@ -2045,7 +2056,8 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const { figure, p, at, depth } = one, first = one === ahead, must = first || one.late >= 0 || one.stuck, far = clearRule.MOVE[must ? "must" : "name"] * F;
       if (!must && (one.distance < 1.2 || crowded(one) || !most.others)) { return; }
       figure.ahead = first;
-      const others = inNeed.filter((other) => other.id !== figure.id && !(held === figure.id && other.depth > depth + FAR_BEHIND)), faces = seen.filter((other) => other === one || other.depth < one.depth + 0.1).map((other) => other.face).concat(others);
+      const kept = neck ? [neck, guarded] : [];       // the visited face, and up to its bubble
+      const others = inNeed.filter((other) => other.id !== figure.id && !(held === figure.id && other.depth > depth + FAR_BEHIND)), faces = seen.filter((other) => other === one || other.depth < one.depth + 0.1).map((other) => other.face).concat(others, kept);
       const room = (w, h) => first || (most.names > 0 && most.space >= w * h);
       const count = (w, h) => { most.names -= 1; most.space -= w * h; };
       // a full bubble for whoever is near; in a low window only for the person ahead
@@ -2080,9 +2092,10 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       }
       if (one.late < 0 && !one.stuck) { return; }
       drawMark(figure, p);
-      const mw = 24 * F / W, mh = 24 * F / H, my = Math.max(bottomLimit + mh, Math.min(topLimit - mh, at.y + mh)), mx = side(at.x, mw), kept = neck ? [neck, guarded] : [];
-      // Whoever is late or stuck never goes without a mark: aside from the visited face, then further away with a line, then on another name.
-      const mark = free(mx, my, mw, mh, far, others.concat(kept)) || free(mx, my, mw, mh, 2 * far, others.concat(kept)) || onNames(mx, my, mw, mh, kept);
+      const mw = 24 * F / W, mh = 24 * F / H, my = Math.max(bottomLimit + mh, Math.min(topLimit - mh, at.y + mh)), mx = side(at.x, mw);
+      // Whoever is late or stuck and can be seen never goes without a mark, nor does it stand on another's name or mark: the nearest free place, however
+      // far, with a line; where all of them are on somebody's face, on one of those, but never on the visited one.
+      const mark = free(mx, my, mw, mh, far, others.concat(kept)) || free(mx, my, mw, mh, Math.max(W, H), others.concat(kept)) || free(mx, my, mw, mh, Math.max(W, H), kept);
       if (mark) { drawLead(one, { ...mark, w: mw, h: mh }, { W, H, viewHeight, right, up }); figure.mark.sprite.scale.set(24 * F / W * viewWidth, 24 * F / H * viewHeight, 1); put(one, figure.mark.sprite, mark.x, mark.y, mw, mh); figure.markShown = true; }
     });
   }
@@ -2105,10 +2118,10 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       const pixelsPerMetre = H / (Math.max(0.5, depth) * viewHeight), size = Math.max(18 * F, Math.min(SIGN_MOST * F, 0.65 * pixelsPerMetre)) / (0.65 * pixelsPerMetre);
       label.scale.set(2.6 * size, 0.65 * size, 1);
     });
-    const placed = [];
+    const placed = [], sheetBoxes = [];
     // With a clear view there are no rows: names and signs stay clear of each control where it really is, and of an open sheet.
     const pageBox = (keep) => { placed.push({ x: ((keep.left + keep.right) / 2 - box.left) / W * 2 - 1, y: 1 - ((keep.top + keep.bottom) / 2 - box.top) / H * 2, halfWidth: (keep.right - keep.left + 4) / W, halfHeight: (keep.bottom - keep.top + 4) / H, page: true }); };
-    if (clearRule) { controlBoxes(true).forEach(pageBox); if (!hint.hidden && getComputedStyle(hint).visibility !== "hidden") { pageBox(hint.getBoundingClientRect()); } if ($("#demo-sign").checkVisibility({ visibilityProperty: true })) { pageBox($("#demo-sign").getBoundingClientRect()); } if (placing.open) { pageBox($(".placing__bar").getBoundingClientRect()); } SHEETS.filter(over).forEach((sheet) => pageBox(sheet.getBoundingClientRect())); }
+    if (clearRule) { controlBoxes(true).forEach(pageBox); if (!hint.hidden && getComputedStyle(hint).visibility !== "hidden") { pageBox(hint.getBoundingClientRect()); } if ($("#demo-sign").checkVisibility({ visibilityProperty: true })) { pageBox($("#demo-sign").getBoundingClientRect()); } if (placing.open) { pageBox($(".placing__bar").getBoundingClientRect()); } SHEETS.filter(over).forEach((sheet) => { pageBox(sheet.getBoundingClientRect()); sheetBoxes.push(placed[placed.length - 1]); }); }
     if (!clearRule && viewBox && !viewBox.hidden && !bare) {       // the view buttons are the page's: nothing is written under them
       const keep = viewBox.getBoundingClientRect();
       placed.push({ x: (keep.left + keep.width / 2 - box.left) / W * 2 - 1, y: 1 - (keep.top + keep.height / 2 - box.top) / H * 2, halfWidth: (keep.width + 8) / W, halfHeight: (keep.height + 8) / H, page: true });
@@ -2204,7 +2217,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
       figure.rect = null; figure.bubbleShown = false; figure.tagShown = false; figure.markShown = false; figure.ahead = false;
     });
     const limits = clearRule ? namesFor(clearRule.kind(W, H)) : null;
-    if (clearRule) { placeNames(all, placed, limits, { W, H, F, viewHeight, topLimit, bottomLimit, right, up }); } else { musts.forEach(name); }
+    if (clearRule) { placeNames(all, placed, sheetBoxes, limits, { W, H, F, viewHeight, topLimit, bottomLimit, right, up }); } else { musts.forEach(name); }
     // A sign gives way. It is shown whole or not at all: moved in from a screen edge it would cross,
     // moved clear of a label or a nearer sign it would cover, and hidden where its
     // place is outside the view, or where there is no free room for it.
@@ -2430,14 +2443,14 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     caster.setFromCamera(ndc, camera);
     const ray = caster.ray, most = above() ? 200 : 14;
     const on = (rect) => Boolean(rect) && Math.abs(ndc.x - rect.x) <= rect.halfWidth && Math.abs(ndc.y - rect.y) <= rect.halfHeight;
-    const near = [...figures.values()].map((figure) => ({ figure, away: Math.hypot(figure.x - visitor.x, figure.z - visitor.z, visitor.y - EYE) }))
-      .filter(({ away }) => away <= most).sort((a, b) => a.away - b.away);
+    const every = [...figures.values()].map((figure) => ({ figure, away: Math.hypot(figure.x - visitor.x, figure.z - visitor.z, visitor.y - EYE) }))
+      .sort((a, b) => a.away - b.away), near = every.filter(({ away }) => away <= most);
     const signs = labels.filter((label) => label.visible && on(label.rect));
     if (above()) {       // seen from up there people are small: a press within reach of somebody late or stuck is theirs, unless somebody else is nearer to it (M1)
       const reached = near.map(({ figure }) => { const middle = toScreen(figure.x, figure.sit >= 0.5 ? 0.75 : 0.9, figure.z), p = person(figure.id); return { id: figure.id, away: Math.hypot(middle.x - clientX, middle.y - clientY), need: Boolean(p) && (p.late >= 0 || p.state === "blocked") }; }).sort((a, b) => a.away - b.away)[0];
       if (reached && reached.need && reached.away <= 14) { return { id: reached.id, ray }; }
     }
-    const tag = near.find(({ figure }) => (figure.tagShown || figure.markShown) && on(figure.rect));
+    const tag = every.find(({ figure }) => (figure.tagShown || figure.markShown) && on(figure.rect));
     if (tag) { return { id: tag.figure.id, ray }; }
     if (above()) {       // a figure is itself wherever it is touched, seated or standing, also where a sign's edge lies on it (it led to the desk instead)
       const body = near.map(({ figure }) => ({ id: figure.id, at: bodyHit(figure, ray) })).filter((one) => one.at < Infinity).sort((a, b) => a.at - b.at)[0];
@@ -2766,7 +2779,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     const way = event.shiftKey ? { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" }[event.code] : null;
     const zoom = above() ? { "+": "in", "=": "in", "-": "out", "\u2212": "out" }[event.key] : null;
     if (way || zoom) { event.preventDefault(); press(way || zoom); return; }
-    if (["PageDown", "PageUp"].includes(event.code) && wall && newWall && inCeoRoom()) {       // the screen's pages
+    if (["PageDown", "PageUp"].includes(event.code) && wall && newWall && (inCeoRoom() || (frameOf && frameOf.name === "ceo" && unmoved()))) {       // the screen's pages; on the way in too: the view already goes there
       const hit = wall.hits.find((one) => one.kind === "page" && (event.code === "PageUp" ? one.id === "back" : one.id !== "back"));
       event.preventDefault(); if (hit) { turnScreen(hit.to); } return;
     }
@@ -2864,6 +2877,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
   }
   function draw(time) {
     frame = 0;
+    if (!world) { return; }       // given up on in the meantime (no3d): nothing is drawn beside its words
     try {
       const dt = Math.min(0.1, lastTime ? (time - lastTime) / 1000 : 0.016);
       lastTime = time;
@@ -3354,12 +3368,12 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
 // office was built in the grey that stands for a missing colour, and stayed so. So the scene waits for them, but not for ever.
 const STYLE_WAIT = 3000;       // milliseconds
 const styleLinks = [...document.querySelectorAll('link[rel="stylesheet"]')], hasRules = (link) => { try { return Boolean(link.sheet && link.sheet.cssRules.length); } catch (error) { return false; } };       // (one that failed has an empty sheet)
-const coloured = () => Boolean(getComputedStyle(body).getPropertyValue("--scene-floor").trim() && getComputedStyle(document.documentElement).getPropertyValue("--font").trim());
+const coloured = () => Boolean(getComputedStyle(body).getPropertyValue("--scene-floor").trim() && getComputedStyle(document.documentElement).getPropertyValue("--font").trim() && getComputedStyle(document.documentElement).getPropertyValue("--s4").trim());       // (--s4: of board.css alone; the readable letters give a --font without it)
 const styled = () => coloured() && styleLinks.every(hasRules);
 function stylesThere() {       // true: they are; false: not yet, after STYLE_WAIT or a failure
   return new Promise((done) => {
     if (styled()) { done(true); return; }
-    let failed = false;
+    let failed = styleLinks.some((link) => link.sheet && !hasRules(link));       // (one that failed before this script listened has an empty sheet)
     styleLinks.forEach((link) => link.addEventListener("error", () => { failed = true; }, { once: true }));
     const until = performance.now() + (coloured() ? STYLE_WAIT / 6 : STYLE_WAIT), look = window.setInterval(() => { if (styled() || failed || performance.now() > until) { window.clearInterval(look); done(styled()); } }, 50);
   });

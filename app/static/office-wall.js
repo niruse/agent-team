@@ -118,10 +118,10 @@ export function drawWall(ctx, { people, tasks, filter, from = -1, along = 0, now
       const room = Math.floor((last - y - (big ? 0.27 : 0.1) * k) / (0.145 * k)) + 1;
       if (room > 0 && task.title) { y += lines(task.title, u + pad, y, w - 2 * pad, (big ? 0.12 : 0.115) * k, Math.min(big ? 2 : 1, room), 0.145 * k, ink) * (big ? 0.145 : 0.124) * k; }
       if (big && y < last - 0.04 * k) { line(say.t("label_deadline") + " " + say.clock(task.deadline), u + pad, y, w - 2 * pad, 0.12 * k, { ...ink, least: 0.09 }); y += 0.145 * k; }
-      if (y < last - 0.03 * k) { line(finish(task), u + pad, y, w - 2 * pad, (big ? 0.12 : 0.115) * k, { ...ink, least: 0.09 }); }
+      if (y < last - (count ? 0.06 : 0.03) * k) { line(finish(task), u + pad, y, w - 2 * pad, (big ? 0.12 : 0.115) * k, { ...ink, least: 0.09 }); }
     }
     press("person", u, v, w, count && !tight ? h - 0.27 * k : h, { id: p.id });       // (beside it, the other half is drawn later and wins there)
-    if (count) { line(say.countText("office_wall_more", count), u + pad + (tight ? half + 0.08 : 0), tight ? late_ : v + h - 0.09 * k, tight ? half : w - 2 * pad, 0.12 * k, { ...ink, weight: 700, ...(tight ? { least: 0.11 } : {}) }); press("filter", tight ? u + pad + half : u, v + h - 0.27 * k, tight ? w - pad - half : w, 0.27 * k, { filter: "late" }); }
+    if (count) { line(say.countText("office_wall_more", count), u + pad + (tight ? half + 0.08 : 0), tight ? late_ : v + h - 0.09 * k, tight ? half : w - 2 * pad, 0.12 * k, { ...ink, weight: 700, ...(tight ? { least: 0.08 } : {}) }); press("filter", tight ? u + pad + half : u, v + h - 0.27 * k, tight ? w - pad - half : w, 0.27 * k, { filter: "late" }); }
   };
   const calm = (u, v, w, h) => {
     block(u, v, w, h, "w-card");
@@ -165,7 +165,7 @@ export function drawWall(ctx, { people, tasks, filter, from = -1, along = 0, now
   });
   if (!brief) { hits.push({ kind: "list", u: IN, v: top, w: first, h: step_ * (row + 1) }); top += step_ * (row + 1) + GAP; }
   // ---- the filter ----
-  const high = large ? 0.34 : 0.44, cols = large ? 2 : 4, fsize = 0.12 * k;
+  const high = large ? 0.34 : (paging && two ? 0.33 : 0.44), cols = large ? 2 : 4, fsize = 0.12 * k;
   pen.setFont(ctx, 700, fsize * S);
   const labels = FILTERS.map((one) => say.t(NAMES[one])), need = labels.map((text) => pen.measure(ctx, "✓ " + text) / S + 0.12), spare = first - GAP * 3 - need.reduce((a, b) => a + b, 0);
   let fu = IN;
@@ -294,21 +294,23 @@ export function drawWall(ctx, { people, tasks, filter, from = -1, along = 0, now
   if (rest.length && rest.length <= 4 && !large) { grid(rest, second.u, IN, second.w, upper, 2, 2, (p, x, y, w, h) => worker(p, x, y, w, h, 2)); } else if (rest.length) {
     const rows = large ? 3 : 5, one = rest.length > rows ? rows - 1 : rest.length, thinHigh = (upper - GAP * (rows - 1)) / rows;
     rest.slice(0, one).forEach((p, i) => thin(p, second.u, IN + i * (thinHigh + GAP), second.w, thinHigh));
-    if (one < rest.length) { const y = IN + one * (thinHigh + GAP); line(say.countText("office_wall_more", rest.length - one), second.u + 0.07, y + thinHigh / 2, second.w, Math.min(0.12 * k, thinHigh * 0.62), { weight: 700 }); press("filter", second.u, y, second.w, thinHigh, { filter: "working" }); }
+    if (one < rest.length) { const y = IN + one * (thinHigh + GAP); line(say.countText("office_wall_more", rest.length - one), second.u + 0.07, y + thinHigh / 2, second.w - 0.14, Math.min(0.12 * k, thinHigh * 0.62), { weight: 700 }); press("filter", second.u, y, second.w, thinHigh, { filter: "working" }); }
   }
   if (free.length) {
     const y = bottom - freeHigh, step = 0.135 * k, small = 0.11 * k;
-    line(say.fill(say.t("wall_free"), "n", say.number(free.length)), second.u + 0.03, y + step * 0.5, second.w, 0.12 * k, { weight: 700 });
+    line(say.fill(say.t("wall_free"), "n", say.number(free.length)), second.u + 0.03, y + step * 0.5, second.w - 0.03, 0.12 * k, { weight: 700 });
     const names = free.length <= 6 ? free.map((p) => [p.name, look[p.id], 1]) : resting.map(([name, some]) => [name + " " + say.number(some.length), look[some[0].id], some.length]);
     let x = second.u + 0.03, line_ = 1; const most = Math.min(4, Math.floor(freeHigh / step) - 1);
     pen.setFont(ctx, 400, small * S);
     const sizes = names.map(([text]) => pen.measure(ctx, text) / S + 0.2);
+    const people_ = (from_) => names.slice(from_).reduce((sum, one) => sum + one[2], 0), end = second.u + second.w;
     for (let i = 0; i < names.length; i++) {
-      if (x + sizes[i] > second.u + second.w && x > second.u + 0.1) { x = second.u + 0.03; line_ += 1; }
-      const left = names.slice(i).reduce((sum, one) => sum + one[2], 0), ahead = line_ === most && i < names.length - 1 && x + sizes[i] + sizes[i + 1] > second.u + second.w;
-      if (line_ > most) { break; }
-      const cy = y + step * (line_ + 0.5);
-      if (ahead) { line(say.countText("office_wall_more", left), x, cy, second.w, small); break; }
+      const full = x + sizes[i] > end && x > second.u + 0.1;
+      if (full && line_ < most) { x = second.u + 0.03; line_ += 1; }
+      // In the last line somebody stands only where the rest fits as well, or "and n more", whole, after them.
+      pen.setFont(ctx, 400, small * S);
+      const fits = x + sizes.slice(i).reduce((a, b) => a + b, 0) <= end, cy = y + step * (line_ + 0.5);
+      if (line_ >= most && !fits && (i < names.length - 1 || full) && (full || x + sizes[i] + pen.measure(ctx, say.countText("office_wall_more", people_(i + 1))) / S + 0.02 > end)) { line(say.countText("office_wall_more", people_(i)), x, cy, end - x, small, { least: 0.09 }); break; }
       const mx = at(x, 0.1) + 0.05 * S; ctx.fillStyle = c("dept-" + ((names[i][1] || {}).dept || 0));
       ctx.beginPath(); ctx.arc(mx, (cy - 0.02) * S, 0.022 * S, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(mx, (cy + 0.042) * S, 0.04 * S, 0.028 * S, 0, Math.PI, 0); ctx.fill();
       line(names[i][0], x + 0.11, cy, Math.min(sizes[i], second.u + second.w - x - 0.11), small, { tint: "w-muted" }); x += sizes[i];

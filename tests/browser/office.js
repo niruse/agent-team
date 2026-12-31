@@ -101,6 +101,7 @@ const countColours = async (picture) => {
   page.on('request', (r) => { if (new URL(r.url()).pathname === '/api/board') requests.count += 1; });
   await page.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => console.error('CSP violation: ' + e.violatedDirective)));
   await require('./letters.js')(page);
+  if (process.env.BEHIND === '1') { await page.addInitScript(() => { window.behind = true; Object.defineProperty(document, 'hidden', { get: () => window.behind, configurable: true }); }); }       // opened in a tab behind; `window.behind = false` brings it to the front
   if (process.env.HOLD) { const [name, ms] = process.env.HOLD.split(':'); await page.route('**/' + name + '*', async (route) => { await new Promise((done) => setTimeout(done, Number(ms))); await route.continue().catch(() => {}); }); }       // a file of the page that comes late
   if (process.env.BLOCK) { await page.route('**/' + process.env.BLOCK + '*', (route) => route.abort()); }       // a file of the page that does not arrive
   if (process.env.NOWEBGL === '1') {

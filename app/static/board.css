@@ -91,6 +91,7 @@ body[data-sections="0"] .top, body[data-sections="0"] #banners, body[data-sectio
   background: var(--warn-bg); color: var(--warn); overflow-wrap: anywhere;
 }
 .banner__rest { color: var(--text); }
+.error > .banner { margin-block: 0 var(--s4); }
 
 /* summary: only the exception */
 .summary { margin-block-end: var(--s4); }
