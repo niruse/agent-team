@@ -20,6 +20,8 @@
 
 **The touch on Android (259bbb6, run 52943039701, 16 of 17).** A journey compared a new press with the record of the one before it, because it did not wait for the new one. Now it waits for each touch, times it from Android's making it to the page's having it, and writes the times into the log. A touch that never comes, or takes more than 2 seconds, is a failure.
 
+**A name used twice (e9765da, run 52948396739, 2 red of 18 parts).** The tests' own hook for a look at the board had the name of the one that says which look is on, and hid it. The page itself was right. The hook has a name of its own now.
+
 **Where it came from.** The operator, on a real iPhone (2026-12-31, 10:49). What made the average so high on that phone is not known; it was not the low power mode. None of the emulated phones had shown it, because they had two pixels for one and their pictures were looked at made smaller; the mobile tester
 looks at three for one now, at true size, and at the size of the drawing buffer.
 

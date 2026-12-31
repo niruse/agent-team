@@ -3367,7 +3367,7 @@ function buildWorld(THREE, newLook) {       // `newLook`: the module office-look
     texts: () => ({ scale: scale(), tags: [...figures.values()].filter((f) => f.tagShown).map((f) => ({ id: f.id, px: f.tag.sprite.scale.y / viewWidth * camera.aspect * (canvas.clientHeight || stageHigh()), lines: f.tag.tall > 72 ? 2 : 1 })), font: TEXT_FONT(), colors: Object.fromEntries(Object.entries(colors).map(([name, tone]) => [name, tone.css])) }),
     viewMode: () => viewMode(),
     under: (x, y) => { updateCamera(); camera.updateMatrixWorld(); const found = under(x, y); return found.id || (found.sign ? "a sign" : ""); },       // whose a press there would be
-    look: () => sync(),
+    lookAgain: () => sync(),       // one look at the board, for the tests
     made: () => ({ ...made }),
     stray: () => [...figures.values()].filter((f) => !f.rect && [f.bubble, f.tag, f.mark].some((one) => one && one.sprite.visible)
       || (f.tagShown && Math.hypot(f.tag.sprite.position.x - f.x, f.tag.sprite.position.z - f.z) > 12)).map((f) => f.id),       // names that are drawn and have no place, or stand far from their person
