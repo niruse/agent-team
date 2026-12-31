@@ -28,13 +28,15 @@ import time
 import unicodedata
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime
 
 from .board import MAX_DESCRIPTION, MAX_ITEMS
+from .runs import FILE, MAX_FILES
 from .sources import SourceError
 
 log = logging.getLogger("agent_team.folder")
 
-AGENTS, TASKS = "agents", "tasks"
+AGENTS, TASKS, RUNS = "agents", "tasks", "runs"
 ENDING = ".json"
 BARE_TASK_RE = re.compile(r"T-[0-9]{1,6}")
 MAX_BYTES = 4 * MAX_DESCRIPTION + 3     # the longest state the board accepts, in the widest letters, and a byte order mark
@@ -154,9 +156,20 @@ class FolderSource:
     def __init__(self, path: str) -> None:
         self._root = os.path.abspath(path)       # a later change of the working directory changes nothing
         self._said: dict[tuple[str, str], int] = {}
+        self._since = 0.0
 
     def read(self, agents: bool = True, tasks: bool = True) -> dict[str, list[dict]]:
         return {AGENTS: self._part(AGENTS) if agents else [], TASKS: self._part(TASKS) if tasks else []}
+
+    def read_runs(self, since: datetime) -> list[dict]:
+        """The files of the optional folder `runs` that were changed since then, the newest name first."""
+        self._since = since.timestamp()
+        try:
+            return self._part(RUNS)[::-1]
+        except FolderError as exc:
+            if exc.status == 404:       # there is no work log. That the whole board is gone was said by read()
+                return []
+            raise
 
     def _say(self, part: str, count: int, what: str) -> None:
         """One line when it begins or its number changes, not one every ten seconds."""
@@ -176,13 +189,23 @@ class FolderSource:
                 if entry.is_dir(follow_symlinks=False):
                     continue
                 if entry.name.lower().endswith(ENDING):
-                    names.append(entry.name)
+                    if part != RUNS or self._changed(entry):
+                        names.append(entry.name)
                 else:
                     others += 1
         self._say(part, others, "file(s) whose name does not end in .json; they are not read")
         self._say(part, MAX_LOOKED if looked > MAX_LOOKED else 0, "names were looked at and there are more; the rest is not shown")
+        if part == RUNS:       # the newest count there, and their names begin with the day
+            names.sort(key=lambda name: (FILE.fullmatch(name[:-len(ENDING)]) is not None, name))
+            return names[-MAX_FILES - 1:]       # one more than are used, so that it is seen when there are more
         self._say(part, max(0, len(names) - MAX_ITEMS), f"file(s) more than the {MAX_ITEMS} that are shown, the last ones by name")
         return sorted(names)[:MAX_ITEMS]
+
+    def _changed(self, entry: os.DirEntry) -> bool:
+        try:
+            return entry.stat(follow_symlinks=False).st_mtime >= self._since
+        except OSError:       # taken away just now, or not to be looked at: opening it says which
+            return True
 
     def _part(self, part: str) -> list[dict]:
         found: dict[str, bytes | None] = {}       # None: there is such a file, and it cannot be read

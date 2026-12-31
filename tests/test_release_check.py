@@ -306,11 +306,11 @@ def test_no_entry_of_the_lists_gets_lost():
     assert set(gate.PACKAGES) == {"tools/lock.py", "tools/package_wait.py", "tools/toolbox.py", "team/toolbox.md", "docs/packages.md",
                                   "tests/android/machine.env", "tests/android/terms.py", "tests/android/emulator.sh", "tests/android/alone.py", "tests/android/adb.py",
                                   "tests/browser/playwright.sha512", "tests/browser/vendor/*"}
-    data, view = {"app/board.py", "app/store.py", "app/drive.py", "app/folder.py"}, "app/view.py"
+    data, view = {"app/board.py", "app/store.py", "app/drive.py", "app/folder.py", "app/runs.py", "app/logreader.py"}, "app/view.py"
     packages = {"requirements*", "app/static/vendor/*"}
     texts = {"app/strings.py", "app/team.py", "app/sources.py", "app/templates/*", view}
     assert set(gate.LEGAL[1]) == {*texts, *data, *packages, "LICENSE*", "docs/packages.md", "tests/android/machine.env", "tests/android/terms.py"}
-    assert set(gate.INPUT) == {"app/main.py", "app/security.py", "app/config.py", "app/language.py", "app/board.py", "app/drive.py", "app/folder.py", view, "render.yaml", ".github/*", *packages}
+    assert set(gate.INPUT) == {"app/main.py", "app/security.py", "app/config.py", "app/language.py", "app/board.py", "app/drive.py", "app/folder.py", "app/runs.py", "app/logreader.py", view, "render.yaml", ".github/*", *packages}
     assert set(gate.TEXTS) == texts and set(gate.SCREENS) == {"app/static/*", "app/templates/*", view} and set(gate.DATA) == data and set(gate.DEPENDENCIES) == packages
     assert set(gate.CODE) == {"app/*", "tests/*", "tools/*", ".github/*", "render.yaml", "requirements*", "pytest.ini"}
 

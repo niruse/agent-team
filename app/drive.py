@@ -7,12 +7,15 @@ from __future__ import annotations
 
 import logging
 import re
+import time
+from datetime import datetime, timezone
 
 import requests
 from google.auth import exceptions as auth_errors
 from google.auth.transport.requests import AuthorizedSession
 from google.oauth2 import service_account
 
+from .runs import MAX_FILES
 from .sources import SourceError
 
 log = logging.getLogger("agent_team.drive")
@@ -25,7 +28,8 @@ ID_RE = re.compile(r"^[A-Za-z0-9_-]{10,100}$")
 TIMEOUT = (5, 15)   # seconds to connect, seconds to read
 PAGE_SIZE = 200
 MAX_PAGES = 5       # 1000 files in one folder is far more than a board holds
-AGENTS, TASKS = "agents", "tasks"
+AGENTS, TASKS, RUNS = "agents", "tasks", "runs"
+LOOK_AGAIN = 600     # seconds until an optional folder that was not there is looked for once more
 
 
 class DriveError(SourceError):
@@ -49,6 +53,7 @@ class DriveClient:
             session = AuthorizedSession(creds)
         self.session = session
         self._folders: dict[str, str] = {}
+        self._looked = 0.0
 
     def _page(self, params: dict) -> dict:
         try:
@@ -65,17 +70,20 @@ class DriveClient:
             raise DriveError("Drive's answer was not an object", resp.status_code)
         return data
 
-    def children(self, folder_id: str, folders_only: bool = False) -> list[dict]:
-        """One files.list for a folder (following nextPageToken). Metadata only."""
+    def children(self, folder_id: str, folders_only: bool = False, since: datetime | None = None) -> list[dict]:
+        """One files.list for a folder (following nextPageToken). Metadata only. With `since`, for the work log: one page,
+        the newest names first, with one more than are used, so that it is seen when there are more."""
         check_id(folder_id)
         query = f"'{folder_id}' in parents and trashed = false"
         if folders_only:
             query += f" and mimeType = '{FOLDER}'"
+        if since:
+            query += f" and modifiedTime > '{since.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%S}'"
         files: list[dict] = []
         token = None
         for _ in range(MAX_PAGES):
             params = {
-                "q": query, "fields": FIELDS, "pageSize": PAGE_SIZE, "orderBy": "name",
+                "q": query, "fields": FIELDS, "pageSize": MAX_FILES + 1 if since else PAGE_SIZE, "orderBy": "name desc" if since else "name",
                 "supportsAllDrives": "true", "includeItemsFromAllDrives": "true",
             }
             if token:
@@ -85,6 +93,8 @@ class DriveClient:
             if isinstance(listed, list):
                 files.extend(f for f in listed if isinstance(f, dict))
             token = data.get("nextPageToken")
+            if since:
+                return files
             if not isinstance(token, str) or not token:
                 return files
         log.warning("drive: a folder has more than %d files; the rest are not shown", MAX_PAGES * PAGE_SIZE)
@@ -95,12 +105,12 @@ class DriveClient:
             found: dict[str, str] = {}
             for item in self.children(root_id, folders_only=True):
                 name = item.get("name")
-                if name in (AGENTS, TASKS) and item.get("mimeType") == FOLDER:
+                if name in (AGENTS, TASKS, RUNS) and item.get("mimeType") == FOLDER:
                     if name in found:
                         log.warning("drive: more than one folder is named %s; using the first", name)
                         continue
                     found[name] = check_id(item.get("id"))
-            self._folders = found
+            self._folders, self._looked = found, time.monotonic()
         return self._folders
 
     def read_board(self, root_id: str, agents: bool = True, tasks: bool = True) -> dict[str, list[dict]]:
@@ -120,6 +130,17 @@ class DriveClient:
             raise
         return out
 
+    def read_runs(self, root_id: str, since: datetime) -> list[dict]:
+        """The files of the optional folder `runs` that were changed since then. One request, or none without the folder."""
+        if self._folders and RUNS not in self._folders and time.monotonic() - self._looked >= LOOK_AGAIN:
+            self._folders = {}
+        try:
+            folder = self._subfolders(root_id).get(RUNS)
+            return [f for f in self.children(folder, since=since) if f.get("mimeType") != FOLDER] if folder else []
+        except DriveError:
+            self._folders = {}
+            raise
+
 
 class DriveSource:
     """The board in a Google Drive folder, as a board source (see sources.py)."""
@@ -128,8 +149,14 @@ class DriveSource:
 
     def __init__(self, account_info: dict | None, folder_id: str, client: DriveClient | None = None) -> None:
         self._account, self._folder, self._client = account_info, folder_id, client
+        self._log_client = client      # one of its own: the work log is read at the same time as the board
 
     def read(self, agents: bool = True, tasks: bool = True) -> dict[str, list[dict]]:
         if self._client is None:  # made on the first read, so a bad key is a failed read, not a failed start
             self._client = DriveClient(self._account)
         return self._client.read_board(self._folder, agents=agents, tasks=tasks)
+
+    def read_runs(self, since: datetime) -> list[dict]:
+        if self._log_client is None:
+            self._log_client = DriveClient(self._account)
+        return self._log_client.read_runs(self._folder, since)

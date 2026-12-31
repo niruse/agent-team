@@ -14,9 +14,10 @@ import threading
 import time
 from datetime import datetime
 
-from . import board, strings, team
+from . import board, runs, strings, team
 from .clock import Clock, system_clock
 from .config import Settings
+from .logreader import LogReader
 from .sources import BoardSource, SourceError, make_source
 
 log = logging.getLogger("agent_team.store")
@@ -39,6 +40,8 @@ class BoardStore:
         self._failed = False                   # the last attempt failed
         self._checked: float | None = None     # monotonic time of the last attempt
         self._logged: frozenset = frozenset()  # problems already written to the log
+        wanted = settings.feature_work_log and settings.feature_agents
+        self._work_log = LogReader(getattr(self._source, "read_runs", None) if wanted else None, now, monotonic)
         speaks = getattr(self._source, "in_language", None)
         self._by_lang = {lang: BoardStore(settings, speaks(lang), monotonic, now) for lang in strings.STRINGS} if speaks else {}
 
@@ -73,7 +76,10 @@ class BoardStore:
         fresh["problems"] = fresh["problems"] + team.waiting_for_a_computer(fresh["agents"], self.settings.computer_roles)
         fresh["problems"] += team.not_in_parallel(fresh["agents"], self.settings.parallel_work)
         self._good, self._good_at = fresh, self._now()
-        self._log_problems(fresh["problems"])
+        self._work_log.refresh()               # the board is complete already: whatever happens there, it stands
+        found, problems = self._work_log.latest()
+        differ = runs.applied(fresh["agents"], found, self._good_at, self.settings.open_minutes, strings.DEFAULT_LANG)[1]
+        self._log_problems(fresh["problems"] + problems + differ)
 
     def snapshot(self, lang: str | None = None) -> dict:
         """The board as the API returns it, with this service's own words in `lang`. Never raises."""
@@ -87,15 +93,18 @@ class BoardStore:
             good, good_at, failed = self._good, self._good_at, self._failed
         now = self._now()
         if good is None:  # the source has never been read: an empty board, marked stale, with no snapshot time
-            stale, agents, tasks = True, [], []
+            stale, agents, tasks, working = True, [], [], []
             problems = [board.problem("board", "", "source_unavailable")]
         else:
             stale = failed
             agents = [team.with_computer(team.spoken(agent, lang), s.computer_roles) for agent in good["agents"]] if s.feature_agents else []
             agents = [team.with_parallel(agent, s.parallel_work) for agent in agents]
+            found, run_problems = self._work_log.latest()
+            agents, differ = runs.applied(agents, found, now, s.open_minutes, lang)
+            working = runs.open_ones(found, now, s.open_minutes, s.feature_tasks)
             tasks = [team.with_names(task, agents, lang) for task in board.with_clock(good["tasks"], now)] if s.feature_tasks else []
             shown = {"agent": s.feature_agents, "task": s.feature_tasks}
-            problems = [p for p in good["problems"] if shown.get(p["kind"], True)]
+            problems = [p for p in good["problems"] if shown.get(p["kind"], True)] + run_problems + differ
             if failed:
                 problems = [board.problem("board", "", "source_unavailable")] + problems
         return {
@@ -112,4 +121,5 @@ class BoardStore:
             "agents": agents,
             "tasks": tasks,
             "problems": [{**p, "message": strings.t(f"problem_{p['code']}", lang)} for p in problems],
+            "runs": working,                   # the runs that go on, from the work log
         }

@@ -70,6 +70,12 @@ A missing tool, a missing Python or an error in the tool stops nothing: only a b
 - Its own copy is one file for each session in `WORK_LOG_DIR`, readable only by you, until you delete it. The file's name and the four
   characters are worked out from the session's id, which itself is not written.
 
+## What the board shows
+
+Who works now, on the list and in the office: the table is in `team/board-format.md`, "How the service reads it". A run is seen when the manager's
+turn ends and the board is read again. `FEATURE_WORK_LOG=off` shows what the agents' files say, as before.
+`WORK_LOG_OPEN_MINUTES` sets after how long a run without an end no longer counts as work.
+
 ## Limits
 
 - **The log is for information, never evidence for a check.** A line `passed` does not say that a review was made; the review's own report does.

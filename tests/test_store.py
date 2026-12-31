@@ -18,7 +18,7 @@ def test_live_snapshot_has_the_agreed_shape():
     store, drive, _ = make()
     snap = store.snapshot()
     assert list(snap) == ["generated_at", "mode", "stale", "snapshot_at", "features", "refresh_seconds",
-                          "agents", "tasks", "problems"]
+                          "agents", "tasks", "problems", "runs"]
     assert snap["mode"] == "live" and snap["stale"] is False
     assert snap["generated_at"] == snap["snapshot_at"] == "2026-12-29T05:00:00+00:00"
     assert snap["features"] == {"agents": True, "tasks": True, "auto_refresh": True, "office": True, "new_look": False, "a11y_menu": True, "view_buttons": True, "clear_view": True, "tall_sheets": True}

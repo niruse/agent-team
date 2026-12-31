@@ -183,6 +183,12 @@ class _Reader:
         return value
 
 
+def read_state(description: object) -> dict | None:
+    """The JSON object in a description, for a file that is neither an agent nor a task; None when there is none."""
+    reader = _Reader(description)
+    return reader.data if reader.readable else None
+
+
 def parse_date(value: object) -> datetime | None:
     """An ISO 8601 time with a UTC offset, in a sane year; anything else is None."""
     if not isinstance(value, str) or not 10 <= len(value) <= 40:
